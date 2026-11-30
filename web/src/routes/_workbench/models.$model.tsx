@@ -108,7 +108,21 @@ function ModelPage() {
       meta={[model.id, formatList(model.classes.map(classLabel))]}
       actions={<ModelMenu model={model} records={records} />}
     >
-      <PageSection title={m.model_versions()}>
+      <PageSection
+        title={m.model_versions()}
+        extra={
+          <Button
+            render={
+              <Link
+                to="/models/$model/changesets"
+                params={{ model: model.id }}
+              />
+            }
+          >
+            {m.batch_review()}
+          </Button>
+        }
+      >
         <VersionsTable
           versions={versions}
           empty={

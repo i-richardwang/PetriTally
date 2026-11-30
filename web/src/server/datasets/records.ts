@@ -40,6 +40,8 @@ import {
  */
 export interface ImageRecord {
   image: DatasetImage;
+  aiApplied: boolean;
+  complete: boolean;
   modelId: string;
   detection: DetectionResult | null;
   proposal: AnnotationDocument | null;
@@ -64,6 +66,8 @@ export function summarizeDatasetImage(
     filename: image.filename,
     detectionCount: detection?.instances.length ?? null,
     proposalCount: record.proposal?.instances.length ?? null,
+    ...(record.aiApplied ? { aiApplied: true } : {}),
+    ...(annotation && !record.complete ? { partial: true } : {}),
     reviewCount: annotation?.instances.length ?? null,
     quality: detection?.quality ?? null,
     unclear: record.unclear,
@@ -86,6 +90,8 @@ function recordQuery(db: Executor) {
         .select({
           membership: datasetImages,
           image: images,
+          aiApplied: readings.aiApplied,
+          complete: readings.complete,
           modelId: datasets.modelId,
           detection: detection.detection,
           proposal: readings.proposalDocument,
@@ -102,6 +108,8 @@ function recordQuery(db: Executor) {
 
 function toRecord(
   row: MembershipRow & {
+    aiApplied: boolean;
+    complete: boolean;
     modelId: string;
     detection: DetectionResult | null;
     proposal: AnnotationDocument | null;
@@ -111,6 +119,8 @@ function toRecord(
 ): ImageRecord {
   return {
     image: toDatasetImage(row),
+    aiApplied: row.aiApplied,
+    complete: row.complete,
     modelId: row.modelId,
     detection: row.detection,
     proposal: row.proposal,
@@ -138,8 +148,12 @@ export async function listReviewedRecords(
   db: Executor,
 ): Promise<ReviewedRecord[]> {
   const query = recordQuery(db)
-    .where(({ annotation }) =>
-      and(eq(datasetImages.datasetId, datasetId), isNotNull(annotation)),
+    .where(({ annotation, complete }) =>
+      and(
+        eq(datasetImages.datasetId, datasetId),
+        isNotNull(annotation),
+        eq(complete, true),
+      ),
     )
     .orderBy(...datasetMembershipOrder());
   const rows = await query.for("share", { of: datasetImages });
@@ -151,7 +165,9 @@ export async function listReviewedRecords(
 }
 
 export function countReviewedDatasetImages(records: ImageRecord[]): number {
-  return records.filter((record) => record.annotation !== null).length;
+  return records.filter(
+    (record) => record.annotation !== null && record.complete,
+  ).length;
 }
 
 /** Every dataset, or those training one model, with its image and review counts. */
@@ -186,10 +202,10 @@ export async function readDatasetContents(
     const records = await listImageRecords(datasetId, db);
     return {
       dataset,
-      images: records.map(({ image, annotation, unclear }) => ({
+      images: records.map(({ image, annotation, complete, unclear }) => ({
         digest: image.digest,
         filename: image.filename,
-        reviewed: annotation !== null,
+        reviewed: annotation !== null && complete === true,
         split: image.split,
         unclear,
       })),

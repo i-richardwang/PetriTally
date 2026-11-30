@@ -8,6 +8,7 @@ export { openImagePreview } from "./preview";
 export { requireStoredImage } from "./records";
 export {
   type ImageRegionEvidence,
+  readImageCrop,
   readImageOverview,
   readImageRegion,
 } from "./regions";

@@ -1,11 +1,16 @@
 import {
   createMcpHandler,
+  type McpRequestContext,
   McpServer,
   type ToolAnnotations,
 } from "@modelcontextprotocol/server";
 import { z } from "zod";
 
 import packageJson from "../../../../package.json";
+import {
+  inspectionTargetSchema,
+  semanticOpSchema,
+} from "../../../domain/annotation/changesets";
 import { annotationRefSchema } from "../../../domain/annotation/schema";
 import { annotationRunRequestSchema } from "../../../domain/annotation-runs/schema";
 import {
@@ -14,20 +19,30 @@ import {
   annotationTaskSchema,
 } from "../../../domain/annotation-runs/tasks";
 import { resourceIdSchema } from "../../../domain/identifiers/schema";
+import { imageDigestSchema } from "../../../domain/images/schema";
 import { classifyAgentFailure } from "../../agent/public";
 import {
   type AnnotationPanel,
   cancelAnnotationRun,
   createAnnotationRun,
+  inspectRegion,
   nextAnnotationTask,
   previewAnnotationTask,
   readAnnotationContext,
   submitProposal,
   viewAnnotationTask,
 } from "../../annotation-runs/public";
+import {
+  appendChanges,
+  changesetDetail,
+  createChangeset,
+  decideChanges,
+  listChangesets,
+} from "../../annotations/public";
+import { snapshot } from "../../infra/db/client";
 import { findImages, pendingAnnotationsDetail } from "../../queries/public";
 import { readAnnotationReading } from "../../readings/public";
-import { guardMcpRequest, serveAuthorized } from "./access";
+import { admittedAccount, guardMcpRequest, serveAuthorized } from "./access";
 import { mcpErrorContent } from "./errors";
 
 const textContent = (value: unknown) => ({
@@ -46,7 +61,7 @@ const content = (panels: AnnotationPanel[]) =>
   );
 
 /** One schema and handler per operation. */
-function registerAnnotationTools(server: McpServer) {
+function registerAnnotationTools(server: McpServer, actor: string) {
   function register<S extends z.ZodObject>(
     name: string,
     description: string,
@@ -83,8 +98,87 @@ function registerAnnotationTools(server: McpServer) {
     );
   }
   register(
+    "annotation-inspect",
+    "Inspect a local ROI, points or canonical box IDs with source-pixel CLEAN and numbered overlays. Use the returned revisionId to append local changes.",
+    inspectionTargetSchema.safeExtend({ ref: annotationRefSchema }),
+    { readOnlyHint: true },
+    async ({ ref, ...target }) => {
+      const { crop, boxes, revisionId, classes, instructions, clean, before } =
+        await inspectRegion(ref, target);
+      return {
+        content: [
+          textContent({ crop, boxes, revisionId, classes, instructions }),
+          ...content([
+            { kind: "image", bytes: clean },
+            { kind: "image", bytes: before },
+          ]),
+        ],
+      };
+    },
+  );
+  const identifier = z.strictObject({ id: z.uuid() });
+  register(
+    "changeset-create",
+    "Open an independent multi-image batch under the current model instructions.",
+    z.strictObject({
+      modelId: resourceIdSchema,
+      title: z.string().trim().min(1).max(160),
+    }),
+    { readOnlyHint: false },
+    async (a) => ({
+      content: [textContent(await createChangeset(a.modelId, a.title, actor))],
+    }),
+  );
+  register(
+    "changeset-append",
+    "Append source-pixel semantic operations against the observed revision. A local inspection has partial coverage.",
+    identifier.extend({
+      digest: imageDigestSchema,
+      baseRevisionId: z.uuid().nullable(),
+      ops: z.array(semanticOpSchema).min(1).max(1000),
+    }),
+    { readOnlyHint: false },
+    async (a) => ({
+      content: [
+        textContent(
+          await appendChanges(a.id, a.digest, a.baseRevisionId, a.ops, actor),
+        ),
+      ],
+    }),
+  );
+  register(
+    "changeset-list",
+    "List independent batches for a model.",
+    z.strictObject({ modelId: resourceIdSchema }),
+    { readOnlyHint: true },
+    async (a) => ({ content: [textContent(await listChangesets(a.modelId))] }),
+  );
+  register(
+    "changeset-read",
+    "Read a batch, per-op receipts and affected memberships.",
+    identifier,
+    { readOnlyHint: true },
+    async (a) => ({
+      content: [textContent(await snapshot((db) => changesetDetail(a.id, db)))],
+    }),
+  );
+  register(
+    "changeset-submit",
+    "Freeze a batch. Eligible operations may apply under a pre-existing workbench grant.",
+    identifier,
+    { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
+    async (a) => {
+      await decideChanges(a.id, actor, { kind: "submit" });
+      return {
+        content: [
+          textContent(await snapshot((db) => changesetDetail(a.id, db))),
+        ],
+      };
+    },
+  );
+  register(
     "annotation-pending",
-    "List images in datasets and experiment observations waiting for AI annotation. Images with a run in progress come first with its progress; continue those with annotation-next. Then come images with neither a reviewer's boxes nor an AI proposal for their model, whose model has annotation instructions. Pass modelId to list one model's images. Returns at most 100 images and the total.",
+    "List images in datasets and experiment observations waiting for AI annotation. Images with a run in progress come first with its progress; continue those with annotation-next. Then come images with incomplete canonical coverage and no AI proposal for their model, including images with partial local edits. The model must have annotation instructions. Pass modelId to list one model's images. Returns at most 100 images and the total.",
     z.strictObject({ modelId: resourceIdSchema.optional() }),
     { readOnlyHint: true },
     async (args) => ({
@@ -111,7 +205,7 @@ function registerAnnotationTools(server: McpServer) {
   );
   register(
     "annotation-start",
-    "Start an annotation run for an image and model. input is the boxes to begin from: a complete list, the name of a reading annotation-read lists (review, proposal or detection), or null for none. scope limits the run to the regions touched by these source-pixel boxes; regions outside keep the input boxes, so scope needs input. An image has one run in progress at a time; when it already has one, continue it with annotation-next. Results remain unreviewed AI proposals.",
+    "Start an annotation run for an image and model. input is the boxes to begin from: a complete list, the name of a reading annotation-read lists (review, proposal or detection), or null for none. scope limits the run to the regions touched by these source-pixel boxes; regions outside keep the input boxes, so scope needs input. An image has one run in progress at a time; when it already has one, continue it with annotation-next. Completing a sweep over an empty canonical base submits a changeset and returns its ID. A sweep refitting existing canonical boxes leaves a proposal for confirmation in the image workbench.",
     annotationRunRequestSchema,
     { readOnlyHint: false },
     async (args) => {
@@ -179,7 +273,7 @@ function registerAnnotationTools(server: McpServer) {
     { readOnlyHint: false, idempotentHint: true },
     async (args) => ({
       content: [
-        textContent(await submitProposal(args.taskId, args.proposalId)),
+        textContent(await submitProposal(args.taskId, args.proposalId, actor)),
       ],
     }),
   );
@@ -189,15 +283,15 @@ function registerAnnotationTools(server: McpServer) {
  * The annotation MCP server: drawing boxes on images, region by region, for
  * the agents people connect.
  */
-function buildServer(): McpServer {
+function buildServer({ authInfo }: McpRequestContext): McpServer {
   const server = new McpServer(
     { name: "seedbuddy-annotation", version: packageJson.version },
     {
       instructions:
-        "Annotate images for a model by drawing boxes region by region. When a person names an image by its filename or a page link, find it with annotation-find; never ask them for a digest or model id, and when several places match, ask which one by its experiment, unit and day or its dataset. Otherwise find images waiting for annotation with annotation-pending, read one with annotation-read, start or continue its run with annotation-start and annotation-next, then load annotation-context once per conversation and view, preview and submit each region until the run succeeds. Reuse context only while its contextId is unchanged and available; reload after context loss. Results are AI proposals a person reviews.",
+        "For targeted calibration use annotation-inspect and changeset-create, append and submit. For a cold start draw boxes region by region. When a person names an image by its filename or a page link, find it with annotation-find; never ask them for a digest or model id, and when several places match, ask which one by its experiment, unit and day or its dataset. Otherwise find images waiting for annotation with annotation-pending, read one with annotation-read, start or continue its run with annotation-start and annotation-next, then load annotation-context once per conversation and view, preview and submit each region until the run succeeds. Reuse context only while its contextId is unchanged and available; reload after context loss. When the run returns a changeset ID, inspect its operation receipts.",
     },
   );
-  registerAnnotationTools(server);
+  registerAnnotationTools(server, admittedAccount(authInfo));
   return server;
 }
 

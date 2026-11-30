@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { and, asc, desc, eq, gt, inArray, not, or } from "drizzle-orm";
 
+import type { Overlay } from "../../domain/annotation/changesets";
 import { DatasetNotFoundError } from "../../domain/datasets/errors";
 import {
   TrainingRunConflictError,
@@ -231,6 +232,7 @@ export async function createTrainingRun(
   recipe: TrainingRecipe,
   targetWorkerId: string | null,
   user: string,
+  overlay?: Overlay,
 ): Promise<TrainingRun> {
   return transaction(async (db) => {
     await validateTrainingTarget(targetWorkerId, user, db);
@@ -244,7 +246,7 @@ export async function createTrainingRun(
       );
     }
     const at = await operationTime(db);
-    const snapshot = await createDatasetSnapshot(datasetId, at, db);
+    const snapshot = await createDatasetSnapshot(datasetId, at, db, overlay);
     const runId = trainingRunId(randomUUID());
     const row = single(
       await db
@@ -252,6 +254,7 @@ export async function createTrainingRun(
         .values({
           id: runId,
           modelId: snapshot.modelId,
+          overlay,
           datasetSnapshotId: snapshot.id,
           createdAt: at,
           attempt: 0,

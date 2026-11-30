@@ -86,12 +86,15 @@ export function imageReadings({
   const proposal = alias(annotationRuns, "reading_proposals");
   const active = alias(annotationRuns, "reading_runs");
   return {
+    revisionId: annotation.revisionId,
+    aiApplied: sql<boolean>`coalesce(${annotation.aiApplied},false)`,
+    complete: sql<boolean>`coalesce(${annotation.complete},false)`,
     annotation: sql<AnnotationDocument | null>`${annotation.document}`,
     proposed: sql<boolean>`${proposal.id} is not null`,
     proposal: sql<AnnotationProposal | null>`case when ${proposal.result} is null then null else ${proposal.result} || jsonb_build_object('createdAt', to_char(${proposal.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')) end`,
     proposalDocument: sql<AnnotationDocument | null>`${proposal.result}->'document'`,
     proposalTally: sql<Tally | null>`${proposal.tally}`,
-    annotationTally: sql<Tally | null>`${annotation.tally}`,
+    annotationTally: sql<Tally | null>`case when ${annotation.complete} then ${annotation.tally} else null end`,
     progress: sql<AnnotationProgress | null>`case when ${active.id} is null then null else jsonb_build_object('completed', ${active.completed}, 'total', ${active.total}) end`,
     /** Joins the readings to `query`, whose rows name the image and the model. */
     join<Query extends PgSelect>(query: Query) {
@@ -175,6 +178,9 @@ export async function readReadings(
       readings.join(
         db
           .select({
+            revisionId: readings.revisionId,
+            aiApplied: readings.aiApplied,
+            complete: readings.complete,
             width: images.width,
             height: images.height,
             detection: detection.detection,
@@ -187,16 +193,7 @@ export async function readReadings(
       ),
     )
     .where(eq(images.id, ref.digest));
-  if (!row) return null;
-  return {
-    ref,
-    width: row.width,
-    height: row.height,
-    detection: row.detection,
-    proposal: row.proposal,
-    annotation: row.annotation,
-    progress: row.progress,
-  };
+  return row ? { ref, ...row } : null;
 }
 
 /**

@@ -36,6 +36,7 @@ function Passthrough({ children }: { children?: ReactNode }) {
   return createElement("div", null, children);
 }
 mock.module("@tanstack/react-router", () => ({
+  useNavigate: () => async () => {},
   useRouter: () => ({ invalidate: async () => {} }),
   useBlocker: () => ({ status: "idle" }),
 }));
@@ -82,6 +83,7 @@ const annotation = {
   ],
 };
 const proposal = {
+  changesetId: undefined as string | undefined,
   createdAt: "2026-09-14T00:00:00Z",
   document: {
     ...annotation,
@@ -94,6 +96,9 @@ const proposal = {
   uncertainIds: ["ai-2"],
 };
 const review = {
+  revisionId: crypto.randomUUID(),
+  complete: true,
+  aiApplied: false,
   ref: { digest: imageSize.digest, modelId: SEED_DETECTOR.id },
   filename: "seed.avif",
   width: imageSize.width,
@@ -213,7 +218,18 @@ assert.equal(
   "the agent's reading rings the box it asks to confirm",
 );
 assert.ok(says(m.annotation_standing_proposal()));
-assert.ok(button(m.annotation_confirm()), "a proposal can be confirmed as is");
+assert.ok(
+  button(m.annotation_confirm()),
+  "an existing-base refit can be confirmed on the image",
+);
+proposal.changesetId = "ac2e5012-0579-488b-bdb4-86385b431153";
+await render();
+assert.ok(
+  button(m.batch_review()),
+  "a cold scan still uses individual adoption after another reviewer adds boxes",
+);
+assert.ok(!button(m.annotation_confirm()));
+proposal.changesetId = undefined;
 source = undefined;
 await render();
 assert.equal(boxes(), 1);

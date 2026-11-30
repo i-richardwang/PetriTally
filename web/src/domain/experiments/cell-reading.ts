@@ -33,6 +33,7 @@ function cellKey(unit: string, observation: string): string {
 /** What a photograph gives a reading: its tallies, and whether a person found it unclear. */
 type PhotographEvidence = Pick<
   ObservationImageCell,
+  | "aiApplied"
   | "annotationTally"
   | "proposalTally"
   | "detectionTally"
@@ -84,9 +85,10 @@ export function observationCells(
   return cells;
 }
 
-/** A photograph is reviewed once a person has stored its boxes. */
+/** A complete annotation supplies the photograph’s review standing and provenance. */
 export function imageReview(image: ObservationImageCell): ReviewState {
-  return image.annotationTally ? "reviewed" : "unreviewed";
+  if (!image.annotationTally) return "unreviewed";
+  return image.aiApplied ? "ai-applied" : "reviewed";
 }
 
 /**
@@ -96,12 +98,18 @@ export function imageReview(image: ObservationImageCell): ReviewState {
  * nothing. A review and a proposal were made knowing every class; a
  * detection holds none of the classes its version does not find.
  */
-function imageTally(
-  image: PhotographEvidence | null | undefined,
-): { tally: Tally; source: ReviewSource; unfound: string[] } | null {
+function imageTally(image: PhotographEvidence | null | undefined): {
+  tally: Tally;
+  source: ReviewSource | "ai-applied";
+  unfound: string[];
+} | null {
   if (!image) return null;
   if (image.annotationTally) {
-    return { tally: image.annotationTally, source: "review", unfound: [] };
+    return {
+      tally: image.annotationTally,
+      source: image.aiApplied ? "ai-applied" : "review",
+      unfound: [],
+    };
   }
   if (image.proposalTally) {
     return { tally: image.proposalTally, source: "proposal", unfound: [] };

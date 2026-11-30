@@ -57,6 +57,8 @@ export type AnnotationProgress = z.infer<typeof annotationProgressSchema>;
 const uncertainIdsSchema = z.array(z.string().min(1));
 
 export const annotationDefinitionSchema = z.strictObject({
+  /** Present when the observed canonical base contains no boxes. */
+  coldStart: z.strictObject({ baseRevisionId: z.uuid().nullable() }).optional(),
   image: imageFrameSchema,
   input: z.array(annotationInstanceSchema).nullable(),
   /** Which input boxes still await confirmation, when the input is an AI proposal. */
@@ -75,6 +77,7 @@ export const annotationContentSchema = z.strictObject({
 export type AnnotationContent = z.infer<typeof annotationContentSchema>;
 
 export const annotationProposalSchema = annotationContentSchema.extend({
+  changesetId: z.uuid().optional(),
   createdAt: timestampSchema,
 });
 export type AnnotationProposal = z.infer<typeof annotationProposalSchema>;

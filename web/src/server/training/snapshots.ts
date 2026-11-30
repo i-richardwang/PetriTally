@@ -1,5 +1,6 @@
 import { and, asc, count, eq, inArray } from "drizzle-orm";
 
+import type { Overlay } from "../../domain/annotation/changesets";
 import { DatasetNotFoundError } from "../../domain/datasets/errors";
 import type { ModelArea } from "../../domain/models/area";
 import { TrainingRunConflictError } from "../../domain/training/errors";
@@ -25,6 +26,7 @@ import {
 } from "../infra/db/schema";
 import { contentDigest, documentDigest } from "../infra/digest";
 import { requireModel } from "../models/public";
+import { overlayRecords } from "./overlay";
 import { requireOwnedRunningRun, requireTrainingRun } from "./runs-access";
 
 /**
@@ -34,6 +36,7 @@ import { requireOwnedRunningRun, requireTrainingRun } from "./runs-access";
 async function assignSplits(
   datasetId: string,
   reviewed: ReviewedRecord[],
+  persist: boolean,
   db: Executor,
 ): Promise<Map<string, ImageSplit>> {
   const splits = new Map<string, ImageSplit>();
@@ -67,6 +70,7 @@ async function assignSplits(
     }
     splits.set(record.image.digest, split);
   }
+  if (!persist) return splits;
   for (const split of IMAGE_SPLITS) {
     const digests = assignedNow
       .filter((record) => splits.get(record.image.digest) === split)
@@ -147,17 +151,20 @@ export async function createDatasetSnapshot(
   datasetId: string,
   at: Date,
   db: Executor,
+  overlay?: Overlay,
 ): Promise<DatasetSnapshot> {
   const dataset = await readDataset(datasetId, db);
   if (!dataset) throw new DatasetNotFoundError(`Unknown dataset: ${datasetId}`);
   const { classes, area } = await requireModel(dataset.modelId, db);
-  const reviewed = await listReviewedRecords(datasetId, db);
+  const reviewed = overlay
+    ? await overlayRecords(datasetId, dataset.modelId, classes, overlay, db)
+    : await listReviewedRecords(datasetId, db);
   if (reviewed.length < MIN_SNAPSHOT_IMAGES) {
     throw new TrainingRunConflictError(
       `Training requires at least ${MIN_SNAPSHOT_IMAGES} reviewed images`,
     );
   }
-  const splits = await assignSplits(datasetId, reviewed, db);
+  const splits = await assignSplits(datasetId, reviewed, !overlay, db);
   const members = reviewed
     .map(({ image, annotation, dish }) => {
       const split = splits.get(image.digest);

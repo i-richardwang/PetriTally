@@ -203,3 +203,15 @@ const evidence = createImageEvidence({
 });
 export const readImageRegion = evidence.readRegion;
 export const readImageOverview = evidence.readOverview;
+
+/** Source-pixel evidence for a local inspection; bounded independently of the sweep plan. */
+export async function readImageCrop(digest: string, r: ImageRectangle) {
+  return processImage(async () => {
+    const source = await readBlob(imageBlobKey(digest));
+    if (!source) throw new Error("Missing source image");
+    return sharp(source, { limitInputPixels: MAX_SOURCE_IMAGE_PIXELS })
+      .extract({ left: r.x, top: r.y, width: r.width, height: r.height })
+      .png()
+      .toBuffer();
+  });
+}

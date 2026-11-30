@@ -2,7 +2,10 @@ import { randomUUID } from "node:crypto";
 
 import { and, eq } from "drizzle-orm";
 
-import { sourceInstances } from "../../domain/annotation/readings";
+import {
+  type ImageReadings,
+  sourceInstances,
+} from "../../domain/annotation/readings";
 import {
   type AnnotationRef,
   annotationSchema,
@@ -96,12 +99,7 @@ export async function createAnnotationRun(
 }
 
 /** Freeze a reading's boxes and, for an AI proposal, which await confirmation. */
-async function readingInput(
-  ref: AnnotationRef,
-  source: ReviewSource,
-  db: Executor,
-) {
-  const readings = await readReadings(ref, db);
+function readingInput(readings: ImageReadings | null, source: ReviewSource) {
   const instances = readings && sourceInstances(readings, source);
   if (!instances)
     throw new AnnotationRunConflictError(
@@ -124,9 +122,10 @@ async function freezeDefinition(request: StartAnnotationRun, db: Executor) {
   const image = await requireStoredImage(request.ref.digest, db);
   const model = await requireModel(request.ref.modelId, db);
   const frame = { digest: image.id, width: image.width, height: image.height };
+  const readings = await readReadings(request.ref, db);
   const initial =
     typeof request.input === "string"
-      ? await readingInput(request.ref, request.input, db)
+      ? readingInput(readings, request.input)
       : { input: request.input, inputUncertainIds: [] };
   const { input } = initial;
   if (input) {
@@ -157,6 +156,10 @@ async function freezeDefinition(request: StartAnnotationRun, db: Executor) {
     );
   const dish = model.area === "dish" ? resolveDishCoverage(image) : null;
   const definition = annotationDefinitionSchema.parse({
+    coldStart:
+      readings && !readings.annotation?.instances.length
+        ? { baseRevisionId: readings.revisionId }
+        : undefined,
     image: frame,
     coverage: dish?.coverage ?? null,
     ...initial,

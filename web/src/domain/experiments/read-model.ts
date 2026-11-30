@@ -57,6 +57,7 @@ const observationImageCellSchema = z.strictObject({
    */
   detectionUnfound: z.array(classNameSchema),
   proposalTally: tallySchema.nullable(),
+  aiApplied: z.boolean().optional(),
   annotationTally: tallySchema.nullable(),
   error: z.string().nullable(),
   /** Whether a person marked the photograph unclear. */
@@ -110,7 +111,7 @@ const unitNavigationEntrySchema = z.strictObject({
 });
 
 /** Whether a person has reviewed a photograph's boxes. */
-export type ReviewState = "reviewed" | "unreviewed";
+export type ReviewState = "reviewed" | "ai-applied" | "unreviewed";
 
 /**
  * Where a unit stands among the units the workbench steps through: those of
@@ -194,7 +195,7 @@ export type ExperimentOverview = z.infer<typeof experimentOverviewSchema>;
  */
 const cellReadingSchema = z.strictObject({
   count: z.number().int().min(0),
-  source: z.enum([...REVIEW_SOURCES, "manual"]),
+  source: z.enum([...REVIEW_SOURCES, "ai-applied", "manual"]),
   unfound: z.array(classNameSchema),
 });
 export type CellReading = z.infer<typeof cellReadingSchema>;

@@ -1,3 +1,4 @@
+import { useNavigate } from "@tanstack/react-router";
 import { Lock, LockOpen } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
@@ -162,24 +163,54 @@ export function ImageSubject({
       count: (previous?.count ?? 0) + 1,
     }));
 
-  const store = async () => {
+  const navigate = useNavigate();
+  // Only cold-start sweeps carry a batch link. Keep that distinction even when
+  // another reviewer has since added canonical boxes to the image.
+  const proposalBatch = standing === "proposal" && review.proposal?.changesetId;
+  const confirm = async () => {
     if (await session.confirm()) onShowChange(undefined);
   };
   const ready = !saving && !session.conflict;
-  const stores = standing !== "reviewed";
-  const primary = stores
+  const stores =
+    standing !== "reviewed" ||
+    review.aiApplied ||
+    (!!review.annotation && !review.complete);
+  const primary = proposalBatch
     ? {
-        label: standing === "edited" ? m.save_action() : m.annotation_confirm(),
-        run: store,
+        label: m.batch_review(),
+        run: () =>
+          navigate({
+            to: "/models/$model/changesets",
+            params: { model: model.id },
+            search: { batch: proposalBatch },
+          }),
       }
-    : onNext && { label: m.annotation_next_unreviewed(), run: onNext };
+    : stores
+      ? {
+          label:
+            standing === "edited" ? m.save_action() : m.annotation_confirm(),
+          run: confirm,
+        }
+      : onNext && { label: m.annotation_next_unreviewed(), run: onNext };
   useWorkbenchKeys({ Enter: primary && ready ? primary.run : undefined });
-  useSaveKey(stores && ready ? store : undefined);
+  useSaveKey(stores && ready && primary ? primary.run : undefined);
 
   return (
     <>
       <WorkbenchStatus>
-        <Status tone={standingTone(standing)}>{standingLabel(standing)}</Status>
+        <Status
+          tone={
+            standing === "reviewed" && review.aiApplied
+              ? "info"
+              : standingTone(standing)
+          }
+        >
+          {standing === "reviewed" && review.aiApplied
+            ? m.batch_ai_applied()
+            : standing === "reviewed" && !review.complete
+              ? m.batch_partial()
+              : standingLabel(standing)}
+        </Status>
       </WorkbenchStatus>
       <ShellActions>
         {standing === "edited" ? (

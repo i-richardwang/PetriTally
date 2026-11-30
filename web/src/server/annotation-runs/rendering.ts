@@ -224,3 +224,27 @@ export async function renderTask(
   }
   return panels;
 }
+
+export async function markCrop(
+  bytes: Buffer,
+  crop: ImageRectangle,
+  boxes: { bbox: ImageRectangle; class: string }[],
+  classes: readonly string[],
+  anchor?: ImageRectangle,
+) {
+  const numbered: MarkedBox[] = boxes.map(({ bbox, class: name }, index) => ({
+    bbox: { ...bbox, x: bbox.x - crop.x, y: bbox.y - crop.y },
+    label: `${index + 1} ${name}`,
+    color: classColor(classes, name).hex,
+  }));
+  if (anchor)
+    numbered.push({
+      bbox: { ...anchor, x: anchor.x - crop.x, y: anchor.y - crop.y },
+      label: "?",
+      color: "#fff",
+    });
+  return sharp(bytes)
+    .composite([{ input: overlay(crop.width, crop.height, numbered) }])
+    .png()
+    .toBuffer();
+}

@@ -48,7 +48,7 @@ export async function datasetManifest(
       dataset: dataset.name,
       model: { id: model.id, classes: model.classes, area: model.area },
       images: records.map(
-        ({ image, detection, annotation, dish, unclear }) => ({
+        ({ image, detection, annotation, complete, dish, unclear }) => ({
           digest: image.digest,
           width: image.width,
           height: image.height,
@@ -57,7 +57,7 @@ export async function datasetManifest(
           split: image.split,
           coverage: model.area === "dish" ? dish.coverage : null,
           detection,
-          annotation,
+          annotation: complete ? annotation : null,
           unclear,
         }),
       ),

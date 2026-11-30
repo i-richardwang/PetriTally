@@ -5,6 +5,11 @@ import {
   createAnnotationRun,
 } from "../annotation-runs/public";
 import { storeAnnotation } from "../annotations/documents";
+import {
+  appendChanges,
+  createChangeset,
+  decideChanges,
+} from "../annotations/public";
 import { addExperimentObservationImagesToNewDataset } from "../datasets/datasets";
 import { createModel, setModelSettings } from "../models/public";
 import { observeImagesForModel } from "../testing/experiments";
@@ -38,10 +43,27 @@ test("an image waits once per model until someone reads it or while a run on it 
     );
   expect((await listed()).sort()).toEqual([...observed.digests].sort());
 
+  const partial = await createChangeset(model.id, "local correction", "agent");
+  const box = {
+    id: "local",
+    class: "seed",
+    bbox: { x: 2, y: 2, width: 4, height: 4 },
+  };
+  await appendChanges(
+    partial.id,
+    observed.digests[0]!,
+    null,
+    [{ type: "add", box }],
+    "agent",
+  );
+  await decideChanges(partial.id, "agent", { kind: "submit" });
+  await decideChanges(partial.id, "reviewer", { kind: "apply" });
+  expect((await listed()).sort()).toEqual([...observed.digests].sort());
+
   await storeAnnotation(
     { digest: observed.digests[0]!, modelId: model.id },
-    [],
-    null,
+    [box],
+    [box],
   );
   expect(await listed()).toEqual([observed.digests[1]!]);
 

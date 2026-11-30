@@ -71,7 +71,7 @@
       "selectors": ["countPlural"]
     }
   ],
-  "dataset_hero_reviewed": "Reviewed images ready to train",
+  "dataset_hero_reviewed": "Images ready to train",
   "dataset_image_not_removed": "Image not removed",
   "dataset_image_removed": "{file} removed from {dataset}",
   "dataset_images": "Images",

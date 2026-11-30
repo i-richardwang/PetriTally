@@ -100,7 +100,13 @@ An experiment's views read by row, each from parts named after what they read. `
 
 ## Annotation review
 
-An annotation is one document per image and model. The annotation service holds the image lock while comparing the submitted base with the stored document and writing its replacement. No revision history or concurrency metadata travels in dataset annotations. The [draft lifetime](architecture.md#annotation-lifetime) defines the browser side of this transaction.
+The canonical document and its revision head share the image lock. `annotations/revisions.ts` appends the parent, author, authorization source, semantic operations, before/after box values and completeness in the same transaction that advances the head. The migration creates a baseline revision for each existing review. Dataset transfer retains stable instance IDs and exports only complete annotations.
+
+`annotations/changesets.ts` creates batches and records operations against the observed revision. `annotations/changeset-queries.ts` reads image coverage, operation states and dataset membership. The review page also requests experiment cells and revision receipts in the same database snapshot.
+
+`annotations/adoption.ts` locks the batch and takes image locks in digest order. Automatic adoption also locks the model settings and grant counters. A revision records the reviewer’s decision and its box delta separately. Acknowledging a box flag records the decision with an empty delta. Reclassifying that box records a class update. `annotations/revert.ts` uses the deltas of later revisions to identify affected boxes that have since been edited.
+
+The MCP adapter exposes changeset authoring and inspection. Workbench Server Functions authorize batch decisions and grants against the browser session. `training/overlay.ts` reads the frozen batch under a shared lock and applies the domain operation and coverage rules to snapshot inputs. Trial splits belong to snapshot membership. The training run records the overlay selection and its worker consumes the frozen snapshot.
 
 ## Training execution
 
@@ -126,7 +132,7 @@ The framework server entry, maintenance tools, and the test preload call `bootst
 
 Database checks, foreign keys, uniqueness constraints, advisory locks, immutable blob keys, and digest verification enforce persistence invariants. These rules apply across writers and concurrent requests.
 
-Blobs are immutable by digest; Postgres owns application records. The blob driver only knows object keys and immutable bytes. `images/keys.ts` owns image keys, the model registry owns delivery keys, and `training/keys.ts` owns final-model part keys. `images/lock.ts` coordinates writes and references to each digest. `images/collection.ts` first expires unreferenced database rows (an experiment, a photo batch, a dataset, a snapshot or a review refers to an image), then sweeps objects under that lock. Model upload and registration serialize on their reservation. Expired unregistered uploads are collected under that same lock; registered version locations are independent of execution. Object upload and hashing finish before a training completion transaction takes its run lock. `training/collection.ts` collects final-model parts under the run lock. `maintenance/collection.ts` invokes the image, model, and training-artifact collectors. Collection runs outside request handling and upload transactions.
+Blobs are immutable by digest; Postgres owns application records. The blob driver only knows object keys and immutable bytes. `images/keys.ts` owns image keys, the model registry owns delivery keys, and `training/keys.ts` owns final-model part keys. `images/lock.ts` coordinates writes and references to each digest. `images/collection.ts` first expires unreferenced database rows (an experiment, a photo batch, a dataset, a snapshot, changeset, annotation run, canonical review or immutable revision refers to an image), then sweeps objects under that lock. Model upload and registration serialize on their reservation. Expired unregistered uploads are collected under that same lock; registered version locations are independent of execution. Object upload and hashing finish before a training completion transaction takes its run lock. `training/collection.ts` collects final-model parts under the run lock. `maintenance/collection.ts` invokes the image, model, and training-artifact collectors. Collection runs outside request handling and upload transactions.
 
 The images module owns canonical sources, previews, dish analysis, regional evidence and unclear marks. Its processing and maintenance rules are described in [Images](images.md); annotation evidence and overlays in [AI annotation](ai-annotation.md).
 

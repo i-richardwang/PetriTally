@@ -13,7 +13,7 @@ const dependencies: Record<string, readonly string[]> = {
   auth: ["infra"],
   photos: ["images", "infra"],
   inference: ["images", "models", "workers", "infra"],
-  "annotation-runs": ["readings", "images", "models", "infra"],
+  "annotation-runs": ["annotations", "readings", "images", "models", "infra"],
   annotations: ["images", "models", "infra"],
   datasets: [
     "annotations",
@@ -33,7 +33,7 @@ const dependencies: Record<string, readonly string[]> = {
     "photos",
     "infra",
   ],
-  training: ["datasets", "models", "workers", "infra"],
+  training: ["annotations", "datasets", "models", "workers", "infra"],
   agent: [
     "inference",
     "images",
@@ -57,6 +57,7 @@ const dependencies: Record<string, readonly string[]> = {
     "infra",
   ],
   transport: [
+    "annotations",
     "readings",
     "models",
     "annotation-runs",
