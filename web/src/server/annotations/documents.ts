@@ -18,6 +18,8 @@ import { canonical, writeRevision } from "./revisions";
  * The document is composed here, on the stored image, so a review can only
  * ever describe the image it is addressed to. The base is those stored
  * instances at open, or null for a first review. Only that base can be replaced.
+ * Omitting `complete` preserves existing coverage and leaves a first save partial
+ * until whole-image coverage is explicitly confirmed.
  */
 export async function storeAnnotation(
   ref: AnnotationRef,
@@ -42,7 +44,7 @@ export async function storeAnnotation(
       instances,
     });
     assertInstanceClasses(model.classes, document.instances, "Annotation");
-    const nextComplete = complete ?? (current ? current.complete : true);
+    const nextComplete = complete ?? current?.complete ?? false;
     await writeRevision(
       db,
       ref,

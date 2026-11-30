@@ -53,6 +53,8 @@ test("the overview derives review progress and training readiness", async () => 
       { digest, modelId: version.modelId },
       instancesFromDetection(result),
       null,
+      "reviewer",
+      true,
     );
   }
 

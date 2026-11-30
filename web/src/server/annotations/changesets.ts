@@ -16,6 +16,7 @@ import type {
   AnnotationContent,
   AnnotationDefinition,
 } from "../../domain/annotation-runs/schema";
+import { owns, regions } from "../../domain/annotation-runs/tasks";
 import { assertInstanceClasses } from "../../domain/models/classes";
 import { lockImage, requireStoredImage } from "../images/public";
 import {
@@ -197,7 +198,10 @@ export async function appendChanges(
     );
   });
 }
-/** A sweep freezes the base at start. Its output never removes a box added while the sweep ran. */
+/**
+ * A sweep freezes its base at start, diffs only scanned tile cores when scoped,
+ * and never removes a box added while it ran.
+ */
 export async function recordSweep(
   id: string,
   modelId: string,
@@ -210,7 +214,18 @@ export async function recordSweep(
   await lockImage(ref.digest, db);
   const baseRevisionId = definition.baseRevisionId ?? null;
   const base = await observedBoxes(ref, baseRevisionId, db);
-  const ops = diffSweep(base, result.document.instances, result.uncertainIds);
+  const scanned = definition.scope ? regions(definition) : null;
+  const observed = (boxes: AnnotationInstance[]) =>
+    scanned
+      ? boxes.filter((box) =>
+          scanned.some((region) => owns(region.core, box.bbox)),
+        )
+      : boxes;
+  const ops = diffSweep(
+    observed(base),
+    observed(result.document.instances),
+    result.uncertainIds,
+  );
   await db.insert(batches).values({
     id,
     modelId,

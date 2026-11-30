@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { mock } from "bun:test";
 import { act, createElement, type ReactNode } from "react";
 
+import type { Review } from "../src/domain/annotation/readings";
 import { body, browser, button, render as renderNode, unmount } from "./dom";
 
 Object.defineProperty(browser.HTMLElement.prototype, "clientWidth", {
@@ -116,12 +117,13 @@ let nexts = 0;
 const render = ({
   onNext,
   counted,
-}: { onNext?: () => void; counted?: string[] } = {}) =>
+  reading = review,
+}: { onNext?: () => void; counted?: string[]; reading?: Review } = {}) =>
   renderNode(
     createElement(ImageWorkbench, {
       title: "Seed",
       model: SEED_DETECTOR,
-      review,
+      review: reading,
       unclear: false,
       show: source,
       onShowChange(next) {
@@ -147,7 +149,6 @@ await render();
 const image = body.querySelector("img")!;
 const surface = image.parentElement! as import("happy-dom").HTMLElement;
 const frame = surface.parentElement!;
-const layer = surface.querySelector("svg")!;
 browser.Element.prototype.setPointerCapture = () => {};
 browser.Element.prototype.releasePointerCapture = () => {};
 const boxes = () =>
@@ -178,7 +179,9 @@ const pointer = async (
   });
 /** Presses the image without dragging, where nothing is drawn. */
 const tapEmpty = async () => {
-  const empty = layer.querySelector("rect")!;
+  const empty = body
+    .querySelector("img")!
+    .parentElement!.querySelector("svg rect")!;
   await pointer(empty, "pointerdown", 450, 350);
   await pointer(empty, "pointerup", 450, 350);
 };
@@ -233,6 +236,9 @@ assert.ok(
 await tapEmpty();
 assert.equal(boxes(), 3, "linked proposals are reviewed through their batch");
 assert.ok(!button(m.annotation_confirm()));
+const beforeBatchShortcut = saves;
+await key({ key: "s", ctrlKey: true });
+assert.equal(saves, beforeBatchShortcut);
 proposal.changesetId = undefined;
 source = undefined;
 await render();
@@ -335,6 +341,11 @@ await act(async () => button(m.save_action())!.click());
 await act(async () => releaseSave?.());
 assert.deepEqual(saved?.data.base, annotation.instances);
 assert.equal(
+  saved?.data.complete,
+  true,
+  "saving edits preserves verified coverage",
+);
+assert.equal(
   (saved!.data.instances as unknown[]).length,
   2,
   "saving stores the boxes on view",
@@ -365,6 +376,12 @@ assert.strictEqual(body.querySelector("img"), image);
 assert.equal(surface.style.transform, held);
 assert.equal(observed(), 1, "editing must not remount the viewport");
 assert.equal(disconnected(), 0);
+review.aiApplied = true;
+await render();
+assert.ok(says(m.batch_ai_applied()));
+await act(async () => button(m.annotation_confirm())!.click());
+assert.equal(saved?.data.complete, true);
+await act(async () => releaseSave?.());
 review.complete = false;
 await render();
 assert.ok(button(m.annotation_confirm_complete()));
@@ -379,6 +396,31 @@ assert.equal(saved?.data.complete, true);
 await act(async () => releaseSave?.());
 await tapEmpty();
 assert.ok(button(m.save_action()));
+await act(async () => button(m.annotation_confirm_complete())!.click());
+assert.equal(saved?.data.complete, true);
+await act(async () => releaseSave?.());
+const blank = {
+  ...review,
+  ref: { ...review.ref, digest: "b".repeat(64) },
+  revisionId: null,
+  complete: false,
+  annotation: null,
+  proposal: null,
+};
+await render({ reading: blank });
+assert.ok(
+  button(m.annotation_confirm_complete()),
+  "an empty dish can be explicitly verified",
+);
+await tapEmpty();
+assert.ok(button(m.save_action()));
+assert.ok(button(m.annotation_confirm_complete()));
+await key({ key: "s", ctrlKey: true });
+assert.equal(saved?.data.base, null);
+assert.equal((saved!.data.instances as unknown[]).length, 1);
+assert.equal(saved?.data.complete, false);
+await act(async () => releaseSave?.());
+assert.ok(says(m.batch_partial()));
 await act(async () => button(m.annotation_confirm_complete())!.click());
 assert.equal(saved?.data.complete, true);
 await act(async () => releaseSave?.());

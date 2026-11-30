@@ -115,8 +115,16 @@ try {
   assert.deepEqual(
     updates,
     [
-      { kind: "apply", reclassify: "dead" },
-      { kind: "apply", reclassify: undefined },
+      {
+        kind: "apply",
+        reclassify: "dead",
+        scope: { datasetId: "d", split: null },
+      },
+      {
+        kind: "apply",
+        reclassify: undefined,
+        scope: { datasetId: "d", split: null },
+      },
       { kind: "reject", reclassify: undefined },
     ].map((d) => ({ data: { id: "s", ids: ["o"], ...d } })),
   );
