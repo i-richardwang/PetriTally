@@ -225,6 +225,34 @@ export async function renderTask(
   return panels;
 }
 
+export function renderInspection(inspection: {
+  crop: ImageRectangle;
+  boxes: { id: string; class: string; bbox: ImageRectangle; number: number }[];
+  revisionId: string | null;
+  classes: readonly string[];
+  instructions: string;
+  clean: Buffer;
+  before: Buffer;
+}): AnnotationPanel[] {
+  const { crop, boxes, revisionId, classes, instructions, clean, before } =
+    inspection;
+  return [
+    description({
+      crop,
+      boxes,
+      revisionId,
+      classes,
+      instructions,
+      coordinateSpace:
+        "crop, boxes, and changeset-append ops use original image pixels { x, y, width, height }",
+    }),
+    description("CLEAN — native-resolution crop of the original image"),
+    image(clean),
+    described("CANONICAL — numbered canonical boxes in crop.", classes),
+    image(before),
+  ];
+}
+
 export async function markCrop(
   bytes: Buffer,
   crop: ImageRectangle,

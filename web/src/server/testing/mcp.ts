@@ -17,7 +17,8 @@ export function modernRequest(
       "content-type": "application/json",
       accept: "application/json, text/event-stream",
       "mcp-method": method,
-      ...(method === "tools/call" && typeof params?.name === "string"
+      ...((method === "tools/call" || method === "prompts/get") &&
+      typeof params?.name === "string"
         ? { "mcp-name": params.name }
         : {}),
       ...(token === undefined ? {} : { authorization: `Bearer ${token}` }),

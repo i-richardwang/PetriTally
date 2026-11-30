@@ -241,7 +241,17 @@ describe("annotation MCP authorization", () => {
     expect(JSON.parse(inspect.content[0].text)).toMatchObject({
       revisionId: null,
       crop: { x: 0, y: 0 },
+      coordinateSpace: expect.stringContaining("original image pixels"),
     });
+    expect(
+      inspect.content
+        .filter((p: { type: string }) => p.type === "text")
+        .map((p: { text: string }) => p.text),
+    ).toEqual([
+      expect.any(String),
+      expect.stringContaining("CLEAN"),
+      expect.stringContaining("CANONICAL"),
+    ]);
     const created = await call("changeset-create", {
       modelId: model.id,
       title: "Local doubt",
@@ -345,6 +355,59 @@ describe("annotation MCP authorization", () => {
       expect(response.headers.get("allow")).toBe("POST");
     }
   });
+
+  test("advertises built-in annotation workflow prompts over MCP", async () => {
+    const { headers } = await signInAs("member");
+    const { accessToken } = await authorizeMcpClient(headers, {
+      server: "annotation",
+    });
+    const listResponse = await annotation(accessToken, "prompts/list");
+    expect(listResponse.status).toBe(200);
+    const listed = (await rpcMessage(listResponse)).result.prompts
+      .map((prompt: { name: string }) => prompt.name)
+      .sort();
+    expect(listed).toEqual(["annotate-initial", "calibrate-annotations"]);
+
+    const initialResponse = await annotation(accessToken, "prompts/get", {
+      name: "annotate-initial",
+      arguments: { modelId: "seed-detector", image: "dish-01.jpg" },
+    });
+    expect(initialResponse.status).toBe(200);
+    const initialText: string = (await rpcMessage(initialResponse)).result
+      .messages[0].content.text;
+    expect(initialText).toContain("Target model: seed-detector.");
+    expect(initialText).toContain("Target image: dish-01.jpg.");
+    expect(initialText).toContain("\n\n1. Discover and inspect the target:");
+    expect(initialText).toContain("annotation-context");
+    expect(initialText).toContain("0-1000");
+
+    const calibrateResponse = await annotation(accessToken, "prompts/get", {
+      name: "calibrate-annotations",
+      arguments: {
+        modelId: "seed-detector",
+        goal: "Fix duplicate detections",
+        changesetId: "11111111-1111-4111-8111-111111111111",
+      },
+    });
+    expect(calibrateResponse.status).toBe(200);
+    const calibrateText: string = (await rpcMessage(calibrateResponse)).result
+      .messages[0].content.text;
+    expect(calibrateText).toContain(
+      "Shared changeset ID: 11111111-1111-4111-8111-111111111111",
+    );
+    expect(calibrateText).toContain("\n\n1. Route rule:");
+    expect(calibrateText).toContain("original image pixel coordinates");
+    expect(calibrateText).toContain(
+      "do not call changeset-create or changeset-submit",
+    );
+
+    const invalidChangesetId = await annotation(accessToken, "prompts/get", {
+      name: "calibrate-annotations",
+      arguments: { changesetId: "not-a-uuid" },
+    });
+    expect(invalidChangesetId.status).toBe(200);
+    expect((await rpcMessage(invalidChangesetId)).error).toBeDefined();
+  });
 });
 
 test("legacy annotation initialization negotiates tools without creating a session", async () => {
@@ -368,7 +431,7 @@ test("legacy annotation initialization negotiates tools without creating a sessi
   expect(response.headers.has("mcp-session-id")).toBe(false);
   expect((await rpcMessage(response)).result).toMatchObject({
     protocolVersion: "2025-06-18",
-    capabilities: { tools: {} },
+    capabilities: { tools: {}, prompts: {} },
   });
   const notified = await serveAnnotationMcp(
     legacyRequest(

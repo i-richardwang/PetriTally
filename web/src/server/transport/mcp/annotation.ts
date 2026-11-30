@@ -25,7 +25,7 @@ import {
   type AnnotationPanel,
   cancelAnnotationRun,
   createAnnotationRun,
-  inspectRegion,
+  inspectAnnotationRegion,
   nextAnnotationTask,
   previewAnnotationTask,
   readAnnotationContext,
@@ -43,6 +43,7 @@ import { snapshot } from "../../infra/db/client";
 import { findImages, pendingAnnotationsDetail } from "../../queries/public";
 import { readAnnotationReading } from "../../readings/public";
 import { admittedAccount, guardMcpRequest, serveAuthorized } from "./access";
+import { registerAnnotationPrompts } from "./annotation-prompts";
 import { mcpErrorContent } from "./errors";
 
 const textContent = (value: unknown) => ({
@@ -99,27 +100,17 @@ function registerAnnotationTools(server: McpServer, actor: string) {
   }
   register(
     "annotation-inspect",
-    "Inspect a local ROI, points or canonical box IDs with source-pixel CLEAN and numbered overlays. Use the returned revisionId to append local changes.",
+    "Inspect a local ROI, points or canonical box IDs with native-resolution CLEAN and numbered CANONICAL overlays, current revisionId and model instructions. All returned crop/box coordinates and subsequent changeset-append operations use original image pixels { x, y, width, height }.",
     inspectionTargetSchema.safeExtend({ ref: annotationRefSchema }),
     { readOnlyHint: true },
-    async ({ ref, ...target }) => {
-      const { crop, boxes, revisionId, classes, instructions, clean, before } =
-        await inspectRegion(ref, target);
-      return {
-        content: [
-          textContent({ crop, boxes, revisionId, classes, instructions }),
-          ...content([
-            { kind: "image", bytes: clean },
-            { kind: "image", bytes: before },
-          ]),
-        ],
-      };
-    },
+    async ({ ref, ...target }) => ({
+      content: content(await inspectAnnotationRegion(ref, target)),
+    }),
   );
   const identifier = z.strictObject({ id: z.uuid() });
   register(
     "changeset-create",
-    "Open an independent multi-image batch under the current model instructions.",
+    "Open an independent multi-image calibration batch pinned to the current model instructions hash.",
     z.strictObject({
       modelId: resourceIdSchema,
       title: z.string().trim().min(1).max(160),
@@ -131,7 +122,7 @@ function registerAnnotationTools(server: McpServer, actor: string) {
   );
   register(
     "changeset-append",
-    "Append source-pixel semantic operations against the observed revision. A local inspection has partial coverage.",
+    "Append original-pixel ({ x, y, width, height }) semantic operations (add, update, remove, merge, split, flag) against the observed baseRevisionId. Replaying an identical append is idempotent. Local inspection establishes partial coverage only.",
     identifier.extend({
       digest: imageDigestSchema,
       baseRevisionId: z.uuid().nullable(),
@@ -155,7 +146,7 @@ function registerAnnotationTools(server: McpServer, actor: string) {
   );
   register(
     "changeset-read",
-    "Read a batch, per-op receipts and affected memberships.",
+    "Read a batch, per-op receipts (applied, pending, rejected, reverted, conflicts) and affected dataset/experiment memberships.",
     identifier,
     { readOnlyHint: true },
     async (a) => ({
@@ -164,7 +155,7 @@ function registerAnnotationTools(server: McpServer, actor: string) {
   );
   register(
     "changeset-submit",
-    "Freeze a batch. Eligible operations may apply under a pre-existing workbench grant.",
+    "Freeze a batch and evaluate eligible certain operations against pre-existing workbench grants. Returns full receipts; never retry to overwrite conflicts.",
     identifier,
     { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
     async (a) => {
@@ -196,7 +187,7 @@ function registerAnnotationTools(server: McpServer, actor: string) {
   );
   register(
     "annotation-read",
-    "Read how an image is currently annotated for a model: the reviewer's boxes, the AI proposal and the detection, in source pixels, which of them the image reads by, and the run in progress with its progress. Start here before starting or continuing a run.",
+    "Read how an image is currently annotated for a model: canonical review boxes, revisionId, complete/aiApplied status, AI proposal, detection (all in original image pixels), which layer the image reads by, and any active run progress. Start here before calibrating or starting a run.",
     z.strictObject({ ref: annotationRefSchema }),
     { readOnlyHint: true },
     async (args) => ({
@@ -288,10 +279,11 @@ function buildServer({ authInfo }: McpRequestContext): McpServer {
     { name: "seedbuddy-annotation", version: packageJson.version },
     {
       instructions:
-        "For targeted calibration use annotation-inspect and changeset-create, append and submit. For a cold start draw boxes region by region. When a person names an image by its filename or a page link, find it with annotation-find; never ask them for a digest or model id, and when several places match, ask which one by its experiment, unit and day or its dataset. Otherwise find images waiting for annotation with annotation-pending, read one with annotation-read, start or continue its run with annotation-start and annotation-next, then load annotation-context once per conversation and view, preview and submit each region until the run succeeds. Reuse context only while its contextId is unchanged and available; reload after context loss. When the run returns a changeset ID, inspect its operation receipts.",
+        "Use the built-in MCP prompts calibrate-annotations (for targeted fixes via annotation-inspect and changeset-*) and annotate-initial (for full-area initial annotation via tiled annotation-start). Model classes and instructions returned by annotation-context and annotation-inspect are the sole authority for visual criteria. Coordinates differ by workflow: annotation-inspect and changeset-append use original image pixels { x, y, width, height }, whereas tiled annotation-preview uses 0-1000 [ymin, xmin, ymax, xmax] relative to CLEAN. Locate named images with annotation-find rather than asking for digests or model IDs, and inspect receipts with changeset-read after submitting or completing a sweep.",
     },
   );
   registerAnnotationTools(server, admittedAccount(authInfo));
+  registerAnnotationPrompts(server);
   return server;
 }
 
