@@ -75,7 +75,13 @@ export async function reviewedDataset(
       result,
       { runtimes: [result.producer.runtime] },
     );
-    await storeAnnotation(ref, instancesFromDetection(result), null);
+    await storeAnnotation(
+      ref,
+      instancesFromDetection(result),
+      null,
+      "reviewer",
+      true,
+    );
   }
   return seeded;
 }

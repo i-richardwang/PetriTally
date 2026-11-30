@@ -38,7 +38,7 @@ import { UnclearAlert, UnclearSection } from "../images/unclear";
 import { ChecksLayer, EditableBoxLayer } from "./box-layers";
 import { ChecksSection, CountsSection, DetailsSection } from "./inspector";
 import { usePeekKey, useSaveKey, useWorkbenchKeys } from "./keys";
-import { standingLabel, standingTone } from "./labels";
+import { standingStatus } from "./labels";
 import type { LayerKey } from "./layers";
 import { setEditLocked, useEditLocked } from "./lock";
 import { useImageSession } from "./session";
@@ -115,10 +115,11 @@ const NOTHING_DRAWN: ReadonlySet<LayerKey> = new Set();
  * One image and its boxes, on view for review inside a `Workbench`. The
  * boxes begin as the reading on view, the best one unless another is picked.
  * They are locked until the lock leading the toolbar is opened; then the
- * editing tools show and any edit begins a draft. The primary command stores
- * the boxes as the image's review and stays: it saves edits, or confirms a
- * Worker's reading taken as it is, as Mod+S does. On a reviewed image it
- * leads to the next one still to review. Where an AI proposal is on view,
+ * editing tools show and any edit begins a draft. Proposals backed by a
+ * changeset stay read-only and link to batch review. On an unverified image,
+ * Save stores partial boxes while Confirm whole image verifies coverage; on
+ * a verified image, Save preserves coverage and the primary command leads to
+ * the next unreviewed image once clean. Where an AI proposal is on view,
  * the places it asks a person to check are outlined, counted and stepped
  * through. Whether the photograph is clear is said beside it and saved on
  * its own. Mounted under a key of its image, so nothing of one image carries
@@ -167,13 +168,15 @@ export function ImageSubject({
   const navigate = useNavigate();
   const proposalBatch =
     session.origin === "proposal" && review.proposal?.changesetId;
-  const partial = !!review.annotation && !review.complete;
+  const unverified = !review.complete;
+  const status = standingStatus(standing, review);
   const confirm = async (complete: boolean) => {
     if (await session.confirm(complete)) onShowChange(undefined);
   };
   const ready = !saving && !session.conflict;
-  const stores = standing !== "reviewed" || review.aiApplied || partial;
-  const saves = stores && !proposalBatch;
+  const saves =
+    !proposalBatch &&
+    (standing !== "reviewed" || review.aiApplied || unverified);
   const primary = proposalBatch
     ? {
         label: m.batch_review(),
@@ -184,15 +187,15 @@ export function ImageSubject({
             search: { batch: proposalBatch },
           }),
       }
-    : stores
+    : saves
       ? {
           label:
             standing === "edited"
               ? m.save_action()
-              : partial
+              : unverified
                 ? m.annotation_confirm_complete()
                 : m.annotation_confirm(),
-          run: () => confirm(!partial || standing !== "edited"),
+          run: () => confirm(review.complete || standing !== "edited"),
         }
       : onNext && { label: m.annotation_next_unreviewed(), run: onNext };
   useWorkbenchKeys({ Enter: primary && ready ? primary.run : undefined });
@@ -201,19 +204,7 @@ export function ImageSubject({
   return (
     <>
       <WorkbenchStatus>
-        <Status
-          tone={
-            standing === "reviewed" && review.aiApplied
-              ? "info"
-              : standingTone(standing)
-          }
-        >
-          {standing === "reviewed" && review.aiApplied
-            ? m.batch_ai_applied()
-            : standing === "reviewed" && !review.complete
-              ? m.batch_partial()
-              : standingLabel(standing)}
-        </Status>
+        <Status tone={status.tone}>{status.label()}</Status>
       </WorkbenchStatus>
       <ShellActions>
         {standing === "edited" ? (
@@ -221,7 +212,7 @@ export function ImageSubject({
             {m.annotation_discard_edits()}
           </Button>
         ) : null}
-        {partial && standing === "edited" && !proposalBatch && (
+        {unverified && standing === "edited" && !proposalBatch && (
           <Button disabled={!ready} onClick={() => confirm(true)}>
             {m.annotation_confirm_complete()}
           </Button>

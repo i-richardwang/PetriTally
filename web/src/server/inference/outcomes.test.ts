@@ -246,6 +246,8 @@ describe("detections", () => {
       { digest, modelId: baseline.modelId },
       instancesFromDetection(original),
       null,
+      "reviewer",
+      true,
     );
     expect((await readImageRecord(ref))?.detection).toEqual(newer);
     expect(await isReviewed(ref)).toBe(true);
@@ -270,7 +272,13 @@ describe("detections", () => {
       worker,
     );
     const labelRef = { digest, modelId: version.modelId };
-    await storeAnnotation(labelRef, instancesFromDetection(result), null);
+    await storeAnnotation(
+      labelRef,
+      instancesFromDetection(result),
+      null,
+      "reviewer",
+      true,
+    );
     expect(await isReviewed({ dataset: one.id, digest })).toBe(true);
     expect(await isReviewed({ dataset: two.id, digest })).toBe(true);
   });

@@ -3,12 +3,14 @@ import { describe, expect, test } from "bun:test";
 import { instancesFromDetection } from "../../domain/annotation/detection";
 import { AnnotationConflictError } from "../../domain/annotation/errors";
 import type { AnnotationInstance } from "../../domain/annotation/schema";
+import { database } from "../infra/db/client";
 import { observeImages } from "../testing/experiments";
 import { imageDigest, resultFor } from "../testing/images";
 import { seedDetectionResult } from "../testing/inference";
 import { readAnnotation } from "../testing/records";
 import { testHeartbeat } from "../testing/workers";
 import { storeAnnotation } from "./documents";
+import { canonical } from "./revisions";
 
 /** Uploads one image, detects it, and returns the boxes a review begins from. */
 async function detected(name: string, worker: string) {
@@ -116,4 +118,14 @@ test("reviewing an absent canonical image uses the shared image refusal", async 
       null,
     ),
   ).rejects.toMatchObject({ code: "image_not_found" });
+});
+
+test("a first save records boxes until the reviewer explicitly confirms coverage", async () => {
+  const { ref } = await detected("first-save", "first-save-worker");
+  const db = await database();
+  await storeAnnotation(ref, [box], null);
+  expect((await canonical(ref, db))?.complete).toBe(false);
+  await storeAnnotation(ref, [box], [box], "reviewer", true);
+  await storeAnnotation(ref, [], [box]);
+  expect((await canonical(ref, db))?.complete).toBe(true);
 });

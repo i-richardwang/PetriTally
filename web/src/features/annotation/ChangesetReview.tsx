@@ -195,7 +195,6 @@ function Batch({
     kind: "apply" | "reject" | "revert",
     ids?: string[],
     reclassify?: string,
-    applyScope?: ScopeFilter,
   ) =>
     action.run(
       () =>
@@ -205,7 +204,7 @@ function Batch({
             kind,
             ids,
             reclassify,
-            ...(applyScope && { scope: applyScope }),
+            ...(kind === "apply" ? { scope } : {}),
           },
         }),
       m.batch_failed(),
@@ -325,8 +324,6 @@ function Batch({
                 void mutate(
                   "apply",
                   emptyScan ? undefined : adoptable.map((o) => o.id),
-                  undefined,
-                  scope,
                 )
               }
             >

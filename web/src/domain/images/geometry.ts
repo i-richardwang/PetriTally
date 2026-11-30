@@ -22,15 +22,28 @@ export interface ImageRegion {
   patch: ImageRectangle;
 }
 
+function intersectionArea(a: ImageRectangle, b: ImageRectangle): number {
+  const width = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+  const height = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+  return Math.max(0, width) * Math.max(0, height);
+}
+
+export function intersectionOverMinArea(
+  a: ImageRectangle,
+  b: ImageRectangle,
+): number {
+  const shared = intersectionArea(a, b);
+  return shared ? shared / Math.min(a.width * a.height, b.width * b.height) : 0;
+}
+
 export function intersectionOverUnion(
   a: ImageRectangle,
   b: ImageRectangle,
 ): number {
-  const width = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
-  const height = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
-  if (width <= 0 || height <= 0) return 0;
-  const shared = width * height;
-  return shared / (a.width * a.height + b.width * b.height - shared);
+  const shared = intersectionArea(a, b);
+  return shared
+    ? shared / (a.width * a.height + b.width * b.height - shared)
+    : 0;
 }
 
 /** The source pixel containing a fractional image coordinate. */

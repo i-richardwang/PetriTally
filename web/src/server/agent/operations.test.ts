@@ -725,6 +725,8 @@ describe("agent operations", () => {
       { digest: await imageDigest("agent-b"), modelId: model.id },
       [],
       null,
+      "reviewer",
+      true,
     );
 
     const train = output(

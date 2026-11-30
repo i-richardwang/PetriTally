@@ -3,6 +3,7 @@ import { z } from "zod";
 import { canonicalJson } from "../../lib/json/canonical";
 import {
   imageRectangleSchema,
+  intersectionOverMinArea,
   intersectionOverUnion,
 } from "../images/geometry";
 import { classNameSchema } from "../models/classes";
@@ -243,8 +244,23 @@ export function deltaFor(op: SemanticOp, base: Box[]): BoxDelta {
       return { before, after: before };
   }
 }
+const SAME_SITE_IOU = 0.5;
+const PLAUSIBLE_IOU = 0.2;
+const PLAUSIBLE_IO_MIN = 0.5;
 function overlapsSite(a: Box, b: Box) {
-  return intersectionOverUnion(a.bbox, b.bbox) >= 0.5;
+  return intersectionOverUnion(a.bbox, b.bbox) >= SAME_SITE_IOU;
+}
+function overlapMetrics(a: Box, b: Box) {
+  const iou = intersectionOverUnion(a.bbox, b.bbox);
+  const ioMin = intersectionOverMinArea(a.bbox, b.bbox);
+  return {
+    iou,
+    ioMin,
+    plausible: iou >= PLAUSIBLE_IOU || ioMin >= PLAUSIBLE_IO_MIN,
+  };
+}
+function mayBeSameObject(a: Box, b: Box) {
+  return overlapMetrics(a, b).plausible;
 }
 export function conflictsWithPending(
   delta: BoxDelta,
@@ -254,7 +270,9 @@ export function conflictsWithPending(
   const region = flagRegion(pending.op);
   return [...delta.before, ...delta.after].some(
     (box) =>
-      boxes.some((other) => box.id === other.id || overlapsSite(box, other)) ||
+      boxes.some(
+        (other) => box.id === other.id || mayBeSameObject(box, other),
+      ) ||
       (!!region &&
         box.bbox.x <= region.x + region.width &&
         box.bbox.x + box.bbox.width >= region.x &&
@@ -267,7 +285,7 @@ export function applyDelta(
   delta: BoxDelta,
   mode: "protected" | "human" = "protected",
 ): { instances: Box[] } | { conflict: string } {
-  const replaced = new Set(delta.before.map((b) => b.id));
+  const replaced = new Map(delta.before.map((b) => [b.id, b]));
   for (const b of delta.before) {
     const actual = current.find((x) => x.id === b.id);
     if (!actual || canonicalJson(actual) !== canonicalJson(b))
@@ -278,12 +296,16 @@ export function applyDelta(
   for (const b of delta.after) {
     if (rest.some((x) => x.id === b.id) || placed.some((x) => x.id === b.id))
       return { conflict: "id-occupied" };
-    if (
-      mode === "protected" &&
-      ((!replaced.has(b.id) && rest.some((x) => overlapsSite(x, b))) ||
-        placed.some((x) => overlapsSite(x, b)))
-    )
-      return { conflict: "site-occupied" };
+    if (mode === "protected") {
+      const prior = replaced.get(b.id);
+      const moved =
+        !prior || canonicalJson(prior.bbox) !== canonicalJson(b.bbox);
+      if (
+        placed.some((x) => overlapsSite(x, b)) ||
+        (moved && rest.some((x) => overlapsSite(x, b)))
+      )
+        return { conflict: "site-occupied" };
+    }
     placed.push(b);
   }
   return { instances: [...rest, ...placed] };
@@ -325,22 +347,26 @@ export function diffSweep(
       remaining.delete(exact.id);
     }
   }
-  const candidates: { box: Box; previous: Box; score: number }[] = [];
+  const candidates: { box: Box; previous: Box; iou: number; ioMin: number }[] =
+    [];
   for (const box of next) {
     if (matched.has(box.id)) continue;
     for (const previous of remaining.values()) {
-      const score = intersectionOverUnion(previous.bbox, box.bbox);
-      if (score >= 0.5) candidates.push({ box, previous, score });
+      const { iou, ioMin, plausible } = overlapMetrics(previous, box);
+      if (plausible) candidates.push({ box, previous, iou, ioMin });
     }
   }
-  for (const { box, previous } of candidates.sort(
+  // Descending IoU reserves high-confidence sites before ambiguous replacements.
+  for (const { box, previous, iou } of candidates.sort(
     (a, b) =>
-      b.score - a.score ||
+      b.iou - a.iou ||
+      b.ioMin - a.ioMin ||
       a.previous.id.localeCompare(b.previous.id) ||
       a.box.id.localeCompare(b.box.id),
   )) {
     if (matched.has(box.id) || !remaining.delete(previous.id)) continue;
     matched.set(box.id, previous);
+    if (iou < SAME_SITE_IOU) uncertain.add(box.id);
   }
   const ops: SemanticOp[] = [];
   const additions: SemanticOp[] = [];

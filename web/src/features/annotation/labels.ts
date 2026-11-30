@@ -1,3 +1,4 @@
+import type { Review } from "../../domain/annotation/readings";
 import type { ReviewSource } from "../../domain/annotation/schema";
 import { m } from "../../paraglide/messages";
 import type { StatusTone } from "../../ui/kit/Status";
@@ -25,12 +26,15 @@ export function sourceLabel(value: ReviewSource): string {
   return SOURCE_LABELS[value]();
 }
 
-export function standingLabel(value: Standing): string {
-  return STANDING_LABELS[value].label();
-}
-
-export function standingTone(value: Standing): StatusTone {
-  return STANDING_LABELS[value].tone;
+export function standingStatus(
+  standing: Standing,
+  review: Review,
+): { tone: StatusTone; label: () => string } {
+  if (standing === "reviewed") {
+    if (!review.complete) return { tone: "warning", label: m.batch_partial };
+    if (review.aiApplied) return { tone: "info", label: m.batch_ai_applied };
+  }
+  return STANDING_LABELS[standing];
 }
 
 const LAYER_LABELS = {

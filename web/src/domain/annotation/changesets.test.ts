@@ -251,3 +251,61 @@ test("protected splits check sibling geometry while all writes require unique ID
       conflict: "id-occupied",
     });
 });
+
+test("a redraw keeps a plausible replacement atomic and leaves grazing neighbors independent", () => {
+  const old = { ...a, bbox: { x: 0, y: 0, width: 10, height: 10 } };
+  for (const bbox of [
+    { x: 1, y: 1, width: 3, height: 3 }, // contained, below the IoU threshold
+    { ...old.bbox, x: 6 }, // IoU 0.25, smaller-area overlap 0.4
+  ]) {
+    const fresh = { ...b, bbox };
+    expect(diffSweep([old], [fresh], [])).toEqual([
+      { type: "update", boxId: old.id, class: b.class, bbox, uncertain: true },
+    ]);
+  }
+  const neighbor = { ...old, id: "neighbor", bbox: { ...old.bbox, x: 9 } };
+  expect(diffSweep([old], [neighbor], [])).toEqual([
+    { type: "add", box: neighbor },
+    { type: "remove", boxId: old.id },
+  ]);
+});
+
+test("protected adoption checks moved source IDs while permitting class edits in place", () => {
+  const moved = { ...a, bbox: { ...b.bbox, x: 20 } };
+  const neighbor = { ...b, bbox: moved.bbox };
+  for (const after of [[moved], [moved, { ...a, id: "sibling" }]]) {
+    const delta = { before: [a], after };
+    expect(applyDelta([a, neighbor], delta)).toEqual({
+      conflict: "site-occupied",
+    });
+    expect(applyDelta([a, neighbor], delta, "human")).toEqual({
+      instances: [neighbor, ...after],
+    });
+  }
+  const reclassified = { ...a, class: "live" };
+  expect(applyDelta([a, b], { before: [a], after: [reclassified] })).toEqual({
+    instances: [b, reclassified],
+  });
+});
+
+test("ambiguous matches break equal IoU ties by containment and then stable IDs", () => {
+  const next = { ...a, id: "new", bbox: { x: 0, y: 0, width: 10, height: 10 } };
+  const shifted = { ...next, id: "a", bbox: { ...next.bbox, x: 6 } };
+  const small = {
+    ...next,
+    id: "b",
+    bbox: { ...next.bbox, width: 5, height: 5 },
+  };
+  const twin = { ...small, id: "c" };
+  for (const base of [
+    [shifted, small, twin],
+    [twin, small, shifted],
+  ]) {
+    expect(diffSweep(base, [next], [])[0]).toEqual({
+      type: "update",
+      boxId: small.id,
+      bbox: next.bbox,
+      uncertain: true,
+    });
+  }
+});

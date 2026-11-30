@@ -161,7 +161,13 @@ test("revert preserves later edits even after the human restores identical coord
 test("a trial freezes only train corrections, excludes partial cold starts, and leaves both the baseline and canonical reviews intact", async () => {
   const { ref, db, digests, dataset, draft } = await fixture("revision-trial");
   for (const digest of digests.slice(0, 2))
-    await storeAnnotation({ ...ref, digest }, [box("original", 2)], null);
+    await storeAnnotation(
+      { ...ref, digest },
+      [box("original", 2)],
+      null,
+      "reviewer",
+      true,
+    );
   const partial = await draft(
     [{ type: "add", box: box("partial", 1) }],
     digests[2]!,
@@ -253,7 +259,7 @@ test("a changed instruction hash invalidates an outstanding grant", async () => 
 test("train authorization excludes validation, preserves remaining capacity, and records its human issuer", async () => {
   const { db, ref, dataset, digests, draft } = await fixture("grant-split");
   for (const digest of digests)
-    await storeAnnotation({ ...ref, digest }, [], null);
+    await storeAnnotation({ ...ref, digest }, [], null, "reviewer", true);
   const baseline = await transaction((tx) =>
     createDatasetSnapshot(dataset.id, new Date(), tx),
   );
@@ -299,7 +305,7 @@ test.each(["apply", "reject", "reject-all"] as const)(
       `scan-resolution-${last}`,
     );
     for (const digest of digests.slice(1))
-      await storeAnnotation({ ...ref, digest }, [], null);
+      await storeAnnotation({ ...ref, digest }, [], null, "reviewer", true);
     const baseline = await transaction((tx) =>
       createDatasetSnapshot(dataset.id, new Date(), tx),
     );
@@ -395,8 +401,14 @@ test("human adoption can resolve an occupied site, bare flags require dismissal,
   const { ref, db, draft, dataset, digests } = await fixture("crowded-spot");
   const neighbor = box("neighbor", 4),
     proposed = box("proposed", 5);
-  await storeAnnotation(ref, [neighbor], null);
-  await storeAnnotation({ ...ref, digest: digests[1]! }, [], null);
+  await storeAnnotation(ref, [neighbor], null, "reviewer", true);
+  await storeAnnotation(
+    { ...ref, digest: digests[1]! },
+    [],
+    null,
+    "reviewer",
+    true,
+  );
   const batch = await draft([
     { type: "add", box: proposed },
     { type: "flag", point: { x: 40, y: 30 } },
@@ -497,7 +509,7 @@ test.each(["point", "box"] as const)(
       `full-scan-flag-${anchor}`,
     );
     for (const digest of digests.slice(1))
-      await storeAnnotation({ ...ref, digest }, [], null);
+      await storeAnnotation({ ...ref, digest }, [], null, "reviewer", true);
     const existing = box("inspected", 10);
     if (anchor === "box") {
       const prior = await draft([{ type: "add", box: existing }]);
@@ -645,7 +657,10 @@ test("scoped adoption checks live memberships and unscoped adoption clears scope
     [scope, "scope-shared"],
     [{ ...scope, split: "train" as const }, "scope-outside"],
   ] as const) {
-    await decideChanges(batch.id, "reviewer", { kind: "apply", scope: filter });
+    await decideChanges(batch.id, "reviewer", {
+      kind: "apply",
+      scope: filter,
+    });
     expect((await changesetDetail(batch.id, db)).ops[0]).toMatchObject({
       status: "pending",
       conflict,
@@ -687,4 +702,118 @@ test("an overlapping split stays pending under a grant until a human accepts it"
   expect((await canonical(ref, db))!.document.instances).toEqual([a]);
   await decideChanges(batch.id, "reviewer", { kind: "apply" });
   expect((await canonical(ref, db))!.document.instances).toEqual([a, sibling]);
+});
+
+test("an uncertain replacement interlocks a separately authorized removal", async () => {
+  const { ref, db, draft } = await fixture("interlocked-replacement");
+  const old = box("old", 2);
+  const replacement = box("replacement", 4);
+  await storeAnnotation(ref, [old], null);
+  const batch = await draft([
+    { type: "add", box: replacement, uncertain: true },
+    { type: "remove", boxId: old.id },
+  ]);
+  await createGrant(
+    {
+      modelId: ref.modelId,
+      datasetId: null,
+      split: null,
+      allowed: ["remove"],
+      cap: 1,
+      instructionsHash: batch.instructionsHash,
+    },
+    "reviewer",
+  );
+  await decideChanges(batch.id, "agent", { kind: "submit" });
+  expect((await changesetDetail(batch.id, db)).ops).toMatchObject([
+    { status: "pending" },
+    { status: "pending", conflict: "pending-overlap" },
+  ]);
+  expect((await canonical(ref, db))?.document.instances).toEqual([old]);
+});
+
+test("a moved source ID cannot occupy another seed under a grant or trial overlay", async () => {
+  const { ref, db, dataset, digests, draft } = await fixture("moved-source");
+  const source = box("source", 3),
+    neighbor = box("neighbor", 20);
+  await storeAnnotation(ref, [source, neighbor], null, "reviewer", true);
+  for (const digest of digests.slice(1))
+    await storeAnnotation({ ...ref, digest }, [], null, "reviewer", true);
+  const batch = await draft([
+    { type: "update", boxId: source.id, bbox: neighbor.bbox },
+  ]);
+  await createGrant(
+    {
+      modelId: ref.modelId,
+      datasetId: null,
+      split: null,
+      allowed: ["update-bbox"],
+      cap: 1,
+      instructionsHash: batch.instructionsHash,
+    },
+    "reviewer",
+  );
+  await decideChanges(batch.id, "agent", { kind: "submit" });
+  expect((await changesetDetail(batch.id, db)).ops[0]).toMatchObject({
+    status: "pending",
+    conflict: "site-occupied",
+  });
+  await expect(
+    transaction((tx) =>
+      createDatasetSnapshot(dataset.id, new Date(), tx, {
+        changesetId: batch.id,
+      }),
+    ),
+  ).rejects.toThrow("Trial changes conflict");
+  expect((await canonical(ref, db))?.document.instances).toEqual([
+    source,
+    neighbor,
+  ]);
+});
+
+test("training includes a new human draft only after whole-image confirmation", async () => {
+  const { ref, dataset, digests } = await fixture("training-coverage");
+  for (const digest of digests.slice(1))
+    await storeAnnotation({ ...ref, digest }, [], null, "reviewer", true);
+  const eligible = async () =>
+    (
+      await transaction((tx) =>
+        createDatasetSnapshot(dataset.id, new Date(), tx),
+      )
+    ).images.map((image) => image.digest);
+  const instances = [box("first", 3)];
+  await storeAnnotation(ref, instances, null);
+  expect(await eligible()).not.toContain(ref.digest);
+  await storeAnnotation(ref, instances, instances, "reviewer", true);
+  expect(await eligible()).toContain(ref.digest);
+});
+
+test("a Spot Review decision rechecks the displayed split after the image moves", async () => {
+  const { ref, db, draft, dataset } = await fixture("spot-split-change");
+  await db
+    .update(datasetImages)
+    .set({ split: "train" })
+    .where(eq(datasetImages.imageId, ref.digest));
+  const batch = await draft([{ type: "add", box: box("seed", 4) }]);
+  await decideChanges(batch.id, "agent", { kind: "submit" });
+  const { ops, memberships } = await changesetDetail(batch.id, db);
+  const { split } = memberships.find(
+    (member) => member.imageId === ref.digest,
+  )!;
+  const scope = { datasetId: dataset.id, split };
+  await db
+    .update(datasetImages)
+    .set({ split: "val" })
+    .where(eq(datasetImages.imageId, ref.digest));
+  await decideChanges(batch.id, "reviewer", {
+    kind: "apply",
+    ids: [ops[0]!.id],
+    reclassify: "empty",
+    scope,
+  });
+  expect((await changesetDetail(batch.id, db)).ops[0]).toMatchObject({
+    status: "pending",
+    conflict: "scope-outside",
+  });
+  expect(await canonical(ref, db)).toBeNull();
 });

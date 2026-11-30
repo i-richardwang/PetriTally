@@ -115,6 +115,8 @@ test("an untrained model is observed and read by a reviewer alone", async () => 
       },
     ],
     null,
+    "reviewer",
+    true,
   );
   expect((await cell()).annotationTally).toEqual({ rooted: 2 });
 });

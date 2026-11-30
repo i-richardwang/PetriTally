@@ -356,6 +356,7 @@ test("partial redraw keeps untouched boxes awaiting confirmation, replaces redra
     const first = taskId.endsWith("tile-000-000");
     const neighbor = taskId.endsWith("tile-000-001");
     const corner = taskId.endsWith("tile-003-003");
+    const topRight = taskId.endsWith("tile-000-003");
     const box_2d = first
       ? [100, 600, 300, 950]
       : neighbor
@@ -363,7 +364,7 @@ test("partial redraw keeps untouched boxes awaiting confirmation, replaces redra
         : [500, 500, 700, 700];
     const preview = await savePreview(taskId, {
       instances:
-        first || neighbor || corner
+        first || neighbor || corner || topRight
           ? [
               {
                 id: "seed",
@@ -378,7 +379,27 @@ test("partial redraw keeps untouched boxes awaiting confirmation, replaces redra
   }
   const before = (await readAnnotationReading(ref)).proposal!;
   expect(before.uncertainIds).toHaveLength(2);
-  expect(before.document.instances).toHaveLength(2);
+  expect(before.document.instances).toHaveLength(3);
+  const corner = before.document.instances.find((box) =>
+    box.id.includes("tile-003-003"),
+  )!;
+  const edited = {
+    ...before.document.instances.find((box) =>
+      box.id.includes("tile-000-003"),
+    )!,
+    class: "germinated",
+  };
+  const added = {
+    ...edited,
+    id: "human",
+    bbox: { x: 2, y: 24, width: 4, height: 4 },
+  };
+  await storeAnnotation(ref, before.document.instances, null);
+  await storeAnnotation(
+    ref,
+    [edited, added, corner],
+    before.document.instances,
+  );
 
   const partial = await createAnnotationRun({
     ref,
@@ -403,7 +424,12 @@ test("partial redraw keeps untouched boxes awaiting confirmation, replaces redra
   expect(after.uncertainIds).toEqual(
     before.uncertainIds.filter((id) => !id.includes("tile-003-003")),
   );
-  expect(await readAnnotation(ref)).toBeNull();
+  const batch = await changesetDetail(partial.id, db);
+  expect(batch.ops.map((row) => row.op)).toEqual([
+    { type: "remove", boxId: corner.id },
+  ]);
+  await decideChanges(partial.id, "reviewer", { kind: "apply" });
+  expect((await readAnnotation(ref))?.instances).toEqual([edited, added]);
 
   const redraw = await createAnnotationRun({
     ref,
