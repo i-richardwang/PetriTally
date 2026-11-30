@@ -9,6 +9,9 @@ import {
 import type { Executor } from "../infra/db/client";
 import { single } from "../infra/db/client";
 import {
+  annotationChangesets,
+  annotationGrants,
+  annotationRevisions,
   annotations,
   datasets,
   experimentObservations,
@@ -27,6 +30,9 @@ const MODEL_RECORD_COLUMNS: Record<ModelRecordKind, PgColumn> = {
   uploads: modelUploads.modelId,
   observations: experimentObservations.modelId,
   annotations: annotations.modelId,
+  revisions: annotationRevisions.modelId,
+  changesets: annotationChangesets.modelId,
+  grants: annotationGrants.modelId,
   datasets: datasets.modelId,
   trainingRuns: trainingRuns.modelId,
 };
@@ -77,6 +83,9 @@ function buildModelRecords<T>(
     versions: value("versions"),
     observations: value("observations"),
     annotations: value("annotations"),
+    revisions: value("revisions"),
+    changesets: value("changesets"),
+    grants: value("grants"),
     datasets: value("datasets"),
     trainingRuns: value("trainingRuns"),
     uploads: value("uploads"),

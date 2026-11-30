@@ -17,14 +17,15 @@ import {
 /**
  * One image as it is read for one model.
  *
- * Three readings can exist, and they rank: `annotation` is what a reviewer
- * decided, `proposal` is what an AI agent drew, `detection` is what the
- * model's current version found. A reviewer's decision outranks the agent,
- * and the agent outranks the detector. Each is looked up on its own; the
- * ranking decides which one an image reads by. `progress` is that of the
- * run an agent is still at work on.
+ * The workbench can display the canonical annotation at any coverage level,
+ * the newest completed sweep proposal and the model detection. The canonical
+ * head supplies its revision, provenance and coverage. Experiment counts
+ * use the canonical tally only once coverage is complete.
  */
 const imageReadingsSchema = z.strictObject({
+  revisionId: z.uuid().nullable(),
+  aiApplied: z.boolean(),
+  complete: z.boolean(),
   ref: annotationRefSchema,
   width: z.number().int().min(1),
   height: z.number().int().min(1),
@@ -77,6 +78,9 @@ function readingSource(readings: ImageReadings): ReviewSource | null {
 export function annotationReading(readings: ImageReadings) {
   return {
     ref: readings.ref,
+    revisionId: readings.revisionId,
+    aiApplied: readings.aiApplied,
+    complete: readings.complete,
     width: readings.width,
     height: readings.height,
     reading: readingSource(readings),

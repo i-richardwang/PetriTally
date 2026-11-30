@@ -61,9 +61,9 @@ number came from is kept beside it, and the number enters the statistics.
 
 A cell is one unit on one observation. It holds the photograph taken of the unit that day and the count entered by hand for it, when there are any; one unit has at most one of each per day.
 
-An annotated photograph yields a tally: how many instances of each class its boxes contain. An image can hold three annotation layers, and they rank: a reviewer's
-review outranks an AI agent's proposal, which outranks the model’s
-detection. Only a review marks the image reviewed; the units table distinguishes it from automated annotations. The units table and resolved sheet use detections from the current model version. The image review page can display the newest version that has detected the image while the current version’s result is pending; that displayed fallback does not become the units table’s detection.
+A photograph supplies a tally by class. The experiment uses the first available reading in this order: a complete canonical annotation, the latest completed sweep proposal, then detection from the current model version. A partially annotated photograph stays unreviewed. The image workbench shows its boxes so a reviewer can finish it.
+
+The workbench distinguishes human verification from changes applied under a human’s limited AI authorization. Adopting a changeset updates the canonical annotation. Trial training reads a frozen snapshot independently of the live experiment. While detection from the current version is pending, the image workbench can display the newest available detection. The units table and resolved sheet continue to use the current model version.
 
 A count entered by hand is a tally too, kept by class, for a day that was
 not photographed or a dish that was counted at the bench, such as when its

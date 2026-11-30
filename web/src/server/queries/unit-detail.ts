@@ -1,4 +1,4 @@
-import { and, eq, exists, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, eq, exists, inArray, isNull, ne, or, sql } from "drizzle-orm";
 
 import type {
   UnitDetailRead,
@@ -210,7 +210,11 @@ async function readReviewQueue(
                 eq(experimentObservationImages.experimentId, experimentId),
                 eq(experimentObservationImages.unitId, ranked.id),
                 eq(experimentObservationImages.observationId, observation.id),
-                isNull(annotations.imageId),
+                or(
+                  isNull(annotations.imageId),
+                  eq(annotations.aiApplied, true),
+                  eq(annotations.complete, false),
+                ),
               ),
             ),
         ),

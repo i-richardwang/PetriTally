@@ -25,6 +25,7 @@ const ANNOTATION_TOOLS = [
   "annotation-cancel",
   "annotation-context",
   "annotation-find",
+  "annotation-inspect",
   "annotation-next",
   "annotation-pending",
   "annotation-preview",
@@ -32,6 +33,11 @@ const ANNOTATION_TOOLS = [
   "annotation-start",
   "annotation-submit",
   "annotation-view",
+  "changeset-append",
+  "changeset-create",
+  "changeset-list",
+  "changeset-read",
+  "changeset-submit",
 ];
 
 describe("annotation MCP authorization", () => {
@@ -225,6 +231,40 @@ describe("annotation MCP authorization", () => {
       total: 1,
       images: [{ ref, progress: null }],
     });
+    const inspect = await call("annotation-inspect", {
+      ref,
+      points: [{ x: 1, y: 2 }],
+    });
+    expect(
+      inspect.content.filter((p: { type: string }) => p.type === "image"),
+    ).toHaveLength(2);
+    expect(JSON.parse(inspect.content[0].text)).toMatchObject({
+      revisionId: null,
+      crop: { x: 0, y: 0 },
+    });
+    const created = await call("changeset-create", {
+      modelId: model.id,
+      title: "Local doubt",
+    });
+    const { id } = JSON.parse(created.content[0].text);
+    const append = {
+      id,
+      digest: ref.digest,
+      baseRevisionId: null,
+      ops: [
+        { type: "flag", point: { x: 1, y: 2 }, reason: "Possible omission" },
+      ],
+    };
+    const first = await call("changeset-append", append);
+    expect((await call("changeset-append", append)).content).toEqual(
+      first.content,
+    );
+    const submitted = await call("changeset-submit", { id });
+    expect(JSON.parse(submitted.content[0].text)).toMatchObject({
+      batch: { frozen: true },
+      ops: [{ status: "pending" }],
+    });
+    expect((await call("changeset-append", append)).isError).toBe(true);
     const refused = await call("annotation-start", {
       ref,
       input: [

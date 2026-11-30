@@ -12,6 +12,7 @@ import {
   pgTable,
   primaryKey,
   real,
+  serial,
   text,
   timestamp,
   unique,
@@ -19,6 +20,13 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
+import {
+  type BoxDelta,
+  type Overlay,
+  operationStatuses,
+  type Permission,
+  type SemanticOp,
+} from "../../../domain/annotation/changesets";
 import type { AnnotationDocument } from "../../../domain/annotation/schema";
 import {
   ANNOTATION_RUN_STATUSES,
@@ -707,6 +715,9 @@ export const annotations = pgTable(
     modelId: text("model_id")
       .notNull()
       .references(() => models.id),
+    revisionId: uuid("revision_id").notNull(),
+    complete: boolean("complete").notNull().default(true),
+    aiApplied: boolean("ai_applied").notNull().default(false),
     document: jsonb("document").$type<AnnotationDocument>().notNull(),
     /** The instances per class the review holds. */
     tally: jsonb("tally")
@@ -717,6 +728,15 @@ export const annotations = pgTable(
   },
   (table) => [
     primaryKey({ columns: [table.imageId, table.modelId] }),
+    foreignKey({
+      name: "annotation_head_subject_fk",
+      columns: [table.revisionId, table.imageId, table.modelId],
+      foreignColumns: [
+        annotationRevisions.id,
+        annotationRevisions.imageId,
+        annotationRevisions.modelId,
+      ],
+    }),
     check(
       "annotations_image_check",
       sql`document->'image'->>'digest' = ${table.imageId}`,
@@ -724,6 +744,131 @@ export const annotations = pgTable(
   ],
 );
 
+export const annotationChangesets = pgTable("annotation_changesets", {
+  id: uuid("id").primaryKey(),
+  modelId: text("model_id")
+    .notNull()
+    .references(() => models.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  actor: text("actor").notNull(),
+  instructionsHash: text("instructions_hash").notNull(),
+  frozen: boolean("frozen").notNull().default(false),
+  createdAt: instant("created_at"),
+});
+export const changesetImages = pgTable(
+  "annotation_changeset_images",
+  {
+    changesetId: uuid("changeset_id")
+      .notNull()
+      .references(() => annotationChangesets.id, { onDelete: "cascade" }),
+    imageId: text("image_id")
+      .notNull()
+      .references(() => images.id, { onDelete: "cascade" }),
+    baseRevisionId: uuid("base_revision_id").references(
+      () => annotationRevisions.id,
+    ),
+    fullScan: boolean("full_scan").notNull().default(false),
+  },
+  (t) => [primaryKey({ columns: [t.changesetId, t.imageId] })],
+);
+export const changesetOps = pgTable(
+  "annotation_changeset_ops",
+  {
+    id: uuid("id").primaryKey(),
+    position: serial("position").notNull(),
+    changesetId: uuid("changeset_id").notNull(),
+    imageId: text("image_id").notNull(),
+    op: jsonb("op").$type<SemanticOp>().notNull(),
+    delta: jsonb("delta").$type<BoxDelta>().notNull(),
+    status: text("status", {
+      enum: operationStatuses,
+    })
+      .notNull()
+      .default("pending"),
+    decidedBy: text("decided_by"),
+    conflict: text("conflict"),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.changesetId, t.imageId],
+      foreignColumns: [changesetImages.changesetId, changesetImages.imageId],
+    }).onDelete("cascade"),
+    index("changeset_ops_image").on(t.imageId, t.status),
+    check(
+      "changeset_op_status",
+      sql`${t.status} in ('pending','applied','rejected','reverted')`,
+    ),
+  ],
+);
+export const annotationGrants = pgTable(
+  "annotation_grants",
+  {
+    id: uuid("id").primaryKey(),
+    actor: text("actor").notNull(),
+    modelId: text("model_id")
+      .notNull()
+      .references(() => models.id, { onDelete: "cascade" }),
+    datasetId: uuid("dataset_id").references(() => datasets.id, {
+      onDelete: "cascade",
+    }),
+    split: text("split", { enum: IMAGE_SPLITS }),
+    allowed: jsonb("allowed").$type<Permission[]>().notNull(),
+    instructionsHash: text("instructions_hash").notNull(),
+    maxOps: integer("max_ops").notNull(),
+    remaining: integer("remaining").notNull(),
+    active: boolean("active").notNull().default(true),
+  },
+  (t) => [
+    check(
+      "grant_cap",
+      sql`${t.remaining} between 0 and ${t.maxOps} and ${t.maxOps} between 1 and 10000`,
+    ),
+    check(
+      "grant_split",
+      sql`${t.split} is null or (${t.datasetId} is not null and ${t.split} in ('train','val'))`,
+    ),
+  ],
+);
+export const annotationRevisions = pgTable(
+  "annotation_revisions",
+  {
+    id: uuid("id").primaryKey(),
+    sequence: serial("sequence").notNull(),
+    parentRevisionId: uuid("parent_revision_id"),
+    imageId: text("image_id")
+      .notNull()
+      .references(() => images.id),
+    modelId: text("model_id")
+      .notNull()
+      .references(() => models.id),
+    actor: text("actor").notNull(),
+    source: text("source", {
+      enum: ["human", "grant", "import", "legacy", "revert"],
+    }).notNull(),
+    changesetId: uuid("changeset_id").references(() => annotationChangesets.id),
+    opId: uuid("op_id").references((): AnyPgColumn => changesetOps.id),
+    grantId: uuid("grant_id").references(() => annotationGrants.id),
+    beforeComplete: boolean("before_complete").notNull(),
+    complete: boolean("complete").notNull(),
+    ops: jsonb("ops").$type<SemanticOp[]>().notNull(),
+    delta: jsonb("delta").$type<BoxDelta>().notNull(),
+    createdAt: instant("created_at"),
+  },
+  (t) => [
+    index("revision_history").on(t.imageId, t.modelId, t.sequence),
+    unique("revision_one_child").on(t.parentRevisionId),
+    unique("revision_subject").on(t.id, t.imageId, t.modelId),
+    foreignKey({
+      name: "revision_parent_subject_fk",
+      columns: [t.parentRevisionId, t.imageId, t.modelId],
+      foreignColumns: [t.id, t.imageId, t.modelId],
+    }),
+    check(
+      "revision_source",
+      sql`${t.source} in ('grant','human','import','legacy','revert') and ((${t.source}='grant')=(${t.grantId} is not null)) and (${t.grantId} is null or ${t.opId} is not null)`,
+    ),
+  ],
+);
 export const experiments = pgTable(
   "experiments",
   {
@@ -1297,6 +1442,7 @@ export const trainingRuns = pgTable(
     modelId: text("model_id")
       .notNull()
       .references(() => models.id),
+    overlay: jsonb("overlay").$type<Overlay>(),
     datasetSnapshotId: text("dataset_snapshot_id").notNull(),
     createdAt: instant("created_at"),
     attempt: integer("attempt").notNull(),
@@ -1469,7 +1615,9 @@ export const annotationRuns = pgTable(
     total: integer("total").notNull(),
     createdAt: instant("created_at"),
     updatedAt: instant("updated_at"),
-    result: jsonb("result").$type<AnnotationContent>(),
+    result: jsonb("result").$type<
+      AnnotationContent & { changesetId?: string }
+    >(),
     /** The instances per class the result proposes; null until the run succeeds. */
     tally: jsonb("tally")
       .$type<Tally>()

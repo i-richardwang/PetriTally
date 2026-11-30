@@ -26,12 +26,38 @@ detection defaults to `dish`; other models default to `image`.
 
 An agent a person connects to the annotation server, such as Claude Code or
 Codex, finds the images waiting for it and annotates them from its own
-conversation, many regions per conversation. Pages show its run's progress and
-the AI proposal it leaves; only a person writes an accepted review.
+conversation, many regions per conversation. Pages show the run’s progress and its completed proposal. When the canonical base has no boxes, the run freezes that revision at startup and submits its additions as a changeset under the run ID. A sweep refitting existing canonical boxes leaves a proposal for direct confirmation on the image page. A full sweep records complete coverage of the model’s required area. A scoped sweep records partial coverage.
 
 An image and model have at most one run in progress; the `ref` `{digest, modelId}` addresses that run. Accepted regions are durable, and the run stays open until every region
 is accepted or an agent cancels it to start again differently. Any connected
 agent, in any conversation, continues it from the first region still waiting.
+
+## Local calibration and batch review
+
+Use a tiled run for initial coverage. To investigate a missed seed, a duplicate, or a class disagreement, start with `annotation-inspect`. Supply a ref and one of `roi`, `points`, or `boxIds`. The response includes the source rectangle, current revision ID, model instructions, numbered stable box IDs, and two native-resolution PNGs showing the clean pixels and the canonical boxes. All operation coordinates use the original image frame.
+
+1. Call `changeset-create` with a title and model ID. The batch captures the current instructions hash.
+2. Call `changeset-append` for each image with the batch ID, digest, observed `baseRevisionId` (null for a first annotation), and an array of operations. Repeating an identical append returns its original operation IDs. Several batches can use the same base.
+3. Call `changeset-submit` to freeze the batch. `changeset-read` returns operation states, conflicts and revision receipts. `changeset-list` finds batches by model.
+
+| Operation | Fields |
+| --- | --- |
+| add | `box` with a stable `id`, `class`, and `bbox` |
+| update | `boxId` and one or both of `class`, `bbox` |
+| remove | `boxId` |
+| merge | Distinct `sourceBoxIds` and one complete `kept` box using a source ID. Copy the chosen source to retain its class. |
+| split | `sourceBoxId` and two or more distinct output `boxes` |
+| flag | Exactly one of `boxId`, `point`, or `roi` |
+
+Every operation accepts an optional `uncertain` boolean and a short `reason`. A cropped inspection alone establishes partial coverage. Only a finished unscoped sweep establishes full scan coverage. A cold-start sweep contributes additions. Use stable-ID operations to calibrate existing boxes.
+
+Open **Review changesets** on the model page. The overview shows image, dataset, split and experiment-cell impact. Filters select the operations for batch adoption. Each box operation compares the current canonical sources with those observed at append time. All additions require a free ID. Automatic adoption and trial overlays also check for overlapping additions. Compound changes succeed as a unit. Revert checks subsequent revision history for edits to any affected ID and leaves a conflict receipt when it preserves a newer edit.
+
+The spot queue shows the resulting crop first. Hold Space to see the boxes before the operation. Every row opens for inspection, including rejected and reverted changes. Applied changes use the original adoption revision for the comparison and offer a single-operation revert. For a pending box change, press Enter to accept, Backspace to reject, or a class number to reclassify one output and accept it. Reviewers can explicitly accept overlapping seeds. Accepting a box flag records the acknowledgement. Choosing a class records a box update. A point or ROI flag marks the site with a question mark. Press O to open the image and draw a correction, or Backspace to dismiss the flag.
+
+The authorization control grants the displayed operation permissions for the selected dataset and split, or the model when there is no dataset. The reviewer chooses a quantity cap. The control initially suggests the number of matching certain operations. Each authorized adoption consumes one unit in the same transaction as the canonical write. The grant pins the instruction hash. An overlapping draft, conflicting source, uncertain operation, flag, or exhausted cap leaves the operation pending. Class and geometry updates have separate permissions, including changes to the retained source of a merge. The workbench records the grant and agent account on each automatic revision. Authenticated browser sessions manage grants.
+
+**Trial-train** freezes the selected pending changes with the dataset into a new run using the default YOLO recipe and shared Worker queue. Choose Train to retain the canonical validation annotations and existing split assignments. A split filter only selects images already assigned to that split. A trial assigns splits for unassigned images only inside its frozen snapshot. A complete initial scan can supply a new training image when all pending box changes are included and every flag has been resolved. Once every operation, including each review flag, is applied or explicitly rejected, the canonical scan is complete, including when the final decision rejects a false positive. A partial initial scan stays outside training until a person verifies the complete image or a full scan supplies its annotations. A conflicting selected operation refuses the trial. Its snapshot remains available even if the changeset is later adopted or reverted.
 
 ## Authorization
 
@@ -57,8 +83,8 @@ codex mcp add seedbuddy-annotation --url 'https://<workbench>/api/annotation/mcp
 `annotation-pending({modelId?})` lists the images in datasets and experiment
 observations waiting for an agent. Images with a run in progress come first, with
 its progress, to be continued with `annotation-next`. Then come those that have
-neither a reviewer's boxes nor an AI proposal for their model, provided the model
-has annotation instructions. `modelId` narrows the listing to one model; a
+incomplete canonical coverage and await an AI proposal for a model with
+annotation instructions. This includes photographs with local edits. `modelId` narrows the listing to one model; a
 listing names at most 100 images and reports how many wait in all.
 
 `annotation-read({ref: {digest, modelId}})` returns how the image is annotated

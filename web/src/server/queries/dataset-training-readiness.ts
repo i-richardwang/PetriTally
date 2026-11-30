@@ -29,8 +29,10 @@ async function reviewedSinceLastRun(
       [],
   );
   return records.filter(
-    ({ image, annotation }) =>
-      annotation !== null && trained.get(image.digest) !== boxes(annotation),
+    ({ image, annotation, complete }) =>
+      complete &&
+      annotation !== null &&
+      trained.get(image.digest) !== boxes(annotation),
   ).length;
 }
 

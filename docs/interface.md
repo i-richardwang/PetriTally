@@ -57,3 +57,5 @@ All copy goes through Paraglide, including the kit's default labels, which live 
 A component follows the same shape: a small set of props, styles block by block in its CSS, motion through the easing and duration tokens (under reduced motion everything finishes at once except a turning ring, which still has to say that work is under way), and an implementation that renders the same markup on the server and in the first client frame. It exposes only the components, props and types the workbench uses.
 
 A change to the interface is done when it passes `make check-web`; when it has been looked at in the light and dark schemes and at mobile width; and when every region it adds shows its pending, empty and error states where they apply.
+
+The model’s changeset page filters its operations by dataset, split, type, certainty and conflict. Its operations table opens a local before/after view for every decision state. The authenticated reviewer can dismiss a location flag, inspect an AI-applied box, or revert one selected change from the same view.

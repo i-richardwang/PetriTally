@@ -5,7 +5,6 @@ import type { DatasetOverview } from "../../domain/datasets/read-model";
 import { m } from "../../paraglide/messages";
 import { SummaryCard, SummaryCardStats } from "../../ui/kit/SummaryCard";
 import { formatCount } from "../../ui/numbers";
-import { datasetImageStateLabel } from "./labels";
 
 /** A training set on its model's page: its images, and how many are reviewed and so can train. */
 export function DatasetCard({
@@ -23,7 +22,7 @@ export function DatasetCard({
           items={[
             { label: m.dataset_images(), value: formatCount(imageCount) },
             {
-              label: datasetImageStateLabel("reviewed"),
+              label: m.dataset_hero_reviewed(),
               value: formatCount(reviewedCount),
             },
           ]}

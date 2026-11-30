@@ -4,8 +4,10 @@ import { imageDigestSchema } from "../../domain/images/schema";
 import { listBlobs, removeBlob } from "../infra/blobs/store";
 import { database, operationTime, transaction } from "../infra/db/client";
 import {
+  annotationRevisions,
   annotationRuns,
   annotations,
+  changesetImages,
   datasetImages,
   datasetSnapshotImages,
   experimentObservationImages,
@@ -28,7 +30,9 @@ function unclaimed() {
     and not exists (select 1 from ${photoBatchPhotos} where ${photoBatchPhotos.imageId} = ${images.id})
     and not exists (select 1 from ${datasetImages} where ${datasetImages.imageId} = ${images.id})
     and not exists (select 1 from ${datasetSnapshotImages} where ${datasetSnapshotImages.imageId} = ${images.id})
+    and not exists (select 1 from ${changesetImages} where ${changesetImages.imageId} = ${images.id})
     and not exists (select 1 from ${annotationRuns} where ${annotationRuns.imageId} = ${images.id})
+    and not exists (select 1 from ${annotationRevisions} where ${annotationRevisions.imageId} = ${images.id})
     and not exists (select 1 from ${annotations} where ${annotations.imageId} = ${images.id})`;
 }
 

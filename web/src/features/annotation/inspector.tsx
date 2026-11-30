@@ -96,7 +96,10 @@ export function CountsSection({
             options={sources.map((source) => ({
               value: source,
               label: m.annotation_named_count({
-                name: sourceLabel(source),
+                name:
+                  source === "review" && review.aiApplied
+                    ? m.batch_ai_applied()
+                    : sourceLabel(source),
                 count: countClasses(
                   tally(sourceInstances(review, source) ?? []),
                   counted,

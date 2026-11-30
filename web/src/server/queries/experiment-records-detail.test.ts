@@ -1,8 +1,20 @@
 import { expect, test } from "bun:test";
 
+import {
+  cellReadingFromImage,
+  imageReview,
+} from "../../domain/experiments/cell-reading";
+import {
+  appendChanges,
+  createChangeset,
+  createGrant,
+  decideChanges,
+} from "../annotations/public";
 import { assignObservationImages } from "../experiments/observation-images";
 import { createObservation } from "../experiments/observations";
+import { database } from "../infra/db/client";
 import { setCurrentVersion } from "../models/public";
+import { readReadings } from "../readings/public";
 import {
   createExperiment,
   INOCULATED,
@@ -109,6 +121,50 @@ test("a photograph read by a version that finds fewer classes than its model nam
     detectionTally: { ungerminated: 6 },
     detectionUnfound: ["germinated", "empty", "dead"],
   });
+
+  const ref = { digest: digest!, modelId: baseline.modelId };
+  const batch = await createChangeset(ref.modelId, "Local seed", "agent");
+  const box = {
+    id: "local",
+    class: "ungerminated",
+    bbox: { x: 3, y: 3, width: 6, height: 6 },
+  };
+  await appendChanges(
+    batch.id,
+    ref.digest,
+    null,
+    [{ type: "add", box }],
+    "agent",
+  );
+  await createGrant(
+    {
+      modelId: ref.modelId,
+      instructionsHash: batch.instructionsHash,
+      datasetId: null,
+      split: null,
+      cap: 1,
+      allowed: ["add"],
+    },
+    "reviewer",
+  );
+  await decideChanges(batch.id, "agent", { kind: "submit" });
+  expect(await readReadings(ref, await database())).toMatchObject({
+    complete: false,
+    aiApplied: true,
+    annotation: { instances: [box] },
+  });
+  const partial = await photograph();
+  expect(partial.annotationTally).toBeNull();
+  expect(imageReview(partial)).toBe("unreviewed");
+  expect(
+    cellReadingFromImage(partial, { countedClasses: ["ungerminated"] }),
+  ).toMatchObject({ count: 6, source: "detection" });
+  expect(
+    cellReadingFromImage(
+      { ...partial, proposalTally: { ungerminated: 8 } },
+      { countedClasses: ["ungerminated"] },
+    ),
+  ).toMatchObject({ count: 8, source: "proposal" });
 
   // A version that finds every class leaves none.
   const trained = await registerTrainedVersion(baseline.modelId);

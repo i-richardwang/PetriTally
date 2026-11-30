@@ -1,5 +1,4 @@
-import { and, eq } from "drizzle-orm";
-
+import { diffBoxes } from "../../domain/annotation/changesets";
 import { AnnotationConflictError } from "../../domain/annotation/errors";
 import {
   type AnnotationDocument,
@@ -10,26 +9,9 @@ import {
 import { assertInstanceClasses } from "../../domain/models/classes";
 import { canonicalJson } from "../../lib/json/canonical";
 import { lockImage, requireStoredImage } from "../images/public";
-import { type Executor, operationTime, transaction } from "../infra/db/client";
-import { annotations } from "../infra/db/schema";
+import { type Executor, transaction } from "../infra/db/client";
 import { requireModel } from "../models/public";
-
-/** The image's stored review for the model, if a person has made one. */
-async function readAnnotation(
-  ref: AnnotationRef,
-  db: Executor,
-): Promise<AnnotationDocument | null> {
-  const [row] = await db
-    .select({ document: annotations.document })
-    .from(annotations)
-    .where(
-      and(
-        eq(annotations.imageId, ref.digest),
-        eq(annotations.modelId, ref.modelId),
-      ),
-    );
-  return row?.document ?? null;
-}
+import { canonical, writeRevision } from "./revisions";
 
 /**
  * Stores the instances a reviewer decided on as the image's review for the model.
@@ -41,11 +23,14 @@ export async function storeAnnotation(
   ref: AnnotationRef,
   instances: AnnotationInstance[],
   base: AnnotationInstance[] | null,
+  actor = "workbench",
 ): Promise<AnnotationDocument> {
   return transaction(async (db) => {
     await lockImage(ref.digest, db);
-    const current = await readAnnotation(ref, db);
-    if (canonicalJson(current?.instances ?? null) !== canonicalJson(base)) {
+    const current = await canonical(ref, db);
+    if (
+      canonicalJson(current?.document.instances ?? null) !== canonicalJson(base)
+    ) {
       throw new AnnotationConflictError();
     }
     const image = await requireStoredImage(ref.digest, db);
@@ -56,19 +41,15 @@ export async function storeAnnotation(
       instances,
     });
     assertInstanceClasses(model.classes, document.instances, "Annotation");
-    const updatedAt = await operationTime(db);
-    await db
-      .insert(annotations)
-      .values({
-        imageId: ref.digest,
-        modelId: ref.modelId,
-        document,
-        updatedAt,
-      })
-      .onConflictDoUpdate({
-        target: [annotations.imageId, annotations.modelId],
-        set: { document, updatedAt },
-      });
+    await writeRevision(
+      db,
+      ref,
+      current,
+      document,
+      diffBoxes(base ?? [], document.instances),
+      { actor, source: "human" },
+      true,
+    );
     return document;
   });
 }
@@ -80,13 +61,16 @@ export async function insertImportedAnnotations(
   at: Date,
   db: Executor,
 ): Promise<void> {
-  if (!documents.length) return;
-  await db.insert(annotations).values(
-    documents.map((document) => ({
-      imageId: document.image.digest,
-      modelId,
+  for (const document of documents) {
+    await writeRevision(
+      db,
+      { modelId, digest: document.image.digest },
+      null,
       document,
-      updatedAt: at,
-    })),
-  );
+      diffBoxes([], document.instances),
+      { actor: "dataset-import", source: "import" },
+      true,
+      at,
+    );
+  }
 }

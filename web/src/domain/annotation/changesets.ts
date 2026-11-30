@@ -1,0 +1,335 @@
+import { z } from "zod";
+
+import { canonicalJson } from "../../lib/json/canonical";
+import {
+  imageRectangleSchema,
+  intersectionOverUnion,
+} from "../images/geometry";
+import { classNameSchema } from "../models/classes";
+import { AnnotationConflictError } from "./errors";
+import {
+  type AnnotationInstance as Box,
+  annotationInstanceSchema as box,
+} from "./schema";
+
+const id = box.shape.id;
+export const pointSchema = z.strictObject({
+  x: z.number().nonnegative(),
+  y: z.number().nonnegative(),
+});
+const note = {
+  uncertain: z.boolean().optional(),
+  reason: z.string().trim().min(1).max(500).optional(),
+};
+export const semanticOpSchema = z.discriminatedUnion("type", [
+  z.strictObject({ type: z.literal("add"), box, ...note }),
+  z
+    .strictObject({
+      type: z.literal("update"),
+      boxId: id,
+      class: classNameSchema.optional(),
+      bbox: imageRectangleSchema.optional(),
+      ...note,
+    })
+    .refine((o) => !!(o.class || o.bbox), "Supply a class or bbox"),
+  z.strictObject({ type: z.literal("remove"), boxId: id, ...note }),
+  z
+    .strictObject({
+      type: z.literal("merge"),
+      sourceBoxIds: z.array(id).min(2).max(100),
+      kept: box,
+      ...note,
+    })
+    .refine(
+      (o) =>
+        new Set(o.sourceBoxIds).size === o.sourceBoxIds.length &&
+        o.sourceBoxIds.includes(o.kept.id),
+      "Keep one of the distinct sources",
+    ),
+  z
+    .strictObject({
+      type: z.literal("split"),
+      sourceBoxId: id,
+      boxes: z.array(box).min(2).max(100),
+      ...note,
+    })
+    .refine(
+      (o) => new Set(o.boxes.map((b) => b.id)).size === o.boxes.length,
+      "Split boxes need distinct IDs",
+    ),
+  z
+    .strictObject({
+      type: z.literal("flag"),
+      boxId: id.optional(),
+      point: pointSchema.optional(),
+      roi: imageRectangleSchema.optional(),
+      ...note,
+    })
+    .refine(
+      (o) => [o.boxId, o.point, o.roi].filter(Boolean).length === 1,
+      "Supply one anchor",
+    ),
+]);
+export type SemanticOp = z.infer<typeof semanticOpSchema>;
+export const operationStatuses = [
+  "pending",
+  "applied",
+  "rejected",
+  "reverted",
+] as const;
+type CoverageOp = {
+  id: string;
+  op: Pick<SemanticOp, "type">;
+  status: (typeof operationStatuses)[number];
+};
+
+export function isCoverageComplete(
+  baseComplete: boolean,
+  fullScan: boolean,
+  ops: readonly CoverageOp[],
+  assumedAppliedIds?: ReadonlySet<string>,
+): boolean {
+  return (
+    baseComplete ||
+    (fullScan &&
+      ops.every(
+        (row) =>
+          row.status === "applied" ||
+          row.status === "rejected" ||
+          (row.status === "pending" &&
+            row.op.type !== "flag" &&
+            assumedAppliedIds?.has(row.id)),
+      ))
+  );
+}
+
+/** A scan-only decision changes the image's coverage without changing boxes. */
+export function scanCoverageAction(
+  image: {
+    fullScan: boolean;
+    complete: boolean;
+    revisionId: string | null;
+    baseRevisionId: string | null;
+    coverageFromThisBatch: boolean;
+  },
+  ops: readonly CoverageOp[],
+): "apply" | "revert" | null {
+  if (!image.fullScan) return null;
+  if (
+    !ops.length &&
+    !image.complete &&
+    image.revisionId === image.baseRevisionId
+  )
+    return "apply";
+  if (
+    image.coverageFromThisBatch &&
+    ops.every((row) => row.status === "rejected")
+  )
+    return "revert";
+  return null;
+}
+
+export interface BoxDelta {
+  before: Box[];
+  after: Box[];
+}
+export const permissions = [
+  "add",
+  "remove",
+  "update-class",
+  "update-bbox",
+  "merge",
+  "split",
+] as const;
+export type Permission = (typeof permissions)[number];
+export function requiredPermissions(
+  op: SemanticOp,
+  before: Box[],
+): Permission[] {
+  if (op.type === "flag") return [];
+  if (op.type === "update") {
+    const needed: Permission[] = [];
+    if (op.class) needed.push("update-class");
+    if (op.bbox) needed.push("update-bbox");
+    return needed;
+  }
+  const needed: Permission[] = [op.type];
+  if (op.type === "merge") {
+    const kept = before.find((box) => box.id === op.kept.id);
+    if (kept?.class !== op.kept.class) needed.push("update-class");
+    if (!kept || canonicalJson(kept.bbox) !== canonicalJson(op.kept.bbox))
+      needed.push("update-bbox");
+  }
+  return needed;
+}
+export function permits(
+  allowed: Permission[],
+  op: SemanticOp,
+  before: Box[] = [],
+) {
+  return (
+    op.type !== "flag" &&
+    !op.uncertain &&
+    requiredPermissions(op, before).every((permission) =>
+      allowed.includes(permission),
+    )
+  );
+}
+export function locationFlag(op: SemanticOp) {
+  return op.type === "flag" && !op.boxId;
+}
+/** Point flags have zero geometric extent in the source frame. */
+export function flagRegion(op: SemanticOp) {
+  if (op.type !== "flag") return undefined;
+  return op.roi ?? (op.point && { ...op.point, width: 0, height: 0 });
+}
+export function sources(op: SemanticOp): string[] {
+  switch (op.type) {
+    case "merge":
+      return op.sourceBoxIds;
+    case "split":
+      return [op.sourceBoxId];
+    default:
+      return "boxId" in op && op.boxId ? [op.boxId] : [];
+  }
+}
+/** The operation the reviewer approves when choosing one output class in Spot Review. */
+export function reclassifyOperation(
+  op: SemanticOp,
+  className: string,
+): SemanticOp {
+  switch (op.type) {
+    case "add":
+      return { ...op, box: { ...op.box, class: className } };
+    case "merge":
+      return { ...op, kept: { ...op.kept, class: className } };
+    case "update":
+      return { ...op, class: className };
+    case "flag":
+      if (op.boxId)
+        return { type: "update", boxId: op.boxId, class: className };
+  }
+  throw new AnnotationConflictError(
+    "Only a single resulting box can be reclassified",
+  );
+}
+export function deltaFor(op: SemanticOp, base: Box[]): BoxDelta {
+  const before = sources(op).map((id) => {
+    const found = base.find((b) => b.id === id);
+    if (!found) throw new AnnotationConflictError(`Missing source box: ${id}`);
+    return found;
+  });
+  switch (op.type) {
+    case "add":
+      return { before, after: [op.box] };
+    case "update":
+      return {
+        before,
+        after: [
+          {
+            ...before[0]!,
+            class: op.class ?? before[0]!.class,
+            bbox: op.bbox ?? before[0]!.bbox,
+          },
+        ],
+      };
+    case "merge":
+      return { before, after: [op.kept] };
+    case "split":
+      return { before, after: op.boxes };
+    case "remove":
+      return { before, after: [] };
+    case "flag":
+      return { before, after: before };
+  }
+}
+function overlapsSite(a: Box, b: Box) {
+  return intersectionOverUnion(a.bbox, b.bbox) >= 0.5;
+}
+export function conflictsWithPending(
+  delta: BoxDelta,
+  pending: { op: SemanticOp; delta: BoxDelta },
+) {
+  const boxes = [...pending.delta.before, ...pending.delta.after];
+  const region = flagRegion(pending.op);
+  return [...delta.before, ...delta.after].some(
+    (box) =>
+      boxes.some((other) => box.id === other.id || overlapsSite(box, other)) ||
+      (!!region &&
+        box.bbox.x <= region.x + region.width &&
+        box.bbox.x + box.bbox.width >= region.x &&
+        box.bbox.y <= region.y + region.height &&
+        box.bbox.y + box.bbox.height >= region.y),
+  );
+}
+export function applyDelta(
+  current: Box[],
+  delta: BoxDelta,
+  mode: "protected" | "human" = "protected",
+): { instances: Box[] } | { conflict: string } {
+  const replaced = new Set(delta.before.map((b) => b.id));
+  for (const b of delta.before) {
+    const actual = current.find((x) => x.id === b.id);
+    if (!actual || canonicalJson(actual) !== canonicalJson(b))
+      return { conflict: "source-changed" };
+  }
+  const rest = current.filter((b) => !replaced.has(b.id));
+  for (const b of delta.after) {
+    if (rest.some((x) => x.id === b.id)) return { conflict: "id-occupied" };
+    if (
+      mode === "protected" &&
+      !replaced.has(b.id) &&
+      rest.some((x) => overlapsSite(x, b))
+    )
+      return { conflict: "site-occupied" };
+  }
+  return { instances: [...rest, ...delta.after] };
+}
+export function diffBoxes(before: Box[], after: Box[]): SemanticOp[] {
+  const old = new Map(before.map((b) => [b.id, b])),
+    next = new Set(after.map((b) => b.id));
+  const changes: SemanticOp[] = before
+    .filter((b) => !next.has(b.id))
+    .map((b) => ({ type: "remove", boxId: b.id }));
+  for (const b of after) {
+    const prev = old.get(b.id);
+    if (!prev) changes.push({ type: "add", box: b });
+    else if (canonicalJson(prev) !== canonicalJson(b))
+      changes.push({
+        type: "update",
+        boxId: b.id,
+        ...(prev.class === b.class ? {} : { class: b.class }),
+        ...(canonicalJson(prev.bbox) === canonicalJson(b.bbox)
+          ? {}
+          : { bbox: b.bbox }),
+      });
+  }
+  return changes;
+}
+export const grantSchema = z
+  .strictObject({
+    modelId: z.string().min(1),
+    datasetId: z.uuid().nullable(),
+    split: z.enum(["train", "val"]).nullable(),
+    instructionsHash: z.string().regex(/^[a-f0-9]{64}$/),
+    allowed: z.array(z.enum(permissions)).min(1),
+    cap: z.int().min(1).max(10000),
+  })
+  .refine((g) => !g.split || !!g.datasetId, "A split belongs to a dataset");
+export const overlaySchema = z.strictObject({
+  changesetId: z.uuid(),
+  opIds: z.array(z.uuid()).optional(),
+  split: z.enum(["train", "val"]).optional(),
+});
+export type Overlay = z.infer<typeof overlaySchema>;
+export const inspectionTargetSchema = z
+  .strictObject({
+    roi: imageRectangleSchema.optional(),
+    points: z.array(pointSchema).min(1).max(64).optional(),
+    boxIds: z.array(id).min(1).max(64).optional(),
+  })
+  .refine(
+    (t) => [t.roi, t.points, t.boxIds].filter(Boolean).length === 1,
+    "Select one ROI, a set of points or box IDs",
+  );
+export type InspectionTarget = z.infer<typeof inspectionTargetSchema>;

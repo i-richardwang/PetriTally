@@ -70,6 +70,8 @@ export interface DatasetImageOverview extends DatasetImageRef {
   /** Boxes of the newest AI proposal, or null until an agent has drawn one. */
   proposalCount: number | null;
   /** Boxes of the stored review, or null until someone has reviewed the image. */
+  aiApplied?: boolean;
+  partial?: boolean;
   reviewCount: number | null;
   quality: DetectionQuality | null;
   /** Whether a person marked the photograph unclear; it trains all the same. */

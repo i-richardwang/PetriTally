@@ -70,7 +70,7 @@
       "selectors": ["countPlural"]
     }
   ],
-  "dataset_hero_reviewed": "已复核、可用于训练的图片",
+  "dataset_hero_reviewed": "可用于训练的图像",
   "dataset_image_not_removed": "图片未移除",
   "dataset_image_removed": "已从 {dataset} 移除 {file}",
   "dataset_images": "图片",

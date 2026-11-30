@@ -23,6 +23,9 @@ test("a dataset image page steps through the dataset in its order", async () => 
   const middle = await datasetImageDetail({ dataset: dataset.id, digest: b! });
   expect(middle?.model.id).toBe(version.modelId);
   expect(middle?.review).toEqual({
+    aiApplied: false,
+    complete: false,
+    revisionId: null,
     ref: { digest: b!, modelId: version.modelId },
     filename: "di-b.jpg",
     width: middle!.review.width,
@@ -37,6 +40,7 @@ test("a dataset image page steps through the dataset in its order", async () => 
 
   const first = await datasetImageDetail({ dataset: dataset.id, digest: a! });
   expect(first?.previous).toBeNull();
+  expect(first?.nextUnreviewed).toEqual({ digest: b!, filename: "di-b.jpg" });
   expect(first?.review.detection).toBeNull();
 
   expect(

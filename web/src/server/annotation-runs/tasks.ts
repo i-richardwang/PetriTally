@@ -4,6 +4,7 @@ import type { AnnotationRef } from "../../domain/annotation/schema";
 import { AnnotationRunConflictError } from "../../domain/annotation-runs/errors";
 import { collectRegions } from "../../domain/annotation-runs/results";
 import { prepareProposal } from "../../domain/annotation-runs/tasks";
+import { decideChanges, recordSweep } from "../annotations/public";
 import {
   database,
   operationTime,
@@ -28,6 +29,7 @@ const acceptance = (
 ) => ({
   taskId,
   accepted: true,
+  ...(run.result?.changesetId ? { changesetId: run.result.changesetId } : {}),
   status: run.status,
   completed: run.completed,
   total: run.total,
@@ -79,7 +81,11 @@ export async function savePreview(taskId: string, value: unknown) {
   return { run, task, content, proposalId };
 }
 
-export async function submitProposal(taskId: string, proposalId: string) {
+export async function submitProposal(
+  taskId: string,
+  proposalId: string,
+  actor = "sweep",
+) {
   return transaction(async (db) => {
     const { run, task } = await lockAnnotationTask(taskId, db);
     const runId = run.id;
@@ -117,13 +123,27 @@ export async function submitProposal(taskId: string, proposalId: string) {
           response ? [{ ...task, response }] : [],
         )
       : [];
+    const content = succeeded ? collectRegions(run.definition, answered) : null;
+    const changesetId =
+      content &&
+      (await recordSweep(
+        run.id,
+        run.modelId,
+        actor,
+        run.definition,
+        content,
+        db,
+      ));
+    if (changesetId)
+      await decideChanges(changesetId, actor, { kind: "submit" }, db);
     const updated = single(
       await db
         .update(annotationRuns)
         .set({
           completed,
           status: succeeded ? "succeeded" : "running",
-          result: succeeded ? collectRegions(run.definition, answered) : null,
+          result:
+            content && changesetId ? { ...content, changesetId } : content,
           updatedAt: await operationTime(db),
         })
         .where(eq(annotationRuns.id, runId))

@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { eq } from "drizzle-orm";
 
 import {
   SEED_DETECTOR_BASELINE_VERSION_ID,
@@ -16,18 +17,25 @@ import {
   modelVersionSchema,
   sameModelVersion,
 } from "../../domain/models/schema";
-import { storeAnnotation } from "../annotations/public";
+import {
+  createChangeset,
+  createGrant,
+  storeAnnotation,
+} from "../annotations/public";
 import { unassignObservationImage } from "../experiments/observation-images";
 import { deleteObservation } from "../experiments/public";
+import { collectImages } from "../images/public";
 import { database } from "../infra/db/client";
 import { connect } from "../infra/db/connection";
-import { modelVersions } from "../infra/db/schema";
+import { annotations, images, modelVersions } from "../infra/db/schema";
+import { documentDigest } from "../infra/digest";
 import {
   contendedTest,
   testDatabaseUrl,
   waitForLockContention,
 } from "../testing/contention";
 import { observeImagesForModel } from "../testing/experiments";
+import { storeTexts } from "../testing/images";
 import { registerTrainedVersion, traditionalVersion } from "../testing/models";
 import {
   createModel,
@@ -385,3 +393,49 @@ test("the current version is one of the model's own, and a restart keeps the one
     });
   }
 });
+
+test.each(["revision", "changeset", "grant"])(
+  "standalone %s history holds its model",
+  async (record) => {
+    const model = await createModel({
+      id: `held-by-${record}`,
+      name: `Held by ${record}`,
+      classes: ["seed"],
+    });
+    const db = await database();
+    if (record === "revision") {
+      const [digest] = await storeTexts(["isolated-revision"]);
+      const ref = { modelId: model.id, digest: digest! };
+      await storeAnnotation(ref, [], null);
+      await db.delete(annotations).where(eq(annotations.modelId, model.id));
+      await db
+        .update(images)
+        .set({ receivedAt: new Date(0) })
+        .where(eq(images.id, ref.digest));
+      await collectImages();
+      expect(
+        await db
+          .select({ id: images.id })
+          .from(images)
+          .where(eq(images.id, ref.digest)),
+      ).toEqual([{ id: ref.digest }]);
+    } else if (record === "changeset") {
+      await createChangeset(model.id, "Draft", "agent");
+    } else {
+      await createGrant(
+        {
+          modelId: model.id,
+          datasetId: null,
+          split: null,
+          instructionsHash: documentDigest(model.annotation.instructions),
+          cap: 1,
+          allowed: ["add"],
+        },
+        "reviewer",
+      );
+    }
+    await expect(deleteModel({ model: model.id })).rejects.toBeInstanceOf(
+      ModelUsageConflictError,
+    );
+  },
+);

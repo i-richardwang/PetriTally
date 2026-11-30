@@ -24,7 +24,7 @@ export async function datasetImageDetail(
         digest: datasetImages.imageId,
         filename: datasetImages.filename,
         split: datasetImages.split,
-        reviewed: sql<boolean>`${annotations.imageId} is not null`,
+        reviewed: sql<boolean>`coalesce(${annotations.complete} and not ${annotations.aiApplied}, false)`,
       })
       .from(datasetImages)
       .leftJoin(
@@ -62,7 +62,7 @@ export async function datasetImageDetail(
       position: { index: index + 1, total: members.length },
       previous: toStep(members[index - 1]),
       next: toStep(members[index + 1]),
-      nextUnreviewed: toStep(following.find((item) => !item.reviewed)),
+      nextUnreviewed: toStep(following.find((item) => item.reviewed === false)),
     };
   });
 }

@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, isNull, not, or, sql } from "drizzle-orm";
+import { and, eq, isNotNull, not, or, sql } from "drizzle-orm";
 
 import type {
   PendingAnnotationOverview,
@@ -20,7 +20,7 @@ const PENDING_ANNOTATIONS_LIST_LIMIT = 100;
 
 /**
  * An image waits for an agent while a run on it is in progress, or while
- * nobody has reviewed it and no agent has proposed boxes for it, provided its
+ * its canonical coverage is incomplete and an AI proposal is still needed, provided its
  * model says how to annotate.
  */
 function awaiting(readings: JoinedReadings) {
@@ -28,7 +28,7 @@ function awaiting(readings: JoinedReadings) {
     isNotNull(readings.progress),
     and(
       sql`${models.annotation}->>'instructions' <> ''`,
-      isNull(readings.annotation),
+      not(readings.complete),
       not(readings.proposed),
     ),
   );

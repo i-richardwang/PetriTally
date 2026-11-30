@@ -120,6 +120,13 @@
       "when": 1794813790299,
       "tag": "0016_photo_batches",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796027910373,
+      "tag": "0017_annotation_changesets",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,9 @@
 import type { AnnotationInstance } from "../annotation/schema";
-import type { ImageRectangle, ImageRegion } from "../images/geometry";
+import {
+  type ImageRectangle,
+  type ImageRegion,
+  intersectionOverUnion,
+} from "../images/geometry";
 import { type AnnotationDefinition, annotationContentSchema } from "./schema";
 import { owns, type RegionProposal, regionBoxes, tiles } from "./tasks";
 
@@ -19,14 +23,6 @@ interface Sighting {
   region: string;
   bbox: ImageRectangle;
   standing: Standing;
-}
-
-function iou(a: ImageRectangle, b: ImageRectangle): number {
-  const width = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
-  const height = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
-  if (width <= 0 || height <= 0) return 0;
-  const shared = width * height;
-  return shared / (a.width * a.height + b.width * b.height - shared);
 }
 
 /**
@@ -50,7 +46,7 @@ function sameObjects<T extends Sighting>(sightings: T[]): T[][] {
     for (const index of active) {
       const a = sightings[index]!;
       if (a.region === b.region) continue;
-      const overlap = iou(a.bbox, b.bbox);
+      const overlap = intersectionOverUnion(a.bbox, b.bbox);
       if (overlap >= SAME_OBJECT_IOU)
         pairs.push([
           overlap,

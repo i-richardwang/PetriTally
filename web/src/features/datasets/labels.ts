@@ -14,6 +14,8 @@ export function splitLabel(split: ImageSplit): string {
 }
 
 const STATE_LABELS = {
+  "ai-applied": m.batch_ai_applied,
+  partial: m.batch_partial,
   reviewed: m.reviewed_label,
   proposed: m.ai_proposal_label,
   detected: m.to_review_label,
@@ -25,6 +27,8 @@ export function datasetImageStateLabel(state: DatasetImageState): string {
 }
 
 const DATASET_IMAGE_STATE_TONE = {
+  "ai-applied": "info",
+  partial: "warning",
   reviewed: "success",
   proposed: "info",
   detected: "warning",

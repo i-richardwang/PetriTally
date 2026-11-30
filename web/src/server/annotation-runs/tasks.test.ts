@@ -7,6 +7,7 @@ import {
   AnnotationRunNotFoundError,
 } from "../../domain/annotation-runs/errors";
 import { storeAnnotation } from "../annotations/documents";
+import { changesetDetail, decideChanges } from "../annotations/public";
 import { storeImage } from "../images/public";
 import { database } from "../infra/db/client";
 import { annotationRuns } from "../infra/db/schema";
@@ -96,6 +97,21 @@ test("image-to-preview-to-submit is durable, idempotent and remains an unreviewe
   expect(stored!.result!.document.instances[0]!.bbox.x).toBe(
     access.run.definition.image.width * 0.1,
   );
+  const batch = await changesetDetail(run.id, await database());
+  expect(batch.images).toMatchObject([
+    { fullScan: true, baseRevisionId: null },
+  ]);
+  expect(batch.ops).toMatchObject([{ op: { type: "add" }, status: "pending" }]);
+  await decideChanges(run.id, "reviewer", { kind: "apply" });
+  expect(await readAnnotationReading(ref)).toMatchObject({
+    complete: true,
+    aiApplied: false,
+  });
+  await decideChanges(run.id, "reviewer", { kind: "revert" });
+  expect(await readAnnotationReading(ref)).toMatchObject({
+    complete: false,
+    review: [],
+  });
   await expect(submitProposal(taskId, "f".repeat(64))).rejects.toThrow(
     "different proposal",
   );
@@ -287,7 +303,20 @@ test("a run scoped to part of the image redraws only the regions it touches and 
   expect(
     done!.result!.document.instances.map((instance) => instance.id).sort(),
   ).toEqual([`${partial.id}/tile-003-003/fresh`, "kept"]);
+  expect(receipt.changesetId).toBeUndefined();
+  const reading = await readAnnotationReading(ref);
+  expect(reading.proposal?.changesetId).toBeUndefined();
+  await expect(changesetDetail(partial.id, await database())).rejects.toThrow(
+    "Unknown changeset",
+  );
   expect((await readAnnotation(ref))!.instances).toEqual([kept, stale]);
+  await storeAnnotation(ref, reading.proposal!.document.instances, [
+    kept,
+    stale,
+  ]);
+  expect((await readAnnotation(ref))!.instances).toEqual(
+    done!.result!.document.instances,
+  );
 });
 
 test("partial redraw keeps untouched boxes awaiting confirmation, replaces redrawn ones and reads seam objects once", async () => {
@@ -378,4 +407,32 @@ test("partial redraw keeps untouched boxes awaiting confirmation, replaces redra
   const final = (await readAnnotationReading(ref)).proposal!;
   expect(final.document.instances).toEqual([]);
   expect(final.uncertainIds).toEqual([]);
+});
+
+test("a cold-start sweep retains its empty base revision when the image is edited during the run", async () => {
+  const observed = await observeImages("cold-start-base", ["cold-start-base"]);
+  const ref = {
+    modelId: observed.version.modelId,
+    digest: observed.digests[0]!,
+  };
+  await storeAnnotation(ref, [], null);
+  const { revisionId } = await readAnnotationReading(ref);
+  expect(revisionId).not.toBeNull();
+  const run = await createAnnotationRun({ ref, input: "review", scope: null });
+  const later = {
+    id: "later",
+    class: "ungerminated",
+    bbox: { x: 45, y: 45, width: 3, height: 3 },
+  };
+  await storeAnnotation(ref, [later], []);
+  const { taskId } = await nextAnnotationTask(ref);
+  const preview = await savePreview(taskId, proposal);
+  await submitProposal(taskId, preview.proposalId);
+  const detail = await changesetDetail(run.id, await database());
+  expect(detail.images[0]?.baseRevisionId).toBe(revisionId);
+  await decideChanges(run.id, "reviewer", { kind: "apply" });
+  expect((await readAnnotationReading(ref)).review).toEqual([
+    later,
+    ...detail.ops[0]!.delta.after,
+  ]);
 });
