@@ -274,16 +274,19 @@ export function applyDelta(
       return { conflict: "source-changed" };
   }
   const rest = current.filter((b) => !replaced.has(b.id));
+  const placed: Box[] = [];
   for (const b of delta.after) {
-    if (rest.some((x) => x.id === b.id)) return { conflict: "id-occupied" };
+    if (rest.some((x) => x.id === b.id) || placed.some((x) => x.id === b.id))
+      return { conflict: "id-occupied" };
     if (
       mode === "protected" &&
-      !replaced.has(b.id) &&
-      rest.some((x) => overlapsSite(x, b))
+      ((!replaced.has(b.id) && rest.some((x) => overlapsSite(x, b))) ||
+        placed.some((x) => overlapsSite(x, b)))
     )
       return { conflict: "site-occupied" };
+    placed.push(b);
   }
-  return { instances: [...rest, ...delta.after] };
+  return { instances: [...rest, ...placed] };
 }
 export function diffBoxes(before: Box[], after: Box[]): SemanticOp[] {
   const old = new Map(before.map((b) => [b.id, b])),
@@ -306,16 +309,100 @@ export function diffBoxes(before: Box[], after: Box[]): SemanticOp[] {
   }
   return changes;
 }
-export const grantSchema = z
+/** Preserve canonical IDs across redraws, reserving exact IDs before comparing sites. */
+export function diffSweep(
+  base: Box[],
+  next: Box[],
+  uncertainIds: readonly string[],
+): SemanticOp[] {
+  const remaining = new Map(base.map((box) => [box.id, box]));
+  const matched = new Map<string, Box>();
+  const uncertain = new Set(uncertainIds);
+  for (const box of next) {
+    const exact = remaining.get(box.id);
+    if (exact) {
+      matched.set(box.id, exact);
+      remaining.delete(exact.id);
+    }
+  }
+  const candidates: { box: Box; previous: Box; score: number }[] = [];
+  for (const box of next) {
+    if (matched.has(box.id)) continue;
+    for (const previous of remaining.values()) {
+      const score = intersectionOverUnion(previous.bbox, box.bbox);
+      if (score >= 0.5) candidates.push({ box, previous, score });
+    }
+  }
+  for (const { box, previous } of candidates.sort(
+    (a, b) =>
+      b.score - a.score ||
+      a.previous.id.localeCompare(b.previous.id) ||
+      a.box.id.localeCompare(b.box.id),
+  )) {
+    if (matched.has(box.id) || !remaining.delete(previous.id)) continue;
+    matched.set(box.id, previous);
+  }
+  const ops: SemanticOp[] = [];
+  const additions: SemanticOp[] = [];
+  for (const box of next) {
+    const previous = matched.get(box.id);
+    const note = uncertain.has(box.id) ? { uncertain: true } : {};
+    if (!previous) {
+      additions.push({ type: "add", box, ...note });
+      continue;
+    }
+    const classChanged = previous.class !== box.class;
+    const bboxChanged =
+      canonicalJson(previous.bbox) !== canonicalJson(box.bbox);
+    if (classChanged || bboxChanged)
+      ops.push({
+        type: "update",
+        boxId: previous.id,
+        ...(classChanged ? { class: box.class } : {}),
+        ...(bboxChanged ? { bbox: box.bbox } : {}),
+        ...note,
+      });
+    else if (note.uncertain)
+      ops.push({
+        type: "flag",
+        boxId: previous.id,
+        reason: "Uncertain sweep reading",
+      });
+  }
+  return [
+    ...ops,
+    ...additions,
+    ...Array.from(remaining.keys(), (boxId) => ({
+      type: "remove" as const,
+      boxId,
+    })),
+  ];
+}
+
+export const scopeSchema = z
   .strictObject({
-    modelId: z.string().min(1),
     datasetId: z.uuid().nullable(),
     split: z.enum(["train", "val"]).nullable(),
-    instructionsHash: z.string().regex(/^[a-f0-9]{64}$/),
-    allowed: z.array(z.enum(permissions)).min(1),
-    cap: z.int().min(1).max(10000),
   })
-  .refine((g) => !g.split || !!g.datasetId, "A split belongs to a dataset");
+  .refine((s) => !s.split || !!s.datasetId, "A split belongs to a dataset");
+export type ScopeFilter = z.infer<typeof scopeSchema>;
+export function classifyImageScope(
+  memberships: readonly { datasetId: string; split: ScopeFilter["split"] }[],
+  scope: ScopeFilter,
+) {
+  if (!scope.datasetId) return "exclusive";
+  const matches = (member: (typeof memberships)[number]) =>
+    member.datasetId === scope.datasetId &&
+    (!scope.split || member.split === scope.split);
+  if (!memberships.some(matches)) return "outside";
+  return memberships.every(matches) ? "exclusive" : "shared";
+}
+export const grantSchema = scopeSchema.safeExtend({
+  modelId: z.string().min(1),
+  instructionsHash: z.string().regex(/^[a-f0-9]{64}$/),
+  allowed: z.array(z.enum(permissions)).min(1),
+  cap: z.int().min(1).max(10000),
+});
 export const overlaySchema = z.strictObject({
   changesetId: z.uuid(),
   opIds: z.array(z.uuid()).optional(),

@@ -2,6 +2,7 @@ import { and, asc, eq } from "drizzle-orm";
 
 import {
   deltaFor,
+  diffSweep,
   flagRegion,
   type SemanticOp,
 } from "../../domain/annotation/changesets";
@@ -205,15 +206,11 @@ export async function recordSweep(
   result: AnnotationContent,
   db: Executor,
 ) {
-  if (!definition.coldStart) return null;
   const ref = { modelId, digest: definition.image.digest };
   await lockImage(ref.digest, db);
-  const uncertainIds = new Set(result.uncertainIds);
-  const ops: SemanticOp[] = result.document.instances.map((box) => ({
-    type: "add",
-    box,
-    uncertain: uncertainIds.has(box.id),
-  }));
+  const baseRevisionId = definition.baseRevisionId ?? null;
+  const base = await observedBoxes(ref, baseRevisionId, db);
+  const ops = diffSweep(base, result.document.instances, result.uncertainIds);
   await db.insert(batches).values({
     id,
     modelId,
@@ -222,14 +219,5 @@ export async function recordSweep(
     instructionsHash: documentDigest(definition.config.rules),
     createdAt: await operationTime(db),
   });
-  await recordOps(
-    id,
-    ref,
-    definition.coldStart.baseRevisionId,
-    [],
-    ops,
-    !definition.scope,
-    db,
-  );
-  return id;
+  await recordOps(id, ref, baseRevisionId, base, ops, !definition.scope, db);
 }

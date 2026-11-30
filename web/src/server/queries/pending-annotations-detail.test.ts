@@ -64,6 +64,8 @@ test("an image waits once per model until someone reads it or while a run on it 
     { digest: observed.digests[0]!, modelId: model.id },
     [box],
     [box],
+    "reviewer",
+    true,
   );
   expect(await listed()).toEqual([observed.digests[1]!]);
 

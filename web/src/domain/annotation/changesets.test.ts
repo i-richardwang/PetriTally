@@ -2,13 +2,16 @@ import { describe, expect, test } from "bun:test";
 
 import {
   applyDelta,
+  classifyImageScope,
   conflictsWithPending,
   deltaFor,
+  diffSweep,
   isCoverageComplete,
   permits,
   reclassifyOperation,
   type SemanticOp,
   scanCoverageAction,
+  scopeSchema,
   semanticOpSchema,
 } from "./changesets";
 
@@ -176,4 +179,75 @@ test("a pending omission flag blocks automatic changes at its point or ROI", () 
   expect(
     conflictsWithPending(delta, { op: outside, delta: deltaFor(outside, []) }),
   ).toBe(false);
+});
+
+test("a sweep reserves exact IDs and greedily reuses the boxes with the strongest overlap", () => {
+  const site = (id: string, x: number) => ({
+    ...a,
+    id,
+    bbox: { x, y: 0, width: 10, height: 4 },
+  });
+  const base = [
+    site("kept", 0),
+    site("left", 2),
+    site("right", 4),
+    site("gone", 30),
+  ];
+  const extra = site("new", 50);
+  expect(
+    diffSweep(
+      base,
+      [
+        site("weak", 3),
+        site("strong", 2),
+        { ...site("kept", 0), class: "live" },
+        extra,
+      ],
+      ["strong", "weak", "new"],
+    ),
+  ).toEqual([
+    {
+      type: "update",
+      boxId: "right",
+      bbox: site("weak", 3).bbox,
+      uncertain: true,
+    },
+    { type: "flag", boxId: "left", reason: "Uncertain sweep reading" },
+    { type: "update", boxId: "kept", class: "live" },
+    { type: "add", box: extra, uncertain: true },
+    { type: "remove", boxId: "gone" },
+  ]);
+  expect(diffSweep([a], [a], [])).toEqual([]);
+  expect(diffSweep([], [a, b], ["b"])).toEqual([
+    { type: "add", box: a },
+    { type: "add", box: b, uncertain: true },
+  ]);
+});
+
+test("scope isolation requires every image membership to match", () => {
+  const train = { datasetId: crypto.randomUUID(), split: "train" as const };
+  const val = { ...train, split: "val" as const };
+  expect(classifyImageScope([], train)).toBe("outside");
+  expect(classifyImageScope([val], train)).toBe("outside");
+  expect(classifyImageScope([train], train)).toBe("exclusive");
+  expect(classifyImageScope([train, val], train)).toBe("shared");
+  expect(classifyImageScope([train, val], { ...train, split: null })).toBe(
+    "exclusive",
+  );
+  expect(classifyImageScope([], { datasetId: null, split: null })).toBe(
+    "exclusive",
+  );
+  expect(
+    scopeSchema.safeParse({ datasetId: null, split: "train" }).success,
+  ).toBe(false);
+});
+
+test("protected splits check sibling geometry while all writes require unique IDs", () => {
+  const delta = { before: [a], after: [b, a] };
+  expect(applyDelta([a], delta)).toEqual({ conflict: "site-occupied" });
+  expect(applyDelta([a], delta, "human")).toEqual({ instances: [b, a] });
+  for (const mode of ["protected", "human"] as const)
+    expect(applyDelta([a], { before: [a], after: [a, a] }, mode)).toEqual({
+      conflict: "id-occupied",
+    });
 });

@@ -16,6 +16,7 @@ export const updateAnnotation = createServerFn({ method: "POST" })
     z.strictObject({
       ref: annotationRefSchema,
       instances: z.array(annotationInstanceSchema),
+      complete: z.boolean().optional(),
       base: z.array(annotationInstanceSchema).nullable(),
     }),
   )
@@ -25,6 +26,7 @@ export const updateAnnotation = createServerFn({ method: "POST" })
       data.instances,
       data.base,
       (await requireAccount()).id,
+      data.complete,
     );
     return { status: "saved" } as const;
   });

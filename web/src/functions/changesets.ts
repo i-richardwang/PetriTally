@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import { grantSchema } from "../domain/annotation/changesets";
+import { grantSchema, scopeSchema } from "../domain/annotation/changesets";
 import { resourceIdSchema } from "../domain/identifiers/schema";
 import { boundingRectangle, sourcePixel } from "../domain/images/geometry";
 import { classNameSchema } from "../domain/models/classes";
@@ -41,6 +41,7 @@ export const updateChangeset = createServerFn({ method: "POST" })
     z.strictObject({
       id: z.uuid(),
       kind: z.enum(["apply", "reject", "revert"]),
+      scope: scopeSchema.optional(),
       ids: z.array(z.uuid()).optional(),
       reclassify: classNameSchema.optional(),
     }),

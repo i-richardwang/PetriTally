@@ -2,6 +2,7 @@ import { and, asc, eq, gt, ne } from "drizzle-orm";
 
 import {
   applyDelta,
+  classifyImageScope,
   conflictsWithPending,
   deltaFor,
   diffBoxes,
@@ -9,6 +10,7 @@ import {
   locationFlag,
   permits,
   reclassifyOperation,
+  type ScopeFilter,
   type SemanticOp,
   scanCoverageAction,
 } from "../../domain/annotation/changesets";
@@ -32,6 +34,7 @@ type Decision = {
   kind: "submit" | "apply" | "reject" | "revert";
   ids?: string[];
   reclassify?: string;
+  scope?: ScopeFilter;
 };
 export async function decideChanges(
   id: string,
@@ -54,7 +57,12 @@ export async function decideChanges(
     // A stable lock order also serializes overlapping drafts submitted concurrently.
     for (const { digest } of members) await lockImage(digest, db);
     const { images, ops: batchOps } = await changesetItems(batch, db);
-    const batchMemberships = auto ? await changesetMemberships(batch, db) : [];
+    const scope =
+      decision.kind === "apply" && decision.scope?.datasetId
+        ? decision.scope
+        : null;
+    const batchMemberships =
+      auto || scope ? await changesetMemberships(batch, db, true) : [];
     const selected = decision.ids && new Set(decision.ids);
     const [model] = await db
       .select()
@@ -101,6 +109,9 @@ export async function decideChanges(
       const memberships = batchMemberships.filter(
         (m) => m.imageId === ref.digest,
       );
+      const membership = scope
+        ? classifyImageScope(memberships, scope)
+        : "exclusive";
       const image = await requireStoredImage(ref.digest, db);
       let current = await canonical(ref, db);
       const frame = {
@@ -126,7 +137,11 @@ export async function decideChanges(
         );
       };
       const scanAction = scanCoverageAction(member, ops);
-      if (!selected && decision.kind === scanAction)
+      if (
+        membership === "exclusive" &&
+        !selected &&
+        decision.kind === scanAction
+      )
         await setCoverage(scanAction === "apply");
       for (const row of undo ? [...ops].reverse() : ops) {
         if (selected && !selected.has(row.id)) continue;
@@ -136,6 +151,10 @@ export async function decideChanges(
             .update(changesetOps)
             .set(values)
             .where(eq(changesetOps.id, row.id));
+        if (membership !== "exclusive") {
+          await save({ conflict: `scope-${membership}` });
+          continue;
+        }
         if (decision.kind === "reject") {
           row.status = "rejected";
           await save({ decidedBy: actor, status: row.status, conflict: null });
@@ -167,13 +186,7 @@ export async function decideChanges(
           (g) =>
             g.remaining > 0 &&
             permits(g.allowed, op, delta.before) &&
-            (!g.datasetId ||
-              (memberships.length > 0 &&
-                memberships.every(
-                  (m) =>
-                    m.datasetId === g.datasetId &&
-                    (!g.split || m.split === g.split),
-                ))),
+            classifyImageScope(memberships, g) === "exclusive",
         );
 
         const original = current?.document.instances ?? [];

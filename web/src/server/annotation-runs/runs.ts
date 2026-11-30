@@ -156,10 +156,7 @@ async function freezeDefinition(request: StartAnnotationRun, db: Executor) {
     );
   const dish = model.area === "dish" ? resolveDishCoverage(image) : null;
   const definition = annotationDefinitionSchema.parse({
-    coldStart:
-      readings && !readings.annotation?.instances.length
-        ? { baseRevisionId: readings.revisionId }
-        : undefined,
+    baseRevisionId: readings?.revisionId ?? null,
     image: frame,
     coverage: dish?.coverage ?? null,
     ...initial,

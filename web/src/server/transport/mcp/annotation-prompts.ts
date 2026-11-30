@@ -45,7 +45,7 @@ function initialAnnotationPrompt(args: {
     [
       "2. Start the run cleanly:",
       "   - For initial coverage on an unannotated or incomplete image, call `annotation-start({ ref, input: null, scope: null })`. Never set a partial `scope` for initial coverage.",
-      '   - Pass an existing `input` (`"review"`, `"proposal"`, or `"detection"`) only when a person explicitly requests a whole-image or scoped redraw of an already-annotated image. Refitting existing canonical boxes leaves a proposal for single-image workbench confirmation rather than a changeset.',
+      '   - Pass an existing `input` (`"review"`, `"proposal"`, or `"detection"`) only when a person explicitly requests a whole-image or scoped redraw of an already-annotated image. Every completed sweep submits a changeset anchored to the canonical revision observed when the run started.',
       "   - Cancel or replace a run only on explicit user request.",
     ].join("\n"),
     [
@@ -64,7 +64,7 @@ function initialAnnotationPrompt(args: {
     [
       "5. Report completion:",
       '   - Report whole-image completion only after `annotation-submit` confirms `status: "succeeded"`.',
-      "   - When a `changesetId` is returned, inspect `changeset-read` and summarize box counts, uncertain items, any coverage limitations (such as excluded halo owners), and whether operations applied under an active grant or await review in Review changesets.",
+      "   - After each completed sweep returns its `changesetId`, inspect `changeset-read` and summarize box counts, uncertain items, any coverage limitations (such as excluded halo owners), and whether operations applied under an active grant or await review in Review changesets.",
     ].join("\n"),
   ]);
 }

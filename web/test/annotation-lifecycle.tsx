@@ -47,7 +47,9 @@ mock.module("../src/ui/shell/Shell", () => ({
     createElement("div", null, status),
   useInspectorFold: () => ({ collapsed: false, onCollapsedChange: () => {} }),
 }));
-let saved: { data: { base: unknown; instances: unknown } } | undefined;
+let saved:
+  | { data: { base: unknown; instances: unknown; complete?: boolean } }
+  | undefined;
 let saves = 0;
 /** What the next save answers once released. */
 let saveStatus: "saved" | "conflict" = "saved";
@@ -220,7 +222,7 @@ assert.equal(
 assert.ok(says(m.annotation_standing_proposal()));
 assert.ok(
   button(m.annotation_confirm()),
-  "an existing-base refit can be confirmed on the image",
+  "a legacy proposal without a batch can be confirmed on the image",
 );
 proposal.changesetId = "ac2e5012-0579-488b-bdb4-86385b431153";
 await render();
@@ -228,6 +230,8 @@ assert.ok(
   button(m.batch_review()),
   "a cold scan still uses individual adoption after another reviewer adds boxes",
 );
+await tapEmpty();
+assert.equal(boxes(), 3, "linked proposals are reviewed through their batch");
 assert.ok(!button(m.annotation_confirm()));
 proposal.changesetId = undefined;
 source = undefined;
@@ -361,6 +365,23 @@ assert.strictEqual(body.querySelector("img"), image);
 assert.equal(surface.style.transform, held);
 assert.equal(observed(), 1, "editing must not remount the viewport");
 assert.equal(disconnected(), 0);
+review.complete = false;
+await render();
+assert.ok(button(m.annotation_confirm_complete()));
+await tapEmpty();
+assert.ok(button(m.annotation_confirm_complete()));
+await key({ key: "s", ctrlKey: true });
+assert.equal(saved?.data.complete, false);
+await act(async () => releaseSave?.());
+assert.ok(says(m.batch_partial()));
+await act(async () => button(m.annotation_confirm_complete())!.click());
+assert.equal(saved?.data.complete, true);
+await act(async () => releaseSave?.());
+await tapEmpty();
+assert.ok(button(m.save_action()));
+await act(async () => button(m.annotation_confirm_complete())!.click());
+assert.equal(saved?.data.complete, true);
+await act(async () => releaseSave?.());
 await unmount();
 assert.equal(disconnected(), 1);
 console.log("The image page retains one viewport");

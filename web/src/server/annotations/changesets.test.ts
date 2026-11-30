@@ -592,3 +592,99 @@ test("acknowledging a box records the observed flag without making it a later bo
   expect((await changesetDetail(note.id, db)).ops[0]?.status).toBe("reverted");
   expect((await canonical(ref, db))?.document.instances).toEqual([]);
 });
+
+test("editing a partial annotation preserves coverage until explicit whole-image confirmation", async () => {
+  const { ref, db, draft } = await fixture("partial-save");
+  const a = box("a", 1),
+    b = box("b", 21);
+  const batch = await draft([{ type: "add", box: a }]);
+  await decideChanges(batch.id, "agent", { kind: "submit" });
+  await decideChanges(batch.id, "reviewer", { kind: "apply" });
+  await storeAnnotation(ref, [a, b], [a]);
+  expect((await canonical(ref, db))!.complete).toBe(false);
+  await storeAnnotation(ref, [a, b], [a, b], "reviewer", true);
+  const current = (await canonical(ref, db))!;
+  const [revision] = await db
+    .select()
+    .from(annotationRevisions)
+    .where(eq(annotationRevisions.id, current.revisionId));
+  expect(revision).toMatchObject({
+    source: "human",
+    beforeComplete: false,
+    complete: true,
+    ops: [],
+  });
+});
+
+test("scoped adoption checks live memberships and unscoped adoption clears scope conflicts", async () => {
+  const { ref, db, draft, dataset, version } = await fixture("shared-apply");
+  const batch = await draft([{ type: "add", box: box("seed", 4) }]);
+  const scope = { datasetId: dataset.id, split: null };
+  const shared = await observeTextsIntoDataset(
+    "also-validation",
+    ["shared-applya"],
+    version,
+  );
+  await db
+    .update(datasetImages)
+    .set({ split: "val" })
+    .where(eq(datasetImages.datasetId, shared.dataset.id));
+  await createGrant(
+    {
+      modelId: ref.modelId,
+      ...scope,
+      allowed: ["add"],
+      instructionsHash: batch.instructionsHash,
+      cap: 1,
+    },
+    "reviewer",
+  );
+  await decideChanges(batch.id, "agent", { kind: "submit" });
+  expect(await canonical(ref, db)).toBeNull();
+  for (const [filter, conflict] of [
+    [scope, "scope-shared"],
+    [{ ...scope, split: "train" as const }, "scope-outside"],
+  ] as const) {
+    await decideChanges(batch.id, "reviewer", { kind: "apply", scope: filter });
+    expect((await changesetDetail(batch.id, db)).ops[0]).toMatchObject({
+      status: "pending",
+      conflict,
+    });
+    expect(await canonical(ref, db)).toBeNull();
+  }
+  await decideChanges(batch.id, "reviewer", { kind: "apply" });
+  expect((await changesetDetail(batch.id, db)).ops[0]).toMatchObject({
+    status: "applied",
+    conflict: null,
+  });
+});
+
+test("an overlapping split stays pending under a grant until a human accepts it", async () => {
+  const { ref, db, draft } = await fixture("split-overlap");
+  const a = box("source", 4);
+  const sibling = { ...a, id: "sibling" };
+  await storeAnnotation(ref, [a], null);
+  const batch = await draft([
+    { type: "split", sourceBoxId: a.id, boxes: [a, sibling] },
+  ]);
+  await createGrant(
+    {
+      modelId: ref.modelId,
+      datasetId: null,
+      split: null,
+      allowed: ["split"],
+      instructionsHash: batch.instructionsHash,
+      cap: 1,
+    },
+    "reviewer",
+  );
+  await decideChanges(batch.id, "agent", { kind: "submit" });
+  expect((await changesetDetail(batch.id, db)).ops[0]).toMatchObject({
+    status: "pending",
+    conflict: "site-occupied",
+  });
+  expect((await modelGrants(ref.modelId))[0]?.remaining).toBe(1);
+  expect((await canonical(ref, db))!.document.instances).toEqual([a]);
+  await decideChanges(batch.id, "reviewer", { kind: "apply" });
+  expect((await canonical(ref, db))!.document.instances).toEqual([a, sibling]);
+});

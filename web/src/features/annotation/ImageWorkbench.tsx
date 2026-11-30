@@ -141,7 +141,8 @@ export function ImageSubject({
   const drawn = peeking ? NOTHING_DRAWN : layers;
   const sources = availableSources(review);
   const shown = show && sources.includes(show) ? show : (sources[0] ?? null);
-  const locked = useEditLocked();
+  const batchReading = shown === "proposal" && !!review.proposal?.changesetId;
+  const locked = useEditLocked() || batchReading;
   const session = useImageSession({ review, shown, model, locked });
   const { standing, saving, instances } = session;
   const checks =
@@ -164,17 +165,15 @@ export function ImageSubject({
     }));
 
   const navigate = useNavigate();
-  // Only cold-start sweeps carry a batch link. Keep that distinction even when
-  // another reviewer has since added canonical boxes to the image.
-  const proposalBatch = standing === "proposal" && review.proposal?.changesetId;
-  const confirm = async () => {
-    if (await session.confirm()) onShowChange(undefined);
+  const proposalBatch =
+    session.origin === "proposal" && review.proposal?.changesetId;
+  const partial = !!review.annotation && !review.complete;
+  const confirm = async (complete: boolean) => {
+    if (await session.confirm(complete)) onShowChange(undefined);
   };
   const ready = !saving && !session.conflict;
-  const stores =
-    standing !== "reviewed" ||
-    review.aiApplied ||
-    (!!review.annotation && !review.complete);
+  const stores = standing !== "reviewed" || review.aiApplied || partial;
+  const saves = stores && !proposalBatch;
   const primary = proposalBatch
     ? {
         label: m.batch_review(),
@@ -188,12 +187,16 @@ export function ImageSubject({
     : stores
       ? {
           label:
-            standing === "edited" ? m.save_action() : m.annotation_confirm(),
-          run: confirm,
+            standing === "edited"
+              ? m.save_action()
+              : partial
+                ? m.annotation_confirm_complete()
+                : m.annotation_confirm(),
+          run: () => confirm(!partial || standing !== "edited"),
         }
       : onNext && { label: m.annotation_next_unreviewed(), run: onNext };
   useWorkbenchKeys({ Enter: primary && ready ? primary.run : undefined });
-  useSaveKey(stores && ready && primary ? primary.run : undefined);
+  useSaveKey(saves && ready && primary ? primary.run : undefined);
 
   return (
     <>
@@ -218,8 +221,13 @@ export function ImageSubject({
             {m.annotation_discard_edits()}
           </Button>
         ) : null}
+        {partial && standing === "edited" && !proposalBatch && (
+          <Button disabled={!ready} onClick={() => confirm(true)}>
+            {m.annotation_confirm_complete()}
+          </Button>
+        )}
         {primary ? (
-          <Tooltip hotkey={stores ? "mod+s" : undefined} placement="bottom">
+          <Tooltip hotkey={saves ? "mod+s" : undefined} placement="bottom">
             <Button
               type="primary"
               loading={saving}
@@ -254,7 +262,10 @@ export function ImageSubject({
           <UnclearAlert />
         </WorkbenchAlert>
       ) : null}
-      <WorkbenchToolbar label={m.annotation_tools()} inert={saving}>
+      <WorkbenchToolbar
+        label={m.annotation_tools()}
+        inert={saving || batchReading}
+      >
         <ToolbarButton
           render={
             <ActionIcon

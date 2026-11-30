@@ -2,9 +2,11 @@ import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
 import {
+  classifyImageScope,
   locationFlag,
   type Permission,
   requiredPermissions,
+  type ScopeFilter,
   scanCoverageAction,
 } from "../../domain/annotation/changesets";
 import { DEFAULT_TRAINING_PRESET_ID } from "../../domain/training/recipes";
@@ -51,6 +53,8 @@ const types = {
   flag: m.batch_flag,
 };
 const conflicts: Record<string, () => string> = {
+  "scope-shared": m.batch_scope_shared,
+  "scope-outside": m.batch_scope_outside,
   "pending-overlap": m.batch_competing,
   "later-edit": m.batch_later,
   "source-changed": m.batch_later,
@@ -126,21 +130,29 @@ function Batch({
       ? sets[0]!.datasetId
       : "",
   );
-  const inScope = (imageId: string) =>
-    (!dataset && split === "all") ||
-    memberships.some(
-      (m) =>
-        m.imageId === imageId &&
-        (!dataset || m.datasetId === dataset) &&
-        (split === "all" || m.split === split),
-    );
-  const filtered = ops.filter(
+  const trialSplit = split === "val" || split === "train" ? split : undefined;
+  const scope: ScopeFilter = {
+    datasetId: dataset || null,
+    split: trialSplit ?? null,
+  };
+  const byImage = new Map<string, typeof memberships>();
+  for (const member of memberships) {
+    const group = byImage.get(member.imageId);
+    if (group) group.push(member);
+    else byImage.set(member.imageId, [member]);
+  }
+  const imageScope = (id: string) =>
+    classifyImageScope(byImage.get(id) ?? [], scope);
+  const matching = ops.filter(
     (row) =>
       (kind === "all" || row.op.type === kind) &&
       (certainty === "all" || (certainty === "certain") === certain(row)) &&
-      (conflict === "all" || (conflict === "conflict") === !!row.conflict) &&
-      inScope(row.imageId),
+      (conflict === "all" || (conflict === "conflict") === !!row.conflict),
   );
+  const filtered = matching.filter(
+    (row) => imageScope(row.imageId) === "exclusive",
+  );
+  const shared = matching.filter((row) => imageScope(row.imageId) === "shared");
   const pending = filtered.filter((o) => o.status === "pending"),
     applied = filtered.filter((o) => o.status === "applied");
   const [selected, setSelected] = useState("");
@@ -157,8 +169,8 @@ function Batch({
     chosenCap ?? Math.max(1, Math.min(10000, filtered.filter(certain).length));
   const grant = grants.find(
     (g) =>
-      g.datasetId === (dataset || null) &&
-      g.split === (split === "all" ? null : split) &&
+      g.datasetId === scope.datasetId &&
+      g.split === scope.split &&
       g.instructionsHash === batch.instructionsHash &&
       allowed.length === g.allowed.length &&
       allowed.every((p) => g.allowed.includes(p)),
@@ -168,7 +180,7 @@ function Batch({
     certainty === "all" &&
     conflict === "all" &&
     detail.images.length > 0 &&
-    detail.images.every((image) => inScope(image.imageId));
+    detail.images.every((image) => imageScope(image.imageId) === "exclusive");
   const scanActions = wholeBatchInScope
     ? detail.images.map((image) =>
         scanCoverageAction(
@@ -183,16 +195,25 @@ function Batch({
     kind: "apply" | "reject" | "revert",
     ids?: string[],
     reclassify?: string,
+    applyScope?: ScopeFilter,
   ) =>
     action.run(
-      () => updateChangeset({ data: { id: batch.id, kind, ids, reclassify } }),
+      () =>
+        updateChangeset({
+          data: {
+            id: batch.id,
+            kind,
+            ids,
+            reclassify,
+            ...(applyScope && { scope: applyScope }),
+          },
+        }),
       m.batch_failed(),
     );
   const options = (items: [string, string][]) => [
     { value: "all", label: m.dataset_state_all() },
     ...items.map(([value, label]) => ({ value, label })),
   ];
-  const trialSplit = split === "val" || split === "train" ? split : undefined;
   return (
     <>
       <PageSection title={m.batch_impact()}>
@@ -304,6 +325,8 @@ function Batch({
                 void mutate(
                   "apply",
                   emptyScan ? undefined : adoptable.map((o) => o.id),
+                  undefined,
+                  scope,
                 )
               }
             >
@@ -390,11 +413,7 @@ function Batch({
                               data: {
                                 modelId: batch.modelId,
                                 instructionsHash: batch.instructionsHash,
-                                datasetId: dataset || null,
-                                split:
-                                  split === "train" || split === "val"
-                                    ? split
-                                    : null,
+                                ...scope,
                                 allowed,
                                 cap,
                               },
@@ -411,6 +430,37 @@ function Batch({
             </div>
           </Form.Group>
         </Card>
+        {shared.length > 0 && (
+          <Card>
+            <div className="flex flex-col gap-2">
+              <Text>{m.batch_scope_shared()}</Text>
+              <div className="flex flex-col gap-1">
+                {shared.map((row) => (
+                  <Text key={row.id} size="sm" type="secondary">
+                    {types[row.op.type]()} · {row.imageId.slice(0, 8)} ·{" "}
+                    {formatList(
+                      (byImage.get(row.imageId) ?? []).map((member) =>
+                        member.split
+                          ? `${member.name} (${splitLabel(member.split)})`
+                          : member.name,
+                      ),
+                    )}
+                  </Text>
+                ))}
+              </div>
+              <div>
+                <Button
+                  onClick={() => {
+                    setDataset("");
+                    setSplit("all");
+                  }}
+                >
+                  {m.batch_switch_whole_model()}
+                </Button>
+              </div>
+            </div>
+          </Card>
+        )}
         {row && (
           <SpotReview
             operationLabel={types[row.op.type]()}

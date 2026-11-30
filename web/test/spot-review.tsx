@@ -150,6 +150,12 @@ try {
       memberships: [
         ...detail.memberships,
         {
+          imageId: "i",
+          datasetId: "other",
+          name: "Other dataset",
+          split: "train" as const,
+        },
+        {
           imageId: "j",
           datasetId: "other",
           name: "Other dataset",
@@ -175,6 +181,8 @@ try {
   };
   assert.ok(button(`${m.batch_add()} · experime`));
   await chooseDataset("Other dataset");
+  assert.ok(button(m.batch_switch_whole_model()));
+  assert.ok(body.textContent.includes(`test (${m.image_split_train()})`));
   assert.ok(!button(`${m.batch_add()} · i`));
   assert.ok(!button(`${m.batch_add()} · experime`));
   assert.ok(button(`${m.batch_add()} · j`));
@@ -182,7 +190,13 @@ try {
   assert.ok(!body.textContent.includes("outside-batch-uuid"));
   await press(button(m.batch_apply({ count: "1" })));
   assert.deepEqual(updates.at(-1), {
-    data: { id: "s", kind: "apply", ids: ["outside"], reclassify: undefined },
+    data: {
+      id: "s",
+      kind: "apply",
+      ids: ["outside"],
+      reclassify: undefined,
+      scope: { datasetId: "other", split: null },
+    },
   });
   const statuses = ["applied", "rejected", "reverted"] as const;
   const allStates = {
