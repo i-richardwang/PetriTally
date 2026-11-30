@@ -1,5 +1,7 @@
 import { spawn } from "node:child_process";
 
+import { resource } from "./resources";
+
 /**
  * Runs an owned command group to completion. Standard output is the machine
  * response; standard error is diagnostic. Cancellation ends the group before
@@ -8,14 +10,26 @@ import { spawn } from "node:child_process";
 export function run(
   command: string,
   args: readonly string[],
-  options: { env: NodeJS.ProcessEnv; input?: string; signal?: AbortSignal },
+  options: {
+    cwd?: string;
+    env: NodeJS.ProcessEnv;
+    input?: string;
+    signal?: AbortSignal;
+  },
 ): Promise<{ stdout: string; stderr: string }> {
   options.signal?.throwIfAborted();
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, {
-      env: options.env,
-      detached: true,
-    });
+    const windows = process.platform === "win32";
+    const child = spawn(
+      windows ? resource("command-job.exe") : command,
+      windows ? [command, ...args] : args,
+      {
+        cwd: options.cwd,
+        env: options.env,
+        windowsHide: true,
+        detached: !windows,
+      },
+    );
     let failure: Error | null = null;
     let overdue: ReturnType<typeof setTimeout> | undefined;
     const terminate = (signal: NodeJS.Signals) => {
@@ -28,6 +42,10 @@ export function run(
       }
     };
     const abort = () => {
+      if (windows) {
+        child.kill(); // Closing the helper terminates its Windows Job Object.
+        return;
+      }
       terminate("SIGTERM");
       overdue = setTimeout(() => terminate("SIGKILL"), 2_000);
     };
@@ -45,7 +63,7 @@ export function run(
       failure = error;
     });
     // No descendant of an installation/setup command may outlive that command.
-    child.on("exit", () => terminate("SIGKILL"));
+    if (!windows) child.on("exit", () => terminate("SIGKILL"));
     child.on("close", (code) => {
       clearTimeout(overdue);
       options.signal?.removeEventListener("abort", abort);

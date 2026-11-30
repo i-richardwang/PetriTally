@@ -1,8 +1,8 @@
 {
   "name": "seedbuddy-desktop",
   "productName": "SeedBuddy",
-  "version": "0.1.2",
-  "description": "The SeedBuddy workbench as a Mac app whose computer serves as a personal Worker",
+  "version": "0.1.3",
+  "description": "The SeedBuddy workbench for macOS and Windows with a personal Worker",
   "license": "AGPL-3.0-or-later",
   "private": true,
   "packageManager": "bun@1.4.0",
@@ -10,8 +10,9 @@
   "main": "dist/main.js",
   "scripts": {
     "build": "bun scripts/build.ts",
-    "dev": "bun scripts/fetch-uv.ts && bun run build && electron .",
-    "package": "bun scripts/fetch-uv.ts && bun run build && electron-builder --mac",
+    "dev": "bun scripts/prepare-resources.ts && bun run build && electron .",
+    "package": "bun scripts/prepare-resources.ts && bun run build && electron-builder",
+    "package:win": "bun scripts/prepare-resources.ts win32 && bun run build && electron-builder --win --x64",
     "format": "prettier --write \"**/*.{ts,html}\"",
     "format:check": "prettier --check \"**/*.{ts,html}\"",
     "lint": "biome check --error-on-warnings"
@@ -35,13 +36,46 @@
     "files": [
       "dist/**"
     ],
-    "extraResources": [
-      {
-        "from": "resources/uv",
-        "to": "uv"
-      }
-    ],
+    "toolsets": {
+      "nsis": "1.2.1"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.png",
+      "artifactName": "${productName}-${version}-win-${arch}-setup.${ext}",
+      "extraResources": [
+        {
+          "from": "resources/uv.exe",
+          "to": "uv.exe"
+        },
+        {
+          "from": "resources/command-job.exe",
+          "to": "command-job.exe"
+        },
+        {
+          "from": "resources/windows-gpu.exe",
+          "to": "windows-gpu.exe"
+        },
+        {
+          "from": "resources/windows-runtime.py",
+          "to": "windows-runtime.py"
+        }
+      ]
+    },
     "mac": {
+      "extraResources": [
+        {
+          "from": "resources/uv",
+          "to": "uv"
+        }
+      ],
       "category": "public.app-category.productivity",
       "icon": "assets/icon.png",
       "target": [

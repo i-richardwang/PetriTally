@@ -1,3 +1,4 @@
+import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { expect, test } from "bun:test";
@@ -5,7 +6,7 @@ import { expect, test } from "bun:test";
 import { destination, opensInBrowser } from "./navigation";
 
 const SERVER = "https://seedbuddy.example.org";
-const CONNECT_PAGE = "/Applications/Seed Buddy.app/dist/connect.html";
+const CONNECT_PAGE = path.resolve("Seed Buddy", "dist", "connect.html");
 const connectPage = pathToFileURL(CONNECT_PAGE).href;
 
 test("a page of the workbench stays in the window", () => {

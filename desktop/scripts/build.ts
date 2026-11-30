@@ -19,5 +19,5 @@ if (!built.success) {
   process.exit(1);
 }
 await cp("src/connect.html", `${out}/connect.html`);
-for (const icon of ["trayTemplate.png", "trayTemplate@2x.png"])
+for (const icon of ["icon.png", "trayTemplate.png", "trayTemplate@2x.png"])
   await cp(`assets/${icon}`, `${out}/${icon}`);

@@ -1,10 +1,7 @@
+import { GpuUnavailable, type RuntimePackage } from "./accelerator";
 import { Serial } from "./serial";
 import type { Settings } from "./settings";
-import {
-  type Enrollment,
-  IncompatibleRuntime,
-  type WorkerPackage,
-} from "./workbench";
+import { type Enrollment, IncompatibleRuntime } from "./workbench";
 import type { WorkerStatus } from "./worker";
 
 /** What this computer is doing as a Worker, as the app shows it. */
@@ -15,7 +12,7 @@ export type Phase =
   | { kind: "signed-out" }
   /** The workbench ships no Worker package. */
   | { kind: "unavailable" }
-  | { kind: "installing" }
+  | { kind: "installing"; backend?: string }
   /** Being brought up, from asking the workbench to the process reporting. */
   | { kind: "starting" }
   /** Serving, and not training. */
@@ -25,7 +22,7 @@ export type Phase =
   | { kind: "suspended" }
   /** The Worker was removed in the workbench, which turned serving off. */
   | { kind: "removed" }
-  | { kind: "failed"; detail: string };
+  | { kind: "failed"; detail: string; gpu?: boolean };
 
 /** The settings the supervisor serves by, and changes as it goes. */
 export type ServingSettings = Omit<Settings, "server">;
@@ -36,10 +33,15 @@ export type ServingSettings = Omit<Settings, "server">;
  */
 export interface Ports {
   /** The package the workbench ships, or null when it ships none. */
-  describe(signal: AbortSignal): Promise<WorkerPackage | null>;
+  describe(signal: AbortSignal): Promise<RuntimePackage | null>;
   /** The complete runtime identity installed on this computer, or null. */
   installed(): Promise<string | null>;
-  install(shipped: WorkerPackage, signal: AbortSignal): Promise<void>;
+  install(shipped: RuntimePackage, signal: AbortSignal): Promise<void>;
+  prepare?(
+    shipped: RuntimePackage,
+    name: string,
+    signal: AbortSignal,
+  ): Promise<void>;
   enroll(workerName: string, signal: AbortSignal): Promise<Enrollment>;
   /** Saves the profile the Worker runs from, holding its token. */
   configure(
@@ -198,13 +200,18 @@ export class Supervisor {
         return;
       }
       if ((await this.#ports.installed()) !== shipped.id) {
-        this.#show({ kind: "installing" });
+        this.#show({
+          kind: "installing",
+          ...(shipped.windows && { backend: shipped.windows.backend }),
+        });
         await this.#ports.install(shipped, signal);
         this.#show({ kind: "starting" });
       }
       if (!this.#settings.enrolled && !(await this.#enroll(signal))) return;
       // No signal drops reading what is installed or saving the settings,
       // and a process is not started for what was asked before.
+      signal.throwIfAborted();
+      await this.#ports.prepare?.(shipped, this.#settings.workerName, signal);
       signal.throwIfAborted();
       const running = { draining: false, stopping: false };
       const enrollment = this.#enrollment;
@@ -242,6 +249,7 @@ export class Supervisor {
       if (signal.aborted) return;
       this.#show({
         kind: "failed",
+        ...(error instanceof GpuUnavailable && { gpu: true }),
         detail: error instanceof Error ? error.message : String(error),
       });
       this.#retry(

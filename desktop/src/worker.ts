@@ -16,8 +16,6 @@ export interface WorkerStatus {
   detail?: string;
 }
 
-/** The app runs on Apple Silicon, whose GPU a Worker detects and trains on. */
-const DEVICE = "mps";
 const STATUS_POLL_MS = 2_000;
 /**
  * A stop can fail without surrendering the still-running owner's identity.
@@ -47,6 +45,8 @@ function isWorkerStatus(
   const { state, detail, pid, hostRun } = value as Record<string, unknown>;
   return (
     typeof pid === "number" &&
+    Number.isSafeInteger(pid) &&
+    pid > 0 &&
     typeof hostRun === "string" &&
     typeof state === "string" &&
     (detail === undefined || typeof detail === "string")
@@ -92,8 +92,7 @@ export class HostedWorker {
         workerName,
         "--server",
         server,
-        "--device",
-        DEVICE,
+        ...(process.platform === "win32" ? [] : ["--device", "mps"]),
         "--no-service",
         "--force",
       ],
@@ -113,7 +112,9 @@ export class HostedWorker {
       const status: unknown = JSON.parse(await readFile(file, "utf8"));
       if (
         !isWorkerStatus(status) ||
-        status.pid !== pid ||
+        // On Windows, seedctl.exe launches Python and waits for it.
+        // Python records its own PID and inherits our unique hostRun.
+        (process.platform !== "win32" && status.pid !== pid) ||
         status.hostRun !== hostRun
       )
         return null;
@@ -143,6 +144,7 @@ export class HostedWorker {
       {
         env: { ...this.#env, SEEDBUDDY_HOST_RUN: hostRun },
         stdio: ["pipe", "ignore", "pipe"],
+        windowsHide: true,
       },
     );
     let stderr = "";

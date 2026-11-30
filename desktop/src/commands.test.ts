@@ -8,41 +8,51 @@ import { expect, test } from "bun:test";
 import { run } from "./commands";
 
 const env = process.env;
+const bun = process.execPath;
 
 test("a command that succeeds resolves with what it printed", async () => {
   expect(
-    await run("/bin/sh", ["-c", "echo done; echo warning >&2"], { env }),
+    await run(bun, ["-e", "console.log('done'); console.error('warning')"], {
+      env,
+    }),
   ).toEqual({ stdout: "done\n", stderr: "warning\n" });
 });
 
 test("a command reads the input it is handed", async () => {
-  await run("/bin/sh", ["-c", 'read line; test "$line" = token'], {
-    env,
-    input: "token\n",
-  });
+  const result = await run(
+    bun,
+    ["-e", "process.stdout.write(await Bun.stdin.text())"],
+    {
+      env,
+      input: "token\n",
+    },
+  );
+  expect(result.stdout).toBe("token\n");
 });
 
 test("a command that fails rejects with what it printed", async () => {
   await expect(
-    run("/bin/sh", ["-c", "echo resolving; echo no such package >&2; exit 2"], {
+    run(bun, ["-e", "console.error('no such package'); process.exit(2)"], {
       env,
     }),
   ).rejects.toThrow("no such package");
 });
 
 test("a command that prints nothing fails by its exit code", async () => {
-  await expect(run("/bin/sh", ["-c", "exit 3"], { env })).rejects.toThrow(
-    "/bin/sh exited with 3",
+  await expect(run(bun, ["-e", "process.exit(3)"], { env })).rejects.toThrow(
+    `${bun} exited with 3`,
   );
 });
 
 test("a command that cannot start rejects", async () => {
-  await expect(run("/no/such/command", [], { env })).rejects.toThrow("ENOENT");
+  await expect(
+    run("seedbuddy-command-that-does-not-exist", [], { env }),
+  ).rejects.toThrow();
 });
 
 test("a command whose signal aborts is ended", async () => {
   const abort = new AbortController();
-  const running = run("/bin/sh", ["-c", "sleep 30"], {
+  const running = run(bun, ["-e", "setInterval(() => {}, 30000)"], {
     env,
     signal: abort.signal,
   });
@@ -52,24 +62,59 @@ test("a command whose signal aborts is ended", async () => {
   await expect(running).rejects.toThrow("aborted");
 });
 
-test("cancellation does not resolve until a TERM-ignoring command has exited", async () => {
-  const directory = await mkdtemp(path.join(tmpdir(), "seedbuddy-cancel-"));
-  const pidFile = path.join(directory, "pid");
-  const abort = new AbortController();
-  const running = run(
-    "/bin/sh",
-    ["-c", `trap '' TERM; echo $$ > '${pidFile}'; while :; do sleep 1; done`],
-    { env, signal: abort.signal },
-  );
-  try {
-    while (!(await Bun.file(pidFile).exists())) await wait(10);
-    const pid = Number(await readFile(pidFile, "utf8"));
-    abort.abort();
-    await expect(running).rejects.toThrow("aborted");
-    expect(() => process.kill(pid, 0)).toThrow();
-  } finally {
-    abort.abort();
-    await running.catch(() => {});
-    await rm(directory, { recursive: true });
-  }
-});
+test.each(["abort", "exit"])(
+  "a command's descendants end on %s",
+  async (reason) => {
+    const directory = await mkdtemp(path.join(tmpdir(), "seedbuddy cancel "));
+    const pidFile = path.join(directory, "pid");
+    const abort = new AbortController();
+    // The descendant ignores TERM and keeps the command's output pipes open.
+    const descendant = `
+      process.on("SIGTERM", () => {});
+      const file = process.argv[1];
+      await Bun.write(file + ".next", String(process.pid));
+      require("node:fs").renameSync(file + ".next", file);
+      setInterval(() => {}, 30000);
+    `;
+    const command = `
+    const child = Bun.spawn([process.execPath, "-e", ${JSON.stringify(descendant)}, process.argv[1]], {
+      stdout: "inherit", stderr: "inherit",
+    });
+    while (!(await Bun.file(process.argv[1]).exists())) await Bun.sleep(10);
+    process.on("SIGTERM", () => {});
+    if (process.argv[2] === "exit") process.exit(0);
+    await child.exited;
+  `;
+    const running = run(bun, ["-e", command, pidFile, reason], {
+      env,
+      signal: abort.signal,
+    });
+    try {
+      for (let attempt = 0; !(await Bun.file(pidFile).exists()); attempt++) {
+        if (attempt === 250) throw new Error("Descendant did not start");
+        await wait(10);
+      }
+      const pid = Number(await readFile(pidFile, "utf8"));
+      if (reason === "abort") {
+        abort.abort();
+        await expect(running).rejects.toThrow("aborted");
+      } else {
+        await running;
+      }
+      // Unix may briefly retain the orphan's PID until init reaps it.
+      for (let attempt = 0; attempt < 100; attempt++) {
+        try {
+          process.kill(pid, 0);
+        } catch {
+          return;
+        }
+        await wait(10);
+      }
+      throw new Error(`Descendant ${pid} survived command ${reason}`);
+    } finally {
+      abort.abort();
+      await running.catch(() => {});
+      await rm(directory, { recursive: true });
+    }
+  },
+);

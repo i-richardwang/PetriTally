@@ -1,6 +1,7 @@
 import { chmod, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 
 import { expect, test } from "bun:test";
 
@@ -28,7 +29,7 @@ async function recordingUv(
     uv,
     `#!/bin/sh\nprintf '%s\\n' "$@" > "${directory}/arguments"\n` +
       `echo "$UV_TOOL_BIN_DIR" > "${directory}/bin-dir"\n` +
-      `mkdir -p "$UV_TOOL_BIN_DIR"\ncat > "$UV_TOOL_BIN_DIR/seedctl" <<'SCRIPT'\n#!/bin/sh\necho '{"hostProtocol":${hostProtocol}}'\necho 'runtime diagnostic' >&2\nSCRIPT\nchmod +x "$UV_TOOL_BIN_DIR/seedctl"\n` +
+      `test -f requirements.txt || exit 1\nmkdir -p "$UV_TOOL_BIN_DIR"\ncat > "$UV_TOOL_BIN_DIR/seedctl" <<'SCRIPT'\n#!/bin/sh\necho '{"hostProtocol":${hostProtocol}}'\necho 'runtime diagnostic' >&2\nSCRIPT\nchmod +x "$UV_TOOL_BIN_DIR/seedctl"\n` +
       `echo "no such package" >&2\nexit ${code}\n`,
   );
   await chmod(uv, 0o755);
@@ -36,7 +37,7 @@ async function recordingUv(
 }
 
 test("installing records the package once uv has installed it", async () => {
-  const directory = await mkdtemp(path.join(tmpdir(), "seedbuddy-runtime-"));
+  const directory = await mkdtemp(path.join(tmpdir(), "SeedBuddy runtime "));
   const root = path.join(directory, "runtime");
   const runtime = new Runtime(root, await recordingUv(directory, 0));
 
@@ -58,9 +59,11 @@ test("installing records the package once uv has installed it", async () => {
     SHIPPED.filename,
   );
   expect(await readFile(saved, "utf8")).toBe("a wheel");
-  expect(
-    (await readFile(path.join(directory, "arguments"), "utf8")).split("\n"),
-  ).toContain(`seedctl[yolo] @ file://${saved}`);
+  const args = (
+    await readFile(path.join(directory, "arguments"), "utf8")
+  ).split("\n");
+  expect(args[args.indexOf("--constraint") + 1]).toBe("requirements.txt");
+  expect(args).toContain(`seedctl[yolo] @ ${pathToFileURL(saved).href}`);
 });
 
 test.each([
@@ -92,3 +95,24 @@ test.each([
     expect(await Bun.file(runtime.seedctl).exists()).toBe(true);
   },
 );
+
+test("a Windows GPU candidate must execute CUDA before replacing the active CPU runtime", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "seedbuddy-gpu-"));
+  const uv = await recordingUv(directory, 0);
+  const runtime = new Runtime(path.join(directory, "runtime"), uv);
+  await runtime.install(SHIPPED, CONTENT, signal);
+  const original = runtime.seedctl;
+  const target = {
+    ...SHIPPED,
+    id: `${SHIPPED.id}-cu130`,
+    windows: { backend: "cu130" as const },
+  };
+  // The mock installer provides the CLI but has no usable CUDA interpreter.
+  await expect(runtime.install(target, CONTENT, signal)).rejects.toThrow();
+  expect(await runtime.installed()).toBe(SHIPPED.id);
+  expect(runtime.seedctl).toBe(original);
+  const args = (
+    await readFile(path.join(directory, "arguments"), "utf8")
+  ).split("\n");
+  expect(args[args.indexOf("--torch-backend") + 1]).toBe("cu130");
+});

@@ -3,6 +3,7 @@ on:
   pull_request:
     paths: ["desktop/**", ".github/workflows/desktop-package.yml"]
   push:
+    branches: ["release/desktop-*"]
     tags: ["desktop-v*"]
 permissions:
   contents: read
@@ -10,8 +11,17 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref_type != 'tag' }}
 jobs:
-  mac:
-    runs-on: macos-26
+  package:
+    strategy:
+      matrix:
+        include:
+          - runner: macos-26
+            artifact: mac
+            installer: "*.dmg"
+          - runner: windows-latest
+            artifact: windows
+            installer: "*-win-x64-setup.exe"
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     defaults:
       run:
@@ -23,6 +33,7 @@ jobs:
           bun-version: "1.4.0"
       - name: Check the tag names the app's version
         if: github.ref_type == 'tag'
+        shell: bash
         run: test "$GITHUB_REF_NAME" = "desktop-v$(jq -r .version package.json)"
       - run: bun install --frozen-lockfile
       - run: bun run package
@@ -31,16 +42,52 @@ jobs:
           # certificate from it. The ad hoc signature involves none.
           CSC_FOR_PULL_REQUEST: "true"
       - name: Check the app's signature
+        if: runner.os == 'macOS'
         run: codesign --verify --deep --strict release/mac-arm64/SeedBuddy.app
+      - name: Test Windows command ownership and desktop navigation
+        if: runner.os == 'Windows'
+        run: bun test src/accelerator.test.ts src/commands.test.ts src/navigation.test.ts
+      - name: Install and open the Windows app
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $installer = Get-Item release/*-win-x64-setup.exe
+          $folder = Join-Path $env:RUNNER_TEMP "SeedBuddy Desktop"
+          $install = Start-Process -FilePath $installer.FullName -ArgumentList "/S /D=$folder" -PassThru -Wait
+          if ($install.ExitCode -ne 0) { throw "Installer exited with $($install.ExitCode)" }
+          $uv = & "$folder/resources/command-job.exe" "$folder/resources/uv.exe" --version
+          if ($LASTEXITCODE -ne 0 -or $uv -notlike 'uv 0.11.28*') { throw "Bundled uv failed: $uv" }
+          $app = Start-Process -FilePath "$folder/SeedBuddy.exe" -PassThru
+          try {
+            $deadline = (Get-Date).AddSeconds(45)
+            do {
+              Start-Sleep -Milliseconds 250
+              $app.Refresh()
+              if ($app.HasExited) { throw "App exited before opening its window" }
+            } until ($app.MainWindowTitle -eq "SeedBuddy" -or (Get-Date) -gt $deadline)
+            if ($app.MainWindowTitle -ne "SeedBuddy") { throw "Workbench connection window did not open" }
+          } finally {
+            if (!$app.HasExited) { $app.Kill($true) }
+          }
+      - name: Install the workbench's Worker package and verify its Windows launcher
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $resources = Join-Path $env:RUNNER_TEMP "SeedBuddy Desktop/resources"
+          $env:PATH = "$resources;$env:PATH"
+          $wheel = Join-Path $env:RUNNER_TEMP "worker-wheel"
+          python ../scripts/build_worker_package.py $wheel
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          bun scripts/check-packaged-worker.ts "$resources/uv.exe" $wheel
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mac
-          path: desktop/release/*.dmg
+          name: ${{ matrix.artifact }}
+          path: desktop/release/${{ matrix.installer }}
           if-no-files-found: error
           retention-days: 7
   publish:
     if: github.ref_type == 'tag'
-    needs: mac
+    needs: package
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

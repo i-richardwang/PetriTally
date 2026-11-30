@@ -1,4 +1,4 @@
-import { fileURLToPath } from "node:url";
+import { pathToFileURL } from "node:url";
 
 /** Where a navigation of the app's window leads. */
 export type Destination =
@@ -35,7 +35,7 @@ export function destination(
   const typed = url.searchParams.get("server");
   return url.protocol === "file:" &&
     url.host === "" &&
-    fileURLToPath(url) === connectPage &&
+    url.pathname === pathToFileURL(connectPage).pathname &&
     typed !== null
     ? { kind: "address", typed }
     : { kind: "nowhere" };

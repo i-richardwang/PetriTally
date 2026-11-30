@@ -15,10 +15,12 @@ import {
   Tray,
 } from "electron";
 
+import { forComputer } from "./accelerator";
 import { messages } from "./messages";
 import { destination, opensInBrowser } from "./navigation";
 import { finishBeforeQuit } from "./quit";
 import { newerRelease, type Release } from "./release";
+import { resource } from "./resources";
 import { Runtime } from "./runtime";
 import { Serial } from "./serial";
 import { readSettings, type Settings, writeSettings } from "./settings";
@@ -46,9 +48,7 @@ const data = app.getPath("userData");
 const settingsFile = path.join(data, "settings.json");
 /** What last went wrong, in full. */
 const failureFile = path.join(data, "failure.log");
-const uv = app.isPackaged
-  ? path.join(process.resourcesPath, "uv")
-  : path.join(app.getAppPath(), "resources", "uv");
+const uv = resource(process.platform === "win32" ? "uv.exe" : "uv");
 const text = messages(app.getLocale());
 const sessionFetch: Fetch = (url, init) =>
   session.defaultSession.fetch(url, init);
@@ -67,6 +67,7 @@ let window: BrowserWindow | null = null;
 let awake: number | null = null;
 /** What the menu bar item says the computer is doing. */
 let status = text.noWorkbench;
+let deviceLabel: string | null = null;
 /** A later version of the app than this one, once one is known of. */
 let release: Release | null = null;
 /** Writes of the settings file, one at a time. */
@@ -97,9 +98,13 @@ function save(change: Partial<Settings>): Promise<void> {
 }
 
 const tray = new Tray(
-  nativeImage.createFromPath(
-    path.join(import.meta.dirname, "trayTemplate.png"),
-  ),
+  process.platform === "win32"
+    ? nativeImage
+        .createFromPath(path.join(import.meta.dirname, "icon.png"))
+        .resize({ width: 32 })
+    : nativeImage.createFromPath(
+        path.join(import.meta.dirname, "trayTemplate.png"),
+      ),
 );
 
 /** The menu bar item says what the computer is doing and holds the app's controls. */
@@ -109,6 +114,7 @@ function showMenu(): void {
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: status, enabled: false },
+      ...(deviceLabel ? [{ label: deviceLabel, enabled: false }] : []),
       { type: "separator" },
       {
         label: text.serve,
@@ -166,6 +172,7 @@ function say(next: string): void {
 }
 
 function shown(phase: Phase): void {
+  if (!["running", "training"].includes(phase.kind)) deviceLabel = null;
   keepAwake(phase.kind === "training");
   say(text.phase(phase));
   if (phase.kind === "failed") record(phase.detail);
@@ -175,17 +182,26 @@ function shown(phase: Phase): void {
 function serve(): void {
   const { server, ...serving } = settings;
   if (server === null) {
+    deviceLabel = null;
     say(text.noWorkbench);
     return;
   }
   const runtime = new Runtime(path.join(data, "runtime"), uv);
-  const worker = new HostedWorker(
-    () => runtime.seedctl,
-    path.join(data, "worker"),
-  );
+  const home = path.join(data, "worker");
+  const worker = new HostedWorker(() => runtime.seedctl, home);
   supervisor = new Supervisor(
     {
-      describe: (signal) => describePackage(sessionFetch, server, signal),
+      describe: async (signal) => {
+        const shipped = await describePackage(sessionFetch, server, signal);
+        return shipped && forComputer(shipped, signal);
+      },
+      prepare: async (shipped, name, signal) => {
+        const device = await runtime.prepareWorker(shipped, home, name, signal);
+        signal.throwIfAborted();
+        deviceLabel =
+          device && text.device(device, shipped.windows?.limitation);
+        showMenu();
+      },
       installed: () => runtime.installed(),
       install: async (shipped, signal) =>
         runtime.install(
@@ -226,6 +242,7 @@ function connect(server: string | null): Promise<void> {
     await leaving?.close();
     supervisor = null;
     keepAwake(false);
+    deviceLabel = null;
     say(text.noWorkbench);
     await save({ server, enrolled: false });
     serve();
