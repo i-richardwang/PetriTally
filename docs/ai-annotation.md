@@ -88,9 +88,9 @@ annotation instructions. This includes photographs with local edits. `modelId` n
 listing names at most 100 images and reports how many wait in all.
 
 `annotation-read({ref: {digest, modelId}})` returns how the image is annotated
-for the model at the time of the call: the reviewer's boxes, the AI proposal and the detection
+for the model at the time of the call: the canonical review boxes with their `revisionId`, `complete`, and `aiApplied` state, the AI proposal and the detection
 as source-coordinate instances, which of them the image reads by, and any run
-still at work. It is the view to consult before redrawing part of an image.
+still at work. It is the view to consult before calibrating or starting a run.
 
 `annotation-start({ref: {digest, modelId}, input?, scope?})` starts the image's
 run. `input` is the boxes the run begins from: a complete
@@ -141,6 +141,11 @@ Each region is then worked through four tools:
   proposal. Changed geometry requires another preview. Empty regions still submit an
   empty instance list. The final accepted region automatically completes the run.
 
+The server also advertises two built-in MCP prompts (`prompts/list`, `prompts/get`) so any connected client can load the current workflow without reading repository files:
+
+- `annotate-initial({modelId?, image?})`: full-area tiled annotation workflow for unannotated or incomplete images, following server-supplied `annotation-context` rules.
+- `calibrate-annotations({modelId?, goal?, changesetId?})`: targeted local calibration workflow using `annotation-inspect` and `changeset-*` in original image pixel coordinates, including conflict, grant, and Train/Validation split reporting.
+
 ## Evidence and caches
 
 Images are MCP image content containing PNG bytes, not authenticated download URLs.
@@ -186,16 +191,17 @@ never alter a frozen run.
 
 ## Batch workflow
 
-A conversation loops through next, view, preview and submit using the [context loading rules](#tool-contract). Context loading is read-only and does not advance the run.
+Visual criteria live in a single place: each model's stored `annotation.instructions`. The server delivers those instructions inside `annotation-context` and `annotation-inspect` and pins their hash on every changeset and pre-authorization grant.
 
-For 20 fresh regions with one preview each, this flow delivers one overview,
-20 CLEAN views and 40 preview images. This counts image messages, not model
-tokens.
+For single-agent sessions, use the server's built-in MCP prompts (`annotate-initial` or `calibrate-annotations`). For a tiled initial run, a conversation loops through `annotation-next`, `annotation-view`, `annotation-preview` and `annotation-submit` using the [context loading rules](#tool-contract); context loading is read-only and does not advance the run. For 20 fresh regions with one preview each, this flow delivers one overview, 20 CLEAN views and 40 preview images (image messages, not model tokens).
 
-For seed annotation, use the [annotator](ai-annotation-prompts/annotator.md) and
-[coordinator](ai-annotation-prompts/coordinator.md) templates. The templates define batch limits and subagent handoff. Initial annotation and maintenance
-share this workflow, with different run inputs. Project criteria include user-confirmed
-early plump germination. Annotators inspect previews themselves. Reading precedence follows the [reading rules](readings.md#where-the-numbers-come-from).
+For multi-agent batch work, use the templates under `docs/ai-annotation-prompts/`:
+
+- [coordinator](ai-annotation-prompts/coordinator.md): routes initial full-area runs vs targeted local calibration (and rare explicit whole-image redraws), enforces concurrency and handoff limits, submits shared calibration batches once, and summarizes receipts by status and dataset split.
+- [annotator](ai-annotation-prompts/annotator.md): regional worker (at most 12 accepted regions or 15 minutes per fresh subagent) that inspects its own previews before submitting.
+- [calibrator](ai-annotation-prompts/calibrator.md): targeted local calibration worker that inspects native-resolution crops via `annotation-inspect` and appends original-pixel semantic operations to a coordinator-owned changeset.
+
+Reading precedence follows the [reading rules](readings.md#where-the-numbers-come-from).
 
 ## Persistence and failure semantics
 

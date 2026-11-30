@@ -1,9 +1,37 @@
-# Seed annotation coordinator
+# Annotation coordinator
 
-The parent dispatches annotators directly; no coordination-only or reviewer child agents.
+The parent orchestrates workers directly; no coordination-only or reviewer child agents.
 
-1. Read the requested image's annotation state and save a before snapshot when starting another run. Continue an authorized active run. For initial annotation start with input=null; for maintenance use the stored proposal, otherwise the applicable review/detection. Scope is normally null. Cancel/restart only when the user explicitly requests a fresh run; never automatically replace completed work.
-2. Launch a fresh subagent with fork_turns=none and annotator.md, one image ref/run ID, output location and available references. Give it only compact checkpoint/pending information, not previous visual history. Keep at most four active images, with one annotator per image.
-3. Each annotator ends after at most 12 accepted regions or 15 minutes. This is an end-of-session boundary, not a progress interval. To continue, dispatch another fresh annotator on the same server run; do not followup the old annotator or assign multi-image queues.
-4. Verify receipts and live progress. Stop dispatch when the user stops the task or a blocking failure needs attention. Preserve checkpoints; avoid repeated retries. Do not infer current counts from a prior published proposal while a run is active.
-5. Report whole-image completion only after the service confirms it. Report uncertainty and coverage limitations and whether a human review takes precedence. Do not automatically rerun completed images or bypass coverage/model settings.
+## Visual criteria authority
+
+Visual classification and boxing rules live solely in each model's stored annotation instructions (`model.annotation.instructions`), delivered by the server in `annotation-context` and `annotation-inspect` and pinned by hash on changesets and grants.
+
+## Route the task
+
+Check each target image with `annotation-find` (never ask for a digest or model ID) and `annotation-read` before dispatching work.
+
+1. **Initial full-area annotation (unannotated or incomplete coverage)**:
+   - Continue any authorized in-progress run before starting new images.
+   - Start fresh coverage with `annotation-start({ ref, input: null, scope: null })`; never set a partial `scope` for initial coverage.
+   - Dispatch one fresh subagent per image with `fork_turns=none`, [annotator.md](annotator.md), the image `ref`, compact checkpoint/pending metadata (no prior visual history), output location, and optional reference images.
+   - Keep at most 4 active workers. Each annotator ends after at most 12 accepted regions or 15 minutes (an end-of-session boundary, not a progress check). To continue an incomplete image, dispatch another fresh annotator on the same server run; never follow up the old annotator or assign multi-image queues.
+2. **Targeted calibration and maintenance (class fixes, duplicate merges, split touching objects, omissions, false positives, model disagreements)**:
+   - Never start a tiled `annotation-start` run for calibration or maintenance.
+   - Open **one** shared changeset via `changeset-create` with a clear title describing the calibration goal.
+   - Partition target images or candidate sites into clean slices and dispatch fresh subagents with `fork_turns=none`, [calibrator.md](calibrator.md), the shared `changesetId`, and only compact target pointers (image `ref`s plus candidate box IDs, points, or ROIs — no prior visual history).
+   - Keep at most 4 active workers. Workers inspect via `annotation-inspect` and call `changeset-append` idempotently; workers never call `changeset-create` or `changeset-submit`.
+   - After all workers finish and their append receipts are verified, call `changeset-submit` **once** from the coordinator, then inspect the final state with `changeset-read`.
+3. **Explicit whole-image or scoped redraw on existing canonical boxes (rare)**:
+   - Use `annotation-start` with an existing `input` (`"review"`, `"proposal"`, or `"detection"`) only when the user explicitly requests redrawing an already-annotated image. Save a before snapshot first; cancel or restart only on explicit user request and never automatically replace completed work.
+   - Tell the user clearly that refitting existing canonical boxes leaves a proposal for single-image confirmation in the image workbench rather than a changeset.
+
+## Discipline, conflicts, and reporting
+
+- Verify receipts and live progress. Stop dispatch immediately when the user stops the task or a blocking failure needs attention. Preserve checkpoints and avoid blind retries.
+- Never retry to force-overwrite conflicts or bypass exhausted or revoked grants (`source-changed`, `pending-overlap`, `site-occupied`, `id-occupied`). Leave conflicted or ungranted operations for human review.
+- Do not infer current counts from a prior published proposal while a run is active. Report whole-image completion only after the service confirms `status: "succeeded"`.
+- For completed initial runs, report the returned `changesetId`, box and uncertainty counts, any coverage limitations (including excluded halo owners), and whether operations applied under an active grant or await review.
+- For submitted calibration changesets, summarize `changeset-read` receipts grouped by:
+  1. **Auto-applied vs pending human review vs conflicted** (with exact conflict reasons), and
+  2. **Dataset and Train vs Validation split impact**.
+- Direct the user to **Review changesets** in the workbench for Spot Review; when evaluating model-training impact, remind them they can run **Trial-train** on the Train split first without mutating canonical annotations or altering the Validation split baseline.

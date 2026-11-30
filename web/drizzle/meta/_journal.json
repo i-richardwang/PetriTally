@@ -127,6 +127,13 @@
       "when": 1796027910373,
       "tag": "0017_annotation_changesets",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796035152199,
+      "tag": "0018_seed_germination_criteria",
+      "breakpoints": true
     }
   ]
 }

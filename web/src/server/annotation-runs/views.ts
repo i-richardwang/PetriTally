@@ -1,7 +1,17 @@
+import type { InspectionTarget } from "../../domain/annotation/changesets";
+import type { AnnotationRef } from "../../domain/annotation/schema";
 import { readImageOverview, readImageRegion } from "../images/public";
 import { readTask } from "./access";
-import { renderContext, renderTask } from "./rendering";
+import { inspectRegion } from "./inspection";
+import { renderContext, renderInspection, renderTask } from "./rendering";
 import { savePreview } from "./tasks";
+
+export async function inspectAnnotationRegion(
+  ref: AnnotationRef,
+  target: InspectionTarget,
+) {
+  return renderInspection(await inspectRegion(ref, target));
+}
 
 export async function readAnnotationContext(taskId: string) {
   const { run } = await readTask(taskId);
