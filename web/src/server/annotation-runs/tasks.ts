@@ -124,26 +124,24 @@ export async function submitProposal(
         )
       : [];
     const content = succeeded ? collectRegions(run.definition, answered) : null;
-    const changesetId =
-      content &&
-      (await recordSweep(
+    if (content) {
+      await recordSweep(
         run.id,
         run.modelId,
         actor,
         run.definition,
         content,
         db,
-      ));
-    if (changesetId)
-      await decideChanges(changesetId, actor, { kind: "submit" }, db);
+      );
+      await decideChanges(run.id, actor, { kind: "submit" }, db);
+    }
     const updated = single(
       await db
         .update(annotationRuns)
         .set({
           completed,
           status: succeeded ? "succeeded" : "running",
-          result:
-            content && changesetId ? { ...content, changesetId } : content,
+          result: content && { ...content, changesetId: run.id },
           updatedAt: await operationTime(db),
         })
         .where(eq(annotationRuns.id, runId))

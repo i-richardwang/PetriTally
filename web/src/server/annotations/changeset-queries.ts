@@ -81,9 +81,10 @@ export async function changesetItems(
 export async function changesetMemberships(
   batch: typeof batches.$inferSelect,
   db: Executor,
+  lock = false,
 ) {
   const { id } = batch;
-  return db
+  const query = db
     .select({
       imageId: datasetImages.imageId,
       datasetId: datasets.id,
@@ -102,6 +103,7 @@ export async function changesetMemberships(
         eq(datasets.modelId, batch.modelId),
       ),
     );
+  return lock ? query.for("share", { of: datasetImages }) : query;
 }
 export async function changesetDetail(id: string, db: Executor) {
   const batch = await requireBatch(id, db);

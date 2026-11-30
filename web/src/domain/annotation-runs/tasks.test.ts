@@ -6,6 +6,7 @@ import type { AnnotationDefinition } from "./schema";
 import { owns, prepareProposal, regions, tiles } from "./tasks";
 
 const definition: AnnotationDefinition = {
+  baseRevisionId: null,
   input: null,
   scope: null,
   coverage: null,

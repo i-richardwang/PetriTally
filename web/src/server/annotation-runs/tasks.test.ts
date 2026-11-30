@@ -303,20 +303,31 @@ test("a run scoped to part of the image redraws only the regions it touches and 
   expect(
     done!.result!.document.instances.map((instance) => instance.id).sort(),
   ).toEqual([`${partial.id}/tile-003-003/fresh`, "kept"]);
-  expect(receipt.changesetId).toBeUndefined();
+  expect(receipt.changesetId).toBe(partial.id);
   const reading = await readAnnotationReading(ref);
-  expect(reading.proposal?.changesetId).toBeUndefined();
-  await expect(changesetDetail(partial.id, await database())).rejects.toThrow(
-    "Unknown changeset",
-  );
+  expect(reading.proposal?.changesetId).toBe(partial.id);
+  const batch = await changesetDetail(partial.id, await database());
+  expect(batch.images[0]).toMatchObject({
+    fullScan: false,
+    baseRevisionId: reading.revisionId,
+  });
+  expect(
+    batch.ops.every((row) => !row.delta.before.some((b) => b.id === kept.id)),
+  ).toBe(true);
   expect((await readAnnotation(ref))!.instances).toEqual([kept, stale]);
-  await storeAnnotation(ref, reading.proposal!.document.instances, [
+  await decideChanges(partial.id, "reviewer", { kind: "apply" });
+  const fresh = reading.proposal!.document.instances.find(
+    (box) => box.id !== kept.id,
+  )!;
+  expect((await readAnnotation(ref))!.instances).toEqual([
     kept,
-    stale,
+    {
+      ...fresh,
+      id: batch.ops.some((row) => row.op.type === "update")
+        ? stale.id
+        : fresh.id,
+    },
   ]);
-  expect((await readAnnotation(ref))!.instances).toEqual(
-    done!.result!.document.instances,
-  );
 });
 
 test("partial redraw keeps untouched boxes awaiting confirmation, replaces redrawn ones and reads seam objects once", async () => {
@@ -409,8 +420,10 @@ test("partial redraw keeps untouched boxes awaiting confirmation, replaces redra
   expect(final.uncertainIds).toEqual([]);
 });
 
-test("a cold-start sweep retains its empty base revision when the image is edited during the run", async () => {
-  const observed = await observeImages("cold-start-base", ["cold-start-base"]);
+test("a sweep retains its recorded empty base revision when the image is edited during the run", async () => {
+  const observed = await observeImages("empty-base-sweep", [
+    "empty-base-sweep",
+  ]);
   const ref = {
     modelId: observed.version.modelId,
     digest: observed.digests[0]!,
@@ -434,5 +447,45 @@ test("a cold-start sweep retains its empty base revision when the image is edite
   expect((await readAnnotationReading(ref)).review).toEqual([
     later,
     ...detail.ops[0]!.delta.after,
+  ]);
+});
+
+test("adopting a refit preserves concurrent human additions and conflicts on changed sources", async () => {
+  const observed = await observeImages("refit-concurrent", [
+    "refit-concurrent",
+  ]);
+  const ref = {
+    modelId: observed.version.modelId,
+    digest: observed.digests[0]!,
+  };
+  const old = {
+    id: "original",
+    class: "ungerminated",
+    bbox: { x: 52, y: 52, width: 5, height: 5 },
+  };
+  await storeAnnotation(ref, [old], null);
+  const { revisionId } = await readAnnotationReading(ref);
+  const run = await createAnnotationRun({ ref, input: "review", scope: null });
+  const changed = { ...old, bbox: { ...old.bbox, x: 51 } };
+  const added = { ...old, id: "human", bbox: { ...old.bbox, x: 34 } };
+  await storeAnnotation(ref, [changed, added], [old]);
+  const { taskId } = await nextAnnotationTask(ref);
+  const preview = await savePreview(taskId, proposal);
+  expect((await submitProposal(taskId, preview.proposalId)).changesetId).toBe(
+    run.id,
+  );
+  await decideChanges(run.id, "reviewer", { kind: "apply" });
+  const detail = await changesetDetail(run.id, await database());
+  expect(detail.images[0]?.baseRevisionId).toBe(revisionId);
+  expect(detail.ops.find((row) => row.op.type === "remove")).toMatchObject({
+    status: "pending",
+    conflict: "source-changed",
+  });
+  const addition = detail.ops.find((row) => row.op.type === "add")!;
+  expect(addition.status).toBe("applied");
+  expect((await readAnnotation(ref))!.instances).toEqual([
+    changed,
+    added,
+    ...addition.delta.after,
   ]);
 });

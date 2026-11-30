@@ -24,6 +24,7 @@ export async function storeAnnotation(
   instances: AnnotationInstance[],
   base: AnnotationInstance[] | null,
   actor = "workbench",
+  complete?: boolean,
 ): Promise<AnnotationDocument> {
   return transaction(async (db) => {
     await lockImage(ref.digest, db);
@@ -41,6 +42,7 @@ export async function storeAnnotation(
       instances,
     });
     assertInstanceClasses(model.classes, document.instances, "Annotation");
+    const nextComplete = complete ?? (current ? current.complete : true);
     await writeRevision(
       db,
       ref,
@@ -48,7 +50,7 @@ export async function storeAnnotation(
       document,
       diffBoxes(base ?? [], document.instances),
       { actor, source: "human" },
-      true,
+      nextComplete,
     );
     return document;
   });

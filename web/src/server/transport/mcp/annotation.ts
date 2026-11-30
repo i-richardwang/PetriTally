@@ -196,7 +196,7 @@ function registerAnnotationTools(server: McpServer, actor: string) {
   );
   register(
     "annotation-start",
-    "Start an annotation run for an image and model. input is the boxes to begin from: a complete list, the name of a reading annotation-read lists (review, proposal or detection), or null for none. scope limits the run to the regions touched by these source-pixel boxes; regions outside keep the input boxes, so scope needs input. An image has one run in progress at a time; when it already has one, continue it with annotation-next. Completing a sweep over an empty canonical base submits a changeset and returns its ID. A sweep refitting existing canonical boxes leaves a proposal for confirmation in the image workbench.",
+    "Start an annotation run for an image and model. input is the boxes to begin from: a complete list, the name of a reading annotation-read lists (review, proposal or detection), or null for none. scope limits the run to the regions touched by these source-pixel boxes; regions outside keep the input boxes, so scope needs input. An image has one run in progress at a time; when it already has one, continue it with annotation-next. Every completed sweep submits a changeset anchored to the canonical revision observed when the run started.",
     annotationRunRequestSchema,
     { readOnlyHint: false },
     async (args) => {

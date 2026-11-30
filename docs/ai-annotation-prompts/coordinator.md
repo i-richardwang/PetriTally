@@ -23,14 +23,14 @@ Check each target image with `annotation-find` (never ask for a digest or model 
    - After all workers finish and their append receipts are verified, call `changeset-submit` **once** from the coordinator, then inspect the final state with `changeset-read`.
 3. **Explicit whole-image or scoped redraw on existing canonical boxes (rare)**:
    - Use `annotation-start` with an existing `input` (`"review"`, `"proposal"`, or `"detection"`) only when the user explicitly requests redrawing an already-annotated image. Save a before snapshot first; cancel or restart only on explicit user request and never automatically replace completed work.
-   - Tell the user clearly that refitting existing canonical boxes leaves a proposal for single-image confirmation in the image workbench rather than a changeset.
+   - Every completed sweep submits a changeset anchored to the canonical revision observed when the run started.
 
 ## Discipline, conflicts, and reporting
 
 - Verify receipts and live progress. Stop dispatch immediately when the user stops the task or a blocking failure needs attention. Preserve checkpoints and avoid blind retries.
 - Never retry to force-overwrite conflicts or bypass exhausted or revoked grants (`source-changed`, `pending-overlap`, `site-occupied`, `id-occupied`). Leave conflicted or ungranted operations for human review.
 - Do not infer current counts from a prior published proposal while a run is active. Report whole-image completion only after the service confirms `status: "succeeded"`.
-- For completed initial runs, report the returned `changesetId`, box and uncertainty counts, any coverage limitations (including excluded halo owners), and whether operations applied under an active grant or await review.
+- For all completed sweeps, report the returned `changesetId`, box and uncertainty counts, any coverage limitations (including excluded halo owners), and whether operations applied under an active grant or await review.
 - For submitted calibration changesets, summarize `changeset-read` receipts grouped by:
   1. **Auto-applied vs pending human review vs conflicted** (with exact conflict reasons), and
   2. **Dataset and Train vs Validation split impact**.

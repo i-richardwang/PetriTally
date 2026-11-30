@@ -118,7 +118,7 @@ interface ImageSession {
   standing: Standing;
   saving: boolean;
   /** Stores the boxes on view as the image's review; true once stored. */
-  confirm: () => Promise<boolean>;
+  confirm: (complete?: boolean) => Promise<boolean>;
   /** Drops the edits and shows the reading again. */
   discard: () => void;
   panning: boolean;
@@ -264,53 +264,57 @@ export function useImageSession({
   );
 
   const { run: runSave } = useAsyncAction();
-  const confirm = useCallback(async () => {
-    if (draft.saving) return false;
-    dispatch({ type: "submit" });
-    const result = await runSave(
-      () =>
-        updateAnnotation({
-          data: {
-            ref: review.ref,
-            base: draft.base,
-            instances: draft.instances,
-          },
-        }).catch((error: unknown) => {
-          const failure = businessFailureSchema.safeParse(error);
-          if (failure.success && failure.data.code === "annotation_conflict")
-            return { status: "conflict" } as const;
-          throw error;
-        }),
-      m.annotation_not_saved(),
-      {
-        invalidate: false,
-        onSuccess: async (value) => {
-          if (value.status === "conflict") {
-            dispatch({ type: "conflict" });
-            return;
-          }
-          // The stored boxes are the review now. The readings on hand still predate
-          // it, so the draft holds until fresh ones arrive.
-          dispatch({
-            type: "open",
-            opening: {
-              key: opening.key,
-              shown: "review",
-              base: draft.instances,
+  const confirm = useCallback(
+    async (complete?: boolean) => {
+      if (draft.saving) return false;
+      dispatch({ type: "submit" });
+      const result = await runSave(
+        () =>
+          updateAnnotation({
+            data: {
+              ref: review.ref,
+              base: draft.base,
+              complete,
               instances: draft.instances,
             },
-            activeClass: session.activeClass,
-          });
-          await router.invalidate();
+          }).catch((error: unknown) => {
+            const failure = businessFailureSchema.safeParse(error);
+            if (failure.success && failure.data.code === "annotation_conflict")
+              return { status: "conflict" } as const;
+            throw error;
+          }),
+        m.annotation_not_saved(),
+        {
+          invalidate: false,
+          onSuccess: async (value) => {
+            if (value.status === "conflict") {
+              dispatch({ type: "conflict" });
+              return;
+            }
+            // The stored boxes are the review now. The readings on hand still predate
+            // it, so the draft holds until fresh ones arrive.
+            dispatch({
+              type: "open",
+              opening: {
+                key: opening.key,
+                shown: "review",
+                base: draft.instances,
+                instances: draft.instances,
+              },
+              activeClass: session.activeClass,
+            });
+            await router.invalidate();
+          },
         },
-      },
-    );
-    if (!result.ok) {
-      dispatch({ type: "failed" });
-      return false;
-    }
-    return result.value.status !== "conflict";
-  }, [draft, review.ref, router, runSave, opening.key, session.activeClass]);
+      );
+      if (!result.ok) {
+        dispatch({ type: "failed" });
+        return false;
+      }
+      return result.value.status !== "conflict";
+    },
+    [draft, review.ref, router, runSave, opening.key, session.activeClass],
+  );
 
   const discard = useCallback(
     () => dispatch({ type: "open", opening, activeClass: session.activeClass }),

@@ -26,7 +26,7 @@ detection defaults to `dish`; other models default to `image`.
 
 An agent a person connects to the annotation server, such as Claude Code or
 Codex, finds the images waiting for it and annotates them from its own
-conversation, many regions per conversation. Pages show the run’s progress and its completed proposal. When the canonical base has no boxes, the run freezes that revision at startup and submits its additions as a changeset under the run ID. A sweep refitting existing canonical boxes leaves a proposal for direct confirmation on the image page. A full sweep records complete coverage of the model’s required area. A scoped sweep records partial coverage.
+conversation, many regions per conversation. Pages show the run’s progress and its completed proposal. Every completed sweep submits a changeset anchored to the canonical revision observed when the run started. A full sweep records complete coverage of the model’s required area. A scoped sweep records partial coverage.
 
 An image and model have at most one run in progress; the `ref` `{digest, modelId}` addresses that run. Accepted regions are durable, and the run stays open until every region
 is accepted or an agent cancels it to start again differently. Any connected
@@ -49,9 +49,9 @@ Use a tiled run for initial coverage. To investigate a missed seed, a duplicate,
 | split | `sourceBoxId` and two or more distinct output `boxes` |
 | flag | Exactly one of `boxId`, `point`, or `roi` |
 
-Every operation accepts an optional `uncertain` boolean and a short `reason`. A cropped inspection alone establishes partial coverage. Only a finished unscoped sweep establishes full scan coverage. A cold-start sweep contributes additions. Use stable-ID operations to calibrate existing boxes.
+Every operation accepts an optional `uncertain` boolean and a short `reason`. A cropped inspection alone establishes partial coverage. Only a finished unscoped sweep establishes full scan coverage. Sweeps retain canonical box IDs by matching exact IDs first and then matching boxes by overlap. Concurrent changes to touched sources leave a conflict for review. Use stable-ID operations to calibrate existing boxes.
 
-Open **Review changesets** on the model page. The overview shows image, dataset, split and experiment-cell impact. Filters select the operations for batch adoption. Each box operation compares the current canonical sources with those observed at append time. All additions require a free ID. Automatic adoption and trial overlays also check for overlapping additions. Compound changes succeed as a unit. Revert checks subsequent revision history for edits to any affected ID and leaves a conflict receipt when it preserves a newer edit.
+Open **Review changesets** on the model page. The overview shows image, dataset, split and experiment-cell impact. Dataset and split filters select only images whose memberships all fall within the filter. Shared images list their memberships and can be reviewed in Whole Model scope. Each box operation compares the current canonical sources with those observed at append time. All additions require a free ID. Automatic adoption and trial overlays also check for overlapping additions and overlapping sibling boxes produced by a split. Compound changes succeed as a unit. Revert checks subsequent revision history for edits to any affected ID and leaves a conflict receipt when it preserves a newer edit.
 
 The spot queue shows the resulting crop first. Hold Space to see the boxes before the operation. Every row opens for inspection, including rejected and reverted changes. Applied changes use the original adoption revision for the comparison and offer a single-operation revert. For a pending box change, press Enter to accept, Backspace to reject, or a class number to reclassify one output and accept it. Reviewers can explicitly accept overlapping seeds. Accepting a box flag records the acknowledgement. Choosing a class records a box update. A point or ROI flag marks the site with a question mark. Press O to open the image and draw a correction, or Backspace to dismiss the flag.
 
@@ -128,7 +128,7 @@ Each region is then worked through four tools:
   Instances have `id`, `class`, `box_2d`, and an optional `uncertain`
   flag. Where the image leaves a body's class, outline or count undecided, the
   agent draws its most likely annotation and marks those boxes `uncertain`; a person
-  confirms them on the canvas, where each is ringed. A doubt never stays without
+  reviews the corresponding changeset operations in Spot Review. A doubt never stays without
   a box, so a person only ever confirms or corrects a concrete answer.
   Coordinates are `[ymin, xmin, ymax, xmax]`, normalized to 0–1000 relative to CLEAN.
   Preparation validates the response and projects its owned boxes into source
