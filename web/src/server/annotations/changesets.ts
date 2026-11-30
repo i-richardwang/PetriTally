@@ -199,7 +199,7 @@ export async function appendChanges(
   });
 }
 /**
- * A sweep freezes its base at start, diffs only scanned tile cores when scoped,
+ * A sweep freezes its base at start, compares only boxes centered in scanned tile cores,
  * and never removes a box added while it ran.
  */
 export async function recordSweep(
@@ -214,13 +214,11 @@ export async function recordSweep(
   await lockImage(ref.digest, db);
   const baseRevisionId = definition.baseRevisionId ?? null;
   const base = await observedBoxes(ref, baseRevisionId, db);
-  const scanned = definition.scope ? regions(definition) : null;
+  const scanned = regions(definition);
   const observed = (boxes: AnnotationInstance[]) =>
-    scanned
-      ? boxes.filter((box) =>
-          scanned.some((region) => owns(region.core, box.bbox)),
-        )
-      : boxes;
+    boxes.filter((box) =>
+      scanned.some((region) => owns(region.core, box.bbox)),
+    );
   const ops = diffSweep(
     observed(base),
     observed(result.document.instances),

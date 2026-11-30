@@ -26,7 +26,7 @@ detection defaults to `dish`; other models default to `image`.
 
 An agent a person connects to the annotation server, such as Claude Code or
 Codex, finds the images waiting for it and annotates them from its own
-conversation, many regions per conversation. Pages show the run’s progress and its completed proposal. Every completed sweep submits a changeset anchored to the canonical revision observed when the run started. A full sweep records complete coverage of the model’s required area. A scoped sweep records partial coverage and compares only boxes centered in its scanned tile cores.
+conversation, many regions per conversation. Pages show the run’s progress and its completed proposal. Every completed sweep submits a changeset anchored to the canonical revision observed when the run started. A full sweep records complete coverage of the model’s required area. A scoped sweep records partial coverage. Every sweep compares only boxes centered in its scanned tile cores.
 
 An image and model have at most one run in progress; the `ref` `{digest, modelId}` addresses that run. Accepted regions are durable, and the run stays open until every region
 is accepted or an agent cancels it to start again differently. Any connected

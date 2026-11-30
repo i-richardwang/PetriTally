@@ -117,13 +117,13 @@ const NOTHING_DRAWN: ReadonlySet<LayerKey> = new Set();
  * They are locked until the lock leading the toolbar is opened; then the
  * editing tools show and any edit begins a draft. Proposals backed by a
  * changeset stay read-only and link to batch review. On an unverified image,
- * Save stores partial boxes while Confirm whole image verifies coverage; on
- * a verified image, Save preserves coverage and the primary command leads to
- * the next unreviewed image once clean. Where an AI proposal is on view,
- * the places it asks a person to check are outlined, counted and stepped
- * through. Whether the photograph is clear is said beside it and saved on
- * its own. Mounted under a key of its image, so nothing of one image carries
- * into the next.
+ * Save stores edits and Confirm whole image verifies coverage. Mod+S saves
+ * only unsaved edits. On a verified image, Save preserves coverage and the
+ * primary command leads to the next unreviewed image once clean. Where an AI
+ * proposal is on view, the places it asks a person to check are outlined,
+ * counted and stepped through. Whether the photograph is clear is said beside
+ * it and saved on its own. Mounted under a key of its image, so nothing of one
+ * image carries into the next.
  */
 export function ImageSubject({
   model,
@@ -170,13 +170,12 @@ export function ImageSubject({
     session.origin === "proposal" && review.proposal?.changesetId;
   const unverified = !review.complete;
   const status = standingStatus(standing, review);
-  const confirm = async (complete: boolean) => {
+  const confirm = async (complete?: true) => {
     if (await session.confirm(complete)) onShowChange(undefined);
   };
   const ready = !saving && !session.conflict;
-  const saves =
-    !proposalBatch &&
-    (standing !== "reviewed" || review.aiApplied || unverified);
+  const dirty = !proposalBatch && standing === "edited";
+  const save = () => confirm();
   const primary = proposalBatch
     ? {
         label: m.batch_review(),
@@ -187,19 +186,18 @@ export function ImageSubject({
             search: { batch: proposalBatch },
           }),
       }
-    : saves
-      ? {
-          label:
-            standing === "edited"
-              ? m.save_action()
-              : unverified
-                ? m.annotation_confirm_complete()
-                : m.annotation_confirm(),
-          run: () => confirm(review.complete || standing !== "edited"),
-        }
-      : onNext && { label: m.annotation_next_unreviewed(), run: onNext };
+    : dirty
+      ? { label: m.save_action(), run: save }
+      : standing !== "reviewed" || review.aiApplied || unverified
+        ? {
+            label: unverified
+              ? m.annotation_confirm_complete()
+              : m.annotation_confirm(),
+            run: () => confirm(true),
+          }
+        : onNext && { label: m.annotation_next_unreviewed(), run: onNext };
   useWorkbenchKeys({ Enter: primary && ready ? primary.run : undefined });
-  useSaveKey(saves && ready && primary ? primary.run : undefined);
+  useSaveKey(dirty && ready ? save : undefined);
 
   return (
     <>
@@ -212,13 +210,13 @@ export function ImageSubject({
             {m.annotation_discard_edits()}
           </Button>
         ) : null}
-        {unverified && standing === "edited" && !proposalBatch && (
+        {dirty && unverified && (
           <Button disabled={!ready} onClick={() => confirm(true)}>
             {m.annotation_confirm_complete()}
           </Button>
         )}
         {primary ? (
-          <Tooltip hotkey={saves ? "mod+s" : undefined} placement="bottom">
+          <Tooltip hotkey={dirty ? "mod+s" : undefined} placement="bottom">
             <Button
               type="primary"
               loading={saving}

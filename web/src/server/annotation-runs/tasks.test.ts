@@ -7,13 +7,18 @@ import {
   AnnotationRunNotFoundError,
 } from "../../domain/annotation-runs/errors";
 import { storeAnnotation } from "../annotations/documents";
-import { changesetDetail, decideChanges } from "../annotations/public";
+import {
+  changesetDetail,
+  createGrant,
+  decideChanges,
+} from "../annotations/public";
 import { storeImage } from "../images/public";
 import { database } from "../infra/db/client";
 import { annotationRuns } from "../infra/db/schema";
 import { createModel, setModelSettings } from "../models/public";
 import { readAnnotationReading } from "../readings/public";
 import { observeImages } from "../testing/experiments";
+import { analyzedWithDish, storeTexts } from "../testing/images";
 import { readAnnotation } from "../testing/records";
 import { readTask } from "./access";
 import { cancelAnnotationRun, createAnnotationRun } from "./runs";
@@ -328,6 +333,63 @@ test("a run scoped to part of the image redraws only the regions it touches and 
         : fresh.id,
     },
   ]);
+});
+
+test("a dish sweep from an older proposal can remove only boxes in scanned cores", async () => {
+  const model = await createModel({
+    id: crypto.randomUUID(),
+    name: "Dish sweep",
+    classes: ["ungerminated"],
+    area: "dish",
+    annotation: {
+      instructions: "Box all seeds",
+      coreSize: 16,
+      halo: 4,
+      displayScale: 1,
+    },
+  });
+  const [digest] = await storeTexts(["dish-sweep-corners"]);
+  const ref = { modelId: model.id, digest: digest! };
+  await analyzedWithDish(ref.digest, { x: 32, y: 32, radius: 19 });
+  const db = await database();
+  async function sweep(input: "proposal" | null) {
+    const run = await createAnnotationRun({ ref, input, scope: null });
+    expect(run.progress.total).toBe(12);
+    for (let i = 0; i < run.progress.total; i++) {
+      const { taskId } = await nextAnnotationTask(ref);
+      const preview = await savePreview(taskId, { instances: [] });
+      await submitProposal(taskId, preview.proposalId);
+    }
+    return changesetDetail(run.id, db);
+  }
+  const older = await sweep(null);
+  const corner = {
+    id: "corner",
+    class: "ungerminated",
+    bbox: { x: 2, y: 2, width: 4, height: 4 },
+  };
+  const center = {
+    ...corner,
+    id: "center",
+    bbox: { ...corner.bbox, x: 30, y: 30 },
+  };
+  await storeAnnotation(ref, [corner, center], null);
+  await createGrant(
+    {
+      modelId: ref.modelId,
+      instructionsHash: older.batch.instructionsHash,
+      allowed: ["remove"],
+      cap: 2,
+      datasetId: null,
+      split: null,
+    },
+    "reviewer",
+  );
+  const batch = await sweep("proposal");
+  expect(batch.ops).toMatchObject([
+    { op: { type: "remove" }, delta: { before: [center] } },
+  ]);
+  expect((await readAnnotation(ref))?.instances).toEqual([corner]);
 });
 
 test("partial redraw keeps untouched boxes awaiting confirmation, replaces redrawn ones and reads seam objects once", async () => {

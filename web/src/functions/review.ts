@@ -16,7 +16,7 @@ export const updateAnnotation = createServerFn({ method: "POST" })
     z.strictObject({
       ref: annotationRefSchema,
       instances: z.array(annotationInstanceSchema),
-      complete: z.boolean().optional(),
+      complete: z.literal(true).optional(),
       base: z.array(annotationInstanceSchema).nullable(),
     }),
   )
