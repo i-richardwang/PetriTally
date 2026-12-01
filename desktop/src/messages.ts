@@ -1,4 +1,4 @@
-import type { WindowsTarget } from "./accelerator";
+import type { WindowsTrainingDevice } from "./accelerator";
 import type { Phase } from "./supervisor";
 
 /** The words the app itself says, outside the workbench it opens. */
@@ -6,7 +6,7 @@ interface Messages {
   /** The language these words are in, as a page declares it. */
   lang: string;
   phase(phase: Phase): string;
-  device(name: string, limitation?: WindowsTarget["limitation"]): string;
+  device(device: WindowsTrainingDevice): string;
   /** What the menu says while the app is connected to no workbench. */
   noWorkbench: string;
   serve: string;
@@ -35,7 +35,7 @@ function brief(detail: string): string {
 
 const en: Messages = {
   lang: "en",
-  device: (name, limitation) =>
+  device: ({ name, limitation }) =>
     limitation === "driver"
       ? "Training device: CPU · update the NVIDIA driver for GPU training"
       : limitation === "unsupported"
@@ -50,7 +50,7 @@ const en: Messages = {
       case "unavailable":
         return "This workbench ships no Worker package";
       case "installing":
-        return phase.backend?.startsWith("cu")
+        return phase.cuda
           ? "Preparing NVIDIA GPU training…"
           : "Installing the Worker package…";
       case "starting":
@@ -65,7 +65,7 @@ const en: Messages = {
         return "Removed from the workbench's Workers";
       case "failed":
         return phase.gpu
-          ? "NVIDIA GPU check failed. Update the graphics driver and restart SeedBuddy."
+          ? "GPU training check failed. Check the NVIDIA driver and restart SeedBuddy."
           : `Not serving: ${brief(phase.detail)}`;
     }
   },
@@ -87,7 +87,7 @@ const en: Messages = {
 
 const zh: Messages = {
   lang: "zh-CN",
-  device: (name, limitation) =>
+  device: ({ name, limitation }) =>
     limitation === "driver"
       ? "训练设备：CPU（更新 NVIDIA 驱动可启用 GPU）"
       : limitation === "unsupported"
@@ -102,7 +102,7 @@ const zh: Messages = {
       case "unavailable":
         return "这个工作台没有自带计算节点程序";
       case "installing":
-        return phase.backend?.startsWith("cu")
+        return phase.cuda
           ? "正在准备 NVIDIA GPU 训练环境…"
           : "正在安装计算节点程序…";
       case "starting":
@@ -117,7 +117,7 @@ const zh: Messages = {
         return "已从工作台的计算节点中移除";
       case "failed":
         return phase.gpu
-          ? "NVIDIA 显卡验证失败，请更新显卡驱动后重启 SeedBuddy"
+          ? "GPU 训练验证失败，请检查 NVIDIA 驱动后重启 SeedBuddy"
           : `未能作为计算节点运行：${brief(phase.detail)}`;
     }
   },

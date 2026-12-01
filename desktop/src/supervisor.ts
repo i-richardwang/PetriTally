@@ -1,4 +1,8 @@
-import { GpuUnavailable, type RuntimePackage } from "./accelerator";
+import {
+  GpuUnavailable,
+  type RuntimePackage,
+  type WindowsTrainingDevice,
+} from "./accelerator";
 import { Serial } from "./serial";
 import type { Settings } from "./settings";
 import { type Enrollment, IncompatibleRuntime } from "./workbench";
@@ -12,12 +16,12 @@ export type Phase =
   | { kind: "signed-out" }
   /** The workbench ships no Worker package. */
   | { kind: "unavailable" }
-  | { kind: "installing"; backend?: string }
+  | { kind: "installing"; cuda: boolean }
   /** Being brought up, from asking the workbench to the process reporting. */
   | { kind: "starting" }
   /** Serving, and not training. */
-  | { kind: "running" }
-  | { kind: "training" }
+  | { kind: "running"; device: WindowsTrainingDevice | null }
+  | { kind: "training"; device: WindowsTrainingDevice | null }
   /** The account the Worker belongs to is suspended. */
   | { kind: "suspended" }
   /** The Worker was removed in the workbench, which turned serving off. */
@@ -34,12 +38,14 @@ export type ServingSettings = Omit<Settings, "server">;
 export interface Ports {
   /** The package the workbench ships, or null when it ships none. */
   describe(signal: AbortSignal): Promise<RuntimePackage | null>;
-  /** The complete runtime identity installed on this computer, or null. */
-  installed(): Promise<string | null>;
-  install(shipped: RuntimePackage, signal: AbortSignal): Promise<void>;
-  prepare?(
+  prepareRuntime(
     shipped: RuntimePackage,
+    onInstall: () => void,
+    signal: AbortSignal,
+  ): Promise<WindowsTrainingDevice | null>;
+  bindDevice(
     name: string,
+    device: WindowsTrainingDevice,
     signal: AbortSignal,
   ): Promise<void>;
   enroll(workerName: string, signal: AbortSignal): Promise<Enrollment>;
@@ -47,6 +53,7 @@ export interface Ports {
   configure(
     workerName: string,
     token: string,
+    device: WindowsTrainingDevice | null,
     signal: AbortSignal,
   ): Promise<void>;
   start(
@@ -78,7 +85,8 @@ export class Supervisor {
   readonly #onPhase: (phase: Phase) => void;
   #settings: ServingSettings;
   #phase: Phase;
-  #running: { draining: boolean; stopping: boolean } | null = null;
+  #running: { runtimeId: string; draining: boolean; stopping: boolean } | null =
+    null;
   /** Identity of the credentials, independent of the user's serving intent. */
   #enrollment = {};
   /** Invalidates queued process events when control intent changes. */
@@ -199,21 +207,29 @@ export class Supervisor {
         this.#retry(SLOW_RETRY_MS);
         return;
       }
-      if ((await this.#ports.installed()) !== shipped.id) {
-        this.#show({
-          kind: "installing",
-          ...(shipped.windows && { backend: shipped.windows.backend }),
-        });
-        await this.#ports.install(shipped, signal);
-        this.#show({ kind: "starting" });
+      const device = await this.#ports.prepareRuntime(
+        shipped,
+        () => {
+          this.#show({
+            kind: "installing",
+            cuda: !!shipped.windows && shipped.windows.backend !== "cpu",
+          });
+        },
+        signal,
+      );
+      signal.throwIfAborted();
+      if (this.#phase.kind === "installing") this.#show({ kind: "starting" });
+      if (!this.#settings.enrolled) {
+        if (!(await this.#enroll(device, signal))) return;
+      } else if (device) {
+        await this.#ports.bindDevice(this.#settings.workerName, device, signal);
       }
-      if (!this.#settings.enrolled && !(await this.#enroll(signal))) return;
-      // No signal drops reading what is installed or saving the settings,
-      // and a process is not started for what was asked before.
       signal.throwIfAborted();
-      await this.#ports.prepare?.(shipped, this.#settings.workerName, signal);
-      signal.throwIfAborted();
-      const running = { draining: false, stopping: false };
+      const running = {
+        runtimeId: shipped.id,
+        draining: false,
+        stopping: false,
+      };
       const enrollment = this.#enrollment;
       this.#revision++;
       this.#running = running;
@@ -222,7 +238,7 @@ export class Supervisor {
           this.#settings.workerName,
           (status) => {
             if (this.#running === running && !running.stopping)
-              this.#observed(status);
+              this.#observed(status, device);
           },
           (status) => {
             const persisted =
@@ -259,7 +275,10 @@ export class Supervisor {
   }
 
   /** Whether the computer is enrolled; false leaves it waiting for a sign-in. */
-  async #enroll(signal: AbortSignal): Promise<boolean> {
+  async #enroll(
+    device: WindowsTrainingDevice | null,
+    signal: AbortSignal,
+  ): Promise<boolean> {
     let enrollment = await this.#ports.enroll(
       this.#settings.workerName,
       signal,
@@ -279,6 +298,7 @@ export class Supervisor {
     await this.#ports.configure(
       this.#settings.workerName,
       enrollment.token,
+      device,
       signal,
     );
     this.#enrollment = {};
@@ -291,16 +311,18 @@ export class Supervisor {
     if (this.#closed || running === null || running.draining) return;
     const signal = this.#begin();
     const shipped = await this.#ports.describe(signal).catch(() => null);
-    if (shipped === null || shipped.id === (await this.#ports.installed()))
-      return;
+    if (shipped === null || shipped.id === running.runtimeId) return;
     if (signal.aborted || this.#closed || this.#running !== running) return;
     running.draining = true;
     this.#ports.drain();
   }
 
-  #observed({ state }: WorkerStatus): void {
+  #observed(
+    { state }: WorkerStatus,
+    device: WindowsTrainingDevice | null,
+  ): void {
     if (state === "running" || state === "training")
-      this.#show({ kind: state });
+      this.#show({ kind: state, device });
   }
 
   async #exited(

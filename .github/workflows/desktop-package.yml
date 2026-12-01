@@ -78,7 +78,10 @@ jobs:
           $wheel = Join-Path $env:RUNNER_TEMP "worker-wheel"
           python ../scripts/build_worker_package.py $wheel
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          bun scripts/check-packaged-worker.ts "$resources/uv.exe" $wheel
+          $check = Join-Path $env:RUNNER_TEMP "SeedBuddy Desktop/check"
+          bun build scripts/check-packaged-worker.ts --target bun --outdir "$check"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          bun "$check/check-packaged-worker.js" $wheel
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.artifact }}

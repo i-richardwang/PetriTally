@@ -82,6 +82,7 @@ export class HostedWorker {
     workerName: string,
     server: string,
     token: string,
+    device: string,
     signal: AbortSignal,
   ): Promise<void> {
     await run(
@@ -92,7 +93,8 @@ export class HostedWorker {
         workerName,
         "--server",
         server,
-        ...(process.platform === "win32" ? [] : ["--device", "mps"]),
+        "--device",
+        device,
         "--no-service",
         "--force",
       ],
