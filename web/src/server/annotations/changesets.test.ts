@@ -786,6 +786,12 @@ test("training includes a new human draft only after whole-image confirmation", 
   expect(await eligible()).not.toContain(ref.digest);
   await storeAnnotation(ref, instances, instances, "reviewer", true);
   expect(await eligible()).toContain(ref.digest);
+  await storeAnnotation(
+    ref,
+    [{ ...instances[0]!, class: "germinated" }],
+    instances,
+  );
+  expect(await eligible()).toContain(ref.digest);
 });
 
 test("a Spot Review decision rechecks the displayed split after the image moves", async () => {

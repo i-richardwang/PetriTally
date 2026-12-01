@@ -120,12 +120,16 @@ test("reviewing an absent canonical image uses the shared image refusal", async 
   ).rejects.toMatchObject({ code: "image_not_found" });
 });
 
-test("a first save records boxes until the reviewer explicitly confirms coverage", async () => {
+test("an edit from a partial draft preserves another reviewer's whole-image confirmation", async () => {
   const { ref } = await detected("first-save", "first-save-worker");
   const db = await database();
-  await storeAnnotation(ref, [box], null);
+  const draft = await storeAnnotation(ref, [box], null);
   expect((await canonical(ref, db))?.complete).toBe(false);
   await storeAnnotation(ref, [box], [box], "reviewer", true);
-  await storeAnnotation(ref, [], [box]);
-  expect((await canonical(ref, db))?.complete).toBe(true);
+  const edited = [{ ...box, class: "germinated" }];
+  await storeAnnotation(ref, edited, draft.instances);
+  expect(await canonical(ref, db)).toMatchObject({
+    complete: true,
+    document: { instances: edited },
+  });
 });

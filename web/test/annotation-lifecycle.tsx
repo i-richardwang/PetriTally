@@ -49,8 +49,7 @@ mock.module("../src/ui/shell/Shell", () => ({
   useInspectorFold: () => ({ collapsed: false, onCollapsedChange: () => {} }),
 }));
 let saved:
-  | { data: { base: unknown; instances: unknown; complete?: boolean } }
-  | undefined;
+  { data: { base: unknown; instances: unknown; complete?: true } } | undefined;
 let saves = 0;
 /** What the next save answers once released. */
 let saveStatus: "saved" | "conflict" = "saved";
@@ -341,9 +340,9 @@ await act(async () => button(m.save_action())!.click());
 await act(async () => releaseSave?.());
 assert.deepEqual(saved?.data.base, annotation.instances);
 assert.equal(
-  saved?.data.complete,
-  true,
-  "saving edits preserves verified coverage",
+  Object.hasOwn(saved!.data, "complete"),
+  false,
+  "Save omits coverage",
 );
 assert.equal(
   (saved!.data.instances as unknown[]).length,
@@ -388,7 +387,7 @@ assert.ok(button(m.annotation_confirm_complete()));
 await tapEmpty();
 assert.ok(button(m.annotation_confirm_complete()));
 await key({ key: "s", ctrlKey: true });
-assert.equal(saved?.data.complete, false);
+assert.equal(saved?.data.complete, undefined);
 await act(async () => releaseSave?.());
 assert.ok(says(m.batch_partial()));
 await act(async () => button(m.annotation_confirm_complete())!.click());
@@ -403,11 +402,15 @@ const blank = {
   ...review,
   ref: { ...review.ref, digest: "b".repeat(64) },
   revisionId: null,
+  aiApplied: false,
   complete: false,
   annotation: null,
   proposal: null,
 };
 await render({ reading: blank });
+const savesBeforeBlank = saves;
+await key({ key: "s", ctrlKey: true });
+assert.equal(saves, savesBeforeBlank, "Mod+S leaves a blank image untouched");
 assert.ok(
   button(m.annotation_confirm_complete()),
   "an empty dish can be explicitly verified",
@@ -416,11 +419,14 @@ await tapEmpty();
 assert.ok(button(m.save_action()));
 assert.ok(button(m.annotation_confirm_complete()));
 await key({ key: "s", ctrlKey: true });
+assert.equal(saves, savesBeforeBlank + 1);
 assert.equal(saved?.data.base, null);
 assert.equal((saved!.data.instances as unknown[]).length, 1);
-assert.equal(saved?.data.complete, false);
+assert.equal(saved?.data.complete, undefined);
 await act(async () => releaseSave?.());
 assert.ok(says(m.batch_partial()));
+await key({ key: "s", ctrlKey: true });
+assert.equal(saves, savesBeforeBlank + 1, "Mod+S leaves a clean draft partial");
 await act(async () => button(m.annotation_confirm_complete())!.click());
 assert.equal(saved?.data.complete, true);
 await act(async () => releaseSave?.());

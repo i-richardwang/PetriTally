@@ -117,8 +117,8 @@ interface ImageSession {
   origin: ReviewSource | null;
   standing: Standing;
   saving: boolean;
-  /** Stores the boxes on view as the image's review; true once stored. */
-  confirm: (complete?: boolean) => Promise<boolean>;
+  /** Stores the boxes on view as the image's review, optionally confirming whole-image coverage; true once stored. */
+  confirm: (complete?: true) => Promise<boolean>;
   /** Drops the edits and shows the reading again. */
   discard: () => void;
   panning: boolean;
@@ -265,7 +265,7 @@ export function useImageSession({
 
   const { run: runSave } = useAsyncAction();
   const confirm = useCallback(
-    async (complete?: boolean) => {
+    async (complete?: true) => {
       if (draft.saving) return false;
       dispatch({ type: "submit" });
       const result = await runSave(
@@ -274,8 +274,8 @@ export function useImageSession({
             data: {
               ref: review.ref,
               base: draft.base,
-              complete,
               instances: draft.instances,
+              ...(complete && { complete }),
             },
           }).catch((error: unknown) => {
             const failure = businessFailureSchema.safeParse(error);
