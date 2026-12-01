@@ -10,9 +10,9 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 import {
-  GpuUnavailable,
   type RuntimePackage,
-  type WindowsTarget,
+  verifyTrainingDevice,
+  type WindowsTrainingDevice,
 } from "./accelerator";
 import { run } from "./commands";
 import { HOST_PROTOCOL } from "./workbench";
@@ -37,8 +37,12 @@ export class Runtime {
 
   /** The `seedctl` this runtime installs. */
   get seedctl(): string {
+    return path.join(this.directory, "bin", entryPoint);
+  }
+
+  get directory(): string {
     if (this.#active === null) throw new Error("No Worker runtime is active");
-    return path.join(this.#root, "releases", this.#active, "bin", entryPoint);
+    return path.join(this.#root, "releases", this.#active);
   }
 
   get #record(): string {
@@ -47,72 +51,14 @@ export class Runtime {
 
   /** The complete runtime identity, not just the wheel digest. */
   async installed(): Promise<string | null> {
-    const id = await readFile(this.#record, "utf8").catch(() => null);
+    const id = await readFile(this.#record, "utf8").catch(
+      (error: NodeJS.ErrnoException) => {
+        if (error.code === "ENOENT") return null;
+        throw error;
+      },
+    );
     this.#active = id?.trim() || null;
     return this.#active;
-  }
-
-  async #windowsCommand(
-    folder: string,
-    args: string[],
-    signal: AbortSignal,
-    env = process.env,
-  ): Promise<string> {
-    const python = path.join(
-      folder,
-      "tools",
-      "seedctl",
-      "Scripts",
-      "python.exe",
-    );
-    const helper = path.join(path.dirname(this.#uv), "windows-runtime.py");
-    const result = await run(python, [helper, ...args], { env, signal });
-    return result.stdout;
-  }
-
-  async #verifyDevice(
-    folder: string,
-    target: WindowsTarget,
-    signal: AbortSignal,
-  ): Promise<{ name: string; device: string }> {
-    try {
-      const answer = JSON.parse(
-        await this.#windowsCommand(folder, ["verify", target.backend], signal),
-      );
-      if (
-        typeof answer.name !== "string" ||
-        !answer.name ||
-        (target.backend === "cpu"
-          ? answer.device !== "cpu"
-          : !/^cuda:\d+$/.test(answer.device))
-      )
-        throw new Error("Invalid device verification result");
-      return answer;
-    } catch (error) {
-      signal.throwIfAborted();
-      if (target.backend === "cpu") throw error;
-      throw new GpuUnavailable(String(error));
-    }
-  }
-
-  async prepareWorker(
-    shipped: RuntimePackage,
-    home: string,
-    name: string,
-    signal: AbortSignal,
-  ): Promise<string | null> {
-    if (!shipped.windows) return null;
-    if (this.#active !== shipped.id)
-      throw new Error("Worker runtime changed before launch");
-    const folder = path.join(this.#root, "releases", shipped.id);
-    const gpu = await this.#verifyDevice(folder, shipped.windows, signal);
-    // Also bind already-enrolled profiles. A resumed checkpoint may carry the
-    // previous CPU device unless the host supplies an explicit override.
-    await this.#windowsCommand(folder, ["bind", name, gpu.device], signal, {
-      ...process.env,
-      SEEDBUDDY_HOME: home,
-    });
-    return gpu.name;
   }
 
   /**
@@ -120,21 +66,29 @@ export class Runtime {
    * switches the launch reference. Failure never mutates the active runtime.
    * The caller has already drained the previous Worker before activating.
    */
-  async install(
+  async prepare(
     shipped: RuntimePackage,
-    content: Uint8Array,
+    download: () => Promise<Uint8Array>,
     signal: AbortSignal,
-  ): Promise<void> {
+  ): Promise<WindowsTrainingDevice | null> {
     const releases = path.join(this.#root, "releases");
     const folder = path.join(releases, shipped.id);
-    const file = path.join(folder, shipped.filename);
-    if ((await this.installed()) === shipped.id) return;
+    const file = path.join(folder, shipped.manifest.filename);
+    const active = await this.installed();
+    signal.throwIfAborted();
+    if (active === shipped.id)
+      return verifyTrainingDevice(folder, shipped.windows, signal);
+    const content = await download();
+    signal.throwIfAborted();
     await rm(folder, { recursive: true, force: true });
     await mkdir(folder, { recursive: true });
     await writeFile(file, content);
     // uv splits its constraints option on spaces, including spaces in user paths.
     const constraints = "requirements.txt";
-    await writeFile(path.join(folder, constraints), shipped.requirements);
+    await writeFile(
+      path.join(folder, constraints),
+      shipped.manifest.requirements,
+    );
     const env = {
       ...process.env,
       UV_TOOL_DIR: path.join(folder, "tools"),
@@ -149,12 +103,11 @@ export class Runtime {
       [
         "tool",
         "install",
-        "--reinstall",
         ...(shipped.windows
           ? ["--torch-backend", shipped.windows.backend]
           : []),
         "--python",
-        shipped.python,
+        shipped.manifest.python,
         "--constraint",
         constraints,
         `seedctl[yolo] @ ${pathToFileURL(file).href}`,
@@ -170,17 +123,16 @@ export class Runtime {
       throw new Error(
         "The installed Worker does not implement the declared host protocol",
       );
-    if (shipped.windows)
-      await this.#verifyDevice(folder, shipped.windows, signal);
+    const device = await verifyTrainingDevice(folder, shipped.windows, signal);
     signal.throwIfAborted();
-    const previous = this.#active;
     await writeFile(`${this.#record}.next`, `${shipped.id}\n`);
     await rename(`${this.#record}.next`, this.#record);
     this.#active = shipped.id;
     // Retain the last good environment; discard only older owned installations.
     for (const id of await readdir(releases)) {
-      if (id !== shipped.id && id !== previous)
+      if (id !== shipped.id && id !== active)
         await rm(path.join(releases, id), { recursive: true, force: true });
     }
+    return device;
   }
 }

@@ -153,6 +153,7 @@ test("configuring pipes the token to a setup that installs no service", async ()
     "lab-mac",
     "https://seedbuddy.test",
     "token",
+    "mps",
     new AbortController().signal,
   );
 

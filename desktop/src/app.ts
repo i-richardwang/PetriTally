@@ -15,7 +15,7 @@ import {
   Tray,
 } from "electron";
 
-import { forComputer } from "./accelerator";
+import { bindTrainingDevice, resolveRuntimePackage } from "./accelerator";
 import { messages } from "./messages";
 import { destination, opensInBrowser } from "./navigation";
 import { finishBeforeQuit } from "./quit";
@@ -65,9 +65,6 @@ let settings = await readSettings(settingsFile, () => ({
 let supervisor: Supervisor | null = null;
 let window: BrowserWindow | null = null;
 let awake: number | null = null;
-/** What the menu bar item says the computer is doing. */
-let status = text.noWorkbench;
-let deviceLabel: string | null = null;
 /** A later version of the app than this one, once one is known of. */
 let release: Release | null = null;
 /** Writes of the settings file, one at a time. */
@@ -110,11 +107,17 @@ const tray = new Tray(
 /** The menu bar item says what the computer is doing and holds the app's controls. */
 function showMenu(): void {
   const offered = release;
+  const phase = supervisor?.phase;
+  const status = phase ? text.phase(phase) : text.noWorkbench;
+  const device =
+    phase?.kind === "running" || phase?.kind === "training"
+      ? phase.device
+      : null;
   tray.setToolTip(status);
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: status, enabled: false },
-      ...(deviceLabel ? [{ label: deviceLabel, enabled: false }] : []),
+      ...(device ? [{ label: text.device(device), enabled: false }] : []),
       { type: "separator" },
       {
         label: text.serve,
@@ -165,16 +168,9 @@ function keepAwake(training: boolean): void {
   }
 }
 
-/** Says `next` in the menu bar item. */
-function say(next: string): void {
-  status = next;
-  showMenu();
-}
-
 function shown(phase: Phase): void {
-  if (!["running", "training"].includes(phase.kind)) deviceLabel = null;
   keepAwake(phase.kind === "training");
-  say(text.phase(phase));
+  showMenu();
   if (phase.kind === "failed") record(phase.detail);
 }
 
@@ -182,8 +178,7 @@ function shown(phase: Phase): void {
 function serve(): void {
   const { server, ...serving } = settings;
   if (server === null) {
-    deviceLabel = null;
-    say(text.noWorkbench);
+    showMenu();
     return;
   }
   const runtime = new Runtime(path.join(data, "runtime"), uv);
@@ -193,25 +188,27 @@ function serve(): void {
     {
       describe: async (signal) => {
         const shipped = await describePackage(sessionFetch, server, signal);
-        return shipped && forComputer(shipped, signal);
+        return shipped && resolveRuntimePackage(shipped, signal);
       },
-      prepare: async (shipped, name, signal) => {
-        const device = await runtime.prepareWorker(shipped, home, name, signal);
-        signal.throwIfAborted();
-        deviceLabel =
-          device && text.device(device, shipped.windows?.limitation);
-        showMenu();
-      },
-      installed: () => runtime.installed(),
-      install: async (shipped, signal) =>
-        runtime.install(
+      prepareRuntime: (shipped, onInstall, signal) =>
+        runtime.prepare(
           shipped,
-          await downloadPackage(sessionFetch, server, shipped, signal),
+          () => {
+            onInstall();
+            return downloadPackage(
+              sessionFetch,
+              server,
+              shipped.manifest,
+              signal,
+            );
+          },
           signal,
         ),
+      bindDevice: (name, device, signal) =>
+        bindTrainingDevice(runtime.directory, home, name, device, signal),
       enroll: (name, signal) => enroll(sessionFetch, server, name, signal),
-      configure: (name, token, signal) =>
-        worker.configure(name, server, token, signal),
+      configure: (name, token, device, signal) =>
+        worker.configure(name, server, token, device?.id ?? "mps", signal),
       start: (name, onStatus, onExit) => worker.start(name, onStatus, onExit),
       stop: () => worker.stop(),
       drain: () => worker.drain(),
@@ -242,8 +239,7 @@ function connect(server: string | null): Promise<void> {
     await leaving?.close();
     supervisor = null;
     keepAwake(false);
-    deviceLabel = null;
-    say(text.noWorkbench);
+    showMenu();
     await save({ server, enrolled: false });
     serve();
   });

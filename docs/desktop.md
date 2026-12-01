@@ -13,9 +13,11 @@ The app offers new desktop releases through its tray menu. Install the new versi
 
 ### Training hardware
 
-After connecting to a workbench, the Windows app checks all display adapters, including a laptop’s secondary NVIDIA GPU. It reads the CUDA driver version and the GPU’s compute capability, selects a compatible PyTorch backend and downloads it with the workbench’s pinned dependencies. On a usable GPU it verifies a forward and backward computation and binds the enrolled Worker to that CUDA device. The tray shows the verified training device. PCs without a supported GPU use CPU. When the NVIDIA driver needs an update, the tray explains why CPU was selected. Apple Silicon uses Metal (MPS).
+On Windows, connect to the workbench and wait for the Worker to finish preparing. The notification area menu shows the training device while the Worker is serving. On a laptop with Intel graphics and a supported NVIDIA GPU, the Worker uses the NVIDIA GPU. If the computer can train only on CPU, the menu indicates when an NVIDIA driver update could enable GPU training. Apple Silicon Workers use Metal (MPS).
 
-Upgrading a Windows installation from 0.1.2 prepares the new runtime alongside the old one and preserves the Worker enrollment. If an update becomes available while the app is serving, the Worker finishes its admitted task before switching. A failed GPU runtime verification leaves the previous installation intact and reports the failure.
+During the first GPU runtime download, the workbench may show the existing Worker as offline. Keep the desktop app open. The same Worker appears online when the workbench receives its first heartbeat.
+
+The Windows hardware probe checks the CUDA driver and each visible GPU’s compute capability. It also detects NVIDIA display adapters when the driver cannot enumerate them. The desktop selects a compatible build of PyTorch. For a CUDA runtime, the desktop verifies the selected GPU with a forward and backward computation and assigns that device to the Worker. A new Worker receives the device at enrollment. An enrolled Worker retains its token and settings when its device changes. A failed CUDA check keeps the Worker offline and reports the error in the menu.
 
 ## What it does
 
@@ -33,7 +35,7 @@ Connecting to a workbench trusts it: the app installs and runs the Python packag
 
 `supervisor.ts` decides, and the other modules each do one thing it asks for:
 
-1. **The runtime** (`workbench.ts`, `runtime.ts`). The app carries [uv](https://docs.astral.sh/uv/) and installs [the Worker package the workbench ships](seedctl.md#install), with its own Python, into the app's data folder, apart from any `seedctl` the computer already has. `GET /worker-package.json` declares the wheel digest, dependency constraints, exact Python version and host protocol. A missing or unsupported host protocol is an explicit compatibility error; the app never tries an older CLI with unsupported flags. uv reads the user's own configuration, including package indexes and Python mirrors. Each runtime is installed at its final versioned path and checked with `seedctl worker runtime` before an atomic launch-reference switch; virtual environments are never moved or overwritten in place. An unsuccessful candidate leaves the previous environment intact, without promising that it can run against an incompatible workbench. Every 15 minutes the app checks the complete runtime identity, so dependency-only changes are noticed too. A new runtime requests **drain**: the Worker stops taking tasks, completes its admitted task and exits before installation and restart. Displayed status is not an update permission, and draining does not block quitting or disabling serving.
+1. **Runtime selection and installation.** `workbench.ts` reads the [Worker package manifest](seedctl.md#install) at `GET /worker-package.json`. It checks the host protocol and verifies the wheel digest on download. `accelerator.ts` combines the manifest identity with the Windows backend. Its compatibility table describes the CUDA builds available for the workbench’s pinned PyTorch version. `runtime.ts` uses the bundled [uv](https://docs.astral.sh/uv/), the declared Python version and dependency constraints to install each environment at its final platform-specific path. uv honors the user’s package indexes and mirrors. Only a candidate that passes the host and device checks becomes active. Every 15 minutes the supervisor compares the available runtime with the one the Worker is running. When they differ, it asks the Worker to finish its current task and exit before switching. The user can still quit or turn off serving during this wait.
 2. **Enrollment** (`workbench.ts`). `POST /api/personal-workers` enrolls the computer under a name made of its host name and a random suffix, as the account whose session the window holds. With nobody signed in the app waits for a sign-in and tries again when the window navigates. A name another Worker holds is given up for a new one.
 3. **The Worker process** (`worker.ts`). `seedctl worker setup --no-service` saves the profile, the token piped on standard input, and `seedctl worker run --hosted` runs it as the app's child under a `SEEDBUDDY_HOME` in the app's data folder; no LaunchAgent is involved. The app reads the state the process records in its profile's `status.json`, and how it ended on its own decides what follows: a Worker removed in the workbench stays out, a suspended account's Worker is tried again in five minutes, and any other end is shown and tried again in half a minute—which also installs the package of a workbench that now speaks another protocol revision. The process is [hosted](seedctl.md#workers): the app stops it by closing its standard input, so a process the app left behind, by being killed or by quitting while the process was finishing, ends on its own, and the next one waits for it.
 
@@ -55,7 +57,7 @@ bun install --frozen-lockfile
 bun run dev
 ```
 
-On Windows, install LLVM Clang and the Visual Studio C++ Build Tools with a Windows SDK to compile the small command helper. End users get this helper in the installer.
+On Windows, install LLVM Clang and the Visual Studio C++ Build Tools with a Windows SDK to compile the command and GPU detection helpers. Both are included in the installer.
 
 `bun run dev` prepares the pinned uv for the host, builds the main process into `dist/` and starts Electron. Against a development workbench, [ship a Worker package](development.md#setup) first. Build the installer with `bun run package` on either supported host. The outputs are `release/SeedBuddy-<version>-mac-arm64.dmg` (ad hoc signed) and `release/SeedBuddy-<version>-win-x64-setup.exe`. On an Apple Silicon Mac with Zig installed, `bun run package:win` cross-builds the Windows installer.
 
@@ -66,8 +68,9 @@ On Windows, install LLVM Clang and the Visual Studio C++ Build Tools with a Wind
 `version` in `desktop/package.json` is the app's version. To publish it, push the tag `desktop-v<version>` from the commit to release:
 
 ```bash
-git tag desktop-v0.1.0
-git push origin desktop-v0.1.0
+tag="desktop-v$(cd desktop && bun -p 'require("./package.json").version')"
+git tag "$tag"
+git push origin "$tag"
 ```
 
 The Desktop package workflow builds each installer on its own OS, verifies the Mac app signature, and checks the installer, first launch and hosted Worker on Windows. Pull requests that change the desktop package or its workflow keep the installers as downloadable build artifacts for a week. A matching version tag publishes both installers together with the notes from `desktop/release-notes.md`.

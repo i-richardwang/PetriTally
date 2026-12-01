@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 
+import type { RuntimePackage, WindowsTrainingDevice } from "./accelerator";
 import {
   type Phase,
   type Ports,
@@ -9,7 +10,7 @@ import {
 import type { Enrollment, WorkerPackage } from "./workbench";
 import type { WorkerStatus } from "./worker";
 
-const SHIPPED: WorkerPackage = {
+const manifest: WorkerPackage = {
   id: "new",
   filename: "seedctl.whl",
   digest: "wheel",
@@ -17,6 +18,7 @@ const SHIPPED: WorkerPackage = {
   python: "3.13.14",
   requirements: "pillow==12.3.0\n",
 };
+const SHIPPED = { id: manifest.id, manifest };
 
 /** `step`, unless the signal drops it first. */
 function unlessDropped<T>(step: Promise<T>, signal: AbortSignal): Promise<T> {
@@ -31,7 +33,8 @@ function unlessDropped<T>(step: Promise<T>, signal: AbortSignal): Promise<T> {
 
 /** A computer and a workbench the supervisor acts on, and what it did to them. */
 class World implements Ports {
-  shipped: WorkerPackage | null = SHIPPED;
+  shipped: RuntimePackage | null = SHIPPED;
+  device: WindowsTrainingDevice | null = null;
   installedId: string | null = null;
   enrollments: Enrollment[] = [];
   failure: Error | null = null;
@@ -77,10 +80,19 @@ class World implements Ports {
     return this.installedId;
   }
 
-  async install(shipped: WorkerPackage, signal: AbortSignal) {
+  async prepareRuntime(
+    shipped: RuntimePackage,
+    onInstall: () => void,
+    signal: AbortSignal,
+  ) {
+    const active = await this.installed();
+    signal.throwIfAborted();
+    if (active === shipped.id) return this.device;
+    onInstall();
     this.did.push(`install ${shipped.id}`);
     await unlessDropped(this.installing, signal);
     this.installedId = shipped.id;
+    return this.device;
   }
 
   async enroll(workerName: string, signal: AbortSignal) {
@@ -89,9 +101,25 @@ class World implements Ports {
     return this.enrollments.shift() ?? { kind: "enrolled", token: "token" };
   }
 
-  async configure(workerName: string, token: string, signal: AbortSignal) {
+  async bindDevice(
+    name: string,
+    device: WindowsTrainingDevice,
+    signal: AbortSignal,
+  ) {
     signal.throwIfAborted();
-    this.did.push(`configure ${workerName} ${token}`);
+    this.did.push(`bind ${name} ${device.id}`);
+  }
+
+  async configure(
+    workerName: string,
+    token: string,
+    device: WindowsTrainingDevice | null,
+    signal: AbortSignal,
+  ) {
+    signal.throwIfAborted();
+    this.did.push(
+      `configure ${workerName} ${token}${device ? ` ${device.id}` : ""}`,
+    );
   }
 
   start(
@@ -147,7 +175,10 @@ class World implements Ports {
 /** A computer set up from the package a workbench shipped before this one. */
 function setUpFromAnOlderPackage(): World {
   const world = new World({ enrolled: true });
-  world.shipped = { ...SHIPPED, id: "old", requirements: "pillow==12.2.0\n" };
+  world.shipped = {
+    id: "old",
+    manifest: { ...manifest, id: "old", requirements: "pillow==12.2.0\n" },
+  };
   world.installedId = "old";
   return world;
 }
@@ -431,7 +462,7 @@ test("a workbench that does not answer the check leaves the Worker serving", asy
   await world.supervisor.update();
 
   expect(world.did).toEqual([]);
-  expect(world.supervisor.phase).toEqual({ kind: "running" });
+  expect(world.supervisor.phase).toEqual({ kind: "running", device: null });
 });
 
 test("a training run is never interrupted to install a new package", async () => {
@@ -444,7 +475,7 @@ test("a training run is never interrupted to install a new package", async () =>
   await world.supervisor.update();
 
   expect(world.did).toEqual(["drain"]);
-  expect(world.supervisor.phase).toEqual({ kind: "training" });
+  expect(world.supervisor.phase).toEqual({ kind: "training", device: null });
   await world.supervisor.setServing(false);
   expect(world.running).toBeNull();
   expect(world.installedId).toBe("old");
@@ -543,7 +574,11 @@ test("a later stop supersedes display decisions, not credential revocation", asy
     const world = setUp();
     await world.supervisor.reconcile();
     const read = Promise.withResolvers<void>();
-    world.reading = read.promise;
+    const describe = world.describe.bind(world);
+    world.describe = async (signal) => {
+      await read.promise;
+      return describe(signal);
+    };
     const update = world.supervisor.update();
     await world.settled();
     const stopped = world.supervisor.setServing(false);
@@ -595,4 +630,31 @@ test("a failed stop keeps ownership and prevents a replacement until cleanup suc
   world.stop = stop;
   await world.supervisor.reconcile();
   expect(world.did).toEqual(["start lab-mac", "stop", "start lab-mac"]);
+});
+
+test("new and enrolled Workers train and report status with the device selected for that launch", async () => {
+  const world = new World();
+  world.device = { id: "cuda:1", name: "NVIDIA RTX 4060" };
+  await world.supervisor.reconcile();
+  expect(world.did).toEqual([
+    "install new",
+    "enroll lab-mac",
+    "configure lab-mac token cuda:1",
+    "start lab-mac",
+  ]);
+  world.running?.onStatus({ state: "training" });
+  expect(world.supervisor.phase).toEqual({
+    kind: "training",
+    device: world.device,
+  });
+  await world.supervisor.setServing(false);
+  world.device = { id: "cuda:0", name: "NVIDIA RTX 4060" };
+  world.did = [];
+  await world.supervisor.setServing(true);
+  expect(world.did).toEqual(["bind lab-mac cuda:0", "start lab-mac"]);
+  world.running?.onStatus({ state: "running" });
+  expect(world.supervisor.phase).toEqual({
+    kind: "running",
+    device: world.device,
+  });
 });
