@@ -74,8 +74,6 @@ export function LineChart({
     ),
     valueFormatter,
   );
-  // A single point has no line to draw, so it shows as a dot.
-  const lone = data.length === 1;
 
   return (
     <figure className="ui-chart" style={{ height }}>
@@ -146,6 +144,17 @@ export function LineChart({
             />
             {categories.map((category, position) => {
               const color = chartColor(position);
+              // Only isolated measurements need dots. Dense curves render as a single path.
+              const isolated = new Set(
+                data.flatMap((row, i) =>
+                  row[category] !== undefined &&
+                  data[i - 1]?.[category] === undefined &&
+                  data[i + 1]?.[category] === undefined
+                    ? [i]
+                    : [],
+                ),
+              );
+
               return (
                 <Line
                   activeDot={(props) => (
@@ -160,15 +169,18 @@ export function LineChart({
                   )}
                   dataKey={category}
                   dot={
-                    lone
-                      ? (props) => (
-                          <Dot
-                            cx={props.cx}
-                            cy={props.cy}
-                            r={DOT_RADIUS}
-                            style={{ fill: color }}
-                          />
-                        )
+                    isolated.size
+                      ? (props) => {
+                          if (!isolated.has(props.index)) return null;
+                          return (
+                            <Dot
+                              cx={props.cx}
+                              cy={props.cy}
+                              r={DOT_RADIUS}
+                              style={{ fill: color }}
+                            />
+                          );
+                        }
                       : false
                   }
                   isAnimationActive={false}

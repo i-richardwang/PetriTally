@@ -59,23 +59,31 @@ const FORM_ID = "make-version-current";
 export function VersionDialog({
   model,
   version,
+  trainingRunId,
   comparison,
   onClose,
 }: {
   model: Model;
   version: ModelVersion | null;
+  trainingRunId: string | null;
   comparison: VersionComparisonDetail | null;
   onClose: () => void;
 }) {
   const open = version !== null;
-  const [shown, setShown] = useState({ version, comparison });
-  if (open && (shown.version !== version || shown.comparison !== comparison)) {
-    setShown({ version, comparison });
+  const [shown, setShown] = useState({ version, comparison, trainingRunId });
+  if (
+    open &&
+    (shown.version !== version ||
+      shown.comparison !== comparison ||
+      shown.trainingRunId !== trainingRunId)
+  ) {
+    setShown({ version, comparison, trainingRunId });
   }
   return shown.version ? (
     <VersionSession
       model={model}
       version={shown.version}
+      trainingRunId={shown.trainingRunId}
       comparison={shown.comparison}
       open={open}
       onClose={onClose}
@@ -86,12 +94,14 @@ export function VersionDialog({
 function VersionSession({
   model,
   version,
+  trainingRunId,
   comparison,
   open,
   onClose,
 }: {
   model: Model;
   version: ModelVersion;
+  trainingRunId: string | null;
   comparison: VersionComparisonDetail | null;
   open: boolean;
   onClose: () => void;
@@ -138,6 +148,19 @@ function VersionSession({
               })}
             </Text>
           ) : null}
+          {trainingRunId && (
+            <TextLink
+              render={
+                <Link
+                  to="/models/$model/runs/$runId"
+                  params={{ model: model.id, runId: trainingRunId }}
+                  search={{ version: version.id }}
+                />
+              }
+            >
+              {m.training_view_record()}
+            </TextLink>
+          )}
           {unfound.length > 0 ? (
             <Text type="secondary">
               {m.version_dialog_unfound_classes({

@@ -15,10 +15,17 @@ import {
   createTrainingRun,
   renewTrainingRun,
 } from "../training/runs";
-import { trainingRunDetail } from "./training-run-detail";
+import { trainingRecordDetail } from "./training-record-detail";
 
 /** The account that sends this file's runs and reads their pages. */
 const account = (await signInAs("member")).user.id;
+
+async function managedDetail(modelId: string, runId: string, at?: Date) {
+  const detail = await trainingRecordDetail(modelId, runId, account, at);
+  if (detail?.kind !== "managed")
+    throw new Error("Expected a managed training run");
+  return detail;
+}
 
 test("a run's detail judges whether it has stalled as of its reading", async () => {
   const { dataset } = await reviewedDataset(
@@ -44,7 +51,7 @@ test("a run's detail judges whether it has stalled as of its reading", async () 
   expect((await claimTrainingRun(worker, start))?.id).toBe(run.id);
 
   const stall = async (at: Date) =>
-    (await trainingRunDetail(dataset.id, run.id, account, at))?.stall;
+    (await managedDetail(dataset.modelId, run.id, at)).stall;
   expect(await stall(after(1))).toBeNull();
   expect(await stall(after(16))).toBe("worker-lost");
   for (const minute of [4, 8, 12, 14])
@@ -91,7 +98,7 @@ test("a paused run names the run of its model it waits for", async () => {
     account,
   );
   const blockedBy = async () =>
-    (await trainingRunDetail(dataset.id, paused.id, account))?.blockedBy;
+    (await managedDetail(dataset.modelId, paused.id)).blockedByRunId;
   expect(await blockedBy()).toBeNull();
 
   const active = await createTrainingRun(
@@ -100,12 +107,9 @@ test("a paused run names the run of its model it waits for", async () => {
     null,
     account,
   );
-  expect(await blockedBy()).toEqual({
-    runId: active.id,
-    datasetId: dataset.id,
-  });
+  expect(await blockedBy()).toBe(active.id);
   expect(
-    (await trainingRunDetail(dataset.id, active.id, account))?.blockedBy,
+    (await managedDetail(dataset.modelId, active.id)).blockedByRunId,
   ).toBeNull();
 
   await controlTrainingRun(

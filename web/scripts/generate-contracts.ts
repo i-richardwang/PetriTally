@@ -12,6 +12,11 @@ import {
   inferenceModelManifestSchema,
 } from "../src/domain/inference/assignments";
 import { modelBundleSchema } from "../src/domain/models/bundle";
+import {
+  epochObservationSchema,
+  historyBatchSchema,
+  trainingRecordSpecSchema,
+} from "../src/domain/training/history";
 import { trainingParametersSchema } from "../src/domain/training/parameters";
 import {
   datasetSnapshotSchema,
@@ -37,6 +42,9 @@ const contracts: ReadonlyArray<[string, ZodType]> = [
   ["inference-model-manifest", inferenceModelManifestSchema],
   ["detection-result", detectionResultSchema],
   ["training-run", trainingRunSchema],
+  ["training-history", historyBatchSchema],
+  ["training-record-spec", trainingRecordSpecSchema],
+  ["epoch-observation", epochObservationSchema],
   ["training-epoch-report", trainingEpochReportSchema],
   ["training-recipe", trainingRecipeSchema],
   ["training-snapshot", datasetSnapshotSchema],

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from unittest.mock import Mock
 
 import httpx
 import pytest
@@ -33,6 +34,15 @@ def test_bundle_preserves_weights_and_rejects_corruption_and_unknown_inference_m
         read_bundle(target)
     document["inference"]["mode"] = "tiled"
     with pytest.raises(ValueError, match="inference.mode.*whole_image"):
+        validate_bundle(document, weights)
+
+
+def test_selected_epoch_must_belong_to_the_recipe(tmp_path, recipe):
+    weights = tmp_path / "best.pt"
+    weights.write_bytes(b"selected weights")
+    document = model_bundle(weights, recipe)
+    document["provenance"]["selectedEpoch"] = recipe["parameters"]["epochs"] + 1
+    with pytest.raises(ValueError, match="Selected epoch exceeds"):
         validate_bundle(document, weights)
 
 
@@ -157,6 +167,7 @@ def test_local_training_produces_a_portable_bundle_once_and_refuses_changed_resu
     def train(_dataset, output, **options):
         calls.append(options)
         output.mkdir()
+        (output / "epochs.jsonl").write_text('{"epoch":1,"fitness":0.2}\n')
         weights = output / "best.pt"
         weights.write_bytes(b"trained once")
         metadata = model_bundle(weights, recipe)
@@ -189,6 +200,9 @@ def test_local_training_produces_a_portable_bundle_once_and_refuses_changed_resu
     args = ["training", "run", "--local", "--spec", str(spec), "--output", str(output)]
     assert main(args) == 0
     document, weights = read_bundle(output / "bundle")
+    history = json.loads((output / "bundle/history.json").read_text())
+    assert history["epochs"] == [{"epoch": 1, "fitness": 0.2}]
+    assert history["runId"] == json.loads((output / "record.json").read_text())["runId"]
     assert document["classes"] == ["seed"]
     assert document["provenance"]["dataset"]["fingerprint"] is not None
     assert document["provenance"]["codeRevision"] == "sha256:" + "a" * 64
@@ -342,3 +356,36 @@ def test_training_bundle_uses_result_context_and_one_metric_source(tmp_path, rec
     assert document["provenance"]["codeRevision"] == "supplied revision"
     assert document["provenance"]["effectiveParameters"] == {"batch": 2}
     assert document["provenance"]["evaluation"]["metrics"] is document["validation"]
+
+
+def test_training_import_declares_the_saved_run_then_appends_by_identity(
+    tmp_path, monkeypatch, recipe
+):
+    workbench = Mock()
+    workbench.call.return_value = {"runId": "trial-1"}
+    monkeypatch.setattr("seedctl.cli.training.client", lambda _: workbench)
+    spec = {"runId": "trial-1", "recipe": recipe, "dataset": "Greenhouse images"}
+    path = tmp_path / "record.json"
+    path.write_text(json.dumps(spec))
+    epochs = tmp_path / "epochs.jsonl"
+    epochs.write_text('{"epoch":1,"recall":0}\n')
+    command = ["training", "import", "--model", "detector", "--epochs", str(epochs)]
+    assert main([*command, "--spec", str(path)]) == 0
+    inputs = {
+        "recipe": recipe,
+        "dataset": {
+            "description": spec["dataset"],
+            "fingerprint": None,
+            "snapshotId": None,
+        },
+    }
+    payload = {"model": "detector", "epochs": [{"epoch": 1, "recall": 0}]}
+    workbench.call.assert_called_with(
+        "import-training-record",
+        {**payload, "target": {"kind": "record", "runId": "trial-1", "inputs": inputs}},
+    )
+    assert main([*command, "--run-id", "trial-1"]) == 0
+    workbench.call.assert_called_with(
+        "import-training-record",
+        {**payload, "target": {"kind": "record", "runId": "trial-1"}},
+    )

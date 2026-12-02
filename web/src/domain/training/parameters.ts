@@ -12,7 +12,6 @@ const OPTIMIZERS = [
 
 /** A side, in pixels, the detector's strides divide. */
 const sideSchema = z
-  .number()
   .int()
   .min(320)
   .max(3072)
@@ -23,11 +22,11 @@ const sideSchema = z
  * version's training is reproducible from its manifest alone.
  */
 export const trainingParametersSchema = z.strictObject({
-  epochs: z.number().int().min(1).max(300),
-  patience: z.number().int().min(0).max(300),
-  batch: z.number().int().min(1).max(64),
+  epochs: z.int().min(1).max(300),
+  patience: z.int().min(0).max(300),
+  batch: z.int().min(1).max(64),
   // Omission delegates accumulation to the recipe's pinned runtime.
-  nbs: z.number().int().min(1).max(1024).optional(),
+  nbs: z.int().min(1).max(1024).optional(),
   // The resolution a frame is read at: the pixels along its longer side.
   imgsz: sideSchema,
   // The side of the square tiles a frame is read through. A frame is read
@@ -39,8 +38,8 @@ export const trainingParametersSchema = z.strictObject({
   mosaic: z.number().min(0).max(1),
   mixup: z.number().min(0).max(1),
   copy_paste: z.number().min(0).max(1),
-  max_det: z.number().int().min(1).max(10000),
-  seed: z.number().int().min(0),
+  max_det: z.int().min(1).max(10000),
+  seed: z.int().min(0),
   deterministic: z.boolean(),
   scale: z.number().min(0).max(1).optional(),
   degrees: z.number().min(0).max(180).optional(),

@@ -1,6 +1,5 @@
 /** Public page queries; other files are module internals. */
 
-export { agentTrainingRunDetail } from "./agent-training-run-detail";
 export { datasetDetail } from "./dataset-detail";
 export { datasetImageDetail } from "./dataset-image-detail";
 export { experimentPage } from "./experiment-page";
@@ -13,14 +12,14 @@ export { findImages } from "./find-images";
 export { findPlacedPhotos } from "./find-placed-photos";
 export { listExperimentOverviews } from "./list-experiment-overviews";
 export { listModelOverviews } from "./list-model-overviews";
-export { listTrainingRunOverviews } from "./list-training-run-overviews";
 export { listTrainingWorkerOverviews } from "./list-training-worker-overviews";
 export { manualEntryDetail } from "./manual-entry-detail";
 export { modelDatasetsDetail } from "./model-datasets-detail";
 export { modelDetail } from "./model-detail";
 export { pendingAnnotationsDetail } from "./pending-annotations-detail";
 export { photoSlotsDetail } from "./photo-slots-detail";
-export { trainingRunDetail } from "./training-run-detail";
+export { listModelTrainingRuns, readTrainingHistory } from "./training-history";
+export { trainingRecordDetail } from "./training-record-detail";
 export { unitRowOverview } from "./unit-row-overview";
 export { unitWorkbench } from "./unit-workbench";
 export { versionComparisonDetail } from "./version-comparison-detail";

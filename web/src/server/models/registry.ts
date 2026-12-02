@@ -241,6 +241,7 @@ export async function deleteModel(ref: ModelRef, db?: Executor): Promise<void> {
 export async function registerModelVersion(
   version: ModelVersion,
   db: Executor,
+  delivery?: { weightsKey: string; selectedEpoch: number | null },
 ): Promise<ModelVersion> {
   const model = await requireModel(version.modelId, db);
   if (!classesAmong(version.classes, model.classes)) {
@@ -255,6 +256,11 @@ export async function registerModelVersion(
       modelId: version.modelId,
       classes: [...version.classes],
       createdAt: new Date(version.createdAt),
+      ...delivery,
+      trainingRecordId:
+        version.source.kind === "training_run"
+          ? version.source.trainingRunId
+          : null,
       source: version.source,
       artifact: version.artifact,
     })

@@ -133,9 +133,9 @@ function Activity({ activity }: { activity: WorkerActivity | null }) {
     <TextLink
       render={
         <Link
-          to="/datasets/$dataset/runs/$runId"
+          to="/models/$model/runs/$runId"
           params={{
-            dataset: activity.subject.dataset.id,
+            model: activity.subject.modelId,
             runId: activity.subject.runId,
           }}
         />

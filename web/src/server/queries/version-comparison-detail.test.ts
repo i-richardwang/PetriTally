@@ -87,7 +87,6 @@ test("a candidate is scored against the reviewers' counts on the held-out images
       id: candidate.id,
       training: {
         runId: "compare-detector.compare-v2.run",
-        datasetId: expect.any(String),
         images: 4,
       },
       current: false,

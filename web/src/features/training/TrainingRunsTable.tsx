@@ -60,7 +60,7 @@ export function TrainingRunsTable({
         </tr>
       </TableHeader>
       <TableBody>
-        {runs.map(({ dataset, run, completed, best }) => (
+        {runs.map(({ kind, dataset, run, versionId, completed, best }) => (
           <TableRow key={run.id} clickable>
             <TableCell cellSlot="title">
               <IdentifierName
@@ -69,8 +69,8 @@ export function TrainingRunsTable({
                   <TextLink
                     render={
                       <Link
-                        to="/datasets/$dataset/runs/$runId"
-                        params={{ dataset: dataset.id, runId: run.id }}
+                        to="/models/$model/runs/$runId"
+                        params={{ model: run.modelId, runId: run.id }}
                       />
                     }
                   />
@@ -78,15 +78,24 @@ export function TrainingRunsTable({
               />
             </TableCell>
             <TableCell cellLabel={m.status_label()}>
-              <Tooltip
-                title={run.state.status === "failed" ? run.state.error : null}
-              >
-                <TrainingRunState run={run} />
-              </Tooltip>
+              {kind === "managed" ? (
+                <Tooltip
+                  title={run.state.status === "failed" ? run.state.error : null}
+                >
+                  <TrainingRunState run={run} />
+                </Tooltip>
+              ) : (
+                m.training_offline()
+              )}
             </TableCell>
             {datasetColumn && (
               <TableCell cellLabel={m.dataset_label()}>
-                {dataset.name}
+                {dataset?.name ??
+                  (kind === "offline" ? (
+                    run.externalDataset.description
+                  ) : (
+                    <Absent />
+                  ))}
               </TableCell>
             )}
             <TableCell cellLabel={m.parameter_epochs()} numeric>
@@ -102,11 +111,7 @@ export function TrainingRunsTable({
               <Metric value={best?.map50To95 ?? null} />
             </TableCell>
             <TableCell cellLabel={m.version_label()}>
-              {run.state.status === "succeeded" ? (
-                <IdentifierName id={run.state.modelVersionId} />
-              ) : (
-                <Absent />
-              )}
+              {versionId ? <IdentifierName id={versionId} /> : <Absent />}
             </TableCell>
             <TableCell cellSlot="actions" className="text-end">
               <CopyButton content={run.id} title={m.run_copy_id()} />

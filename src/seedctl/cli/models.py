@@ -18,6 +18,7 @@ from seedctl.models.bundle import (
     weights_descriptor,
     write_bundle,
 )
+from seedctl.training.history import read_epochs
 
 
 def _verify_runtime(document: dict[str, Any], weights: Path) -> None:
@@ -39,14 +40,36 @@ def _pack(args: argparse.Namespace) -> int:
     document["weights"] = weights_descriptor(weights)
     validate_bundle(document, weights)
     _verify_runtime(document, weights)
-    print(write_bundle(weights, document, Path(args.output)))
+    history = _history(args.epochs, args.run_id)
+    print(write_bundle(weights, document, Path(args.output), history=history))
     return 0
 
 
+def _history(
+    epochs: Path | None, run_id: str | None, directory: Path | None = None
+) -> dict[str, Any] | None:
+    history: dict[str, Any] = {}
+    if directory is not None and (source := directory / "history.json").is_file():
+        history = json.loads(source.read_text())
+        if not isinstance(history, dict):
+            raise ValueError(f"{source}: expected a training history object")
+    if epochs:
+        history["epochs"] = read_epochs(epochs)
+    if run_id:
+        if "runId" in history and history["runId"] != run_id:
+            raise ValueError("--run-id differs from the bundled training record")
+        history["runId"] = run_id
+    return history or None
+
+
 def _import_bundle(args: argparse.Namespace) -> int:
-    document, weights = read_bundle(Path(args.bundle))
+    directory = Path(args.bundle)
+    document, weights = read_bundle(directory)
+    history = _history(args.epochs, args.run_id, directory)
     _verify_runtime(document, weights)
-    json_output(client(args).import_bundle(document, weights, args.model))
+    json_output(
+        client(args).import_bundle(document, weights, args.model, history=history)
+    )
     return 0
 
 
@@ -65,12 +88,26 @@ def add_model_commands(commands: Any) -> None:
         required=True,
         help="Bundle manifest; weights descriptor is calculated from the file",
     )
+    package.add_argument("--run-id", help="Stable run ID for this training history")
+    package.add_argument(
+        "--epochs",
+        type=Path,
+        help="Include an epoch journal or Ultralytics results.csv",
+    )
     package.add_argument("--output", required=True)
     package.set_defaults(handler=_pack)
     upload = sub.add_parser(
         "import", help="Upload and register a candidate version without selecting it"
     )
     upload.add_argument("bundle")
+    upload.add_argument(
+        "--epochs",
+        type=Path,
+        help="Epoch journal or results.csv (defaults to the bundled journal)",
+    )
+    upload.add_argument(
+        "--run-id", help="Associate this version with an existing or named offline run"
+    )
     upload.add_argument("--model", required=True)
     connection_options(upload, "experiments")
     upload.set_defaults(handler=_import_bundle)

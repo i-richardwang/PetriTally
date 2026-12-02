@@ -42,8 +42,8 @@ const RESUMABLE_TRAINING_RUN_STATUS_SET = new Set<string>(["paused", "failed"]);
 const snapshotImageSchema = z
   .strictObject({
     digest: imageDigestSchema,
-    width: z.number().int().positive(),
-    height: z.number().int().positive(),
+    width: z.int().positive(),
+    height: z.int().positive(),
     split: z.enum(IMAGE_SPLITS),
     coverage: imageCoverageSchema.nullable(),
     annotation: annotationSchema,
@@ -114,35 +114,27 @@ export const trainingRecipeSchema = z.strictObject({
 });
 
 const lossSchema = z.strictObject({
-  box: z.number().finite(),
-  classification: z.number().finite(),
-  regression: z.number().finite(),
+  box: z.number(),
+  classification: z.number(),
+  regression: z.number(),
 });
 
-const unit = z.number().finite().min(0).max(1);
+const unit = z.number().min(0).max(1);
 
 export const detectionValidationSchema = z.strictObject({
   precision: unit,
   recall: unit,
   map50: unit,
   map50To95: unit,
-  fitness: z.number().finite(),
+  fitness: z.number(),
 });
 
 export const trainingEpochReportSchema = z.strictObject({
-  epoch: z.number().int().positive(),
+  epoch: z.int().positive(),
   train: lossSchema,
   val: lossSchema,
-  precision: unit,
-  recall: unit,
-  map50: unit,
-  map50To95: unit,
-  fitness: z.number().finite(),
-  learningRate: z.number().finite().nonnegative(),
-});
-
-export const trainingEpochSchema = trainingEpochReportSchema.extend({
-  recordedAt: timestampSchema,
+  ...detectionValidationSchema.shape,
+  learningRate: z.number().nonnegative(),
 });
 
 const trainingRunStateSchema = z.discriminatedUnion("status", [
@@ -155,7 +147,7 @@ const trainingRunStateSchema = z.discriminatedUnion("status", [
     sessionId: resourceIdSchema,
     leaseExpiresAt: timestampSchema,
     phase: z.enum(TRAINING_PHASES),
-    progress: z.number().finite().min(0).max(1),
+    progress: z.number().min(0).max(1),
   }),
   z.strictObject({
     status: z.literal("succeeded"),
@@ -169,8 +161,8 @@ const trainingRunStateSchema = z.discriminatedUnion("status", [
 
 /** Last reported recovery point; its files exist only on this Worker. */
 const trainingCheckpointSchema = z.strictObject({
-  attempt: z.number().int().positive(),
-  epoch: z.number().int().positive(),
+  attempt: z.int().positive(),
+  epoch: z.int().positive(),
   workerId: resourceIdSchema,
 });
 export type TrainingCheckpoint = z.infer<typeof trainingCheckpointSchema>;
@@ -209,7 +201,7 @@ export const trainingRunSchema = z.strictObject({
   modelId: resourceIdSchema,
   datasetSnapshotId: resourceIdSchema,
   createdAt: timestampSchema,
-  attempt: z.number().int().nonnegative(),
+  attempt: z.int().nonnegative(),
   targetWorkerId: resourceIdSchema.nullable(),
   lastProgressAt: timestampSchema.nullable(),
   checkpoint: trainingCheckpointSchema.nullable(),
@@ -221,7 +213,6 @@ export type DatasetSnapshot = z.infer<typeof datasetSnapshotSchema>;
 export type TrainingRecipe = z.infer<typeof trainingRecipeSchema>;
 export type TrainingRun = z.infer<typeof trainingRunSchema>;
 export type TrainingEpochReport = z.infer<typeof trainingEpochReportSchema>;
-export type TrainingEpoch = z.infer<typeof trainingEpochSchema>;
 
 export function isTrainingRunActive(run: Pick<TrainingRun, "state">): boolean {
   return ACTIVE_TRAINING_RUN_STATUS_SET.has(run.state.status);
@@ -236,6 +227,6 @@ export function isTrainingRunResumable(
 
 const TRAINING_RUN_ID_PREFIX = "train-";
 
-export function trainingRunId(uuid: string): string {
-  return `${TRAINING_RUN_ID_PREFIX}${uuid}`;
+export function trainingRunId(identity: string): string {
+  return `${TRAINING_RUN_ID_PREFIX}${identity}`;
 }

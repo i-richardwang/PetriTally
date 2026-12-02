@@ -1,47 +1,31 @@
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 
-import {
-  type TrainingEpoch,
-  type TrainingEpochReport,
-  trainingEpochSchema,
-} from "../../domain/training/schema";
+import { TrainingRunConflictError } from "../../domain/training/errors";
+import type {
+  EpochObservation,
+  ObservedEpoch,
+} from "../../domain/training/history";
 import type { Executor } from "../infra/db/client";
-import { trainingEpochs, trainingRuns } from "../infra/db/schema";
+import { trainingEpochs } from "../infra/db/schema";
+
+const SCORE_FIELDS = [
+  "precision",
+  "recall",
+  "map50",
+  "map50To95",
+  "fitness",
+  "learningRate",
+] as const;
 
 type EpochRow = typeof trainingEpochs.$inferSelect;
-
-function toEpoch(row: EpochRow): TrainingEpoch {
-  return trainingEpochSchema.parse({
-    epoch: row.epoch,
-    recordedAt: row.recordedAt.toISOString(),
-    train: {
-      box: row.trainBoxLoss,
-      classification: row.trainClassificationLoss,
-      regression: row.trainRegressionLoss,
-    },
-    val: {
-      box: row.valBoxLoss,
-      classification: row.valClassificationLoss,
-      regression: row.valRegressionLoss,
-    },
-    precision: row.precision,
-    recall: row.recall,
-    map50: row.map50,
-    map50To95: row.map50To95,
-    fitness: row.fitness,
-    learningRate: row.learningRate,
-  });
-}
-
-function epochColumns(report: TrainingEpochReport, recordedAt: Date) {
+function epochColumns(report: EpochObservation) {
   return {
-    recordedAt,
-    trainBoxLoss: report.train.box,
-    trainClassificationLoss: report.train.classification,
-    trainRegressionLoss: report.train.regression,
-    valBoxLoss: report.val.box,
-    valClassificationLoss: report.val.classification,
-    valRegressionLoss: report.val.regression,
+    trainBoxLoss: report.train?.box,
+    trainClassificationLoss: report.train?.classification,
+    trainRegressionLoss: report.train?.regression,
+    valBoxLoss: report.val?.box,
+    valClassificationLoss: report.val?.classification,
+    valRegressionLoss: report.val?.regression,
     precision: report.precision,
     recall: report.recall,
     map50: report.map50,
@@ -50,50 +34,138 @@ function epochColumns(report: TrainingEpochReport, recordedAt: Date) {
     learningRate: report.learningRate,
   };
 }
+function toEpoch(row: EpochRow): ObservedEpoch {
+  function losses(
+    box: number | null,
+    classification: number | null,
+    regression: number | null,
+  ) {
+    return {
+      ...(box !== null && { box }),
+      ...(classification !== null && { classification }),
+      ...(regression !== null && { regression }),
+    };
+  }
+  const train = losses(
+    row.trainBoxLoss,
+    row.trainClassificationLoss,
+    row.trainRegressionLoss,
+  );
+  const val = losses(
+    row.valBoxLoss,
+    row.valClassificationLoss,
+    row.valRegressionLoss,
+  );
+  return {
+    epoch: row.epoch,
+    recordedAt: row.recordedAt.toISOString(),
+    ...(Object.keys(train).length && { train }),
+    ...(Object.keys(val).length && { val }),
+    ...Object.fromEntries(
+      SCORE_FIELDS.flatMap((k) => {
+        const value = row[k];
+        return value === null ? [] : [[k, value]];
+      }),
+    ),
+  };
+}
 
-export async function saveTrainingEpoch(
+function epochStream(runId: string, attempt: number | null) {
+  return and(
+    eq(trainingEpochs.runId, runId),
+    attempt === null
+      ? isNull(trainingEpochs.attempt)
+      : eq(trainingEpochs.attempt, attempt),
+  );
+}
+
+/** Caller locks the job or offline record for this stream. Merge measured cells, atomically. */
+export async function saveTrainingEpochs(
   runId: string,
-  attempt: number,
-  report: TrainingEpochReport,
+  attempt: number | null,
+  reports: EpochObservation[],
   at: Date,
   db: Executor,
-): Promise<void> {
-  const columns = epochColumns(report, at);
+) {
+  if (!reports.length) return;
+  const stream = epochStream(runId, attempt);
+  const existing = await db
+    .select()
+    .from(trainingEpochs)
+    .where(
+      and(
+        stream,
+        inArray(
+          trainingEpochs.epoch,
+          reports.map(({ epoch }) => epoch),
+        ),
+      ),
+    );
+  const stored = new Map(existing.map((row) => [row.epoch, row]));
+  type Cells = ReturnType<typeof epochColumns>;
+  const additions = new Map<number, Partial<Cells>>();
+  const changedColumns = new Set<keyof Cells>();
+  for (const report of reports) {
+    const changes = additions.get(report.epoch) ?? {};
+    const row = stored.get(report.epoch);
+    const cells = epochColumns(report);
+    for (const key of Object.keys(cells) as (keyof typeof cells)[]) {
+      const value = cells[key];
+      if (value === undefined) continue;
+      const old = changes[key] ?? row?.[key];
+      if (old != null && old !== value)
+        throw new TrainingRunConflictError(
+          `Conflicting ${key} at epoch ${report.epoch}`,
+        );
+      if (old == null) {
+        changes[key] = value;
+        changedColumns.add(key);
+      }
+    }
+    if (Object.keys(changes).length) additions.set(report.epoch, changes);
+  }
+  if (!additions.size) return;
+  // Each row supplies only its new measurements. Preserve other cells and the original timestamp.
+  const rows = Array.from(additions, ([epoch, cells]) => ({
+    runId,
+    attempt,
+    epoch,
+    recordedAt: at,
+    ...cells,
+  }));
+  const set = Object.fromEntries(
+    Array.from(changedColumns, (key) => {
+      const column = trainingEpochs[key];
+      return [
+        key,
+        sql`coalesce(${column}, excluded.${sql.identifier(column.name)})`,
+      ];
+    }),
+  );
   await db
     .insert(trainingEpochs)
-    .values({ runId, attempt, epoch: report.epoch, ...columns })
+    .values(rows)
     .onConflictDoUpdate({
       target: [
         trainingEpochs.runId,
         trainingEpochs.attempt,
         trainingEpochs.epoch,
       ],
-      set: columns,
+      set,
     });
 }
 
-/**
- * The run's curve: the epochs of its current attempt. An attempt that resumes
- * reports again the epochs it carries forward; an abandoned attempt's are not
- * the run's.
- */
 export async function listTrainingEpochs(
   runId: string,
+  attempt: number | null,
   db: Executor,
-): Promise<TrainingEpoch[]> {
+): Promise<ObservedEpoch[]> {
   const rows = await db
-    .select({ epoch: trainingEpochs })
+    .select()
     .from(trainingEpochs)
-    .innerJoin(
-      trainingRuns,
-      and(
-        eq(trainingRuns.id, trainingEpochs.runId),
-        eq(trainingRuns.attempt, trainingEpochs.attempt),
-      ),
-    )
-    .where(eq(trainingEpochs.runId, runId))
+    .where(epochStream(runId, attempt))
     .orderBy(asc(trainingEpochs.epoch));
-  return rows.map(({ epoch }) => toEpoch(epoch));
+  return rows.map(toEpoch);
 }
 
 export async function latestTrainingEpoch(
@@ -104,9 +176,7 @@ export async function latestTrainingEpoch(
   const [previous] = await db
     .select({ epoch: trainingEpochs.epoch })
     .from(trainingEpochs)
-    .where(
-      and(eq(trainingEpochs.runId, runId), eq(trainingEpochs.attempt, attempt)),
-    )
+    .where(epochStream(runId, attempt))
     .orderBy(desc(trainingEpochs.epoch))
     .limit(1);
   return previous?.epoch ?? null;

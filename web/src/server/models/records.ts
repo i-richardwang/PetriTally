@@ -17,7 +17,7 @@ import {
   experimentObservations,
   modelUploads,
   modelVersions,
-  trainingRuns,
+  trainingRecords,
 } from "../infra/db/schema";
 
 /**
@@ -34,7 +34,7 @@ const MODEL_RECORD_COLUMNS: Record<ModelRecordKind, PgColumn> = {
   changesets: annotationChangesets.modelId,
   grants: annotationGrants.modelId,
   datasets: datasets.modelId,
-  trainingRuns: trainingRuns.modelId,
+  trainingRuns: trainingRecords.modelId,
 };
 
 /**

@@ -13,16 +13,17 @@ import {
   modelVersionRefSchema,
   modelVersionSchema,
 } from "../../domain/models/schema";
+import { historyBatchSchema } from "../../domain/training/history";
 import {
   createModel,
   deleteModel,
-  importModelUpload,
   listModels,
   listModelVersions,
   prepareModelUpload,
   setCurrentVersion,
   setModelSettings,
 } from "../models/public";
+import { importModelUpload } from "../training/public";
 import { command, query } from "./definition";
 
 /**
@@ -91,9 +92,11 @@ export const modelOperations = [
     description:
       "Register uploaded weights as an immutable model version without training or changing the current version",
     destructive: false,
-    input: modelUploadRefSchema,
+    input: modelUploadRefSchema.extend({
+      history: historyBatchSchema.optional(),
+    }),
     output: modelVersionSchema,
-    handler: ({ uploadId }) => importModelUpload(uploadId),
+    handler: ({ uploadId, history }) => importModelUpload(uploadId, history),
   }),
   command({
     transaction: "service",

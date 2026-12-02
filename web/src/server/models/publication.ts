@@ -70,6 +70,14 @@ function executableSettings(bundle: ModelBundle) {
 }
 
 export async function prepareModelUpload(modelId: string, bundle: ModelBundle) {
+  const { selectedEpoch } = bundle.provenance;
+  if (
+    selectedEpoch !== null &&
+    selectedEpoch > bundle.training.parameters.epochs
+  )
+    throw new ModelPublicationInvalidError(
+      "Selected epoch exceeds the planned training length",
+    );
   const db = await database();
   const model = await requireModel(modelId, db);
   if (!classesAmong(bundle.classes, model.classes))
@@ -136,14 +144,12 @@ async function requireUpload(id: string, at: Date, db: Executor) {
 /** Called inside the owner's transaction: registration and run completion commit together. */
 export async function registerUploadedModel(
   uploadId: string,
-  options: {
-    source?: Extract<ModelVersion["source"], { kind: "training_run" }>;
-  },
+  source: Extract<ModelVersion["source"], { kind: "training_run" }> | null,
   at: Date,
   db: Executor,
 ): Promise<ModelVersion> {
   const row = await requireUpload(uploadId, at, db);
-  const origin: ModelVersion["source"] = options.source ?? {
+  const origin: ModelVersion["source"] = source ?? {
     kind: "import",
     bundleDigest: bundleDigest(row.bundle),
     provenance: row.bundle.provenance,
@@ -176,24 +182,16 @@ export async function registerUploadedModel(
       },
     }),
     db,
+    {
+      weightsKey: row.weightsKey,
+      selectedEpoch: row.bundle.provenance.selectedEpoch,
+    },
   );
-  await db
-    .update(modelVersions)
-    .set({ weightsKey: row.weightsKey })
-    .where(eq(modelVersions.id, id));
   await db
     .update(modelUploads)
     .set({ versionId: id })
     .where(eq(modelUploads.id, uploadId));
   return version;
-}
-
-export async function importModelUpload(
-  uploadId: string,
-): Promise<ModelVersion> {
-  return transaction(async (db) =>
-    registerUploadedModel(uploadId, {}, await operationTime(db), db),
-  );
 }
 
 export async function openModelWeights(versionId: string) {

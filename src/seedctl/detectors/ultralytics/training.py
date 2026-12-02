@@ -12,7 +12,11 @@ from typing import Any, Protocol
 import numpy as np
 
 from seedctl.contracts.validation import validate_wire_contract
-from seedctl.detectors.ultralytics.checkpoints import EPOCH_JOURNAL, LAST_CHECKPOINT
+from seedctl.detectors.ultralytics.checkpoints import (
+    BEST_CHECKPOINT,
+    EPOCH_JOURNAL,
+    LAST_CHECKPOINT,
+)
 from seedctl.detectors.ultralytics.runtime import (
     load_training_trainer,
     load_training_validator,
@@ -348,7 +352,17 @@ def train_yolo_detector(
         if on_execution:
             on_execution(execution)
 
+    # Ultralytics strips the epoch from the final best weights. Remember each
+    # actual best save, including ties, and recover its epoch when resuming.
+    selected_epoch = None
+    if completed and (output / BEST_CHECKPOINT).is_file():
+        saved_epoch = _load_checkpoint(output / BEST_CHECKPOINT).get("epoch", -1)
+        selected_epoch = int(saved_epoch) + 1 if int(saved_epoch) >= 0 else None
+
     def record_epoch(trainer: Any) -> None:
+        nonlocal selected_epoch
+        if trainer.fitness == trainer.best_fitness:
+            selected_epoch = int(trainer.epoch) + 1
         report = epoch_report(trainer)
         with journal.open("a", encoding="utf-8") as stream:
             stream.write(json.dumps(report.to_dict()) + "\n")
@@ -374,6 +388,7 @@ def train_yolo_detector(
 
     trained_args = trainer.args
     context = {
+        "selectedEpoch": selected_epoch,
         "effectiveParameters": {
             key: value
             for key, value in vars(trained_args).items()

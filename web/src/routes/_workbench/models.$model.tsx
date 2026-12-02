@@ -179,6 +179,7 @@ function ModelPage() {
       <VersionDialog
         model={model}
         version={compared?.version ?? null}
+        trainingRunId={compared?.training?.runId ?? null}
         comparison={comparison}
         onClose={() =>
           void navigate({ search: {}, replace: true, resetScroll: false })

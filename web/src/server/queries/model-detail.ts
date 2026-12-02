@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 
 import type {
   ModelDetail,
@@ -6,10 +6,14 @@ import type {
   VersionComparisonDetail,
   VersionOverview,
 } from "../../domain/models/read-model";
-import type { ModelVersion } from "../../domain/models/schema";
 import { listDatasetOverviews } from "../datasets/public";
 import { type Executor, snapshot } from "../infra/db/client";
-import { models, modelVersions } from "../infra/db/schema";
+import {
+  datasetSnapshotImages,
+  models,
+  modelVersions,
+  trainingRecords,
+} from "../infra/db/schema";
 import {
   modelRecordCounts,
   readCurrentVersionId,
@@ -17,7 +21,6 @@ import {
   toModelRecords,
   toModelVersion,
 } from "../models/public";
-import { datasetSnapshotOverviews } from "../training/public";
 import { findVersionComparisons } from "./find-version-comparisons";
 import { listTrainingRunOverviews } from "./list-training-run-overviews";
 
@@ -49,46 +52,33 @@ async function listVersionOverviews(
   modelId: string,
   db: Executor,
 ): Promise<VersionOverview[]> {
-  const versions = (
-    await db
-      .select()
+  const [versions, currentVersionId, comparisons] = await Promise.all([
+    db
+      .select({
+        version: modelVersions,
+        images: sql<
+          number | null
+        >`case when ${trainingRecords.datasetSnapshotId} is not null then
+        (select count(*)::int from ${datasetSnapshotImages} where ${datasetSnapshotImages.snapshotId} = ${trainingRecords.datasetSnapshotId}) end`,
+      })
       .from(modelVersions)
+      .leftJoin(
+        trainingRecords,
+        eq(trainingRecords.id, modelVersions.trainingRecordId),
+      )
       .where(eq(modelVersions.modelId, modelId))
-      .orderBy(desc(modelVersions.createdAt), desc(modelVersions.id))
-  ).map(toModelVersion);
-  const [currentVersionId, comparisons, snapshots] = await Promise.all([
+      .orderBy(desc(modelVersions.createdAt), desc(modelVersions.id)),
     readCurrentVersionId(modelId, db),
     findVersionComparisons(modelId, undefined, db),
-    datasetSnapshotOverviews(
-      versions.flatMap((version) =>
-        version.source.kind === "training_run"
-          ? [version.source.datasetSnapshotId]
-          : [],
-      ),
-      db,
-    ),
   ]);
-  return versions.map((version) => ({
-    version,
-    training: training(version, snapshots),
+  return versions.map(({ version, images }) => ({
+    version: toModelVersion(version),
+    training: version.trainingRecordId
+      ? { runId: version.trainingRecordId, images }
+      : null,
     current: version.id === currentVersionId,
     comparison: summary(comparisons.get(version.id)),
   }));
-}
-
-/** The run that trained a version, in the training set its snapshot was taken of. */
-function training(
-  version: ModelVersion,
-  snapshots: Map<string, { datasetId: string; images: number }>,
-): VersionOverview["training"] {
-  if (version.source.kind !== "training_run") return null;
-  const snapshot = snapshots.get(version.source.datasetSnapshotId);
-  if (!snapshot) return null;
-  return {
-    runId: version.source.trainingRunId,
-    datasetId: snapshot.datasetId,
-    images: snapshot.images,
-  };
 }
 
 /** A comparison without its images, which the page asks for one version at a time. */

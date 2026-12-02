@@ -18,9 +18,12 @@ export interface VersionOverview {
   version: ModelVersion;
   /**
    * The run that trained the version, in its training set, and how many
-   * images it trained on; null for a built-in or imported version.
+   * images it trained on; null when its training history is unknown.
    */
-  training: { runId: string; datasetId: string; images: number } | null;
+  training: {
+    runId: string;
+    images: number | null;
+  } | null;
   /** Whether this is the version that reads the model's images. */
   current: boolean;
   /**

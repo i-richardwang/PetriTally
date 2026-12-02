@@ -23,7 +23,7 @@ export function workerPresenceTone(value: WorkerPresence): StatusTone {
 export function workerActivityLabel(activity: WorkerActivity): string {
   if (activity.kind === "training")
     return m.worker_activity_training({
-      dataset: activity.subject.dataset.name,
+      dataset: activity.subject.datasetName,
     });
   return activity.subject.filename === null
     ? m.worker_activity_inference_unnamed()

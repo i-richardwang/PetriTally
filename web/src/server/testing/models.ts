@@ -17,7 +17,11 @@ import {
 import { YOLO26N_WHOLE_RECIPE } from "../../domain/training/recipes";
 import { createDataset, readDatasetByName } from "../datasets/datasets";
 import { database, operationTime, transaction } from "../infra/db/client";
-import { datasetSnapshots, trainingRuns } from "../infra/db/schema";
+import {
+  datasetSnapshots,
+  trainingJobs,
+  trainingRecords,
+} from "../infra/db/schema";
 import {
   readCurrentVersionId,
   readModelVersion,
@@ -143,22 +147,30 @@ export async function registerTrainedVersion(
       })
       .onConflictDoNothing();
     await db
-      .insert(trainingRuns)
+      .insert(trainingRecords)
       .values({
         id: runId,
         modelId,
         datasetSnapshotId: snapshotId,
-        createdAt: new Date(value.createdAt),
-        attempt: 1,
         recipe: YOLO26N_WHOLE_RECIPE,
+        createdAt: new Date(value.createdAt),
+      })
+      .onConflictDoNothing();
+    await db
+      .insert(trainingJobs)
+      .values({
+        id: runId,
+        modelId,
+        datasetSnapshotId: snapshotId,
+        attempt: 1,
         status: "queued",
       })
       .onConflictDoNothing();
     const version = await registerModelVersion(value, db);
     await db
-      .update(trainingRuns)
+      .update(trainingJobs)
       .set({ status: "succeeded", modelVersionId: version.id })
-      .where(eq(trainingRuns.id, runId));
+      .where(eq(trainingJobs.id, runId));
     return version;
   });
 }

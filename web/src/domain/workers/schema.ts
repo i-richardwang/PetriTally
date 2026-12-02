@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 import { isAdmin, type WorkbenchUser } from "../auth/schema";
-import type { NamedDataset } from "../datasets/schema";
 import { resourceIdSchema } from "../identifiers/schema";
 import { runtimeDescriptorSchema } from "../inference/schema";
 import { timestampSchema } from "../time";
@@ -69,7 +68,10 @@ export interface WorkerOwnership {
 
 export type WorkerActivity =
   | { kind: "inference"; subject: { digest: string; filename: string | null } }
-  | { kind: "training"; subject: { runId: string; dataset: NamedDataset } };
+  | {
+      kind: "training";
+      subject: { runId: string; modelId: string; datasetName: string };
+    };
 
 /** A worker session as the server knows it: the enrolled worker and its process. */
 export interface WorkerIdentity {

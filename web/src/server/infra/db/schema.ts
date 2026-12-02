@@ -9,6 +9,7 @@ import {
   index,
   integer,
   jsonb,
+  type PgTableExtraConfigValue,
   pgTable,
   primaryKey,
   real,
@@ -53,6 +54,7 @@ import type {
   ModelArtifact,
   ModelVersion,
 } from "../../../domain/models/schema";
+import type { ExternalDataset } from "../../../domain/training/history";
 import {
   IMAGE_SPLITS,
   TRAINING_ATTEMPT_OUTCOMES,
@@ -461,6 +463,8 @@ export const modelVersions = pgTable(
     createdAt: instant("created_at"),
     source: jsonb("source").$type<ModelVersion["source"]>().notNull(),
     artifact: jsonb("artifact").$type<ModelArtifact>().notNull(),
+    trainingRecordId: text("training_record_id"),
+    selectedEpoch: integer("selected_epoch"),
     weightsKey: text("weights_key"),
     artifactDigest: text("artifact_digest")
       .notNull()
@@ -470,7 +474,7 @@ export const modelVersions = pgTable(
       .generatedAlwaysAs(sql`source->>'kind'`),
     sourceTrainingRunId: text("source_training_run_id")
       .generatedAlwaysAs(sql`source->>'trainingRunId'`)
-      .references((): AnyPgColumn => trainingRuns.id),
+      .references((): AnyPgColumn => trainingJobs.id),
     sourceTrainingAttempt: integer("source_training_attempt").generatedAlwaysAs(
       sql`(source->>'trainingAttempt')::integer`,
     ),
@@ -488,6 +492,20 @@ export const modelVersions = pgTable(
     ),
   },
   (table) => [
+    foreignKey({
+      name: "model_versions_training_record_fk",
+      columns: [table.trainingRecordId, table.modelId],
+      foreignColumns: [trainingRecords.id, trainingRecords.modelId],
+    }).onDelete("restrict"),
+    index("model_versions_record_idx").on(table.trainingRecordId),
+    check(
+      "model_versions_managed_record_check",
+      sql`${table.sourceTrainingRunId} is null or ${table.trainingRecordId} is not distinct from ${table.sourceTrainingRunId}`,
+    ),
+    check(
+      "model_versions_selected_epoch_check",
+      sql`${table.selectedEpoch} is null or (${table.artifactKind} = 'ultralytics' and ${table.selectedEpoch} between 1 and coalesce((${table.artifact}->'training'->'parameters'->>'epochs')::integer, 0))`,
+    ),
     index("model_versions_model_idx").on(table.modelId, table.createdAt),
     /** Lets referencing rows assert that a version belongs to their model. */
     unique("model_versions_id_model").on(table.id, table.modelId),
@@ -1435,16 +1453,47 @@ export const datasetSnapshotImages = pgTable(
   ],
 );
 
-export const trainingRuns = pgTable(
-  "training_runs",
+/** The training history exists independently of a scheduler and of publication. */
+export const trainingRecords = pgTable(
+  "training_records",
   {
     id: text("id").primaryKey(),
     modelId: text("model_id")
       .notNull()
-      .references(() => models.id),
+      .references((): AnyPgColumn => models.id),
+    createdAt: instant("created_at"),
+    recipe: jsonb("recipe").$type<TrainingRecipe>().notNull(),
+    datasetSnapshotId: text("dataset_snapshot_id"),
+    externalDataset: jsonb("external_dataset").$type<ExternalDataset>(),
+  },
+  (t): PgTableExtraConfigValue[] => [
+    unique("training_records_id_model").on(t.id, t.modelId),
+    unique("training_records_job_input").on(
+      t.id,
+      t.modelId,
+      t.datasetSnapshotId,
+    ),
+    foreignKey({
+      name: "training_records_snapshot_fk",
+      columns: [t.datasetSnapshotId, t.modelId],
+      foreignColumns: [datasetSnapshots.id, datasetSnapshots.modelId],
+    }),
+    check(
+      "training_records_dataset_check",
+      sql`${t.datasetSnapshotId} is not null or ${t.externalDataset} is not null`,
+    ),
+    index("training_records_model_idx").on(t.modelId, t.createdAt),
+  ],
+);
+
+/** Managed job state. Its model and snapshot keys fence scheduling and publication. */
+export const trainingJobs = pgTable(
+  "training_jobs",
+  {
+    id: text("id").primaryKey(),
+    modelId: text("model_id").notNull(),
     overlay: jsonb("overlay").$type<Overlay>(),
     datasetSnapshotId: text("dataset_snapshot_id").notNull(),
-    createdAt: instant("created_at"),
     attempt: integer("attempt").notNull(),
     targetWorkerId: text("target_worker_id"),
     /**
@@ -1460,7 +1509,6 @@ export const trainingRuns = pgTable(
       mode: "date",
     }),
     checkpoint: jsonb("checkpoint").$type<TrainingCheckpoint>(),
-    recipe: jsonb("recipe").$type<TrainingRecipe>().notNull(),
     status: text("status", { enum: TRAINING_RUN_STATUSES }).notNull(),
     workerId: text("worker_id"),
     sessionId: text("session_id"),
@@ -1474,17 +1522,17 @@ export const trainingRuns = pgTable(
     modelVersionId: text("model_version_id"),
   },
   (table) => [
-    /** A run trains its model on a snapshot of that model's dataset. */
     foreignKey({
-      columns: [table.datasetSnapshotId, table.modelId],
-      foreignColumns: [datasetSnapshots.id, datasetSnapshots.modelId],
+      name: "training_jobs_record_fk",
+      columns: [table.id, table.modelId, table.datasetSnapshotId],
+      foreignColumns: [
+        trainingRecords.id,
+        trainingRecords.modelId,
+        trainingRecords.datasetSnapshotId,
+      ],
     }),
-    /** A run publishes a version of its own model. */
     foreignKey({
-      columns: [table.modelVersionId, table.modelId],
-      foreignColumns: [modelVersions.id, modelVersions.modelId],
-    }),
-    foreignKey({
+      name: "training_jobs_published_version_fk",
       columns: [
         table.modelVersionId,
         table.id,
@@ -1500,10 +1548,10 @@ export const trainingRuns = pgTable(
         modelVersions.modelId,
       ],
     }),
-    check("training_runs_attempt_check", sql`${table.attempt} >= 0`),
+    check("training_jobs_attempt_check", sql`${table.attempt} >= 0`),
     /** Each status has exactly the columns its state carries. */
     check(
-      "training_runs_state_check",
+      "training_jobs_state_check",
       sql`case ${table.status}
         when 'queued' then ${table.workerId} is null and ${table.sessionId} is null and ${table.leaseExpiresAt} is null and ${table.phase} is null and ${table.progress} is null and ${table.error} is null and ${table.modelVersionId} is null
         when 'paused' then ${table.workerId} is null and ${table.sessionId} is null and ${table.leaseExpiresAt} is null and ${table.phase} is null and ${table.progress} is null and ${table.error} is null and ${table.modelVersionId} is null
@@ -1515,12 +1563,8 @@ export const trainingRuns = pgTable(
       end`,
     ),
     /** A model trains one run at a time. */
-    uniqueIndex("training_runs_one_active_per_model")
+    uniqueIndex("training_jobs_one_active_per_model")
       .on(table.modelId)
-      .where(sql`${table.status} in ('queued', 'running')`),
-    index("training_runs_model_idx").on(table.modelId, table.createdAt),
-    index("training_runs_claimable_idx")
-      .on(table.createdAt)
       .where(sql`${table.status} in ('queued', 'running')`),
   ],
 );
@@ -1530,7 +1574,7 @@ export const trainingAttempts = pgTable(
   {
     runId: text("run_id")
       .notNull()
-      .references(() => trainingRuns.id),
+      .references(() => trainingJobs.id),
     attempt: integer("attempt").notNull(),
     workerId: text("worker_id").notNull(),
     startedAt: instant("started_at"),
@@ -1564,33 +1608,41 @@ export const trainingAttempts = pgTable(
   ],
 );
 
-/** Epoch history belongs to the execution attempt that reported it. */
+/** Managed observations belong to a worker attempt. Offline observations belong directly to their run. */
 export const trainingEpochs = pgTable(
   "training_epochs",
   {
     runId: text("run_id")
       .notNull()
-      .references(() => trainingRuns.id),
-    attempt: integer("attempt").notNull(),
+      .references(() => trainingRecords.id),
+    attempt: integer("attempt"),
     epoch: integer("epoch").notNull(),
     recordedAt: instant("recorded_at"),
-    trainBoxLoss: doublePrecision("train_box_loss").notNull(),
-    trainClassificationLoss: doublePrecision(
-      "train_classification_loss",
-    ).notNull(),
-    trainRegressionLoss: doublePrecision("train_regression_loss").notNull(),
-    valBoxLoss: doublePrecision("val_box_loss").notNull(),
-    valClassificationLoss: doublePrecision("val_classification_loss").notNull(),
-    valRegressionLoss: doublePrecision("val_regression_loss").notNull(),
-    precision: doublePrecision("precision").notNull(),
-    recall: doublePrecision("recall").notNull(),
-    map50: doublePrecision("map50").notNull(),
-    map50To95: doublePrecision("map50_95").notNull(),
-    fitness: doublePrecision("fitness").notNull(),
-    learningRate: doublePrecision("learning_rate").notNull(),
+    trainBoxLoss: doublePrecision("train_box_loss"),
+    trainClassificationLoss: doublePrecision("train_classification_loss"),
+    trainRegressionLoss: doublePrecision("train_regression_loss"),
+    valBoxLoss: doublePrecision("val_box_loss"),
+    valClassificationLoss: doublePrecision("val_classification_loss"),
+    valRegressionLoss: doublePrecision("val_regression_loss"),
+    precision: doublePrecision("precision"),
+    recall: doublePrecision("recall"),
+    map50: doublePrecision("map50"),
+    map50To95: doublePrecision("map50_95"),
+    fitness: doublePrecision("fitness"),
+    learningRate: doublePrecision("learning_rate"),
   },
   (table) => [
-    primaryKey({ columns: [table.runId, table.attempt, table.epoch] }),
+    unique("training_epochs_stream_epoch")
+      .on(table.runId, table.attempt, table.epoch)
+      .nullsNotDistinct(),
+    check(
+      "training_epochs_measured_check",
+      sql`num_nonnulls(
+      ${table.trainBoxLoss}, ${table.trainClassificationLoss}, ${table.trainRegressionLoss},
+      ${table.valBoxLoss}, ${table.valClassificationLoss}, ${table.valRegressionLoss},
+      ${table.precision}, ${table.recall}, ${table.map50}, ${table.map50To95}, ${table.fitness}, ${table.learningRate}
+    ) > 0`,
+    ),
     check(
       "training_epochs_order_check",
       sql`${table.attempt} >= 1 and ${table.epoch} >= 1`,

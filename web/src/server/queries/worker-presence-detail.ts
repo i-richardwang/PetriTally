@@ -13,7 +13,7 @@ import {
   datasetSnapshots,
   datasets,
   inferenceAttempts,
-  trainingRuns,
+  trainingJobs,
 } from "../infra/db/schema";
 import {
   leaseIsHeld,
@@ -61,17 +61,18 @@ async function trainingActivity(
 ): Promise<Map<string, WorkerActivity>> {
   const rows = await db
     .select({
-      workerId: trainingRuns.workerId,
-      runId: trainingRuns.id,
-      dataset: { id: datasets.id, name: datasets.name },
+      workerId: trainingJobs.workerId,
+      runId: trainingJobs.id,
+      modelId: trainingJobs.modelId,
+      datasetName: datasets.name,
     })
-    .from(trainingRuns)
+    .from(trainingJobs)
     .innerJoin(
       datasetSnapshots,
-      eq(datasetSnapshots.id, trainingRuns.datasetSnapshotId),
+      eq(datasetSnapshots.id, trainingJobs.datasetSnapshotId),
     )
     .innerJoin(datasets, eq(datasets.id, datasetSnapshots.datasetId))
-    .where(leaseIsHeld(trainingRuns, at));
+    .where(leaseIsHeld(trainingJobs, at));
   return new Map(
     rows.flatMap((row) =>
       row.workerId
@@ -80,7 +81,11 @@ async function trainingActivity(
               row.workerId,
               {
                 kind: "training",
-                subject: { runId: row.runId, dataset: row.dataset },
+                subject: {
+                  runId: row.runId,
+                  modelId: row.modelId,
+                  datasetName: row.datasetName,
+                },
               },
             ] as const,
           ]

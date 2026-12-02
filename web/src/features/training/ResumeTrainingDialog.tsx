@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import { identifierLabel } from "../../domain/identifiers/schema";
-import type { TrainingRunDetail } from "../../domain/training/read-model";
+import type { ManagedTrainingDetail } from "../../domain/training/read-model";
 import { m } from "../../paraglide/messages";
 import { FormDialog } from "../../ui/FormDialog";
 import {
@@ -18,6 +18,8 @@ import {
   trainingWorkerHint,
 } from "./TrainingWorkerSelect";
 
+type ResumeDetail = Pick<ManagedTrainingDetail, "run" | "dataset" | "workers">;
+
 const FORM_ID = "resume-training";
 
 /**
@@ -31,7 +33,7 @@ export function ResumeTrainingDialog({
   open,
   onClose,
 }: {
-  detail: TrainingRunDetail;
+  detail: ResumeDetail;
   open: boolean;
   onClose: () => void;
 }) {
@@ -61,7 +63,7 @@ function ResumeTrainingForm({
   action,
   onDone,
 }: {
-  detail: TrainingRunDetail;
+  detail: ResumeDetail;
   action: AsyncAction;
   onDone: () => void;
 }) {

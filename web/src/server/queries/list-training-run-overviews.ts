@@ -1,71 +1,79 @@
-import { desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, sql } from "drizzle-orm";
 
 import type { TrainingRunOverview } from "../../domain/training/read-model";
 import { database, type Executor } from "../infra/db/client";
 import {
   datasetSnapshots,
   datasets,
+  modelVersions,
   trainingEpochs,
-  trainingRuns,
+  trainingJobs,
+  trainingRecords,
 } from "../infra/db/schema";
-import { toTrainingRun } from "../training/public";
+import { toTrainingRecord } from "../training/public";
 
-/** A workbench page stays bounded while exact totals remain separate. */
-const TRAINING_RUN_LIST_LIMIT = 100;
-
-/** The newest runs, of one training set or of every set training one model. */
+/** One row per record, including runs with no job or published version. */
 export async function listTrainingRunOverviews(
   of: { datasetId: string } | { modelId: string },
   db?: Executor,
 ): Promise<TrainingRunOverview[]> {
   db ??= await database();
+  const stream = sql`${trainingEpochs.runId} = ${trainingRecords.id} and ${trainingEpochs.attempt} is not distinct from ${trainingJobs.attempt}`;
+  const best = db
+    .select({
+      map50: trainingEpochs.map50,
+      map50To95: trainingEpochs.map50To95,
+    })
+    .from(trainingEpochs)
+    .where(and(stream, isNotNull(trainingEpochs.fitness)))
+    .orderBy(desc(trainingEpochs.fitness), asc(trainingEpochs.epoch))
+    .limit(1)
+    .as("best_epoch");
   const rows = await db
     .select({
       dataset: { id: datasets.id, name: datasets.name },
-      run: trainingRuns,
-      completed: sql<number>`(
-        select count(*)::integer
-        from ${trainingEpochs}
-        where ${trainingEpochs.runId} = ${trainingRuns.id}
-          and ${trainingEpochs.attempt} = ${trainingRuns.attempt}
-      )`,
-      bestMap50: sql<number | null>`(
-        select ${trainingEpochs.map50}
-        from ${trainingEpochs}
-        where ${trainingEpochs.runId} = ${trainingRuns.id}
-          and ${trainingEpochs.attempt} = ${trainingRuns.attempt}
-        order by ${trainingEpochs.fitness} desc, ${trainingEpochs.epoch} asc
-        limit 1
-      )`,
-      bestMap50To95: sql<number | null>`(
-        select ${trainingEpochs.map50To95}
-        from ${trainingEpochs}
-        where ${trainingEpochs.runId} = ${trainingRuns.id}
-          and ${trainingEpochs.attempt} = ${trainingRuns.attempt}
-        order by ${trainingEpochs.fitness} desc, ${trainingEpochs.epoch} asc
-        limit 1
-      )`,
+      record: trainingRecords,
+      job: trainingJobs,
+      versionId: sql<
+        string | null
+      >`(select ${modelVersions.id} from ${modelVersions} where ${modelVersions.trainingRecordId} = ${trainingRecords.id} order by ${modelVersions.createdAt} desc, ${modelVersions.id} limit 1)`,
+      completed: sql<number>`(select count(*)::integer from ${trainingEpochs} where ${stream})`,
+      bestMap50: best.map50,
+      bestMap50To95: best.map50To95,
     })
-    .from(trainingRuns)
-    .innerJoin(
+    .from(trainingRecords)
+    .leftJoin(trainingJobs, eq(trainingJobs.id, trainingRecords.id))
+    .leftJoinLateral(best, sql`true`)
+    .leftJoin(
       datasetSnapshots,
-      eq(datasetSnapshots.id, trainingRuns.datasetSnapshotId),
+      eq(datasetSnapshots.id, trainingRecords.datasetSnapshotId),
     )
-    .innerJoin(datasets, eq(datasets.id, datasetSnapshots.datasetId))
+    .leftJoin(datasets, eq(datasets.id, datasetSnapshots.datasetId))
     .where(
       "datasetId" in of
-        ? eq(datasetSnapshots.datasetId, of.datasetId)
-        : eq(datasetSnapshots.modelId, of.modelId),
+        ? eq(datasets.id, of.datasetId)
+        : eq(trainingRecords.modelId, of.modelId),
     )
-    .orderBy(desc(trainingRuns.createdAt), desc(trainingRuns.id))
-    .limit(TRAINING_RUN_LIST_LIMIT);
-  return rows.map((row) => ({
-    dataset: row.dataset,
-    run: toTrainingRun(row.run),
-    completed: row.completed,
-    best:
-      row.bestMap50 == null || row.bestMap50To95 == null
-        ? null
-        : { map50: row.bestMap50, map50To95: row.bestMap50To95 },
-  }));
+    .orderBy(desc(trainingRecords.createdAt), desc(trainingRecords.id))
+    .limit(100);
+  return rows.map(
+    ({
+      dataset,
+      record,
+      job,
+      versionId,
+      completed,
+      bestMap50,
+      bestMap50To95,
+    }) => ({
+      dataset,
+      ...toTrainingRecord(record, job),
+      completed,
+      versionId,
+      best:
+        bestMap50 === null && bestMap50To95 === null
+          ? null
+          : { map50: bestMap50, map50To95: bestMap50To95 },
+    }),
+  );
 }

@@ -20,7 +20,16 @@ class WorkbenchClient:
         response.raise_for_status()
         return response.json()["result"]
 
-    def import_bundle(self, document: dict[str, Any], weights: Path, model: str) -> Any:
+    def import_bundle(
+        self,
+        document: dict[str, Any],
+        weights: Path,
+        model: str,
+        *,
+        history: dict[str, Any] | None = None,
+    ) -> Any:
+        if history is not None:
+            outbound("training-history", history)
         reservation = self.call(
             "prepare-model-upload",
             {"model": model, "bundle": outbound("model-bundle", document)},
@@ -45,4 +54,10 @@ class WorkbenchClient:
                 },
             )
         response.raise_for_status()
-        return self.call("register-model-upload", {"uploadId": upload_id})
+        return self.call(
+            "register-model-upload",
+            {
+                "uploadId": upload_id,
+                **({"history": history} if history is not None else {}),
+            },
+        )

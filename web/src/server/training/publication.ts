@@ -94,12 +94,10 @@ export async function completeTrainingRun(
     const version = await registerUploadedModel(
       upload.uploadId,
       {
-        source: {
-          kind: "training_run",
-          trainingRunId: runId,
-          trainingAttempt: owner.attempt,
-          datasetSnapshotId: current.datasetSnapshotId,
-        },
+        kind: "training_run",
+        trainingRunId: runId,
+        trainingAttempt: owner.attempt,
+        datasetSnapshotId: current.datasetSnapshotId,
       },
       at,
       db,
