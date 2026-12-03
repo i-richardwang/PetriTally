@@ -180,7 +180,6 @@ export async function listImageCells(
           detectionTally: sql<Tally | null>`case when ${taskFailed} then null else ${readings.detection.detectionTally} end`,
           detectionUnfound: detectionUnfound(readings),
           proposalTally: readings.model.proposalTally,
-          aiApplied: readings.model.aiApplied,
           annotationTally: readings.model.annotationTally,
           error: sql<
             string | null

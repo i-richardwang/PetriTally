@@ -112,17 +112,13 @@ export function conflictLabel(conflict: string): string {
 }
 
 /** The decided state of a change, as a word. */
-export function decisionLabel(row: ChangeRow, detail: BatchDetail): string {
+export function decisionLabel(row: ChangeRow): string {
   if (row.conflict === "superseded") return m.batch_superseded();
   switch (row.status) {
     case "pending":
       return m.batch_pending();
     case "applied":
-      return detail.receipts.some(
-        (r) => r.opId === row.id && r.source === "grant",
-      )
-        ? m.batch_ai_applied()
-        : m.batch_applied();
+      return m.batch_applied();
     case "rejected":
       return m.batch_rejected();
     case "reverted":

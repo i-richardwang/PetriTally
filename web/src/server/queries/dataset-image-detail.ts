@@ -24,7 +24,7 @@ export async function datasetImageDetail(
         digest: datasetImages.imageId,
         filename: datasetImages.filename,
         split: datasetImages.split,
-        reviewed: sql<boolean>`coalesce(${annotations.complete} and not ${annotations.aiApplied}, false)`,
+        reviewed: sql<boolean>`coalesce(${annotations.complete}, false)`,
       })
       .from(datasetImages)
       .leftJoin(

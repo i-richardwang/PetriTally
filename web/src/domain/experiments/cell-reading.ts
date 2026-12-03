@@ -33,7 +33,6 @@ function cellKey(unit: string, observation: string): string {
 /** What a photograph gives a reading: its tallies, and whether a person found it unclear. */
 type PhotographEvidence = Pick<
   ObservationImageCell,
-  | "aiApplied"
   | "annotationTally"
   | "proposalTally"
   | "detectionTally"
@@ -85,10 +84,9 @@ export function observationCells(
   return cells;
 }
 
-/** A complete annotation supplies the photograph’s review standing and provenance. */
+/** A complete annotation is a person's review of the photograph. */
 export function imageReview(image: ObservationImageCell): ReviewState {
-  if (!image.annotationTally) return "unreviewed";
-  return image.aiApplied ? "ai-applied" : "reviewed";
+  return image.annotationTally ? "reviewed" : "unreviewed";
 }
 
 /**
@@ -100,16 +98,12 @@ export function imageReview(image: ObservationImageCell): ReviewState {
  */
 function imageTally(image: PhotographEvidence | null | undefined): {
   tally: Tally;
-  source: ReviewSource | "ai-applied";
+  source: ReviewSource;
   unfound: string[];
 } | null {
   if (!image) return null;
   if (image.annotationTally) {
-    return {
-      tally: image.annotationTally,
-      source: image.aiApplied ? "ai-applied" : "review",
-      unfound: [],
-    };
+    return { tally: image.annotationTally, source: "review", unfound: [] };
   }
   if (image.proposalTally) {
     return { tally: image.proposalTally, source: "proposal", unfound: [] };

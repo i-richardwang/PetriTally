@@ -37,7 +37,6 @@ export function datasetImageStateTone(state: DatasetImageState): StatusTone {
 
 const NOTE_LABELS = {
   partial: m.batch_partial,
-  "ai-applied": m.batch_ai_applied,
 } as const satisfies Record<DatasetImageNote, () => string>;
 
 export function datasetImageNoteLabel(note: DatasetImageNote): string {

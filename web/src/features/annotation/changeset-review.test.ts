@@ -204,8 +204,5 @@ test("dataset images fall into four states, with what the state leaves unsaid as
   const partial = { ...image, partial: true, detectionCount: 2 };
   expect(datasetImageState(partial)).toBe("detected");
   expect(datasetImageNote(partial)).toBe("partial");
-  const applied = { ...image, aiApplied: true, reviewCount: 4 };
-  expect(datasetImageState(applied)).toBe("proposed");
-  expect(datasetImageNote(applied)).toBe("ai-applied");
   expect(datasetImageNote({ ...image, reviewCount: 1 })).toBeNull();
 });

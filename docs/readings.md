@@ -63,7 +63,7 @@ A cell is one unit on one observation. It holds the photograph taken of the unit
 
 A photograph supplies a tally by class. The experiment uses the first available reading in this order: a complete canonical annotation, the latest completed sweep proposal, then detection from the current model version. A partially annotated photograph stays unreviewed. The image workbench shows its boxes so a reviewer can finish it.
 
-The workbench distinguishes human verification from changes applied under a human’s limited AI authorization. Adopting a changeset updates the canonical annotation. Trial training reads a frozen snapshot independently of the live experiment. While detection from the current version is pending, the image workbench can display the newest available detection. The units table and resolved sheet continue to use the current model version.
+A canonical annotation is always a person's review: AI annotation proposes changes in batches, and only a reviewer accepting them updates the canonical annotation. Trial training reads a frozen snapshot independently of the live experiment. While detection from the current version is pending, the image workbench can display the newest available detection. The units table and resolved sheet continue to use the current model version.
 
 A count entered by hand is a tally too, kept by class, for a day that was
 not photographed or a dish that was counted at the bench, such as when its

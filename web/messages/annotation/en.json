@@ -114,7 +114,6 @@
     }
   ],
   "batch_after": "After",
-  "batch_ai_applied": "AI-applied",
   "batch_all_done": "Everything in this batch is decided",
   "batch_all_done_description": "Go back to the batches, or look over and undo decisions under Decided.",
   "batch_applied": "Accepted",

@@ -52,7 +52,6 @@ export function UnitBaselineValue({
         ? day
         : null;
   const notes = [
-    ...(baseline.source === "ai-applied" ? [m.batch_ai_applied()] : []),
     ...(wanted ? [m.unit_baseline_wanted()] : []),
     ...(named ? [m.unit_baseline_named({ day })] : []),
   ];

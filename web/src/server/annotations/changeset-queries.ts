@@ -238,10 +238,9 @@ export async function changesetItems(
 export async function changesetMemberships(
   batch: typeof batches.$inferSelect,
   db: Executor,
-  lock = false,
 ) {
   const { id } = batch;
-  const query = db
+  return db
     .select({
       imageId: datasetImages.imageId,
       datasetId: datasets.id,
@@ -261,7 +260,6 @@ export async function changesetMemberships(
         eq(datasets.modelId, batch.modelId),
       ),
     );
-  return lock ? query.for("share", { of: datasetImages }) : query;
 }
 /**
  * A batch for review: its images, each under the filename it goes by (its
@@ -304,7 +302,6 @@ export async function changesetDetail(id: string, db: Executor) {
       opId: annotationRevisions.opId,
       actor: annotationRevisions.actor,
       source: annotationRevisions.source,
-      grantId: annotationRevisions.grantId,
       revisionId: annotationRevisions.id,
       at: annotationRevisions.createdAt,
     })

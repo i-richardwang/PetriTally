@@ -155,9 +155,9 @@ function registerAnnotationTools(server: McpServer, actor: string) {
   );
   register(
     "changeset-submit",
-    "Freeze a batch and evaluate eligible certain operations against pre-existing workbench grants. Returns full receipts; never retry to overwrite conflicts.",
+    "Freeze a batch for human review. Submitting changes no annotation: it marks operations that overlap other pending changes or no longer fit the current boxes as conflicts for the reviewer. Returns the batch with its operations; never retry to overwrite conflicts.",
     identifier,
-    { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
+    { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
     async (a) => {
       await decideChanges(a.id, actor, { kind: "submit" });
       return {
@@ -187,7 +187,7 @@ function registerAnnotationTools(server: McpServer, actor: string) {
   );
   register(
     "annotation-read",
-    "Read how an image is currently annotated for a model: canonical review boxes, revisionId, complete/aiApplied status, AI proposal, detection (all in original image pixels), which layer the image reads by, and any active run progress. Start here before calibrating or starting a run.",
+    "Read how an image is currently annotated for a model: canonical review boxes, revisionId, complete status, AI proposal, detection (all in original image pixels), which layer the image reads by, and any active run progress. Start here before calibrating or starting a run.",
     z.strictObject({ ref: annotationRefSchema }),
     { readOnlyHint: true },
     async (args) => ({

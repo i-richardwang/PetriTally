@@ -42,7 +42,6 @@ export function cultureEventRefusalLabel(reason: CultureEventRefusal): string {
 }
 
 const IMAGE_REVIEW_LABELS = {
-  "ai-applied": { tone: "info", label: m.batch_ai_applied },
   reviewed: { tone: "success", label: m.reviewed_label },
   unreviewed: { tone: "neutral", label: m.to_review_label },
 } as const satisfies Record<

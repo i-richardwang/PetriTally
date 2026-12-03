@@ -124,7 +124,6 @@ const add = (id: string, imageId: string, uncertain = false) => ({
 const review = {
   revisionId: null,
   complete: false,
-  aiApplied: false,
   ref: { digest: first, modelId: SEED_DETECTOR.id },
   filename: "dish-1.jpg",
   width: frame.width,

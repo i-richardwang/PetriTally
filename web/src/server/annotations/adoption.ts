@@ -1,16 +1,13 @@
-import { and, asc, eq, gt, ne } from "drizzle-orm";
+import { and, asc, eq, ne } from "drizzle-orm";
 
 import {
   applyDelta,
-  classifyImageScope,
   conflictsWithPending,
   deltaFor,
   diffBoxes,
   isCoverageComplete,
   locationFlag,
-  permits,
   reclassifyOperation,
-  type ScopeFilter,
   type SemanticOp,
   scanCoverageAction,
 } from "../../domain/annotation/changesets";
@@ -21,11 +18,9 @@ import {
   annotationChangesets as batches,
   changesetImages,
   changesetOps,
-  annotationGrants as grants,
   models,
 } from "../infra/db/schema";
-import { documentDigest } from "../infra/digest";
-import { changesetItems, changesetMemberships } from "./changeset-queries";
+import { changesetItems } from "./changeset-queries";
 import { refuse, requireBatch } from "./changesets";
 import { inverseFor } from "./revert";
 import { canonical, writeRevision } from "./revisions";
@@ -36,8 +31,15 @@ type Decision = {
   /** Limits a decision to these images; without `ids` it takes all of theirs. */
   images?: string[];
   reclassify?: string;
-  scope?: ScopeFilter;
 };
+/**
+ * A decision over a batch. Submitting freezes the author's draft and marks,
+ * for review, each change that overlaps another pending change or no longer
+ * fits the canonical boxes (`applyDelta`'s protected mode), so a reviewer
+ * looks at it rather than accepting it with the certain suggestions; it
+ * writes nothing. Every canonical write is a reviewer's decision: applying,
+ * rejecting or reverting the changes it names.
+ */
 export async function decideChanges(
   id: string,
   actor: string,
@@ -46,11 +48,11 @@ export async function decideChanges(
 ) {
   const work = async (db: Executor) => {
     const batch = await requireBatch(id, db, true);
-    const auto = decision.kind === "submit",
+    const submit = decision.kind === "submit",
       undo = decision.kind === "revert";
-    if (auto && batch.actor !== actor) refuse("Only the author can submit");
-    if (auto && batch.frozen) return;
-    if (!auto && !batch.frozen) refuse("Submit the changeset first");
+    if (submit && batch.actor !== actor) refuse("Only the author can submit");
+    if (submit && batch.frozen) return;
+    if (!submit && !batch.frozen) refuse("Submit the changeset first");
     const members = await db
       .select({ digest: changesetImages.imageId })
       .from(changesetImages)
@@ -59,12 +61,6 @@ export async function decideChanges(
     // A stable lock order also serializes overlapping drafts submitted concurrently.
     for (const { digest } of members) await lockImage(digest, db);
     const { images, ops: batchOps } = await changesetItems(batch, db);
-    const scope =
-      decision.kind === "apply" && decision.scope?.datasetId
-        ? decision.scope
-        : null;
-    const batchMemberships =
-      auto || scope ? await changesetMemberships(batch, db, true) : [];
     const selected = decision.ids && new Set(decision.ids);
     const [model] = await db
       .select()
@@ -72,31 +68,14 @@ export async function decideChanges(
       .where(eq(models.id, batch.modelId))
       .for("share");
     if (!model) return refuse("Missing model");
-    const active =
-      auto &&
-      batch.instructionsHash === documentDigest(model.annotation.instructions)
-        ? await db
-            .select()
-            .from(grants)
-            .where(
-              and(
-                eq(grants.active, true),
-                eq(grants.modelId, model.id),
-                eq(grants.instructionsHash, batch.instructionsHash),
-                gt(grants.remaining, 0),
-              ),
-            )
-            .orderBy(asc(grants.id))
-            .for("update")
-        : [];
-    if (auto)
+    if (submit)
       await db.update(batches).set({ frozen: true }).where(eq(batches.id, id));
     const only = decision.images && new Set(decision.images);
     for (const member of images) {
       if (only && !only.has(member.imageId)) continue;
       const ref = { digest: member.imageId, modelId: model.id };
       const ops = batchOps.filter((r) => r.imageId === ref.digest);
-      const others = auto
+      const others = submit
         ? await db
             .select({ delta: changesetOps.delta, op: changesetOps.op })
             .from(changesetOps)
@@ -110,12 +89,6 @@ export async function decideChanges(
               ),
             )
         : [];
-      const memberships = batchMemberships.filter(
-        (m) => m.imageId === ref.digest,
-      );
-      const membership = scope
-        ? classifyImageScope(memberships, scope)
-        : "exclusive";
       const image = await requireStoredImage(ref.digest, db);
       let current = await canonical(ref, db);
       const frame = {
@@ -141,11 +114,7 @@ export async function decideChanges(
         );
       };
       const scanAction = scanCoverageAction(member, ops);
-      if (
-        membership === "exclusive" &&
-        !selected &&
-        decision.kind === scanAction
-      )
+      if (!selected && decision.kind === scanAction)
         await setCoverage(scanAction === "apply");
       for (const row of undo ? [...ops].reverse() : ops) {
         if (selected && !selected.has(row.id)) continue;
@@ -155,10 +124,6 @@ export async function decideChanges(
             .update(changesetOps)
             .set(values)
             .where(eq(changesetOps.id, row.id));
-        if (membership !== "exclusive") {
-          await save({ conflict: `scope-${membership}` });
-          continue;
-        }
         if (decision.kind === "reject") {
           row.status = "rejected";
           await save({ decidedBy: actor, status: row.status, conflict: null });
@@ -177,7 +142,7 @@ export async function decideChanges(
           await save({ conflict: reason });
         };
         if (
-          auto &&
+          submit &&
           [
             ...others,
             ...ops.filter((o) => o.id !== row.id && o.status === "pending"),
@@ -186,13 +151,6 @@ export async function decideChanges(
           await conflict("pending-overlap");
           continue;
         }
-        const grant = active.find(
-          (g) =>
-            g.remaining > 0 &&
-            permits(g.allowed, op, delta.before) &&
-            classifyImageScope(memberships, g) === "exclusive",
-        );
-
         const original = current?.document.instances ?? [];
         let effective: SemanticOp[] = [op];
         if (undo) {
@@ -211,17 +169,17 @@ export async function decideChanges(
         const result = applyDelta(
           original,
           delta,
-          auto ? "protected" : "human",
+          submit ? "protected" : "human",
         );
         if ("conflict" in result) {
           await conflict(result.conflict);
           continue;
         }
-        if (auto && !grant) continue;
         if (!delta.after.every((b) => model.classes.includes(b.class))) {
           await conflict("class-unavailable");
           continue;
         }
+        if (submit) continue;
         row.status = undo ? "reverted" : "applied";
         const complete =
           !(undo && member.coverageFromThisBatch) &&
@@ -243,20 +201,12 @@ export async function decideChanges(
           effective,
           {
             actor,
-            source: undo ? "revert" : grant ? "grant" : "human",
+            source: undo ? "revert" : "human",
             changesetId: id,
             opId: row.id,
-            grantId: grant?.id,
           },
           complete,
         );
-        if (grant) {
-          grant.remaining--;
-          await db
-            .update(grants)
-            .set({ remaining: grant.remaining })
-            .where(eq(grants.id, grant.id));
-        }
         await save({ decidedBy: actor, status: row.status, conflict: null });
       }
     }

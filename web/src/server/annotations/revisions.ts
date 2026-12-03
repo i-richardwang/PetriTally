@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import { deltaFor, type SemanticOp } from "../../domain/annotation/changesets";
 import type {
@@ -22,10 +22,7 @@ export async function canonical(
   return row ?? null;
 }
 type Revision = typeof annotationRevisions.$inferInsert;
-type Provenance = Pick<
-  Revision,
-  "actor" | "source" | "changesetId" | "opId" | "grantId"
->;
+type Provenance = Pick<Revision, "actor" | "source" | "changesetId" | "opId">;
 
 /** Caller owns the image lock. Both sides of a compound operation share one revision. */
 export async function writeRevision(
@@ -58,28 +55,7 @@ export async function writeRevision(
     },
     createdAt: updatedAt,
   });
-  let aiApplied =
-    provenance.source === "grant" ||
-    (!!provenance.changesetId && !!current?.aiApplied);
-  if (aiApplied && provenance.source === "revert") {
-    // Retain the AI standing only while at least one grant decision since the
-    // last full verification remains in force (including a granted removal).
-    const [outstanding] = await db
-      .select({ id: annotationRevisions.id })
-      .from(annotationRevisions)
-      .where(
-        and(
-          eq(annotationRevisions.imageId, ref.digest),
-          eq(annotationRevisions.modelId, ref.modelId),
-          eq(annotationRevisions.source, "grant"),
-          sql`not exists (select 1 from annotation_revisions r where r.op_id = ${annotationRevisions.opId} and r.source='revert')`,
-          sql`not exists (select 1 from annotation_revisions r where r.image_id=${annotationRevisions.imageId} and r.model_id=${annotationRevisions.modelId} and r.sequence>${annotationRevisions.sequence} and r.source='human' and r.changeset_id is null)`,
-        ),
-      )
-      .limit(1);
-    aiApplied = !!outstanding;
-  }
-  const values = { document, revisionId, updatedAt, complete, aiApplied };
+  const values = { document, revisionId, updatedAt, complete };
   return single(
     await db
       .insert(annotations)

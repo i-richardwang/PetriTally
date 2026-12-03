@@ -111,7 +111,7 @@ export function SpotReview({
                       : "warning"
                 }
               >
-                {decisionLabel(row, detail)}
+                {decisionLabel(row)}
               </Status>
             ) : null}
           </Flexbox>

@@ -59,7 +59,7 @@ A calibration is reviewed change by change. Its queue holds what needs a look (u
 
 Each box operation compares the current canonical sources with those observed at append time. All additions require a free ID. Adoption and trial overlays check destinations of new and moved boxes, including split siblings and boxes that retain their source ID. Compound changes succeed as a unit. Revert checks subsequent revision history for edits to any affected ID and leaves a conflict receipt when it preserves a newer edit.
 
-Automatic adoption at `changeset-submit` applies certain operations under an active grant: a grant allows given operation permissions for a dataset and split, or the whole model, up to a quantity cap, and pins the instruction hash. Each automatic adoption consumes one unit in the same transaction as the canonical write. An overlapping draft, conflicting source, uncertain operation, flag, or exhausted cap leaves the operation pending. Class and geometry updates have separate permissions, including changes to the retained source of a merge. The workbench records the grant and agent account on each automatic revision.
+`changeset-submit` freezes the batch and changes no annotation: every canonical change is a reviewer's decision. Submission marks for review each operation that overlaps another pending change (`pending-overlap`), whose sources changed (`source-changed`), whose new or moved box lands on an occupied site or ID (`site-occupied`, `id-occupied`), or whose class the model no longer has (`class-unavailable`). A marked operation joins the queue of changes that need a look rather than the high-confidence suggestions accepted together. Each accepted change records the reviewer on its revision.
 
 **Trial training** freezes the batch's undecided and accepted changes, without conflicts, over a chosen dataset into a new run using the default recipe and shared Worker queue. Limiting the changes to the training subset, as recommended, keeps the reviewed validation annotations and existing split assignments. A trial assigns splits for unassigned images only inside its frozen snapshot. A complete initial scan can supply a new training image when all pending box changes are included and every flag has been resolved. Once every operation, including each review flag, is applied or explicitly rejected, the canonical scan is complete, including when the final decision rejects a false positive. A partial initial scan stays outside training until a person verifies the complete image or a full scan supplies its annotations. A conflicting selected operation refuses the trial. Its snapshot remains available even if the changeset is later adopted or reverted.
 
@@ -92,7 +92,7 @@ annotation instructions. This includes photographs with local edits. `modelId` n
 listing names at most 100 images and reports how many wait in all.
 
 `annotation-read({ref: {digest, modelId}})` returns how the image is annotated
-for the model at the time of the call: the canonical review boxes with their `revisionId`, `complete`, and `aiApplied` state, the AI proposal and the detection
+for the model at the time of the call: the canonical review boxes with their `revisionId` and `complete` state, the AI proposal and the detection
 as source-coordinate instances, which of them the image reads by, and any run
 still at work. It is the view to consult before calibrating or starting a run.
 
@@ -148,7 +148,7 @@ Each region is then worked through four tools:
 The server also advertises two built-in MCP prompts (`prompts/list`, `prompts/get`) so any connected client can load the current workflow without reading repository files:
 
 - `annotate-initial({modelId?, image?})`: full-area tiled annotation workflow for unannotated or incomplete images, following server-supplied `annotation-context` rules.
-- `calibrate-annotations({modelId?, goal?, changesetId?})`: targeted local calibration workflow using `annotation-inspect` and `changeset-*` in original image pixel coordinates, including conflict, grant, and Train/Validation split reporting.
+- `calibrate-annotations({modelId?, goal?, changesetId?})`: targeted local calibration workflow using `annotation-inspect` and `changeset-*` in original image pixel coordinates, including conflict and Train/Validation split reporting.
 
 ## Evidence and caches
 
@@ -195,7 +195,7 @@ never alter a frozen run.
 
 ## Batch workflow
 
-Visual criteria live in a single place: each model's stored `annotation.instructions`. The server delivers those instructions inside `annotation-context` and `annotation-inspect` and pins their hash on every changeset and pre-authorization grant.
+Visual criteria live in a single place: each model's stored `annotation.instructions`. The server delivers those instructions inside `annotation-context` and `annotation-inspect` and pins their hash on every changeset.
 
 For single-agent sessions, use the server's built-in MCP prompts (`annotate-initial` or `calibrate-annotations`). For a tiled initial run, a conversation loops through `annotation-next`, `annotation-view`, `annotation-preview` and `annotation-submit` using the [context loading rules](#tool-contract); context loading is read-only and does not advance the run. For 20 fresh regions with one preview each, this flow delivers one overview, 20 CLEAN views and 40 preview images (image messages, not model tokens).
 

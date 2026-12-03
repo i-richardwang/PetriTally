@@ -24,7 +24,6 @@ import {
  */
 const imageReadingsSchema = z.strictObject({
   revisionId: z.uuid().nullable(),
-  aiApplied: z.boolean(),
   complete: z.boolean(),
   ref: annotationRefSchema,
   width: z.number().int().min(1),
@@ -85,7 +84,6 @@ export function annotationReading(readings: ImageReadings) {
   return {
     ref: readings.ref,
     revisionId: readings.revisionId,
-    aiApplied: readings.aiApplied,
     complete: readings.complete,
     width: readings.width,
     height: readings.height,

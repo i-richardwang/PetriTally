@@ -7,7 +7,6 @@ import {
   AnnotationRunNotFoundError,
 } from "../../domain/annotation-runs/errors";
 import { storeAnnotation } from "../annotations/documents";
-import { createGrant } from "../annotations/grants";
 import {
   changesetDetail,
   changesetSummaries,
@@ -111,10 +110,7 @@ test("image-to-preview-to-submit is durable, idempotent and remains an unreviewe
   // An initial scan is reviewed where it is opened, not announced as a calibration.
   expect((await readReadings(ref, await database()))?.calibration).toBeNull();
   await decideChanges(run.id, "reviewer", { kind: "apply" });
-  expect(await readAnnotationReading(ref)).toMatchObject({
-    complete: true,
-    aiApplied: false,
-  });
+  expect(await readAnnotationReading(ref)).toMatchObject({ complete: true });
   await decideChanges(run.id, "reviewer", { kind: "revert" });
   expect(await readAnnotationReading(ref)).toMatchObject({
     complete: false,
@@ -365,7 +361,7 @@ test("a dish sweep from an older proposal can remove only boxes in scanned cores
     }
     return changesetDetail(run.id, db);
   }
-  const older = await sweep(null);
+  await sweep(null);
   const corner = {
     id: "corner",
     class: "ungerminated",
@@ -377,21 +373,12 @@ test("a dish sweep from an older proposal can remove only boxes in scanned cores
     bbox: { ...corner.bbox, x: 30, y: 30 },
   };
   await storeAnnotation(ref, [corner, center], null);
-  await createGrant(
-    {
-      modelId: ref.modelId,
-      instructionsHash: older.batch.instructionsHash,
-      allowed: ["remove"],
-      cap: 2,
-      datasetId: null,
-      split: null,
-    },
-    "reviewer",
-  );
   const batch = await sweep("proposal");
   expect(batch.ops).toMatchObject([
     { op: { type: "remove" }, delta: { before: [center] } },
   ]);
+  expect((await readAnnotation(ref))?.instances).toEqual([corner, center]);
+  await decideChanges(batch.batch.id, "reviewer", { kind: "apply" });
   expect((await readAnnotation(ref))?.instances).toEqual([corner]);
 });
 

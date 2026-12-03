@@ -40,7 +40,6 @@ import {
  */
 export interface ImageRecord {
   image: DatasetImage;
-  aiApplied: boolean;
   complete: boolean;
   modelId: string;
   detection: DetectionResult | null;
@@ -66,7 +65,6 @@ export function summarizeDatasetImage(
     filename: image.filename,
     detectionCount: detection?.instances.length ?? null,
     proposalCount: record.proposal?.instances.length ?? null,
-    ...(record.aiApplied ? { aiApplied: true } : {}),
     ...(annotation && !record.complete ? { partial: true } : {}),
     reviewCount: annotation?.instances.length ?? null,
     quality: detection?.quality ?? null,
@@ -90,7 +88,6 @@ function recordQuery(db: Executor) {
         .select({
           membership: datasetImages,
           image: images,
-          aiApplied: readings.aiApplied,
           complete: readings.complete,
           modelId: datasets.modelId,
           detection: detection.detection,
@@ -108,7 +105,6 @@ function recordQuery(db: Executor) {
 
 function toRecord(
   row: MembershipRow & {
-    aiApplied: boolean;
     complete: boolean;
     modelId: string;
     detection: DetectionResult | null;
@@ -119,7 +115,6 @@ function toRecord(
 ): ImageRecord {
   return {
     image: toDatasetImage(row),
-    aiApplied: row.aiApplied,
     complete: row.complete,
     modelId: row.modelId,
     detection: row.detection,

@@ -99,7 +99,6 @@
     }
   ],
   "batch_after": "改动后",
-  "batch_ai_applied": "AI 已应用",
   "batch_all_done": "本批已全部处理",
   "batch_all_done_description": "可以回到批次列表，或在已处理中查看和撤销。",
   "batch_applied": "已采纳",
