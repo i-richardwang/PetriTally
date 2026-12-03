@@ -4,12 +4,13 @@ import { useEffect, useEffectEvent, useState } from "react";
 const KEY_OWNERS =
   "[role='listbox'], [role='menu'], [role='dialog'], [role='alertdialog']";
 
-/** A key typed into text or an open popup belongs there, not to the image. */
+/** A key typed into text, a select or an open popup belongs there, not to the image. */
 export function isOwnedKey(target: EventTarget | null): boolean {
   return (
     target instanceof HTMLElement &&
     (target.tagName === "INPUT" ||
       target.tagName === "TEXTAREA" ||
+      target.tagName === "SELECT" ||
       target.isContentEditable ||
       target.closest(KEY_OWNERS) !== null)
   );
@@ -65,6 +66,70 @@ export function useSaveKey(save: (() => unknown) | undefined) {
     const listener = (event: KeyboardEvent) => onKeyDown(event);
     window.addEventListener("keydown", listener);
     return () => window.removeEventListener("keydown", listener);
+  }, []);
+}
+
+/** Keys a change review takes from the focused control even when it does nothing with them. */
+const REVIEW_KEYS = new Set(["Enter", "Backspace", "ArrowUp", "ArrowDown"]);
+
+/**
+ * The keys of a change review, answered wherever focus rests on the page,
+ * including on a button just clicked: text fields and open popups keep
+ * theirs. A key the review answers is taken from the focused control, so a
+ * focused button never acts on it a second time. `space` is told when Space
+ * goes down and up again.
+ */
+export function useReviewKeys(handlers: {
+  accept?: () => unknown;
+  reject?: () => unknown;
+  previous?: () => unknown;
+  next?: () => unknown;
+  open?: () => unknown;
+  reclassify?: (index: number) => unknown;
+  space?: (down: boolean) => unknown;
+}) {
+  const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    if (event.altKey || event.metaKey || event.ctrlKey) return;
+    if (isOwnedKey(event.target)) return;
+    const key = event.key;
+    if (key === " ") {
+      if (!handlers.space) return;
+      event.preventDefault();
+      if (!event.repeat) handlers.space(true);
+      return;
+    }
+    if (event.repeat && key !== "ArrowUp" && key !== "ArrowDown") return;
+    let action: (() => unknown) | undefined;
+    if (key === "Enter") action = handlers.accept;
+    else if (key === "Backspace") action = handlers.reject;
+    else if (key === "ArrowUp") action = handlers.previous;
+    else if (key === "ArrowDown") action = handlers.next;
+    else if (key.toLowerCase() === "o") action = handlers.open;
+    else if (/^[1-9]$/.test(key) && handlers.reclassify) {
+      const index = Number(key) - 1;
+      action = () => handlers.reclassify?.(index);
+    }
+    if (action || REVIEW_KEYS.has(key)) event.preventDefault();
+    action?.();
+  });
+  const onKeyUp = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key !== " " || !handlers.space) return;
+    if (!isOwnedKey(event.target)) event.preventDefault();
+    handlers.space(false);
+  });
+  const onBlur = useEffectEvent(() => handlers.space?.(false));
+  useEffect(() => {
+    const down = (event: KeyboardEvent) => onKeyDown(event);
+    const up = (event: KeyboardEvent) => onKeyUp(event);
+    const blur = () => onBlur();
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", blur);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", blur);
+    };
   }, []);
 }
 

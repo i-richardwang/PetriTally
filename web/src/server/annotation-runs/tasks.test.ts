@@ -7,16 +7,17 @@ import {
   AnnotationRunNotFoundError,
 } from "../../domain/annotation-runs/errors";
 import { storeAnnotation } from "../annotations/documents";
+import { createGrant } from "../annotations/grants";
 import {
   changesetDetail,
-  createGrant,
+  changesetSummaries,
   decideChanges,
 } from "../annotations/public";
 import { storeImage } from "../images/public";
 import { database } from "../infra/db/client";
 import { annotationRuns } from "../infra/db/schema";
 import { createModel, setModelSettings } from "../models/public";
-import { readAnnotationReading } from "../readings/public";
+import { readAnnotationReading, readReadings } from "../readings/public";
 import { observeImages } from "../testing/experiments";
 import { analyzedWithDish, storeTexts } from "../testing/images";
 import { readAnnotation } from "../testing/records";
@@ -107,6 +108,8 @@ test("image-to-preview-to-submit is durable, idempotent and remains an unreviewe
     { fullScan: true, baseRevisionId: null },
   ]);
   expect(batch.ops).toMatchObject([{ op: { type: "add" }, status: "pending" }]);
+  // An initial scan is reviewed where it is opened, not announced as a calibration.
+  expect((await readReadings(ref, await database()))?.calibration).toBeNull();
   await decideChanges(run.id, "reviewer", { kind: "apply" });
   expect(await readAnnotationReading(ref)).toMatchObject({
     complete: true,
@@ -531,7 +534,12 @@ test("a sweep retains its recorded empty base revision when the image is edited 
   await submitProposal(taskId, preview.proposalId);
   const detail = await changesetDetail(run.id, await database());
   expect(detail.images[0]?.baseRevisionId).toBe(revisionId);
+  // A whole-image redraw of a reviewed image is a calibration, announced on it.
+  expect(
+    (await readReadings(ref, await database()))?.calibration,
+  ).toMatchObject({ id: run.id });
   await decideChanges(run.id, "reviewer", { kind: "apply" });
+  expect((await readReadings(ref, await database()))?.calibration).toBeNull();
   expect((await readAnnotationReading(ref)).review).toEqual([
     later,
     ...detail.ops[0]!.delta.after,
@@ -576,4 +584,44 @@ test("adopting a refit preserves concurrent human additions and conflicts on cha
     added,
     ...addition.delta.after,
   ]);
+});
+
+test("confirming a scanned image as a whole settles what its scan still proposes", async () => {
+  const { run, ref } = await setup("settle-scan");
+  const { taskId } = await nextAnnotationTask(ref);
+  const preview = await savePreview(taskId, proposal);
+  await submitProposal(taskId, preview.proposalId);
+  const db = await database();
+  const summary = async () =>
+    (await changesetSummaries(ref.modelId, db)).find((b) => b.id === run.id);
+  expect(await summary()).toMatchObject({
+    images: 1,
+    initial: true,
+    ops: 1,
+    pending: 1,
+    pendingCheck: 0,
+    unconfirmedScans: 0,
+    waitingImages: 1,
+    valImages: 0,
+  });
+  expect((await summary())?.filename).toBeString();
+  await decideChanges(run.id, "reviewer", {
+    kind: "apply",
+    images: ["elsewhere"],
+  });
+  expect((await summary())?.pending).toBe(1);
+  const { proposal: proposed } = await readAnnotationReading(ref);
+  const boxes = proposed!.document.instances;
+  await storeAnnotation(ref, boxes.slice(0, 0), null, "reviewer");
+  expect((await summary())?.pending).toBe(1);
+  await storeAnnotation(ref, boxes, [], "reviewer", true);
+  expect((await changesetDetail(run.id, db)).ops).toMatchObject([
+    { status: "rejected", conflict: "superseded", decidedBy: "reviewer" },
+  ]);
+  expect(await summary()).toMatchObject({ pending: 0, rejected: 1 });
+  await decideChanges(run.id, "reviewer", { kind: "revert" });
+  expect(await readAnnotationReading(ref)).toMatchObject({
+    complete: true,
+    review: boxes,
+  });
 });

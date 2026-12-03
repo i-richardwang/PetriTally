@@ -20,20 +20,30 @@ import {
   TableHeader,
   TableRow,
 } from "../../ui/kit/Table";
+import { Text } from "../../ui/kit/Text";
 import { TextLink } from "../../ui/kit/TextLink";
 import { ToggleGroup } from "../../ui/kit/ToggleGroup";
 import { BoxCount, ImageQuality } from "./image-facts";
 import {
   DATASET_IMAGE_STATES,
   type DatasetImageState,
+  datasetImageNote,
   datasetImageState,
 } from "./image-state";
-import { datasetImageStateLabel, datasetImageStateTone } from "./labels";
+import {
+  datasetImageNoteLabel,
+  datasetImageStateLabel,
+  datasetImageStateTone,
+} from "./labels";
 import { RemoveImageButton } from "./RemoveImageButton";
 
 type Filter = DatasetImageState | "all";
 
-/** Searchable images, with their review state, quality and count. */
+/**
+ * Searchable images, with their review state (one of four, filtered by the
+ * toolbar, with a note where the state leaves something unsaid), quality and
+ * count.
+ */
 export function DatasetImagesTable({
   dataset,
   empty,
@@ -121,6 +131,7 @@ export function DatasetImagesTable({
       <TableBody>
         {shown.map((image) => {
           const state = states.get(image.digest)!;
+          const note = datasetImageNote(image);
           return (
             <TableRow
               key={image.digest}
@@ -147,6 +158,11 @@ export function DatasetImagesTable({
                 <Status tone={datasetImageStateTone(state)}>
                   {datasetImageStateLabel(state)}
                 </Status>
+                {note ? (
+                  <Text size="sm" type="tertiary">
+                    {datasetImageNoteLabel(note)}
+                  </Text>
+                ) : null}
               </TableCell>
               <TableCell cellLabel={m.dataset_column_quality()}>
                 <ImageQuality image={image} />

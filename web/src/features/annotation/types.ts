@@ -17,4 +17,12 @@ export interface ImageWorkbenchContext {
   sections?: ReactNode;
   /** `DescriptionsItem`s leading the image's details. */
   facts?: ReactNode;
+  /** Names the command that confirms the whole image, such as one that also moves on. */
+  confirmLabel?: string;
+  /** Further top-bar commands, before the primary one, such as a way back once all is done. */
+  actions?: ReactNode;
+  /** Runs once the whole image is confirmed and stored. */
+  onConfirmed?: () => unknown;
+  /** The AI annotation batch the page itself reviews, so it is not offered again. */
+  batchId?: string;
 }

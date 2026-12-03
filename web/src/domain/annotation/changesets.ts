@@ -130,6 +130,29 @@ export function scanCoverageAction(
   return null;
 }
 
+/**
+ * Each image of a batch with what is left on it: its pending operations,
+ * what a scan-only decision would do to its coverage (`scanCoverageAction`),
+ * and whether it still waits on a person, for a pending operation or an
+ * unconfirmed scan.
+ */
+export function imageProgress<
+  I extends Parameters<typeof scanCoverageAction>[0] & { imageId: string },
+  O extends CoverageOp & { imageId: string },
+>(images: readonly I[], ops: readonly O[]) {
+  return images.map((image) => {
+    const own = ops.filter((row) => row.imageId === image.imageId);
+    const pending = own.filter((row) => row.status === "pending");
+    const coverage = scanCoverageAction(image, own);
+    return {
+      imageId: image.imageId,
+      pending,
+      coverage,
+      waiting: pending.length > 0 || coverage === "apply",
+    };
+  });
+}
+
 export interface BoxDelta {
   before: Box[];
   after: Box[];
@@ -194,7 +217,7 @@ export function sources(op: SemanticOp): string[] {
       return "boxId" in op && op.boxId ? [op.boxId] : [];
   }
 }
-/** The operation the reviewer approves when choosing one output class in Spot Review. */
+/** The operation the reviewer approves when accepting a change as one output class. */
 export function reclassifyOperation(
   op: SemanticOp,
   className: string,
@@ -446,3 +469,57 @@ export const inspectionTargetSchema = z
     "Select one ROI, a set of points or box IDs",
   );
 export type InspectionTarget = z.infer<typeof inspectionTargetSchema>;
+
+/** What a batch list needs to know of a batch to tell where its review stands. */
+export interface BatchProgress {
+  id: string;
+  initial: boolean;
+  createdAt: string;
+  pending: number;
+  unconfirmedScans: number;
+  applied: number;
+  rejected: number;
+  reverted: number;
+}
+
+/**
+ * Where a batch's review stands: nothing decided yet, some decided while
+ * some wait, or nothing left waiting.
+ */
+export type BatchState = "pending" | "partial" | "done";
+
+export function batchState(batch: BatchProgress): BatchState {
+  const waiting = batch.pending + batch.unconfirmedScans;
+  if (waiting === 0) return "done";
+  return batch.applied + batch.rejected + batch.reverted > 0
+    ? "partial"
+    : "pending";
+}
+
+const newestFirst = (a: BatchProgress, b: BatchProgress) =>
+  Date.parse(b.createdAt) - Date.parse(a.createdAt);
+
+/** Batches still waiting first, newest first within each group. */
+export function sortBatches<T extends BatchProgress>(
+  batches: readonly T[],
+): T[] {
+  const rank = (batch: T) => (batchState(batch) === "done" ? 1 : 0);
+  return [...batches].sort((a, b) => rank(a) - rank(b) || newestFirst(a, b));
+}
+
+/**
+ * The initial scans still waiting for review, in the batch list's order, so
+ * they can be reviewed one after another. `keep` stays in its place even once
+ * nothing in it waits, so the batch on view keeps its neighbors.
+ */
+export function initialScanQueue<T extends BatchProgress>(
+  batches: readonly T[],
+  keep?: string,
+): T[] {
+  return batches
+    .filter(
+      (batch) =>
+        batch.initial && (batchState(batch) !== "done" || batch.id === keep),
+    )
+    .sort(newestFirst);
+}

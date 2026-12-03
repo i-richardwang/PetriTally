@@ -1,4 +1,4 @@
-import { useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { Lock, LockOpen } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
@@ -115,15 +115,18 @@ const NOTHING_DRAWN: ReadonlySet<LayerKey> = new Set();
  * One image and its boxes, on view for review inside a `Workbench`. The
  * boxes begin as the reading on view, the best one unless another is picked.
  * They are locked until the lock leading the toolbar is opened; then the
- * editing tools show and any edit begins a draft. Proposals backed by a
- * changeset stay read-only and link to batch review. On an unverified image,
- * Save stores edits and Confirm whole image verifies coverage. Mod+S saves
- * only unsaved edits. On a verified image, Save preserves coverage and the
- * primary command leads to the next unreviewed image once clean. Where an AI
- * proposal is on view, the places it asks a person to check are outlined,
- * counted and stepped through. Whether the photograph is clear is said beside
- * it and saved on its own. Mounted under a key of its image, so nothing of one
- * image carries into the next.
+ * editing tools show and any edit begins a draft. An AI proposal is reviewed
+ * here like any reading: confirming the image stores the boxes on view and
+ * settles what the scan still proposed for it. A calibration batch still
+ * waiting on the image is named in a notice that leads to its review. On an
+ * unverified image the one primary command confirms the whole image (saving
+ * edits with it), and an edited draft can also be saved alone, as does Mod+S.
+ * On a verified image, Save preserves coverage and the primary command leads
+ * to the next unreviewed image once clean. Where an AI proposal is on view,
+ * the places it asks a person to check are outlined, counted and stepped
+ * through. Whether the photograph is clear is said beside it and saved on its
+ * own. Mounted under a key of its image, so nothing of one image carries into
+ * the next.
  */
 export function ImageSubject({
   model,
@@ -142,8 +145,7 @@ export function ImageSubject({
   const drawn = peeking ? NOTHING_DRAWN : layers;
   const sources = availableSources(review);
   const shown = show && sources.includes(show) ? show : (sources[0] ?? null);
-  const batchReading = shown === "proposal" && !!review.proposal?.changesetId;
-  const locked = useEditLocked() || batchReading;
+  const locked = useEditLocked();
   const session = useImageSession({ review, shown, model, locked });
   const { standing, saving, instances } = session;
   const checks =
@@ -165,37 +167,34 @@ export function ImageSubject({
       count: (previous?.count ?? 0) + 1,
     }));
 
-  const navigate = useNavigate();
-  const proposalBatch =
-    session.origin === "proposal" && review.proposal?.changesetId;
   const unverified = !review.complete;
   const status = standingStatus(standing, review);
   const confirm = async (complete?: true) => {
-    if (await session.confirm(complete)) onShowChange(undefined);
+    if (!(await session.confirm(complete))) return;
+    onShowChange(undefined);
+    if (complete) await context.onConfirmed?.();
   };
   const ready = !saving && !session.conflict;
-  const dirty = !proposalBatch && standing === "edited";
+  const dirty = standing === "edited";
   const save = () => confirm();
-  const primary = proposalBatch
-    ? {
-        label: m.batch_review(),
-        run: () =>
-          navigate({
-            to: "/models/$model/changesets",
-            params: { model: model.id },
-            search: { batch: proposalBatch },
-          }),
-      }
-    : dirty
-      ? { label: m.save_action(), run: save }
-      : standing !== "reviewed" || review.aiApplied || unverified
-        ? {
-            label: unverified
+  const confirmWhole = () => confirm(true);
+  const primary = dirty
+    ? unverified
+      ? {
+          label: context.confirmLabel ?? m.annotation_save_confirm(),
+          run: confirmWhole,
+        }
+      : { label: m.save_action(), run: save }
+    : standing !== "reviewed" || review.aiApplied || unverified
+      ? {
+          label:
+            context.confirmLabel ??
+            (unverified
               ? m.annotation_confirm_complete()
-              : m.annotation_confirm(),
-            run: () => confirm(true),
-          }
-        : onNext && { label: m.annotation_next_unreviewed(), run: onNext };
+              : m.annotation_confirm()),
+          run: confirmWhole,
+        }
+      : onNext && { label: m.annotation_next_unreviewed(), run: onNext };
   useWorkbenchKeys({ Enter: primary && ready ? primary.run : undefined });
   useSaveKey(dirty && ready ? save : undefined);
 
@@ -210,13 +209,19 @@ export function ImageSubject({
             {m.annotation_discard_edits()}
           </Button>
         ) : null}
+        {context.actions}
         {dirty && unverified && (
-          <Button disabled={!ready} onClick={() => confirm(true)}>
-            {m.annotation_confirm_complete()}
-          </Button>
+          <Tooltip hotkey="mod+s" placement="bottom">
+            <Button type="text" disabled={!ready} onClick={save}>
+              {m.annotation_save_draft()}
+            </Button>
+          </Tooltip>
         )}
         {primary ? (
-          <Tooltip hotkey={dirty ? "mod+s" : undefined} placement="bottom">
+          <Tooltip
+            hotkey={dirty && !unverified ? "mod+s" : "enter"}
+            placement="bottom"
+          >
             <Button
               type="primary"
               loading={saving}
@@ -246,15 +251,33 @@ export function ImageSubject({
         </WorkbenchAlert>
       ) : null}
       {context.alert ? <WorkbenchAlert>{context.alert}</WorkbenchAlert> : null}
+      {review.calibration && review.calibration.id !== context.batchId ? (
+        <WorkbenchAlert>
+          <Alert
+            type="warning"
+            title={m.batch_calibration_title()}
+            action={
+              <Button
+                size="small"
+                render={
+                  <Link
+                    to="/models/$model/changesets/$batch"
+                    params={{ model: model.id, batch: review.calibration.id }}
+                  />
+                }
+              >
+                {m.batch_calibration_open()}
+              </Button>
+            }
+          />
+        </WorkbenchAlert>
+      ) : null}
       {unclear ? (
         <WorkbenchAlert>
           <UnclearAlert />
         </WorkbenchAlert>
       ) : null}
-      <WorkbenchToolbar
-        label={m.annotation_tools()}
-        inert={saving || batchReading}
-      >
+      <WorkbenchToolbar label={m.annotation_tools()} inert={saving}>
         <ToolbarButton
           render={
             <ActionIcon

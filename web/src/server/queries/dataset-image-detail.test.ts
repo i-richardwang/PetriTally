@@ -34,6 +34,7 @@ test("a dataset image page steps through the dataset in its order", async () => 
     proposal: null,
     annotation: null,
     progress: null,
+    calibration: null,
   });
   expect(middle?.previous).toEqual({ digest: a!, filename: "di-a.jpg" });
   expect(middle?.next).toEqual({ digest: c!, filename: "di-c.jpg" });

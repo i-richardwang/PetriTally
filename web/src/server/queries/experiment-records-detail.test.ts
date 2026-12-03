@@ -4,10 +4,10 @@ import {
   cellReadingFromImage,
   imageReview,
 } from "../../domain/experiments/cell-reading";
+import { createGrant } from "../annotations/grants";
 import {
   appendChanges,
   createChangeset,
-  createGrant,
   decideChanges,
 } from "../annotations/public";
 import { assignObservationImages } from "../experiments/observation-images";

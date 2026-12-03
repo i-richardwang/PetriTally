@@ -33,6 +33,12 @@ const imageReadingsSchema = z.strictObject({
   proposal: annotationProposalSchema.nullable(),
   annotation: annotationSchema.nullable(),
   progress: annotationProgressSchema.nullable(),
+  /**
+   * The newest submitted calibration still waiting on this image, a change
+   * on part of it or a whole-image redraw of it once reviewed, which a
+   * person reviews in that batch.
+   */
+  calibration: z.strictObject({ id: z.uuid() }).nullable(),
 });
 
 export type ImageReadings = z.infer<typeof imageReadingsSchema>;

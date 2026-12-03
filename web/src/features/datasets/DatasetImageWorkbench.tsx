@@ -16,6 +16,7 @@ import { Stepper } from "../../ui/Stepper";
 import { WorkbenchFooter } from "../../ui/shell/Workbench";
 import { ImageWorkbench } from "../annotation/ImageWorkbench";
 import { useWorkbenchKeys } from "../annotation/keys";
+import { returnToReview } from "../annotation/return-to-review";
 import { splitLabel } from "./labels";
 
 /** The picture a dataset image's page frames. */
@@ -28,10 +29,13 @@ export function DatasetImageWorkbench({
   view,
   show,
   onShowChange,
+  fromBatch,
 }: {
   view: DatasetImageDetail;
   show: ReviewSource | undefined;
   onShowChange: (show: ReviewSource | undefined) => void;
+  /** The AI annotation batch whose review opened the image, to lead back to. */
+  fromBatch?: string;
 }) {
   const {
     dataset,
@@ -87,6 +91,7 @@ export function DatasetImageWorkbench({
       onNext={stepTo(nextUnreviewed)}
       stepping={pending}
       context={{
+        ...returnToReview(model.id, fromBatch),
         steps: (
           <WorkbenchFooter label={m.dataset_images()}>
             <Stepper

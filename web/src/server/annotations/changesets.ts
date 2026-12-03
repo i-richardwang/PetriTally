@@ -1,4 +1,4 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 
 import {
   deltaFor,
@@ -233,4 +233,40 @@ export async function recordSweep(
     createdAt: await operationTime(db),
   });
   await recordOps(id, ref, baseRevisionId, base, ops, !definition.scope, db);
+}
+
+/**
+ * A person confirmed the whole image: what every whole-image scan still
+ * proposed for it is settled by that confirmation. Its pending operations
+ * leave the queue as rejected with `superseded`, so no batch keeps waiting on
+ * an image a person has already verified, and none is ever applied over the
+ * confirmed boxes. The caller holds the image lock, as decisions do.
+ */
+export async function settleScannedProposals(
+  ref: AnnotationRef,
+  actor: string,
+  db: Executor,
+) {
+  const scanned = db
+    .select({ id: changesetImages.changesetId })
+    .from(changesetImages)
+    .innerJoin(batches, eq(batches.id, changesetImages.changesetId))
+    .where(
+      and(
+        eq(changesetImages.imageId, ref.digest),
+        eq(changesetImages.fullScan, true),
+        eq(batches.modelId, ref.modelId),
+        eq(batches.frozen, true),
+      ),
+    );
+  await db
+    .update(changesetOps)
+    .set({ status: "rejected", decidedBy: actor, conflict: "superseded" })
+    .where(
+      and(
+        eq(changesetOps.imageId, ref.digest),
+        eq(changesetOps.status, "pending"),
+        inArray(changesetOps.changesetId, scanned),
+      ),
+    );
 }

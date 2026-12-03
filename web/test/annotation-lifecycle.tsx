@@ -37,6 +37,26 @@ function Passthrough({ children }: { children?: ReactNode }) {
   return createElement("div", null, children);
 }
 mock.module("@tanstack/react-router", () => ({
+  Link: ({
+    children,
+    to,
+    params,
+    search,
+  }: {
+    children?: ReactNode;
+    to?: string;
+    params?: unknown;
+    search?: unknown;
+  }) =>
+    createElement(
+      "a",
+      {
+        "data-to": to,
+        "data-params": JSON.stringify(params),
+        "data-search": JSON.stringify(search),
+      },
+      children,
+    ),
   useNavigate: () => async () => {},
   useRouter: () => ({ invalidate: async () => {} }),
   useBlocker: () => ({ status: "idle" }),
@@ -69,6 +89,8 @@ mock.module("../src/functions/images", () => ({
 }));
 const { ImageWorkbench } =
   await import("../src/features/annotation/ImageWorkbench");
+const { returnToReview } =
+  await import("../src/features/annotation/return-to-review");
 const { SEED_DETECTOR } = await import("../src/domain/models/builtins");
 const { m } = await import("../src/paraglide/messages");
 const { classLabel } = await import("../src/ui/model-names");
@@ -109,6 +131,7 @@ const review = {
   proposal,
   annotation,
   progress: null,
+  calibration: null as { id: string } | null,
 };
 let source: "review" | "proposal" | "detection" | undefined;
 let sourceChanges = 0;
@@ -117,7 +140,14 @@ const render = ({
   onNext,
   counted,
   reading = review,
-}: { onNext?: () => void; counted?: string[]; reading?: Review } = {}) =>
+  fromBatch,
+}: {
+  onNext?: () => void;
+  counted?: string[];
+  reading?: Review;
+  /** The batch whose review opened the image. */
+  fromBatch?: string;
+} = {}) =>
   renderNode(
     createElement(ImageWorkbench, {
       title: "Seed",
@@ -130,7 +160,7 @@ const render = ({
         source = next;
       },
       onNext,
-      context: { counted },
+      context: { counted, ...returnToReview(SEED_DETECTOR.id, fromBatch) },
     }),
   );
 /** A busy button stays focusable and shows it is busy. */
@@ -229,15 +259,49 @@ assert.ok(
 proposal.changesetId = "ac2e5012-0579-488b-bdb4-86385b431153";
 await render();
 assert.ok(
-  button(m.batch_review()),
-  "a cold scan still uses individual adoption after another reviewer adds boxes",
+  button(m.annotation_confirm()),
+  "a scan's proposal is confirmed on the image like any reading",
+);
+assert.ok(!button(m.batch_review()), "nothing sends the image away to a batch");
+assert.ok(
+  !says(m.batch_calibration_title()),
+  "no calibration waits on the image",
 );
 await tapEmpty();
-assert.equal(boxes(), 3, "linked proposals are reviewed through their batch");
-assert.ok(!button(m.annotation_confirm()));
-const beforeBatchShortcut = saves;
-await key({ key: "s", ctrlKey: true });
-assert.equal(saves, beforeBatchShortcut);
+assert.equal(boxes(), 4, "the scan's boxes take edits once unlocked");
+await key({ key: "z", ctrlKey: true });
+assert.equal(boxes(), 3);
+await key({ key: "Escape" });
+review.calibration = { id: "c0ffee00-0000-4000-8000-000000000002" };
+await render();
+assert.ok(
+  says(m.batch_calibration_title()),
+  "a waiting calibration batch is named in a notice",
+);
+assert.ok(!says(m.batch_return_review()), "no review opened this image");
+await render({ fromBatch: review.calibration.id });
+assert.ok(
+  !says(m.batch_calibration_title()),
+  "the batch whose review opened the image is not announced again",
+);
+const back = Array.from(body.querySelectorAll("a")).find((link) =>
+  link.textContent?.includes(m.batch_return_review()),
+);
+assert.ok(back, "an image opened from a batch's review leads back to it");
+assert.equal(back.getAttribute("data-to"), "/models/$model/changesets/$batch");
+assert.deepEqual(JSON.parse(back.getAttribute("data-params")!), {
+  model: SEED_DETECTOR.id,
+  batch: review.calibration.id,
+});
+assert.deepEqual(JSON.parse(back.getAttribute("data-search")!), {
+  view: "changes",
+});
+await render();
+await tapEmpty();
+assert.equal(boxes(), 4, "the notice never locks the editor");
+await key({ key: "z", ctrlKey: true });
+await key({ key: "Escape" });
+review.calibration = null;
 proposal.changesetId = undefined;
 source = undefined;
 await render();
@@ -385,7 +449,12 @@ review.complete = false;
 await render();
 assert.ok(button(m.annotation_confirm_complete()));
 await tapEmpty();
-assert.ok(button(m.annotation_confirm_complete()));
+assert.ok(
+  button(m.annotation_save_confirm()),
+  "edits on an unverified image are saved and confirmed by one primary command",
+);
+assert.ok(button(m.annotation_save_draft()), "a draft can be saved alone");
+assert.ok(!button(m.save_action()), "no second competing save");
 await key({ key: "s", ctrlKey: true });
 assert.equal(saved?.data.complete, undefined);
 await act(async () => releaseSave?.());
@@ -394,9 +463,9 @@ await act(async () => button(m.annotation_confirm_complete())!.click());
 assert.equal(saved?.data.complete, true);
 await act(async () => releaseSave?.());
 await tapEmpty();
-assert.ok(button(m.save_action()));
-await act(async () => button(m.annotation_confirm_complete())!.click());
-assert.equal(saved?.data.complete, true);
+assert.ok(button(m.annotation_save_draft()));
+await key({ key: "Enter" });
+assert.equal(saved?.data.complete, true, "Enter saves and confirms");
 await act(async () => releaseSave?.());
 const blank = {
   ...review,
@@ -416,8 +485,8 @@ assert.ok(
   "an empty dish can be explicitly verified",
 );
 await tapEmpty();
-assert.ok(button(m.save_action()));
-assert.ok(button(m.annotation_confirm_complete()));
+assert.ok(button(m.annotation_save_draft()));
+assert.ok(button(m.annotation_save_confirm()));
 await key({ key: "s", ctrlKey: true });
 assert.equal(saves, savesBeforeBlank + 1);
 assert.equal(saved?.data.base, null);

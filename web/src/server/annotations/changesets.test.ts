@@ -794,7 +794,7 @@ test("training includes a new human draft only after whole-image confirmation", 
   expect(await eligible()).toContain(ref.digest);
 });
 
-test("a Spot Review decision rechecks the displayed split after the image moves", async () => {
+test("a scoped decision rechecks the split after the image moves", async () => {
   const { ref, db, draft, dataset } = await fixture("spot-split-change");
   await db
     .update(datasetImages)

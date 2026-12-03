@@ -12,6 +12,22 @@ export interface ModelDetail extends ModelOverview {
   versions: VersionOverview[];
   datasets: DatasetOverview[];
   runs: TrainingRunOverview[];
+  aiReview: AiReviewSummary;
+}
+
+/**
+ * How the AI annotation batches submitted for the model stand: how many
+ * there are, how many still wait on a person, and what waits in them.
+ * `checks` counts the pending changes the AI was unsure of, flagged or that
+ * conflict, which a person has to look at one by one.
+ */
+export interface AiReviewSummary {
+  batches: number;
+  pendingBatches: number;
+  pendingChanges: number;
+  checks: number;
+  /** Images with a pending change or an unconfirmed scan. */
+  pendingImages: number;
 }
 
 export interface VersionOverview {

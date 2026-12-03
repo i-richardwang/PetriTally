@@ -54,6 +54,7 @@ import {
   ImageWorkbenchSkeleton,
 } from "../annotation/ImageWorkbench";
 import { useWorkbenchKeys } from "../annotation/keys";
+import { returnToReview } from "../annotation/return-to-review";
 import { CultureMenu } from "./CultureMenu";
 import {
   DayComparison,
@@ -88,6 +89,7 @@ export function UnitWorkbench({
   onShowChange,
   compare,
   onCompareChange,
+  fromBatch,
 }: {
   series: UnitDetail;
   datasets: NamedDataset[];
@@ -99,6 +101,8 @@ export function UnitWorkbench({
   compare?: string;
   /** Sets the day to stand beside the day in view; none returns to one day. */
   onCompareChange: (observation: string | undefined) => void;
+  /** The AI annotation batch whose review opened the photograph, to lead back to. */
+  fromBatch?: string;
 }) {
   const { experiment, unit, treatments, navigation, shown } = series;
 
@@ -380,6 +384,7 @@ export function UnitWorkbench({
         stepping={pending}
         context={{
           menu,
+          ...returnToReview(shown.model.id, fromBatch),
           counted: shown.observation.countedClasses,
           alert: shown.failure ? (
             <Alert

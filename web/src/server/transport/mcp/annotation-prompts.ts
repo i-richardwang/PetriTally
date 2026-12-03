@@ -64,7 +64,7 @@ function initialAnnotationPrompt(args: {
     [
       "5. Report completion:",
       '   - Report whole-image completion only after `annotation-submit` confirms `status: "succeeded"`.',
-      "   - After each completed sweep returns its `changesetId`, inspect `changeset-read` and summarize box counts, uncertain items, any coverage limitations (such as excluded halo owners), and whether operations applied under an active grant or await review in Review changesets.",
+      "   - After each completed sweep returns its `changesetId`, inspect `changeset-read` and summarize box counts, uncertain items, any coverage limitations (such as excluded halo owners), and whether operations applied under an active grant or await the user's AI annotation review on the model's page.",
     ].join("\n"),
   ]);
 }
@@ -126,7 +126,7 @@ function calibratePrompt(args: {
       "6. Handle conflicts, grants, and reporting:",
       "   - After `changeset-submit`, inspect receipts with `changeset-read`. Never retry to force-overwrite conflicts or bypass exhausted or revoked grants.",
       "   - Summarize receipts grouped by (a) auto-applied vs pending human review vs conflicted (naming exact reasons such as `source-changed`, `pending-overlap`, `site-occupied`, `id-occupied`), and (b) dataset and Train vs Validation split impact.",
-      "   - Direct the user to Review changesets for Spot Review; when evaluating training impact, remind them to run Trial-train on the Train split first without mutating canonical annotations or altering the Validation split baseline.",
+      "   - Direct the user to AI annotation review on the model's page, where a calibration is decided change by change; when evaluating training impact, remind them to run Trial training on the batch's training subset first without changing the reviewed annotations or the validation subset baseline.",
     ].join("\n"),
   ]);
 }

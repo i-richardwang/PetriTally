@@ -1,4 +1,13 @@
-import { and, eq, exists, type SQLWrapper, sql } from "drizzle-orm";
+import {
+  and,
+  desc,
+  eq,
+  exists,
+  isNotNull,
+  or,
+  type SQLWrapper,
+  sql,
+} from "drizzle-orm";
 import { alias, type PgSelect } from "drizzle-orm/pg-core";
 
 import {
@@ -20,8 +29,11 @@ import type { Tally } from "../../domain/models/classes";
 import { shownDetectingVersion } from "../inference/public";
 import { database, type Executor } from "../infra/db/client";
 import {
+  annotationChangesets,
   annotationRuns,
   annotations,
+  changesetImages,
+  changesetOps,
   images,
   inferenceOutcomes,
 } from "../infra/db/schema";
@@ -173,6 +185,41 @@ export async function readReadings(
     imageId: images.id,
     version: shownDetectingVersion(images.id, ref.modelId),
   });
+  const [calibration] = await db
+    .select({ id: annotationChangesets.id })
+    .from(changesetImages)
+    .innerJoin(
+      annotationChangesets,
+      eq(annotationChangesets.id, changesetImages.changesetId),
+    )
+    .where(
+      and(
+        eq(changesetImages.imageId, ref.digest),
+        // A calibration: a change on part of the image, or a whole-image
+        // redraw of an image already reviewed. An initial scan is reviewed
+        // where it is opened, so it is not announced.
+        or(
+          eq(changesetImages.fullScan, false),
+          isNotNull(changesetImages.baseRevisionId),
+        ),
+        eq(annotationChangesets.modelId, ref.modelId),
+        eq(annotationChangesets.frozen, true),
+        exists(
+          db
+            .select({ one: sql`1` })
+            .from(changesetOps)
+            .where(
+              and(
+                eq(changesetOps.changesetId, changesetImages.changesetId),
+                eq(changesetOps.imageId, changesetImages.imageId),
+                eq(changesetOps.status, "pending"),
+              ),
+            ),
+        ),
+      ),
+    )
+    .orderBy(desc(annotationChangesets.createdAt))
+    .limit(1);
   const [row] = await detection
     .join(
       readings.join(
@@ -193,7 +240,7 @@ export async function readReadings(
       ),
     )
     .where(eq(images.id, ref.digest));
-  return row ? { ref, ...row } : null;
+  return row ? { ref, ...row, calibration: calibration ?? null } : null;
 }
 
 /**
