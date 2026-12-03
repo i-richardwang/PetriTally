@@ -11,6 +11,7 @@ import { database } from "../infra/db/client";
 import { contentDigest } from "../infra/digest";
 import { openModelWeights } from "../models/publication";
 import { readModelVersion } from "../models/registry";
+import { readTrainingHistory } from "../queries/public";
 import { signInAs } from "../testing/auth";
 import { reviewedDataset as reviewed } from "../testing/datasets";
 import { imageDigest } from "../testing/images";
@@ -25,7 +26,6 @@ import {
 import { listTrainingAttempts } from "./attempts";
 import { collectTrainingArtifactParts } from "./collection";
 import { controlTrainingRun } from "./control";
-import { listTrainingEpochs } from "./epochs";
 import { artifactPartKey } from "./keys";
 import { completeTrainingRun as publishTrainingBundle } from "./publication";
 import {
@@ -300,12 +300,14 @@ test("epochs carry the run's progress and a reclaimed attempt draws its own curv
     owner("epoch-trainer"),
     start,
   );
-  await recordTrainingEpoch(
-    run.id,
-    { ...epochReport(2), fitness: 0.5 },
-    owner("epoch-trainer"),
-    start,
-  );
+  await expect(
+    recordTrainingEpoch(
+      run.id,
+      { ...epochReport(2), fitness: 0.5 },
+      owner("epoch-trainer"),
+      start,
+    ),
+  ).rejects.toThrow(/Conflicting fitness/);
   const renewed = await renewTrainingRun(run.id, owner("epoch-trainer"), start);
   expect(renewed.state).toMatchObject({
     status: "running",
@@ -351,7 +353,7 @@ test("epochs carry the run's progress and a reclaimed attempt draws its own curv
     expired,
   );
 
-  const history = await listTrainingEpochs(run.id, await database());
+  const history = (await readTrainingHistory({ runId: run.id }))!.epochs;
   expect(history.map(({ epoch, fitness }) => [epoch, fitness])).toEqual([
     [1, 0.12],
   ]);
@@ -909,9 +911,9 @@ test.each([-1, 1])(
       await expect(
         recordTrainingEpoch(run.id, epochReport(2), worker, expiresAt),
       ).rejects.toThrow(/not owned/);
-      expect(await listTrainingEpochs(run.id, await database())).toHaveLength(
-        1,
-      );
+      expect(
+        (await readTrainingHistory({ runId: run.id }))?.epochs,
+      ).toHaveLength(1);
     } finally {
       await controlTrainingRun(
         dataset.id,

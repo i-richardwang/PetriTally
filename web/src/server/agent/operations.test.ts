@@ -107,6 +107,7 @@ describe("agent operations", () => {
       "create-model",
       "prepare-model-upload",
       "register-model-upload",
+      "import-training-record",
       "start-training-run",
     ]);
     const destructive = new Set([

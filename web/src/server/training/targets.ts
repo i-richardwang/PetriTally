@@ -4,7 +4,7 @@ import { TrainingRunConflictError } from "../../domain/training/errors";
 import { WorkerOwnerConflictError } from "../../domain/workers/errors";
 import { canTrain, takesTrainingFrom } from "../../domain/workers/schema";
 import type { Executor } from "../infra/db/client";
-import { trainingRuns, workerSessions, workers } from "../infra/db/schema";
+import { trainingJobs, workerSessions, workers } from "../infra/db/schema";
 
 /**
  * The worker a run is sent to is enrolled, takes training from the user who
@@ -42,12 +42,12 @@ export function sentToWorker(workerId: string) {
     select 1 from ${workers}
     where ${workers.id} = ${workerId}
       and case
-        when ${trainingRuns.targetWorkerId} is null
+        when ${trainingJobs.targetWorkerId} is null
           then ${workers.ownerId} is null
-        else ${trainingRuns.targetWorkerId} = ${workerId}
+        else ${trainingJobs.targetWorkerId} = ${workerId}
           and (
             ${workers.ownerId} is null
-            or ${workers.ownerId} = ${trainingRuns.senderId}
+            or ${workers.ownerId} = ${trainingJobs.senderId}
           )
       end
   )`;

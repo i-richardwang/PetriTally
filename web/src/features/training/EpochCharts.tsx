@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { ReferenceLine } from "recharts";
 
-import type { TrainingEpoch } from "../../domain/training/schema";
+import type { EpochObservation } from "../../domain/training/history";
 import { m } from "../../paraglide/messages";
 import { LineChart } from "../../ui/kit/LineChart";
 import { Skeleton } from "../../ui/kit/Skeleton";
@@ -11,7 +11,7 @@ import { formatDecimal } from "../../ui/numbers";
 interface Series {
   key: string;
   label: () => string;
-  value: (epoch: TrainingEpoch) => number;
+  value: (epoch: EpochObservation) => number | undefined;
 }
 
 interface Chart {
@@ -31,7 +31,7 @@ function losses(split: "train" | "val"): Series[] {
   return components.map(([component, label]) => ({
     key: `${split}-${component}`,
     label,
-    value: (epoch) => epoch[split][component],
+    value: (epoch) => epoch[split]?.[component],
   }));
 }
 
@@ -74,33 +74,82 @@ const CHARTS: Chart[] = [
   },
 ];
 
+const OPTIMIZER_CHARTS: Chart[] = [
+  {
+    key: "lr",
+    title: m.parameter_lr0,
+    series: [
+      {
+        key: "learningRate",
+        label: m.parameter_lr0,
+        value: (epoch) => epoch.learningRate,
+      },
+    ],
+  },
+  {
+    key: "fitness",
+    title: m.epoch_fitness,
+    series: [
+      {
+        key: "fitness",
+        label: m.epoch_fitness,
+        value: (epoch) => epoch.fitness,
+      },
+    ],
+  },
+];
+
 const CHART_HEIGHT = 300;
 
 /**
  * Four titled charts of per-epoch curves, two abreast on a wide screen; a
- * dashed line marks the best epoch.
+ * dashed line marks the selected weight epoch, or the best observed fitness.
  */
 export function EpochCharts({
   epochs,
   total,
-  best,
+  markedEpoch,
 }: {
-  epochs: TrainingEpoch[];
+  epochs: EpochObservation[];
   total: number;
-  best: TrainingEpoch | null;
+  markedEpoch: number | null;
 }) {
-  return (
+  function measuredCharts(charts: Chart[]) {
+    return charts.flatMap((chart) => {
+      const series = chart.series.filter((metric) =>
+        epochs.some((epoch) => metric.value(epoch) !== undefined),
+      );
+      return series.length ? [{ ...chart, series }] : [];
+    });
+  }
+  const primary = measuredCharts(CHARTS);
+  const optimizer = measuredCharts(OPTIMIZER_CHARTS);
+  const charts = (items: Chart[]) => (
     <div className="grid gap-x-8 gap-y-6 laptop:grid-cols-2">
-      {CHARTS.map((chart) => (
+      {items.map((chart) => (
         <EpochChart
           key={chart.key}
           chart={chart}
           epochs={epochs}
           total={total}
-          best={best}
+          markedEpoch={markedEpoch}
         />
       ))}
     </div>
+  );
+  if (!primary.length) return charts(optimizer);
+  return (
+    <>
+      {charts(primary)}
+      {optimizer.length > 0 && (
+        <details className="mt-4">
+          <summary className="cursor-pointer">
+            {optimizer.map((chart) => chart.title()).join(" · ")}
+          </summary>
+          {charts(optimizer)}
+        </details>
+      )}
+    </>
   );
 }
 
@@ -139,22 +188,28 @@ function EpochChart({
   chart,
   epochs,
   total,
-  best,
+  markedEpoch,
 }: {
   chart: Chart;
-  epochs: TrainingEpoch[];
+  epochs: EpochObservation[];
   total: number;
-  best: TrainingEpoch | null;
+  markedEpoch: number | null;
 }) {
-  const data = epochs.map((epoch) => ({
-    epoch: epoch.epoch,
-    ...Object.fromEntries(
-      chart.series.map((series) => [series.key, series.value(epoch)]),
-    ),
-  }));
-  const categories = chart.series.map((series) => series.key);
+  const { series } = chart;
+  const data = epochs.flatMap((epoch, index) => [
+    ...(index > 0 && epoch.epoch > epochs[index - 1]!.epoch + 1
+      ? [{ epoch: epochs[index - 1]!.epoch + 1 }]
+      : []),
+    {
+      epoch: epoch.epoch,
+      ...Object.fromEntries(
+        series.map((series) => [series.key, series.value(epoch)]),
+      ),
+    },
+  ]);
+  const categories = series.map((series) => series.key);
   const names = Object.fromEntries(
-    chart.series.map((series) => [series.key, series.label()]),
+    series.map((series) => [series.key, series.label()]),
   );
 
   return (
@@ -171,9 +226,9 @@ function EpochChart({
       tooltipLabelFormatter={(epoch) => m.epoch_label({ epoch })}
       tooltipValueFormatter={(value) => formatDecimal(value, 4)}
     >
-      {best && (
+      {markedEpoch !== null && (
         <ReferenceLine
-          x={best.epoch}
+          x={markedEpoch}
           stroke="var(--color-fg-quaternary)"
           strokeDasharray="4 3"
         />

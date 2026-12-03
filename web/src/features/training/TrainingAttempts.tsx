@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 import { identifierLabel } from "../../domain/identifiers/schema";
-import type { TrainingRunDetail } from "../../domain/training/read-model";
+import type { ManagedTrainingDetail } from "../../domain/training/read-model";
 import {
   TRAINING_STALL_MINUTES,
   type TrainingRunStall,
@@ -34,12 +34,12 @@ import { TrainingAttemptState } from "./TrainingRunState";
  * its model in progress with the way to it.
  */
 export function TrainingAttempts({
-  detail: { run, stall, blockedBy, attempts },
+  detail: { run, stall, blockedByRunId, attempts },
   control,
   empty,
 }: {
   empty: ReactNode;
-  detail: TrainingRunDetail;
+  detail: ManagedTrainingDetail;
   control: TrainingRunControl;
 }) {
   return (
@@ -52,7 +52,7 @@ export function TrainingAttempts({
           action={
             <Button
               size="small"
-              disabled={blockedBy !== null}
+              disabled={blockedByRunId !== null}
               onClick={control.resume}
             >
               {m.retry_action()}
@@ -60,11 +60,11 @@ export function TrainingAttempts({
           }
         />
       ) : null}
-      {blockedBy ? (
+      {blockedByRunId ? (
         <Alert
           type="warning"
           title={m.training_blocked_title({
-            run: identifierLabel(blockedBy.runId),
+            run: identifierLabel(blockedByRunId),
           })}
           description={m.training_blocked_description()}
           action={
@@ -72,10 +72,10 @@ export function TrainingAttempts({
               size="small"
               render={
                 <Link
-                  to="/datasets/$dataset/runs/$runId"
+                  to="/models/$model/runs/$runId"
                   params={{
-                    dataset: blockedBy.datasetId,
-                    runId: blockedBy.runId,
+                    model: run.modelId,
+                    runId: blockedByRunId,
                   }}
                 />
               }

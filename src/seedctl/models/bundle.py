@@ -31,6 +31,12 @@ def weights_descriptor(weights: Path) -> dict[str, Any]:
 
 def validate_bundle(document: Any, weights: Path) -> dict[str, Any]:
     validate_wire_contract("model-bundle", document, "model bundle")
+    selected_epoch = document["provenance"]["selectedEpoch"]
+    if (
+        selected_epoch is not None
+        and selected_epoch > document["training"]["parameters"]["epochs"]
+    ):
+        raise ValueError("Selected epoch exceeds the planned training length")
     if weights_descriptor(weights) != document["weights"]:
         raise ValueError("Model weights differ from bundle digest or size")
     return document
@@ -46,9 +52,16 @@ def write_bundle(
     weights: Path,
     document: dict[str, Any],
     output: Path,
+    *,
+    history: dict[str, Any] | None = None,
 ) -> Path:
     """Write an already validated bundle atomically."""
     with atomic_directory(output) as temporary:
+        if history is not None:
+            validate_wire_contract("training-history", history, "training history")
+            (temporary / "history.json").write_text(
+                json.dumps(history, allow_nan=False) + "\n"
+            )
         shutil.copyfile(weights, temporary / "weights.pt")
         (temporary / "bundle.json").write_text(json.dumps(document, indent=2) + "\n")
     return output

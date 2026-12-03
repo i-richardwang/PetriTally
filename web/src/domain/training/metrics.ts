@@ -1,10 +1,14 @@
-import type { TrainingEpoch } from "./schema";
+import type { EpochObservation } from "./history";
 
-/** The epoch with the highest fitness; what Ultralytics keeps as `best.pt`. */
-export function bestEpoch(epochs: TrainingEpoch[]): TrainingEpoch | null {
-  let best: TrainingEpoch | null = null;
+/** Highest measured fitness; missing scores never compete with measured scores. */
+export function bestEpoch<T extends EpochObservation>(epochs: T[]): T | null {
+  let best: T | null = null;
+  let highestFitness = -Infinity;
   for (const epoch of epochs) {
-    if (!best || epoch.fitness > best.fitness) best = epoch;
+    if (epoch.fitness !== undefined && epoch.fitness > highestFitness) {
+      best = epoch;
+      highestFitness = epoch.fitness;
+    }
   }
   return best;
 }

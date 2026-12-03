@@ -9,11 +9,11 @@ import { ModelUploadNotFoundError } from "../../domain/models/errors";
 import { YOLO26N_WHOLE_RECIPE } from "../../domain/training/recipes";
 import { blobExists } from "../infra/blobs/store";
 import { database } from "../infra/db/client";
-import { modelUploads } from "../infra/db/schema";
+import { modelUploads, modelVersions } from "../infra/db/schema";
 import { contentDigest } from "../infra/digest";
+import { importModelUpload } from "../training/public";
 import {
   collectUnreferencedModelWeights,
-  importModelUpload,
   openModelWeights,
   prepareModelUpload,
   uploadModelWeights,
@@ -70,6 +70,15 @@ async function model(name: string) {
 test("local artifacts register idempotently without a training run or changing the current version", async () => {
   const m = await model("import-independent");
   const manifest = bundle();
+  await expect(
+    prepareModelUpload(m.id, {
+      ...manifest,
+      provenance: {
+        ...manifest.provenance,
+        selectedEpoch: manifest.training.parameters.epochs + 1,
+      },
+    }),
+  ).rejects.toThrow(/Selected epoch exceeds/);
   const reservation = await prepareModelUpload(m.id, manifest);
   await expect(importModelUpload(reservation.uploadId)).rejects.toThrow(
     /Upload weights/,
@@ -79,6 +88,19 @@ test("local artifacts register idempotently without a training run or changing t
   ).rejects.toThrow(/digest or size/);
   await uploadModelWeights(reservation.uploadId, weights);
   const v = await importModelUpload(reservation.uploadId);
+  expect(
+    await (
+      await database()
+    )
+      .select({
+        selectedEpoch: modelVersions.selectedEpoch,
+        runId: modelVersions.trainingRecordId,
+      })
+      .from(modelVersions)
+      .where(eq(modelVersions.id, v.id)),
+  ).toEqual([
+    { selectedEpoch: manifest.provenance.selectedEpoch, runId: null },
+  ]);
   expect(v.source.kind).toBe("import");
   expect(await readCurrentVersionId(m.id, await database())).toBeNull();
   expect(await importModelUpload(reservation.uploadId)).toEqual(v);

@@ -32,12 +32,18 @@ import {
   datasetSnapshots,
   inferenceAttempts,
   trainingAttempts,
-  trainingRuns,
+  trainingJobs,
+  trainingRecords,
 } from "../infra/db/schema";
 import { leaseIsHeld, lockWorkerSession } from "../workers/public";
 import { finishAttempt } from "./attempts";
-import { latestTrainingEpoch, saveTrainingEpoch } from "./epochs";
-import { toTrainingRun } from "./records";
+import { latestTrainingEpoch, saveTrainingEpochs } from "./epochs";
+import {
+  jobFields,
+  jobRecord,
+  selectTrainingJob,
+  toTrainingRun,
+} from "./records";
 import { ownershipConflict, requireTrainingRun } from "./runs-access";
 import { createDatasetSnapshot } from "./snapshots";
 import { sentToWorker, validateTrainingTarget } from "./targets";
@@ -57,7 +63,7 @@ const NEXT_PHASE: Record<TrainingPhase, TrainingPhase | null> = {
   validating: null,
 };
 
-type Row = typeof trainingRuns.$inferSelect;
+type Row = typeof trainingJobs.$inferSelect;
 
 /** Every state column, so a transition never leaves stale values behind. */
 function stateColumns(
@@ -116,16 +122,17 @@ export async function transitionTrainingRun(
 ): Promise<TrainingRun> {
   const row = single(
     await db
-      .update(trainingRuns)
+      .update(trainingJobs)
       .set({
         ...stateColumns(state),
         ...(state.status === "cancelled" || state.status === "succeeded"
           ? { checkpoint: null }
           : {}),
       })
-      .where(eq(trainingRuns.id, runId))
-      .returning(),
-    "training_runs",
+      .from(trainingRecords)
+      .where(and(eq(trainingJobs.id, runId), jobRecord))
+      .returning(jobFields),
+    "training_jobs",
   );
   const run = toTrainingRun(row);
   if (state.status !== "running" && state.status !== "queued") {
@@ -142,11 +149,11 @@ export async function transitionTrainingRun(
 
 function ownedBy(owner: AttemptOwner, at: Date) {
   return and(
-    eq(trainingRuns.status, "running"),
-    eq(trainingRuns.workerId, owner.workerId),
-    eq(trainingRuns.sessionId, owner.sessionId),
-    eq(trainingRuns.attempt, owner.attempt),
-    leaseIsHeld(trainingRuns, at),
+    eq(trainingJobs.status, "running"),
+    eq(trainingJobs.workerId, owner.workerId),
+    eq(trainingJobs.sessionId, owner.sessionId),
+    eq(trainingJobs.attempt, owner.attempt),
+    leaseIsHeld(trainingJobs, at),
   );
 }
 
@@ -154,15 +161,16 @@ function ownedBy(owner: AttemptOwner, at: Date) {
 async function fencedUpdate(
   runId: string,
   owner: AttemptOwner,
-  set: Partial<typeof trainingRuns.$inferInsert>,
+  set: Partial<typeof trainingJobs.$inferInsert>,
   at: Date,
   db: Executor,
 ): Promise<TrainingRun> {
   const [row] = await db
-    .update(trainingRuns)
+    .update(trainingJobs)
     .set(set)
-    .where(and(eq(trainingRuns.id, runId), ownedBy(owner, at)))
-    .returning();
+    .from(trainingRecords)
+    .where(and(jobRecord, eq(trainingJobs.id, runId), ownedBy(owner, at)))
+    .returning(jobFields);
   if (!row) {
     await requireTrainingRun(runId, db);
     throw ownershipConflict(runId, owner);
@@ -184,9 +192,9 @@ export async function trainingLeaseIsHeld(
   db: Executor,
 ): Promise<boolean> {
   const [row] = await db
-    .select({ held: leaseIsHeld(trainingRuns, at) })
-    .from(trainingRuns)
-    .where(eq(trainingRuns.id, runId));
+    .select({ held: leaseIsHeld(trainingJobs, at) })
+    .from(trainingJobs)
+    .where(eq(trainingJobs.id, runId));
   return row?.held === true;
 }
 
@@ -194,32 +202,27 @@ export async function latestTrainingRun(
   datasetId: string,
   db: Executor,
 ): Promise<TrainingRun | null> {
-  const [row] = await db
-    .select({ run: trainingRuns })
-    .from(trainingRuns)
+  const [row] = await selectTrainingJob(db)
     .innerJoin(
       datasetSnapshots,
-      eq(datasetSnapshots.id, trainingRuns.datasetSnapshotId),
+      eq(datasetSnapshots.id, trainingJobs.datasetSnapshotId),
     )
     .where(eq(datasetSnapshots.datasetId, datasetId))
-    .orderBy(desc(trainingRuns.createdAt), desc(trainingRuns.id))
+    .orderBy(desc(trainingRecords.createdAt), desc(trainingJobs.id))
     .limit(1);
-  return row ? toTrainingRun(row.run) : null;
+  return row ? toTrainingRun(row) : null;
 }
 
 export async function activeTrainingRun(
   modelId: string,
   db: Executor,
 ): Promise<TrainingRun | null> {
-  const [row] = await db
-    .select()
-    .from(trainingRuns)
-    .where(
-      and(
-        eq(trainingRuns.modelId, modelId),
-        inArray(trainingRuns.status, [...ACTIVE_TRAINING_RUN_STATUSES]),
-      ),
-    );
+  const [row] = await selectTrainingJob(db).where(
+    and(
+      eq(trainingJobs.modelId, modelId),
+      inArray(trainingJobs.status, [...ACTIVE_TRAINING_RUN_STATUSES]),
+    ),
+  );
   return row ? toTrainingRun(row) : null;
 }
 
@@ -248,25 +251,30 @@ export async function createTrainingRun(
     const at = await operationTime(db);
     const snapshot = await createDatasetSnapshot(datasetId, at, db, overlay);
     const runId = trainingRunId(randomUUID());
+    await db.insert(trainingRecords).values({
+      id: runId,
+      modelId: snapshot.modelId,
+      createdAt: at,
+      recipe,
+      datasetSnapshotId: snapshot.id,
+    });
     const row = single(
       await db
-        .insert(trainingRuns)
+        .insert(trainingJobs)
         .values({
           id: runId,
           modelId: snapshot.modelId,
           overlay,
           datasetSnapshotId: snapshot.id,
-          createdAt: at,
           attempt: 0,
           targetWorkerId,
           senderId: user,
-          recipe,
           ...stateColumns({ status: "queued" }),
         })
         .returning(),
-      "trainingRuns",
+      "training_jobs",
     );
-    return toTrainingRun(row);
+    return toTrainingRun({ ...row, createdAt: at, recipe });
   });
 }
 
@@ -297,36 +305,31 @@ export async function claimTrainingRun(
       )
       .limit(1);
     if (inference) return null;
-    const [owned] = await db
-      .select()
-      .from(trainingRuns)
-      .where(
-        and(
-          eq(trainingRuns.status, "running"),
-          eq(trainingRuns.workerId, owner.workerId),
-          eq(trainingRuns.sessionId, owner.sessionId),
-          leaseIsHeld(trainingRuns, at),
-        ),
-      );
+    const [owned] = await selectTrainingJob(db).where(
+      and(
+        eq(trainingJobs.status, "running"),
+        eq(trainingJobs.workerId, owner.workerId),
+        eq(trainingJobs.sessionId, owner.sessionId),
+        leaseIsHeld(trainingJobs, at),
+      ),
+    );
     if (owned) return toTrainingRun(owned);
-    const [candidate] = await db
-      .select()
-      .from(trainingRuns)
+    const [candidate] = await selectTrainingJob(db)
       .where(
         and(
           sentToWorker(owner.workerId),
           or(
-            eq(trainingRuns.status, "queued"),
+            eq(trainingJobs.status, "queued"),
             and(
-              eq(trainingRuns.status, "running"),
-              not(leaseIsHeld(trainingRuns, at)),
+              eq(trainingJobs.status, "running"),
+              not(leaseIsHeld(trainingJobs, at)),
             ),
           ),
         ),
       )
-      .orderBy(asc(trainingRuns.createdAt))
+      .orderBy(asc(trainingRecords.createdAt), asc(trainingJobs.id))
       .limit(1)
-      .for("update", { skipLocked: true });
+      .for("update", { of: trainingJobs, skipLocked: true });
     if (!candidate) return null;
     if (candidate.status === "running")
       await finishAttempt(toTrainingRun(candidate), "expired", null, at, db);
@@ -338,7 +341,7 @@ export async function claimTrainingRun(
     });
     const row = single(
       await db
-        .update(trainingRuns)
+        .update(trainingJobs)
         .set({
           attempt: candidate.attempt + 1,
           targetWorkerId: owner.workerId,
@@ -352,11 +355,15 @@ export async function claimTrainingRun(
             progress: 0,
           }),
         })
-        .where(eq(trainingRuns.id, candidate.id))
+        .where(eq(trainingJobs.id, candidate.id))
         .returning(),
-      "trainingRuns",
+      "training_jobs",
     );
-    return toTrainingRun(row);
+    return toTrainingRun({
+      ...row,
+      createdAt: candidate.createdAt,
+      recipe: candidate.recipe,
+    });
   });
 }
 
@@ -364,11 +371,9 @@ export async function lockTrainingRun(
   runId: string,
   db: Executor,
 ): Promise<TrainingRun> {
-  const [row] = await db
-    .select()
-    .from(trainingRuns)
-    .where(eq(trainingRuns.id, runId))
-    .for("update");
+  const [row] = await selectTrainingJob(db)
+    .where(eq(trainingJobs.id, runId))
+    .for("update", { of: trainingJobs });
   if (!row)
     throw new TrainingRunNotFoundError(`Unknown training run: ${runId}`);
   return toTrainingRun(row);
@@ -435,7 +440,7 @@ export async function enterTrainingPhase(
 
 /**
  * Records one finished epoch and carries the run's progress with it. A repeated
- * report for the same epoch replaces the row, so a retried upload is harmless.
+ * identical report is idempotent; conflicting observations roll back.
  */
 export async function recordTrainingEpoch(
   runId: string,
@@ -461,7 +466,7 @@ export async function recordTrainingEpoch(
     }
     const previous = await latestTrainingEpoch(runId, owner.attempt, db);
     const advanced = previous === null || report.epoch > previous;
-    await saveTrainingEpoch(runId, current.attempt, report, at, db);
+    await saveTrainingEpochs(runId, current.attempt, [report], at, db);
     return fencedUpdate(
       runId,
       owner,

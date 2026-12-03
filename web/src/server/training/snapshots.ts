@@ -1,4 +1,4 @@
-import { and, asc, count, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 
 import type { Overlay } from "../../domain/annotation/changesets";
 import { DatasetNotFoundError } from "../../domain/datasets/errors";
@@ -213,28 +213,6 @@ export async function createDatasetSnapshot(
   return requireSnapshot(snapshotId, db);
 }
 
-/** The training set each snapshot was taken of, and how many reviewed images it froze. */
-export async function datasetSnapshotOverviews(
-  snapshotIds: string[],
-  db: Executor,
-): Promise<Map<string, { datasetId: string; images: number }>> {
-  if (snapshotIds.length === 0) return new Map();
-  const rows = await db
-    .select({
-      id: datasetSnapshots.id,
-      datasetId: datasetSnapshots.datasetId,
-      images: count(datasetSnapshotImages.snapshotId),
-    })
-    .from(datasetSnapshots)
-    .leftJoin(
-      datasetSnapshotImages,
-      eq(datasetSnapshotImages.snapshotId, datasetSnapshots.id),
-    )
-    .where(inArray(datasetSnapshots.id, snapshotIds))
-    .groupBy(datasetSnapshots.id);
-  return new Map(rows.map(({ id, ...summary }) => [id, summary]));
-}
-
 export async function snapshotForRun(runId: string, owner: AttemptOwner) {
   return snapshot(async (db) => {
     const stored = await requireTrainingRun(runId, db);
@@ -244,7 +222,7 @@ export async function snapshotForRun(runId: string, owner: AttemptOwner) {
 }
 
 /** A run holds its snapshot through a foreign key. */
-export async function requireSnapshot(
+async function requireSnapshot(
   snapshotId: string,
   db: Executor,
 ): Promise<DatasetSnapshot> {

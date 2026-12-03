@@ -11,7 +11,7 @@ import {
 } from "../../domain/training/schema";
 import { readDataset } from "../datasets/public";
 import { operationTime, transaction } from "../infra/db/client";
-import { trainingRuns } from "../infra/db/schema";
+import { trainingJobs } from "../infra/db/schema";
 import {
   activeTrainingRun,
   lockTrainingRun,
@@ -69,14 +69,14 @@ export async function controlTrainingRun(
         : (localWorker ?? control.targetWorkerId);
       await validateTrainingTarget(targetWorkerId, user, db);
       await db
-        .update(trainingRuns)
+        .update(trainingJobs)
         .set({
           targetWorkerId,
           senderId: user,
           ...(control.restart ? { checkpoint: null } : {}),
           lastProgressAt: null,
         })
-        .where(eq(trainingRuns.id, runId));
+        .where(eq(trainingJobs.id, runId));
       return transitionTrainingRun(runId, { status: "queued" }, at, db);
     }
     const next = control.action === "pause" ? "paused" : "cancelled";

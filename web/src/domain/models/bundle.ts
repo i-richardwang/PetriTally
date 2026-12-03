@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { resourceIdSchema, sha256Schema } from "../identifiers/schema";
 import { timestampSchema } from "../time";
+import { externalDatasetSchema } from "../training/history";
 import {
   detectionValidationSchema,
   trainingRecipeSchema,
@@ -12,28 +13,24 @@ import { MAX_MODEL_WEIGHTS_BYTES } from "./transfer";
 
 /** Executable settings supported by the Ultralytics adapter. Unsupported pipelines fail closed. */
 const bundleInferenceSchema = inferenceSettingsSchema.extend({
-  imageSize: z.number().int().positive().max(8192),
-  tileSize: z.number().int().positive().max(8192).optional(),
-  maxDetections: z.number().int().positive().max(10000),
+  imageSize: z.int().positive().max(8192),
+  tileSize: z.int().positive().max(8192).optional(),
+  maxDetections: z.int().positive().max(10000),
   iou: z.literal(0.7),
 });
 
 export const bundleProvenanceSchema = z.strictObject({
-  dataset: z.strictObject({
-    fingerprint: sha256Schema.nullable(),
-    snapshotId: resourceIdSchema.nullable(),
-    description: z.string().min(1).max(4000),
-  }),
-  selectedEpoch: z.number().int().positive().nullable(),
+  dataset: externalDatasetSchema,
+  selectedEpoch: z.int().positive().nullable(),
   codeRevision: z.string().max(200).nullable(),
   effectiveParameters: z.record(
     z.string(),
-    z.union([z.string(), z.number().finite(), z.boolean(), z.null()]),
+    z.union([z.string(), z.number(), z.boolean(), z.null()]),
   ),
   evaluation: z.strictObject({
     description: z.string().min(1).max(4000),
     calibration: z.string().min(1).max(4000),
-    metrics: z.record(z.string(), z.number().finite()),
+    metrics: z.record(z.string(), z.number()),
   }),
 });
 
@@ -43,7 +40,7 @@ export const modelBundleSchema = z.strictObject({
   classes: classListSchema,
   weights: z.strictObject({
     digest: sha256Schema,
-    bytes: z.number().int().positive().max(MAX_MODEL_WEIGHTS_BYTES),
+    bytes: z.int().positive().max(MAX_MODEL_WEIGHTS_BYTES),
   }),
   inference: bundleInferenceSchema,
   training: trainingRecipeSchema,

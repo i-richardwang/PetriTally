@@ -366,8 +366,8 @@ function Batch({
                   {
                     onSuccess: (run) =>
                       navigate({
-                        to: "/datasets/$dataset/runs/$runId",
-                        params: { dataset, runId: run.id },
+                        to: "/models/$model/runs/$runId",
+                        params: { model: run.modelId, runId: run.id },
                       }),
                   },
                 )

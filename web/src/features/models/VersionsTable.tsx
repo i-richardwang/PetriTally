@@ -116,7 +116,7 @@ export function VersionsTable({
               <Timestamp value={version.createdAt} />
             </TableCell>
             <TableCell cellLabel={m.version_column_trained_on()} numeric>
-              {training ? (
+              {training?.images != null ? (
                 m.versions_image_count({ count: training.images })
               ) : (
                 <Absent />
@@ -178,8 +178,9 @@ function VersionSource({
     <TextLink
       render={
         <Link
-          to="/datasets/$dataset/runs/$runId"
-          params={{ dataset: training.datasetId, runId: training.runId }}
+          to="/models/$model/runs/$runId"
+          params={{ model: version.modelId, runId: training.runId }}
+          search={{ version: version.id }}
         />
       }
     >

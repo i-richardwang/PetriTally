@@ -146,7 +146,7 @@ seedctl traditional train \
 
 ## Training and model delivery
 
-Training and model registration are independent. A Worker process and local training produce the same Model Bundle: `bundle.json` and `weights.pt`. The manifest fixes ordered classes, weight digest and size, inference settings, the training recipe, runtime requirements, dataset provenance, and evaluation/calibration evidence. Checkpoints remain separate and are only needed to continue training.
+Training and model registration are independent. A Worker process and local training publish the same manifest and selected weights, `bundle.json` and `weights.pt`. A local delivery also includes `history.json` with its stable run ID and measured epochs. The manifest fixes ordered classes, weight digest and size, inference settings, the training recipe, runtime requirements, dataset provenance, and evaluation/calibration evidence. Checkpoints remain separate and are only needed to continue training.
 
 Example input and output paths below are operator-selected files, not bundled fixtures. A training specification is JSON with `dataset` and `recipe`. `recipe` has the same structure as the bare recipe document in `configs/yolo26/yolo26n-whole-v1.recipe.json`: pinned base-model reference and digest, training parameters, and framework version. Optional `nbs`, scale, rotation, flip, translation and HSV parameters override the pinned framework's defaults. Bundle provenance contains the resolved scalar trainer arguments and training-code fingerprint.
 
@@ -229,6 +229,25 @@ seedctl models pack --weights output/experiment/weights/last.pt \
   --metadata experiment-bundle.json --output output/candidate
 seedctl models import output/candidate --model seed-detector
 ```
+
+#### Offline training history
+
+Local training writes its run ID, recipe and dataset provenance to `<output>/record.json` before the first epoch and its measurements to `training/epochs.jsonl`. While training is running or paused, pass `--spec <output>/record.json --epochs <output>/training/epochs.jsonl` to `seedctl training import --model <model>`. The completed bundle carries the same run ID and its epochs in `history.json`. The usual `models import` command registers this history and its version together. The workbench shows the run under its model, its measured curves, and the epoch chosen for each published version when known.
+
+```bash
+# Deliver external Ultralytics results together with the selected weights.
+seedctl models import output/candidate --model seed-detector --epochs results.csv
+
+# Add the history of an already registered version. Only measurements are sent.
+seedctl training import --model seed-detector --version <version-id> --epochs results.csv
+
+# Record an experiment, including an interrupted one, before publishing any version.
+seedctl training import --model seed-detector --run-id trial-001 --spec training.json --epochs epochs.jsonl
+```
+
+For an independent record the spec contains `recipe` and `dataset`. The dataset can be a description or the same provenance object used by a model bundle (`description`, `fingerprint`, `snapshotId`). Use matching provenance and `--run-id trial-001` when delivering its weights. The existing record can receive additional batches with just `--model`, `--run-id` and `--epochs`. If the delivered epoch becomes known later, `training import --version <id> --model <model> --selected-epoch <n>` records it. To carry an external log in a portable bundle, supply `--epochs` to `models pack`; `--run-id` can name the experiment. With a version and no explicit run ID the server reuses its linked record or assigns a stable ID.
+
+CSV import maps box, classification and DFL/L1 regression losses for both splits, detection precision, recall, both mAP scores, the first parameter group's learning rate and fitness when reported. The journal accepts the same measured fields. The epoch associated with the weights must be within the recipe’s planned length. The workbench preserves that choice even when the weights arrive before the journal. Empty cells stay missing. A repeated observation can add missing values. A conflicting value rejects the entire batch. Final evaluation scores remain on the version, and a history-only import preserves its ID and selection.
 
 Packaging and CLI import load the weights on CPU to verify their ordered classes and require the declared Ultralytics version. The supported delivery pipelines are `mode: "whole_image"` and `mode: "dish"` ([dish framing](#dish-framing)) with explicit `iou: 0.7`, recorded from `YOLO_IOU` in `contracts/inference.py`, read whole or through the tiles of `tileSize` ([resolution and tiles](#resolution-and-tiles)). Another IoU or another way of putting tiles together is rejected. Such pipelines require an adapter and contract extension before they can be registered. Registration validates metadata and byte identity; a reported accuracy metric is provenance, not a platform-certified score. Version selection follows the [model lifecycle](domain.md#models-and-versions).
 

@@ -23,7 +23,7 @@ import {
   inferenceAttempts,
   inferenceTasks,
   modelVersions,
-  trainingRuns,
+  trainingJobs,
 } from "../infra/db/schema";
 import { documentDigest } from "../infra/digest";
 import { toModelVersion } from "../models/public";
@@ -150,12 +150,12 @@ export async function claimInferenceTask(
     }
     const at = await operationTime(db, suppliedAt);
     const [training] = await db
-      .select({ id: trainingRuns.id })
-      .from(trainingRuns)
+      .select({ id: trainingJobs.id })
+      .from(trainingJobs)
       .where(
         and(
-          eq(trainingRuns.workerId, owner.workerId),
-          leaseIsHeld(trainingRuns, at),
+          eq(trainingJobs.workerId, owner.workerId),
+          leaseIsHeld(trainingJobs, at),
         ),
       )
       .limit(1);

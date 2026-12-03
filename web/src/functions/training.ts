@@ -10,17 +10,19 @@ import {
   trainingPresetIdSchema,
 } from "../domain/training/recipes";
 import { trainingControlSchema } from "../domain/training/schema";
-import { trainingRunDetail } from "../server/queries/public";
+import { trainingRecordDetail } from "../server/queries/public";
 import {
   controlTrainingRun,
   createTrainingRun as createTrainingRunService,
 } from "../server/training/public";
 import { requireAccount } from "./access";
 
-export const getTrainingRunDetail = createServerFn({ method: "GET" })
-  .validator(datasetRefSchema.extend({ runId: resourceIdSchema }))
+export const getTrainingRecord = createServerFn({ method: "GET" })
+  .validator(
+    z.strictObject({ model: resourceIdSchema, runId: resourceIdSchema }),
+  )
   .handler(async ({ data }) =>
-    trainingRunDetail(data.dataset, data.runId, (await requireAccount()).id),
+    trainingRecordDetail(data.model, data.runId, (await requireAccount()).id),
   );
 
 /**
@@ -50,7 +52,7 @@ export const updateTrainingRun = createServerFn({ method: "POST" })
   .validator(
     datasetRefSchema.extend({
       runId: resourceIdSchema,
-      attempt: z.number().int().nonnegative(),
+      attempt: z.int().nonnegative(),
       control: trainingControlSchema,
     }),
   )

@@ -7,9 +7,9 @@ import {
 import type { TrainingRun } from "../../domain/training/schema";
 import type { AttemptOwner } from "../../domain/workers/schema";
 import { type Executor, operationTime } from "../infra/db/client";
-import { trainingRuns } from "../infra/db/schema";
+import { trainingJobs } from "../infra/db/schema";
 import { currentWorkerSession } from "../workers/public";
-import { toTrainingRun } from "./records";
+import { selectTrainingJob, toTrainingRun } from "./records";
 
 type RunningTrainingRun = TrainingRun & {
   state: Extract<TrainingRun["state"], { status: "running" }>;
@@ -25,10 +25,7 @@ export async function readTrainingRun(
   runId: string,
   db: Executor,
 ): Promise<TrainingRun | null> {
-  const [row] = await db
-    .select()
-    .from(trainingRuns)
-    .where(eq(trainingRuns.id, runId));
+  const [row] = await selectTrainingJob(db).where(eq(trainingJobs.id, runId));
   return row ? toTrainingRun(row) : null;
 }
 

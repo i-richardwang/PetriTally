@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 
 import { listBlobs, removeBlob } from "../infra/blobs/store";
 import { operationTime, transaction } from "../infra/db/client";
-import { trainingRuns } from "../infra/db/schema";
+import { trainingJobs } from "../infra/db/schema";
 import { leaseIsHeld } from "../workers/public";
 import { parseArtifactPartKey } from "./keys";
 
@@ -16,11 +16,11 @@ export async function collectTrainingArtifactParts(): Promise<string[]> {
       const at = await operationTime(db);
       const [run] = await db
         .select({
-          attempt: trainingRuns.attempt,
-          held: leaseIsHeld(trainingRuns, at),
+          attempt: trainingJobs.attempt,
+          held: leaseIsHeld(trainingJobs, at),
         })
-        .from(trainingRuns)
-        .where(eq(trainingRuns.id, reference.trainingRunId))
+        .from(trainingJobs)
+        .where(eq(trainingJobs.id, reference.trainingRunId))
         .for("update");
       if (run?.held && run.attempt === reference.trainingAttempt) return;
       await removeBlob(key);

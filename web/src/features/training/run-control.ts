@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import { identifierLabel } from "../../domain/identifiers/schema";
-import type { TrainingRunDetail } from "../../domain/training/read-model";
+import type { ManagedTrainingDetail } from "../../domain/training/read-model";
 import type { TrainingControl } from "../../domain/training/schema";
 import { isTrainingRunActive } from "../../domain/training/schema";
 import { updateTrainingRun } from "../../functions/training";
@@ -16,13 +16,13 @@ import { useRouteRefresh } from "../../ui/hooks/useRouteRefresh";
  * share one, so a pause begun from either shows on the status; the page
  * holds the dialog it opens.
  */
-export function useTrainingRunControl(detail: TrainingRunDetail) {
+export function useTrainingRunControl(detail: ManagedTrainingDetail) {
   const confirmDestructive = useConfirmDestructive();
   const { run } = detail;
   // A blocked run follows the other run as it moves.
   useRouteRefresh(
     10_000,
-    isTrainingRunActive(run) || detail.blockedBy !== null,
+    isTrainingRunActive(run) || detail.blockedByRunId !== null,
   );
   const action = useAsyncAction();
   const [resuming, setResuming] = useState(false);
@@ -56,7 +56,7 @@ export type TrainingRunControl = ReturnType<typeof useTrainingRunControl>;
  * on since refuses it.
  */
 export function controlRun(
-  { dataset, run }: Pick<TrainingRunDetail, "dataset" | "run">,
+  { dataset, run }: Pick<ManagedTrainingDetail, "dataset" | "run">,
   control: TrainingControl,
 ) {
   return updateTrainingRun({

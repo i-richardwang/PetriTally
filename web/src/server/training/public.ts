@@ -3,8 +3,9 @@ export { listTrainingAttempts } from "./attempts";
 export { collectTrainingArtifactParts } from "./collection";
 export { controlTrainingRun } from "./control";
 export { listTrainingEpochs } from "./epochs";
+export { importModelUpload, importTrainingRecord } from "./import";
 export { completeTrainingRun } from "./publication";
-export { toTrainingRun } from "./records";
+export { toTrainingRecord } from "./records";
 export {
   activeTrainingRun,
   claimTrainingRun,
@@ -16,10 +17,4 @@ export {
   renewTrainingRun,
   trainingLeaseIsHeld,
 } from "./runs";
-export { readTrainingRun, requireTrainingRun } from "./runs-access";
-export {
-  datasetSnapshotOverviews,
-  readDatasetSnapshot,
-  requireSnapshot,
-  snapshotForRun,
-} from "./snapshots";
+export { readDatasetSnapshot, snapshotForRun } from "./snapshots";

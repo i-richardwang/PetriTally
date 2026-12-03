@@ -18,7 +18,6 @@ const { ResumeTrainingDialog } =
   await import("../src/features/training/ResumeTrainingDialog");
 const { YOLO26N_WHOLE_RECIPE } = await import("../src/domain/training/recipes");
 const { m } = await import("../src/paraglide/messages");
-type Detail = import("../src/domain/training/read-model").TrainingRunDetail;
 type Run = import("../src/domain/training/schema").TrainingRun;
 
 const paused: Run = {
@@ -35,12 +34,11 @@ const paused: Run = {
   state: { status: "paused" },
 };
 /** The dialog reads the run, its training set and the Workers it can go to. */
-const detail = (run: Run, workerId = "gpu-1") =>
-  ({
-    dataset: { id: "test" },
-    run,
-    workers: [{ workerId, online: true, personal: false }],
-  }) as unknown as Detail;
+const detail = (run: Run, workerId = "gpu-1") => ({
+  dataset: { id: "test", name: "Test", modelId: run.modelId },
+  run,
+  workers: [{ workerId, online: true, personal: false }],
+});
 const submit = () =>
   act(async () => {
     body

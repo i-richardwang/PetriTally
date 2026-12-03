@@ -81,6 +81,8 @@ def _trainer_after_epoch(
     metrics = _Metrics()
     return SimpleNamespace(
         epoch=epoch - 1,
+        fitness=0.225,
+        best_fitness=0.225,
         args=SimpleNamespace(**PARAMETERS),
         batch_size=4,
         accumulate=16,
@@ -177,6 +179,7 @@ def _checkpointing_yolo(monkeypatch: pytest.MonkeyPatch):
             for epoch in range(first, PARAMETERS["epochs"]):
                 last.write_bytes(b"checkpoint")
                 (weights / "best.pt").write_bytes(b"weights")
+                FakeYolo.checkpoints[weights / "best.pt"] = {"epoch": epoch}
                 FakeYolo.checkpoints[last] = {
                     "epoch": epoch,
                     "optimizer": {},
@@ -241,6 +244,7 @@ def test_interrupted_training_resumes_after_its_last_completed_epoch(
     assert (
         json.loads(result.summary.read_text())["training"]["parameters"] == parameters
     )
+    assert result.context["selectedEpoch"] == 3
     assert first == [1, 2]
     assert resumed == [1, 2, 3]
     assert yolo.instances[1].source == output / "weights" / "last.pt"

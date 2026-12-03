@@ -7,6 +7,7 @@ import hashlib
 import json
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 from seedctl.cli.connection import client, connection_options
 from seedctl.cli.output import json_output
@@ -15,7 +16,9 @@ from seedctl.contracts.validation import outbound
 from seedctl.datasets.manifest import load_dataset_manifest, manifest_path
 from seedctl.detectors.ultralytics import train_yolo_detector
 from seedctl.detectors.ultralytics.dataset import prepare_yolo_dataset
+from seedctl.io.files import write_text_atomically
 from seedctl.models.bundle import training_bundle, training_provenance, write_bundle
+from seedctl.training.history import read_epochs
 from seedctl.training.recipe import TrainingRecipe
 
 
@@ -72,17 +75,6 @@ def _run(args: argparse.Namespace) -> int:
         seed=recipe.parameters["seed"],
         mode=inference_mode_for_area(manifest.area),
     )
-    result = train_yolo_detector(
-        dataset,
-        output / "training",
-        parameters=recipe.parameters,
-        model=recipe.base_model_reference,
-        model_digest=recipe.base_model_digest,
-        runtime_version=recipe.runtime_version,
-        device=args.device,
-        resume_required=args.resume,
-        on_epoch=lambda epoch: print(json.dumps(epoch.to_dict()), flush=True),
-    )
     exported = json.loads(dataset.with_name("manifest.json").read_text())
     fingerprint = hashlib.sha256(
         json.dumps(
@@ -97,10 +89,82 @@ def _run(args: argparse.Namespace) -> int:
         dataset_description=f"Pulled dataset {manifest.dataset}; exact input in input.json and exported splits in {dataset.with_name('manifest.json').relative_to(output)}",
         evaluation_description="Exported validation split",
     )
+    record_path = output / "record.json"
+    record = {"recipe": spec["recipe"], "dataset": provenance["dataset"]}
+    if record_path.exists():
+        saved = outbound("training-record-spec", json.loads(record_path.read_text()))
+        run_id = saved["runId"]
+        if saved != {"runId": run_id, **record}:
+            raise ValueError("Training record differs from the frozen inputs")
+    else:
+        run_id = f"train-{uuid4()}"
+        write_text_atomically(
+            record_path, json.dumps({"runId": run_id, **record}, indent=2) + "\n"
+        )
+    result = train_yolo_detector(
+        dataset,
+        output / "training",
+        parameters=recipe.parameters,
+        model=recipe.base_model_reference,
+        model_digest=recipe.base_model_digest,
+        runtime_version=recipe.runtime_version,
+        device=args.device,
+        resume_required=args.resume,
+        on_epoch=lambda epoch: print(json.dumps(epoch.to_dict()), flush=True),
+    )
     document = training_bundle(
         result, list(manifest.classes), provenance, mode=exported["mode"]
     )
-    print(write_bundle(result.best_weights, document, output / "bundle"))
+    epochs = read_epochs(output / "training" / "epochs.jsonl")
+    print(
+        write_bundle(
+            result.best_weights,
+            document,
+            output / "bundle",
+            history={"runId": run_id, "epochs": epochs},
+        )
+    )
+    return 0
+
+
+def _import_history(args: argparse.Namespace) -> int:
+    if args.version:
+        target: dict[str, Any] = {"kind": "version", "versionId": args.version}
+        if args.run_id:
+            target["runId"] = args.run_id
+        if args.selected_epoch is not None:
+            target["selectedEpoch"] = args.selected_epoch
+    else:
+        if args.selected_epoch is not None:
+            raise ValueError("--selected-epoch requires --version")
+        target = {"kind": "record", "runId": args.run_id}
+        if args.spec:
+            spec = json.loads(args.spec.read_text())
+            if not isinstance(spec, dict):
+                raise ValueError("Training spec must be an object")
+            if args.run_id and spec.get("runId", args.run_id) != args.run_id:
+                raise ValueError("--run-id differs from the supplied record")
+            spec.setdefault("runId", args.run_id)
+            if isinstance(dataset := spec.get("dataset"), str):
+                spec["dataset"] = {
+                    "description": dataset,
+                    "fingerprint": None,
+                    "snapshotId": None,
+                }
+            outbound("training-record-spec", spec)
+            target.update(
+                runId=spec["runId"],
+                inputs={"recipe": spec["recipe"], "dataset": spec["dataset"]},
+            )
+        if not target["runId"]:
+            raise ValueError("An independent training record requires a run ID")
+    epochs = read_epochs(args.epochs) if args.epochs else []
+    json_output(
+        client(args).call(
+            "import-training-record",
+            {"model": args.model, "target": target, "epochs": epochs},
+        )
+    )
     return 0
 
 
@@ -147,6 +211,24 @@ def add_training_commands(commands: Any) -> None:
     start.add_argument("--resume", action="store_true")
     connection_options(start, "experiments")
     start.set_defaults(handler=_run)
+    history = sub.add_parser(
+        "import", help="Record offline epochs without transferring weights"
+    )
+    history.add_argument("--model", required=True)
+    history.add_argument("--epochs", type=Path)
+    history.add_argument(
+        "--selected-epoch", type=int, help="Known epoch of the delivered version"
+    )
+    history.add_argument("--run-id")
+    source = history.add_mutually_exclusive_group()
+    source.add_argument("--version", help="An existing imported version")
+    source.add_argument(
+        "--spec",
+        type=Path,
+        help="Training recipe and dataset provenance for an independent run",
+    )
+    connection_options(history, "experiments")
+    history.set_defaults(handler=_import_history)
     for name in ("workers", "list", "get", "pause", "cancel", "resume"):
         command = sub.add_parser(name)
         if name == "list":
