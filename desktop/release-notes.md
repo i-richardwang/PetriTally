@@ -1,4 +1,4 @@
-Windows now sets up GPU training automatically. Install this version over 0.1.2, open SeedBuddy and let the Worker finish preparing. The tray shows the training device. If you are currently training, finish or pause the run before closing the old app to upgrade.
+Windows now verifies the training device once per Worker launch, streamlining GPU runtime selection and reporting clearer diagnostics if the CUDA check fails. Install this version over 0.1.3, open SeedBuddy and let the Worker finish preparing. The tray shows the training device. If you are currently training, finish or pause the run before closing the old app to upgrade.
 
 Choose the SeedBuddy installer for your computer.
 
@@ -9,7 +9,7 @@ Enter your workbench address and sign in. See [Desktop app](https://github.com/i
 
 ---
 
-Windows 现在会自动识别 NVIDIA 显卡并安装匹配的训练环境。已安装 0.1.2 的用户可以直接运行新版安装包进行升级。打开后等待计算节点就绪，再从系统托盘查看实际训练设备。如果正在训练，请先等本次任务结束或在工作台暂停，再退出旧版进行升级。
+Windows 现已优化为每次启动计算节点时统一验证一次训练设备，简化了 GPU 环境选择并在验证失败时给出更清晰的排查提示。已安装 0.1.3 的用户可以直接运行新版安装包进行升级。打开后等待计算节点就绪，再从系统托盘查看实际训练设备。如果正在训练，请先等本次任务结束或在工作台暂停，再退出旧版进行升级。
 
 根据电脑选择 SeedBuddy 安装包。
 
