@@ -1,4 +1,5 @@
-import { Settings2, Trash2 } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
+import { ListChecks, Settings2, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import type { ModelArea } from "../../domain/models/area";
@@ -27,20 +28,41 @@ import { ModelAreaField } from "./ModelAreaField";
 
 const FORM_ID = "model-settings";
 
-/** A model page's secondary actions: its settings, and deleting a model nothing has been recorded against. */
+/**
+ * A model page's secondary actions: its AI annotation batches once there are
+ * any, its settings, and deleting a model nothing has been recorded against.
+ */
 export function ModelMenu({
   model,
   records,
+  aiBatches,
 }: {
   model: Model;
   records: ModelRecords;
+  /** How many AI annotation batches the model has, waiting or not. */
+  aiBatches: number;
 }) {
+  const navigate = useNavigate();
   const confirmDestructive = useConfirmDestructive();
   const navigateAfterWrite = useNavigateAfterWrite();
   const [editing, setEditing] = useState(false);
   const name = modelName(model);
 
   const items: DropdownItem[] = [
+    ...(aiBatches > 0
+      ? [
+          {
+            key: "ai-review",
+            icon: ListChecks,
+            label: m.batch_history(),
+            onClick: () =>
+              void navigate({
+                to: "/models/$model/changesets",
+                params: { model: model.id },
+              }),
+          },
+        ]
+      : []),
     {
       key: "settings",
       icon: Settings2,

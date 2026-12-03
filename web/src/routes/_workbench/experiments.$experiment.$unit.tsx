@@ -36,7 +36,8 @@ import { documentTitle } from "../../ui/documentTitle";
  * treatment whose units the workbench steps through, as the experiment's
  * table was narrowed to it; every unit otherwise. `size` is how many units a
  * page of that table holds, so the way back lands on the page holding the
- * unit.
+ * unit. `fromBatch` names the AI annotation batch whose review opened the
+ * unit's photograph, to lead back.
  */
 const unitSearchSchema = z.object({
   observation: observationIdSchema.optional().catch(undefined),
@@ -44,6 +45,7 @@ const unitSearchSchema = z.object({
   show: z.enum(REVIEW_SOURCES).optional().catch(undefined),
   treatment: treatmentIdSchema.optional().catch(undefined),
   size: unitTableSizeSchema,
+  fromBatch: z.uuid().optional().catch(undefined),
 });
 
 export const Route = createFileRoute(
@@ -126,7 +128,7 @@ export const Route = createFileRoute(
 
 function UnitPage() {
   const { datasets, ...series } = Route.useLoaderData();
-  const { show, compare, size } = Route.useSearch();
+  const { show, compare, size, fromBatch } = Route.useSearch();
   const navigate = Route.useNavigate();
 
   return (
@@ -139,6 +141,7 @@ function UnitPage() {
         void navigate({ search: (previous) => ({ ...previous, show }) })
       }
       compare={compare}
+      fromBatch={fromBatch}
       onCompareChange={(compare) =>
         void navigate({ search: (previous) => ({ ...previous, compare }) })
       }

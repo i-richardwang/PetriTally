@@ -1,63 +1,125 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import { grantSchema, scopeSchema } from "../domain/annotation/changesets";
+import {
+  imageProgress,
+  initialScanQueue,
+} from "../domain/annotation/changesets";
 import { resourceIdSchema } from "../domain/identifiers/schema";
 import { boundingRectangle, sourcePixel } from "../domain/images/geometry";
 import { classNameSchema } from "../domain/models/classes";
 import { inspectRegion } from "../server/annotation-runs/public";
 import {
   changesetDetail,
-  createGrant,
+  changesetSummaries,
   decideChanges,
-  listChangesets,
-  modelGrants,
   readChangesetOp,
-  revokeGrant,
 } from "../server/annotations/public";
+import { readUnclearImages } from "../server/images/public";
 import { snapshot } from "../server/infra/db/client";
 import { requireModel } from "../server/models/public";
+import { readReview } from "../server/readings/public";
 import { requireAccount } from "./access";
 
-export const getChangesets = createServerFn({ method: "GET" })
+/** A model's submitted AI annotation batches, each with how its review stands. */
+export const getChangesetList = createServerFn({ method: "GET" })
+  .validator(z.strictObject({ modelId: resourceIdSchema }))
+  .handler(async ({ data }) => {
+    await requireAccount();
+    return snapshot(async (db) => ({
+      model: await requireModel(data.modelId, db),
+      batches: await changesetSummaries(data.modelId, db),
+    }));
+  });
+
+/**
+ * One batch for review: its summary, its operations and images, and the view
+ * it opens in: an initial scan is reviewed image by image unless `view` asks
+ * for its changes, a calibration change by change. In the image view the
+ * image on view (the one `image` names, or else the first still waiting) comes
+ * with its readings, and an initial scan with `initialQueue`: the model's
+ * initial scans still waiting, in the batch list's order and keeping this
+ * one in its place, each with how many of its changes need a look, so the
+ * review can move from one to the next.
+ */
+export const getChangeset = createServerFn({ method: "GET" })
   .validator(
-    z.strictObject({ modelId: resourceIdSchema, id: z.uuid().optional() }),
+    z.strictObject({
+      modelId: resourceIdSchema,
+      id: z.uuid(),
+      view: z.enum(["image", "changes"]).optional(),
+      image: z.string().min(1).optional(),
+    }),
   )
   .handler(async ({ data }) => {
     await requireAccount();
     return snapshot(async (db) => {
-      const list = await listChangesets(data.modelId, db);
-      const selected = list.find((b) => b.id === data.id) ?? list[0];
+      const model = await requireModel(data.modelId, db);
+      const summaries = await changesetSummaries(data.modelId, db);
+      const summary = summaries.find((batch) => batch.id === data.id);
+      if (!summary) return null;
+      const detail = await changesetDetail(data.id, db);
+      const view = data.view ?? (summary.initial ? "image" : "changes");
+      const waiting = imageProgress(detail.images, detail.ops).find(
+        (image) => image.waiting,
+      );
+      const onView =
+        view === "image"
+          ? (detail.images.find((image) => image.imageId === data.image) ??
+            detail.images.find((image) => image.imageId === waiting?.imageId) ??
+            detail.images[0])
+          : undefined;
+      const review = onView
+        ? await readReview(
+            { modelId: data.modelId, digest: onView.imageId },
+            onView.filename,
+            db,
+          )
+        : null;
       return {
-        list,
-        grants: await modelGrants(data.modelId, db),
-        classes: (await requireModel(data.modelId, db)).classes,
-        detail: selected ? await changesetDetail(selected.id, db) : null,
+        model,
+        summary,
+        detail,
+        view,
+        initialQueue:
+          view === "image" && summary.initial
+            ? initialScanQueue(summaries, summary.id).map((batch) => ({
+                id: batch.id,
+                checks: batch.pendingCheck,
+              }))
+            : null,
+        image: review
+          ? {
+              review,
+              unclear: (await readUnclearImages([review.ref.digest], db)).has(
+                review.ref.digest,
+              ),
+            }
+          : null,
       };
     });
   });
+
+/**
+ * A reviewer's decision over a batch: accepting, rejecting or reverting the
+ * changes `ids` names, or every change on the `images` named, or the whole
+ * batch; `reclassify` accepts a single box as another class.
+ */
 export const updateChangeset = createServerFn({ method: "POST" })
   .validator(
     z.strictObject({
       id: z.uuid(),
       kind: z.enum(["apply", "reject", "revert"]),
-      scope: scopeSchema.optional(),
       ids: z.array(z.uuid()).optional(),
+      images: z.array(z.string().min(1)).optional(),
       reclassify: classNameSchema.optional(),
     }),
   )
   .handler(async ({ data }) =>
     decideChanges(data.id, (await requireAccount()).id, data),
   );
-export const createAnnotationGrant = createServerFn({ method: "POST" })
-  .validator(grantSchema)
-  .handler(async ({ data }) => createGrant(data, (await requireAccount()).id));
-export const removeAnnotationGrant = createServerFn({ method: "POST" })
-  .validator(z.uuid())
-  .handler(async ({ data }) => {
-    await requireAccount();
-    await revokeGrant(data);
-  });
+
+/** The place a change touches, cropped from its image before and after it. */
 export const getSpotCrop = createServerFn({ method: "GET" })
   .validator(z.strictObject({ id: z.uuid(), opId: z.uuid() }))
   .handler(async ({ data }) => {

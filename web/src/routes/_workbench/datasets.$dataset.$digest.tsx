@@ -11,9 +11,13 @@ import { getDatasetImageDetail } from "../../functions/datasets";
 import { m } from "../../paraglide/messages";
 import { documentTitle } from "../../ui/documentTitle";
 
-/** `show` names the reading on view; the best shows otherwise. */
+/**
+ * `show` names the reading on view; the best shows otherwise. `fromBatch`
+ * names the AI annotation batch whose review opened the image, to lead back.
+ */
 const datasetImageSearchSchema = z.object({
   show: z.enum(REVIEW_SOURCES).optional().catch(undefined),
+  fromBatch: z.uuid().optional().catch(undefined),
 });
 
 export const Route = createFileRoute("/_workbench/datasets/$dataset/$digest")({
@@ -50,12 +54,13 @@ export const Route = createFileRoute("/_workbench/datasets/$dataset/$digest")({
 
 function DatasetImagePage() {
   const view = Route.useLoaderData();
-  const { show } = Route.useSearch();
+  const { show, fromBatch } = Route.useSearch();
   const navigate = Route.useNavigate();
   return (
     <DatasetImageWorkbench
       view={view}
       show={show}
+      fromBatch={fromBatch}
       onShowChange={(show) =>
         void navigate({ search: (previous) => ({ ...previous, show }) })
       }

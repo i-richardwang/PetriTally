@@ -123,6 +123,11 @@
   &:hover:not(:disabled, [aria-disabled="true"]) {
     background: var(--color-fill-secondary);
   }
+
+  /* A text button that stands for the item on view, such as a row of a queue. */
+  &[aria-pressed="true"] {
+    background: var(--color-fill);
+  }
 }
 
 .ui-button-danger-solid {

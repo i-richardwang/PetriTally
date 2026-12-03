@@ -17,11 +17,8 @@ import {
   modelVersionSchema,
   sameModelVersion,
 } from "../../domain/models/schema";
-import {
-  createChangeset,
-  createGrant,
-  storeAnnotation,
-} from "../annotations/public";
+import { createGrant } from "../annotations/grants";
+import { createChangeset, storeAnnotation } from "../annotations/public";
 import { unassignObservationImage } from "../experiments/observation-images";
 import { deleteObservation } from "../experiments/public";
 import { collectImages } from "../images/public";

@@ -1,51 +1,59 @@
+/** Isolated DOM harness: the change-by-change review of an AI annotation batch. */
 import assert from "node:assert/strict";
 
-import { mock, spyOn } from "bun:test";
+import { mock } from "bun:test";
+import { act, createElement, type ReactNode } from "react";
 
-import type { getChangesets } from "../src/functions/changesets";
+import type { BatchView } from "../src/features/annotation/review-queue";
+import { splitLabel } from "../src/features/datasets/labels";
 import { m } from "../src/paraglide/messages";
-import {
-  body,
-  button,
-  byRole,
-  press,
-  pressKey,
-  render,
-  unmount,
-  waitFor,
-} from "./dom";
+import { body, browser, byRole, press, render, unmount, waitFor } from "./dom";
 
 const updates: unknown[] = [],
-  navigation: unknown[] = [];
+  navigation: unknown[] = [],
+  trials: unknown[] = [];
+function Passthrough({ children }: { children?: ReactNode }) {
+  return createElement("div", null, children);
+}
 const router = await import("@tanstack/react-router");
 mock.module("@tanstack/react-router", () => ({
   ...router,
-  useRouter: () => ({ invalidate: async () => {} }),
+  useRouter: () => ({
+    invalidate: async () => {},
+    navigate: async (to: unknown) => navigation.push(to),
+  }),
   useNavigate: () => (to: unknown) => navigation.push(to),
 }));
+mock.module("../src/ui/shell/Shell", () => ({
+  ShellActions: Passthrough,
+  ShellInspectorToggle: Passthrough,
+  ShellTrail: ({ status }: { status?: ReactNode }) =>
+    createElement("div", null, status),
+  useInspectorFold: () => ({ collapsed: false, onCollapsedChange: () => {} }),
+}));
 mock.module("../src/functions/training", () => ({
-  createTrainingRun: async () => {},
+  createTrainingRun: async (request: unknown) => {
+    trials.push(request);
+    return { id: "run", modelId: "m" };
+  },
 }));
 mock.module("../src/functions/changesets", () => ({
-  createAnnotationGrant: async () => {},
-  removeAnnotationGrant: async () => {},
-  getSpotCrop: async () => ({
-    id: "o",
-    before: "YmVmb3Jl",
-    after: "YWZ0ZXI=",
-    anchor: null,
-  }),
-  updateChangeset: async (a: unknown) => {
-    updates.push(a);
+  getSpotCrop: async () => ({ before: "YmVmb3Jl", after: "YWZ0ZXI=" }),
+  updateChangeset: async (request: unknown) => {
+    updates.push(request);
   },
 }));
 const { ChangesetReview } =
   await import("../src/features/annotation/ChangesetReview");
-const box = {
-  id: "b",
-  class: "seed",
+const { ModalHost } = await import("../src/ui/kit/Modal");
+
+const box = (id: string, name = "seed") => ({
+  id,
+  class: name,
   bbox: { x: 1, y: 2, width: 3, height: 4 },
-};
+});
+const digestI = "a".repeat(64),
+  digestJ = "b".repeat(64);
 const batch = {
   id: "s",
   title: "Calibration",
@@ -55,247 +63,310 @@ const batch = {
   frozen: true,
   createdAt: new Date(),
 };
-const data: Awaited<ReturnType<typeof getChangesets>> = {
-  list: [batch],
-  classes: ["seed", "dead"],
-  grants: [],
+const op = (
+  id: string,
+  imageId: string,
+  change: BatchView["detail"]["ops"][number]["op"],
+  delta: { before: ReturnType<typeof box>[]; after: ReturnType<typeof box>[] },
+  extra: Partial<BatchView["detail"]["ops"][number]> = {},
+) => ({
+  id,
+  position: 1,
+  op: change,
+  imageId,
+  changesetId: "s",
+  delta,
+  status: "pending" as const,
+  conflict: null,
+  decidedBy: null,
+  ...extra,
+});
+const image = (imageId: string, filename: string) => ({
+  imageId,
+  filename,
+  changesetId: "s",
+  baseRevisionId: "c1c1c1c1-0000-4000-8000-000000000000",
+  fullScan: false,
+  complete: true,
+  revisionId: "c1c1c1c1-0000-4000-8000-000000000000",
+  coverageFromThisBatch: false,
+});
+const view = {
+  model: {
+    schemaVersion: 1,
+    id: "m",
+    name: "Seeds",
+    task: "object_detection",
+    classes: ["seed", "dead"],
+    countedClasses: ["seed", "dead"],
+    area: "dish",
+    annotation: { instructions: "" },
+  },
+  summary: {
+    ...batch,
+    createdAt: batch.createdAt.toISOString(),
+    images: 2,
+    valImages: 1,
+    initial: false,
+    unconfirmedScans: 0,
+    waitingImages: 1,
+    filename: "dish-1.jpg",
+    ops: 5,
+    pending: 4,
+    pendingCheck: 3,
+    applied: 1,
+    rejected: 0,
+    reverted: 0,
+  },
+  view: "changes",
+  image: null,
   detail: {
     batch,
     receipts: [],
-    images: [
-      {
-        imageId: "i",
-        changesetId: "s",
-        baseRevisionId: null,
-        fullScan: false,
-        complete: false,
-        revisionId: null,
-        coverageFromThisBatch: false,
-      },
-    ],
+    images: [image(digestI, "dish-1.jpg"), image(digestJ, "dish-2.jpg")],
     cells: [],
-    ops: [
+    memberships: [
       {
-        id: "o",
-        position: 1,
-        op: { type: "add", box },
-        imageId: "i",
-        changesetId: "s",
-        delta: { before: [], after: [box] },
-        status: "pending",
-        conflict: null,
-        decidedBy: null,
+        imageId: digestI,
+        datasetId: "d",
+        name: "Bench",
+        split: "train",
+        filename: "dish-1.jpg",
+      },
+      {
+        imageId: digestJ,
+        datasetId: "d",
+        name: "Bench",
+        split: "val",
+        filename: "dish-2.jpg",
       },
     ],
-    memberships: [
-      { imageId: "i", datasetId: "d", name: "test", split: "train" },
+    ops: [
+      op(
+        "add",
+        digestI,
+        { type: "add", box: box("n") },
+        {
+          before: [],
+          after: [box("n")],
+        },
+      ),
+      op(
+        "class",
+        digestJ,
+        { type: "update", boxId: "u", class: "dead", uncertain: true },
+        { before: [box("u")], after: [box("u", "dead")] },
+      ),
+      op(
+        "flag",
+        digestJ,
+        { type: "flag", point: { x: 8, y: 8 }, reason: "Is this a seed?" },
+        { before: [], after: [] },
+      ),
+      op(
+        "late",
+        digestJ,
+        { type: "remove", boxId: "r" },
+        { before: [box("r")], after: [] },
+        { conflict: "later-edit" },
+      ),
+      op(
+        "done",
+        digestI,
+        { type: "add", box: box("k") },
+        { before: [], after: [box("k")] },
+        { status: "applied" },
+      ),
     ],
   },
-};
-try {
-  const listeners = spyOn(window, "addEventListener");
-  const keyups = () =>
-    listeners.mock.calls.filter(([type]) => type === "keyup").length;
-  await render(<ChangesetReview data={data} select={() => {}} />);
-  const img = await waitFor(() => body.querySelector("img"), "crop loaded");
-  assert.ok(img.src.endsWith("YWZ0ZXI="));
-  const mountedListeners = keyups();
-  await pressKey(" ");
-  assert.equal(
-    keyups(),
-    mountedListeners,
-    "blinking does not reattach the Spot key listeners",
-  );
-  listeners.mockRestore();
-  assert.ok(img.src.endsWith("YmVmb3Jl"));
-  await pressKey("2");
-  await pressKey("Enter");
-  await pressKey("Backspace");
-  await pressKey("o");
-  assert.deepEqual(
-    updates,
-    [
-      {
-        kind: "apply",
-        reclassify: "dead",
-        scope: { datasetId: "d", split: null },
-      },
-      {
-        kind: "apply",
-        reclassify: undefined,
-        scope: { datasetId: "d", split: null },
-      },
-      { kind: "reject", reclassify: undefined },
-    ].map((d) => ({ data: { id: "s", ids: ["o"], ...d } })),
-  );
-  assert.equal(navigation.length, 1);
+} as unknown as BatchView;
 
-  const detail = data.detail!,
-    base = detail.ops[0]!;
-  const namedGrant = {
-    id: "g",
-    modelId: "m",
-    datasetId: "outside-batch-uuid",
-    datasetName: "Reference collection",
-    actor: "reviewer",
-    active: true,
-    instructionsHash: "hash",
-    split: null,
-    allowed: ["add" as const],
-    remaining: 1,
-    maxOps: 2,
-    createdAt: new Date(),
-  };
-  const mixed = {
-    ...data,
-    grants: [namedGrant],
-    detail: {
-      ...detail,
-      images: ["i", "j", "experiment"].map((imageId) => ({
-        ...detail.images[0]!,
-        imageId,
-      })),
-      memberships: [
-        ...detail.memberships,
-        {
-          imageId: "i",
-          datasetId: "other",
-          name: "Other dataset",
-          split: "train" as const,
-        },
-        {
-          imageId: "j",
-          datasetId: "other",
-          name: "Other dataset",
-          split: "val" as const,
-        },
-      ],
-      ops: [
-        base,
-        { ...base, id: "outside", imageId: "j" },
-        { ...base, id: "standalone", imageId: "experiment" },
-      ],
-    },
-  };
-  await render(<ChangesetReview key="mixed" data={mixed} select={() => {}} />);
-  const chooseDataset = async (name: string) => {
-    await press(body.querySelector(`[aria-label="${m.batch_dataset()}"]`));
-    await press(
-      await waitFor(
-        () => byRole("option").find((o) => o.textContent === name),
-        "dataset option",
-      ),
-    );
-  };
-  assert.ok(button(`${m.batch_add()} · experime`));
-  await chooseDataset("Other dataset");
-  assert.ok(button(m.batch_switch_whole_model()));
-  assert.ok(body.textContent.includes(`test (${m.image_split_train()})`));
-  assert.ok(!button(`${m.batch_add()} · i`));
-  assert.ok(!button(`${m.batch_add()} · experime`));
-  assert.ok(button(`${m.batch_add()} · j`));
-  assert.ok(body.textContent.includes("Reference collection"));
-  assert.ok(!body.textContent.includes("outside-batch-uuid"));
-  await press(button(m.batch_apply({ count: "1" })));
-  assert.deepEqual(updates.at(-1), {
-    data: {
-      id: "s",
-      kind: "apply",
-      ids: ["outside"],
-      reclassify: undefined,
-      scope: { datasetId: "other", split: null },
-    },
-  });
-  const statuses = ["applied", "rejected", "reverted"] as const;
-  const allStates = {
-    ...data,
-    detail: {
-      ...detail,
-      memberships: [],
-      ops: [
-        {
-          ...base,
-          id: "flag",
-          op: { type: "flag" as const, point: { x: 8, y: 8 } },
-          delta: { before: [], after: [] },
-        },
-        ...statuses.map((status) => ({
-          ...base,
-          id: status,
-          imageId: status,
-          status,
-        })),
-      ],
-    },
-  };
-  await render(
-    <ChangesetReview key="all-states" data={allStates} select={() => {}} />,
+/** The button whose text starts with `text`, as one followed by its key. */
+const command = (text: string) =>
+  Array.from(body.querySelectorAll("button")).find((element) =>
+    element.textContent?.startsWith(text),
   );
-  await waitFor(() => body.querySelector("img"), "flag crop");
-  const prior = updates.length;
-  assert.ok(!button(m.batch_accept()));
-  assert.ok(button(m.batch_dismiss_flag()));
-  assert.ok(button(m.batch_apply({ count: "0" }))?.disabled);
-  await pressKey("Enter");
-  await pressKey("1");
-  assert.equal(updates.length, prior);
-  await pressKey("o");
-  assert.equal(navigation.length, 2);
-  await press(button(m.batch_dismiss_flag()));
-  assert.deepEqual(updates.at(-1), {
+const radio = (text: string) =>
+  Array.from(body.querySelectorAll("button[aria-pressed]")).find((element) =>
+    element.textContent?.startsWith(text),
+  );
+const says = (text: string) => body.textContent?.includes(text) ?? false;
+const images = () => Array.from(body.querySelectorAll("img"));
+const key = (type: "keydown" | "keyup", value: string) =>
+  act(async () => {
+    const target = browser.document.activeElement ?? browser.document;
+    target.dispatchEvent(
+      new browser.KeyboardEvent(type, { key: value, bubbles: true }),
+    );
+  });
+const tap = (value: string) => key("keydown", value);
+/** Clicks a control the way a mouse does, leaving focus on it. */
+const click = async (element: unknown) => {
+  assert.ok(element, "the control to click exists");
+  await act(async () => (element as unknown as HTMLElement).focus());
+  await press(element as never);
+};
+/** A decision at the foot of the stage, named by its text before its key. */
+const decision = (text: string) =>
+  Array.from(body.querySelectorAll("footer button")).find((element) =>
+    element.textContent?.startsWith(text),
+  );
+const last = () => updates.at(-1);
+
+try {
+  await render(
+    createElement(
+      "div",
+      null,
+      createElement(ChangesetReview, { view, title: "Calibration" }),
+      createElement(ModalHost),
+    ),
+  );
+  await waitFor(() => images().length === 2, "both crops");
+
+  assert.ok(says("dish-2.jpg"), "images read by their filenames");
+  assert.ok(!says("aaaaaaaa") && !says("bbbbbbbb"), "no digests on the page");
+  assert.ok(says(splitLabel("val")), "a validation image is marked");
+  assert.ok(
+    says(m.batch_validation_images({ count: 1 })),
+    "the queue's head counts the batch's validation images",
+  );
+  assert.ok(radio(m.batch_tab_check({ count: 3 })), "three to check");
+  assert.ok(radio(m.batch_tab_certain({ count: 1 })));
+  assert.ok(radio(m.batch_tab_done({ count: 1 })));
+  assert.equal(
+    radio(m.batch_tab_check({ count: 3 }))?.getAttribute("aria-pressed"),
+    "true",
+  );
+
+  assert.deepEqual(
+    images().map((img) => img.alt),
+    [m.batch_before(), m.batch_after()],
+    "side by side is the default comparison",
+  );
+  assert.ok(
+    says(m.batch_update_class()),
+    "the change is named by what it does",
+  );
+
+  // Blinking: one frame, Space shows the place before the change.
+  await click(radio(m.batch_compare_blink()));
+  assert.equal(images().length, 1);
+  assert.ok(images()[0]!.src.endsWith("YWZ0ZXI="));
+  await key("keydown", " ");
+  assert.ok(images()[0]!.src.endsWith("YmVmb3Jl"), "Space shows before");
+  await key("keyup", " ");
+  assert.ok(images()[0]!.src.endsWith("YWZ0ZXI="));
+  await click(radio(m.batch_compare_side()));
+  assert.equal(images().length, 2);
+
+  // Keys still work after a click left focus on a button, and act once.
+  await click(command(m.batch_update_class()));
+  assert.ok(browser.document.activeElement?.tagName === "BUTTON");
+  await tap("2");
+  assert.deepEqual(last(), {
+    data: { id: "s", kind: "apply", ids: ["class"], reclassify: "dead" },
+  });
+  await waitFor(() => says("Is this a seed?"), "moved on to the next change");
+  const decided = updates.length;
+  await tap("Enter");
+  assert.equal(updates.length, decided, "a location flag cannot be accepted");
+  assert.ok(!decision(m.batch_accept()));
+  await click(decision(m.batch_dismiss_flag()));
+  assert.deepEqual(last(), {
     data: { id: "s", kind: "reject", ids: ["flag"], reclassify: undefined },
   });
-  for (const status of statuses) {
-    await press(button(`${m.batch_add()} · ${status}`));
-    await waitFor(() => body.querySelector("img"), "historical crop");
-    assert.ok(!button(m.batch_accept()));
-    assert.ok(!button(m.batch_reject()));
-    const revert = button(m.batch_revert_one());
-    assert.equal(!!revert, status === "applied");
-    if (revert) {
-      await press(revert);
-      assert.deepEqual(updates.at(-1), {
-        data: {
-          id: "s",
-          kind: "revert",
-          ids: ["applied"],
-          reclassify: undefined,
-        },
-      });
-    }
-  }
-  const image = {
-    ...detail.images[0]!,
-    fullScan: true,
-    complete: true,
-    coverageFromThisBatch: true,
-  };
-  const scan = {
-    ...data,
-    detail: {
-      ...detail,
-      ops: [],
-      images: [
-        image,
-        {
-          ...image,
-          imageId: "other",
-          complete: false,
-          coverageFromThisBatch: false,
-        },
-      ],
-      memberships: [],
-    },
-  };
-  await render(<ChangesetReview key="scan" data={scan} select={() => {}} />);
-  assert.equal(button(m.batch_confirm_scan())?.disabled, false);
-  assert.equal(button(m.batch_undo_scan())?.disabled, false);
-  scan.detail.images = [{ ...image, coverageFromThisBatch: false }];
-  await render(
-    <ChangesetReview key="verified-scan" data={scan} select={() => {}} />,
+
+  // A conflicted change explains itself and can only be rejected.
+  await waitFor(() => says(m.batch_conflict_later()), "the conflict");
+  assert.ok(says(m.batch_conflict_title()));
+  assert.ok(!decision(m.batch_accept()));
+  await tap("ArrowUp");
+  await waitFor(() => says("Is this a seed?"), "ArrowUp steps back");
+  await tap("ArrowUp");
+  await waitFor(() => decision(m.batch_accept()), "back to the class change");
+  await click(decision(m.batch_accept()));
+  assert.equal(
+    updates.filter((u) => JSON.stringify(u) === JSON.stringify(last())).length,
+    1,
   );
-  assert.ok(!button(m.batch_undo_scan()));
-  assert.ok(!button(m.batch_confirm_scan()));
+  assert.deepEqual(last(), {
+    data: { id: "s", kind: "apply", ids: ["class"], reclassify: undefined },
+  });
+  await tap("o");
+  assert.deepEqual(
+    navigation.at(-1),
+    {
+      to: "/datasets/$dataset/$digest",
+      params: { dataset: "d", digest: digestJ },
+      search: { fromBatch: batch.id },
+    },
+    "the image opens naming the batch, to lead back to its review",
+  );
+
+  // Typing in a field keeps the keys.
+  const field = browser.document.createElement("input");
+  body.appendChild(field);
+  await act(async () => field.focus());
+  const typed = updates.length;
+  await tap("Enter");
+  await tap("Backspace");
+  assert.equal(updates.length, typed, "keys typed in a field stay there");
+  field.remove();
+
+  // High-confidence suggestions, one image at a time or all at once.
+  await click(radio(m.batch_tab_certain({ count: 1 })));
+  await waitFor(() => says(m.batch_add()), "the add");
+  await click(command(m.batch_accept_image({ count: 1 })));
+  assert.deepEqual(last(), {
+    data: { id: "s", kind: "apply", ids: ["add"] },
+  });
+  await click(command(m.batch_accept_certain({ count: 1 })));
+  await waitFor(
+    () => says(m.batch_accept_certain_title({ count: 1 })),
+    "accept-all asks first",
+  );
+  await click(
+    await waitFor(
+      () => byRole("dialog").length > 0 && command(m.batch_accept()),
+      "accept-all dialog",
+    ),
+  );
+  await waitFor(
+    () => JSON.stringify(last()).includes('"ids":["add"]'),
+    "accept-all sent",
+  );
+
+  // Decided: an accepted change is undone with Backspace.
+  await click(radio(m.batch_tab_done({ count: 1 })));
+  await waitFor(() => decision(m.batch_revert_one()), "decided change");
+  assert.ok(says(m.batch_applied()));
+  await tap("Backspace");
+  assert.deepEqual(last(), {
+    data: { id: "s", kind: "revert", ids: ["done"], reclassify: undefined },
+  });
+
+  // A trial run, starting from the training subset of the only dataset.
+  await click(command(m.batch_trial()));
+  await waitFor(() => says(m.batch_trial_description()), "trial dialog");
+  assert.ok(says(m.batch_trial_train()));
+  assert.ok(says("Bench"));
+  await click(command(m.batch_trial_start()));
+  await waitFor(() => trials.length === 1, "trial started");
+  assert.deepEqual(trials[0], {
+    data: {
+      dataset: "d",
+      presetId: (await import("../src/domain/training/recipes"))
+        .DEFAULT_TRAINING_PRESET_ID,
+      overrides: {},
+      targetWorkerId: null,
+      overlay: {
+        changesetId: "s",
+        split: "train",
+        opIds: ["add", "class", "flag", "done"],
+      },
+    },
+  });
   console.log("spot review complete");
 } finally {
   await unmount();

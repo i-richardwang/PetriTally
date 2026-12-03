@@ -6,6 +6,7 @@ import { z } from "zod";
 import type { ModelDetail } from "../../domain/models/read-model";
 import { DatasetsGrid } from "../../features/datasets/DatasetsGrid";
 import { ImportDatasetDialog } from "../../features/datasets/ImportDatasetDialog";
+import { AiReviewNotice } from "../../features/models/AiReviewNotice";
 import { modelCrumbs } from "../../features/models/crumbs";
 import { ModelMenu } from "../../features/models/ModelMenu";
 import { VersionDialog } from "../../features/models/VersionDialog";
@@ -76,7 +77,7 @@ export const Route = createFileRoute("/_workbench/models/$model")({
  * training sets that train it, and their runs.
  */
 function ModelPage() {
-  const { model, records, versions, datasets, runs, comparison } =
+  const { model, records, versions, datasets, runs, comparison, aiReview } =
     Route.useLoaderData();
   const { version: selectedVersion } = Route.useSearch();
   const navigate = Route.useNavigate();
@@ -106,23 +107,16 @@ function ModelPage() {
       title={modelName(model)}
       icon={Network}
       meta={[model.id, formatList(model.classes.map(classLabel))]}
-      actions={<ModelMenu model={model} records={records} />}
+      actions={
+        <ModelMenu
+          model={model}
+          records={records}
+          aiBatches={aiReview.batches}
+        />
+      }
     >
-      <PageSection
-        title={m.model_versions()}
-        extra={
-          <Button
-            render={
-              <Link
-                to="/models/$model/changesets"
-                params={{ model: model.id }}
-              />
-            }
-          >
-            {m.batch_review()}
-          </Button>
-        }
-      >
+      <AiReviewNotice model={model} summary={aiReview} />
+      <PageSection title={m.model_versions()}>
         <VersionsTable
           versions={versions}
           empty={

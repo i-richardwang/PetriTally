@@ -34,4 +34,4 @@ Check each target image with `annotation-find` (never ask for a digest or model 
 - For submitted calibration changesets, summarize `changeset-read` receipts grouped by:
   1. **Auto-applied vs pending human review vs conflicted** (with exact conflict reasons), and
   2. **Dataset and Train vs Validation split impact**.
-- Direct the user to **Review changesets** in the workbench for Spot Review; when evaluating model-training impact, remind them they can run **Trial-train** on the Train split first without mutating canonical annotations or altering the Validation split baseline.
+- Direct the user to **AI annotation review** on the model's page: an initial scan is confirmed image by image on the whole image, and a calibration is decided change by change. When evaluating model-training impact, remind them they can run **Trial training** on the batch's training subset first without changing the reviewed annotations or the validation subset baseline.

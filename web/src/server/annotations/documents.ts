@@ -11,6 +11,7 @@ import { canonicalJson } from "../../lib/json/canonical";
 import { lockImage, requireStoredImage } from "../images/public";
 import { type Executor, transaction } from "../infra/db/client";
 import { requireModel } from "../models/public";
+import { settleScannedProposals } from "./changesets";
 import { canonical, writeRevision } from "./revisions";
 
 /**
@@ -20,7 +21,8 @@ import { canonical, writeRevision } from "./revisions";
  * instances at open, or null for a first review. Only that base can be replaced.
  * An ordinary save preserves the coverage read under the image lock, including
  * a concurrent confirmation. A first save is partial unless `complete: true`
- * explicitly confirms whole-image coverage.
+ * explicitly confirms whole-image coverage. A confirmation also settles what
+ * whole-image scans still propose for the image (`settleScannedProposals`).
  */
 export async function storeAnnotation(
   ref: AnnotationRef,
@@ -55,6 +57,7 @@ export async function storeAnnotation(
       { actor, source: "human" },
       nextComplete,
     );
+    if (complete) await settleScannedProposals(ref, actor, db);
     return document;
   });
 }

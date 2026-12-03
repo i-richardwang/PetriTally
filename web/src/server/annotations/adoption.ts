@@ -33,6 +33,8 @@ import { canonical, writeRevision } from "./revisions";
 type Decision = {
   kind: "submit" | "apply" | "reject" | "revert";
   ids?: string[];
+  /** Limits a decision to these images; without `ids` it takes all of theirs. */
+  images?: string[];
   reclassify?: string;
   scope?: ScopeFilter;
 };
@@ -89,7 +91,9 @@ export async function decideChanges(
         : [];
     if (auto)
       await db.update(batches).set({ frozen: true }).where(eq(batches.id, id));
+    const only = decision.images && new Set(decision.images);
     for (const member of images) {
+      if (only && !only.has(member.imageId)) continue;
       const ref = { digest: member.imageId, modelId: model.id };
       const ops = batchOps.filter((r) => r.imageId === ref.digest);
       const others = auto

@@ -53,14 +53,6 @@ export async function createGrant(
     });
   });
 }
-export async function revokeGrant(id: string) {
-  await (
-    await database()
-  )
-    .update(grants)
-    .set({ active: false })
-    .where(eq(grants.id, id));
-}
 export async function modelGrants(modelId: string, executor?: Executor) {
   return (executor ?? (await database()))
     .select({ ...getTableColumns(grants), datasetName: datasets.name })
