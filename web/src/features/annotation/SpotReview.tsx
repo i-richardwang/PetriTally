@@ -19,7 +19,6 @@ import type { Decision } from "./batch-commands";
 import { ClassLabel } from "./ClassLabel";
 import {
   acceptable,
-  type BatchDetail,
   type ChangeRow,
   changeLabel,
   conflictLabel,
@@ -38,7 +37,7 @@ type Crop = Awaited<ReturnType<typeof getSpotCrop>>;
  */
 export function SpotReview({
   row,
-  detail,
+  batchId,
   classes,
   imageName,
   validation,
@@ -50,7 +49,7 @@ export function SpotReview({
   onOpen,
 }: {
   row: ChangeRow;
-  detail: BatchDetail;
+  batchId: string;
   classes: readonly string[];
   imageName: string;
   validation: boolean;
@@ -64,11 +63,10 @@ export function SpotReview({
 }) {
   const [crop, setCrop] = useState<Crop | null>(null);
   const [failed, setFailed] = useState(false);
-  const id = detail.batch.id,
-    opId = row.id;
+  const opId = row.id;
   useEffect(() => {
     let active = true;
-    getSpotCrop({ data: { id, opId } }).then(
+    getSpotCrop({ data: { id: batchId, opId } }).then(
       (result) => {
         if (active) setCrop(result);
       },
@@ -79,10 +77,10 @@ export function SpotReview({
     return () => {
       active = false;
     };
-  }, [id, opId]);
+  }, [batchId, opId]);
 
-  const pending = detail.batch.frozen && row.status === "pending";
-  const canAccept = detail.batch.frozen && acceptable(row);
+  const pending = row.status === "pending";
+  const canAccept = acceptable(row);
   const single = canAccept && row.delta.after.length === 1;
   const proposed = single ? row.delta.after[0]!.class : null;
   const flag = row.op.type === "flag";
@@ -284,36 +282,33 @@ function Comparison({
 }) {
   const caption = (side: "before" | "after") =>
     side === "before" ? m.batch_before() : m.batch_after();
-  if (!crop)
-    return failed ? (
-      <Alert type="error" title={m.batch_crop_failed()} />
-    ) : (
-      <div
-        aria-busy="true"
-        className="grid grid-cols-2 gap-4 max-mobile:grid-cols-1"
-      >
-        <Figure caption={caption("before")}>
-          <Skeleton aria-hidden />
-        </Figure>
-        <Figure caption={caption("after")}>
-          <Skeleton aria-hidden />
-        </Figure>
-        <output aria-live="polite" className="sr-only">
-          {m.batch_loading()}
-        </output>
-      </div>
-    );
+  if (failed) return <Alert type="error" title={m.batch_crop_failed()} />;
   const frame = (side: "before" | "after") => (
     <Figure caption={caption(side)}>
-      <img alt={caption(side)} src={`data:image/png;base64,${crop[side]}`} />
+      {crop ? (
+        <img alt={caption(side)} src={`data:image/png;base64,${crop[side]}`} />
+      ) : (
+        <Skeleton aria-hidden />
+      )}
     </Figure>
   );
-  return mode === "side" ? (
-    <div className="grid grid-cols-2 gap-4 max-mobile:grid-cols-1">
-      {frame("before")}
-      {frame("after")}
-    </div>
+  const frames =
+    mode === "side" ? (
+      <div className="grid grid-cols-2 gap-4 max-mobile:grid-cols-1">
+        {frame("before")}
+        {frame("after")}
+      </div>
+    ) : (
+      frame(showBefore ? "before" : "after")
+    );
+  return crop ? (
+    frames
   ) : (
-    frame(showBefore ? "before" : "after")
+    <div aria-busy="true">
+      {frames}
+      <output aria-live="polite" className="sr-only">
+        {m.batch_loading()}
+      </output>
+    </div>
   );
 }

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mock } from "bun:test";
 import { act, createElement, type ReactNode } from "react";
 
-import type { BatchView } from "../src/features/annotation/review-queue";
+import type { ImageBatchView } from "../src/features/annotation/review-queue";
 import { body, browser, render, unmount, waitFor } from "./dom";
 
 Object.defineProperty(browser.HTMLElement.prototype, "clientWidth", {
@@ -176,7 +176,7 @@ const view = (
       images,
       ops,
     },
-  }) as unknown as BatchView;
+  }) as unknown as ImageBatchView;
 
 const steps: string[] = [];
 const batchSteps: string[] = [];

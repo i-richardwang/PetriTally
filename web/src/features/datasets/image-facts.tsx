@@ -1,11 +1,39 @@
 import type { DatasetImageOverview } from "../../domain/datasets/read-model";
+import { m } from "../../paraglide/messages";
 import { Absent } from "../../ui/Absent";
 import { QualityTags } from "../../ui/detection-quality";
 import { Flexbox } from "../../ui/kit/Flex";
+import { Status } from "../../ui/kit/Status";
 import { Text } from "../../ui/kit/Text";
 import { formatCount } from "../../ui/numbers";
 import { UnclearTag } from "../images/unclear";
-import { qualityWarningLabels } from "./labels";
+import { datasetImageState, type StatedImage } from "./image-state";
+import {
+  datasetImageStateLabel,
+  datasetImageStateTone,
+  qualityWarningLabels,
+} from "./labels";
+
+/**
+ * Where the image stands, one of the four states, with a note under it when
+ * its boxes were saved without confirming the whole image, which the state
+ * alone leaves unsaid.
+ */
+export function ImageStatus({ image }: { image: StatedImage }) {
+  const state = datasetImageState(image);
+  return (
+    <>
+      <Status tone={datasetImageStateTone(state)}>
+        {datasetImageStateLabel(state)}
+      </Status>
+      {image.partial ? (
+        <Text size="sm" type="tertiary">
+          {m.batch_partial()}
+        </Text>
+      ) : null}
+    </>
+  );
+}
 
 /** Whether anything is said against the image: the detector's warnings, or a person's mark. */
 export function hasQualityNotes(image: DatasetImageOverview): boolean {

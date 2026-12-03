@@ -98,17 +98,11 @@ export function useBatchCommands(detail: BatchDetail) {
         valNote(certainImages),
       ],
       m.batch_accept(),
-      async () => {
-        if (certain.length) {
-          const result = await decide("apply", {
-            ids: certain.map((row) => row.id),
-          });
-          if (!result.ok) return result;
-        }
-        return emptyScans.length
-          ? decide("apply", { images: emptyScans })
-          : { ok: true };
-      },
+      () =>
+        decide("apply", {
+          ids: certain.map((row) => row.id),
+          images: emptyScans,
+        }),
     );
   const confirmClean = () =>
     ask(
@@ -142,9 +136,7 @@ export function useBatchCommands(detail: BatchDetail) {
     busy: action.busy,
     decide,
     certain: certain.length + emptyScans.length,
-    clean: clean.length,
     acceptCertain,
-    confirmClean,
     menu: ({
       onTrial,
       withClean = false,
@@ -154,45 +146,42 @@ export function useBatchCommands(detail: BatchDetail) {
       /** Offers to confirm the scanned images that hold nothing to check. */
       withClean?: boolean;
       extra?: DropdownItem[];
-    }): DropdownItem[] => [
-      ...extra,
-      ...(onTrial
-        ? [
-            {
-              key: "trial",
-              icon: FlaskConical,
-              label: m.batch_trial(),
-              onClick: onTrial,
-            },
-          ]
-        : []),
-      ...(withClean && clean.length
-        ? [
-            {
-              key: "clean",
-              icon: CheckCheck,
-              label: m.batch_confirm_clean({ count: clean.length }),
-              onClick: confirmClean,
-            },
-          ]
-        : []),
-      { type: "divider" as const },
-      {
-        key: "revert",
-        icon: Undo2,
-        label: m.batch_revert_all(),
-        disabled: !revertible,
-        onClick: revertAll,
-      },
-      {
-        key: "reject",
-        icon: Ban,
-        danger: true,
-        label: m.batch_reject_rest(),
-        disabled: pending.length === 0,
-        onClick: rejectRest,
-      },
-    ],
+    }): DropdownItem[] => {
+      const leading: DropdownItem[] = [...extra];
+      if (onTrial)
+        leading.push({
+          key: "trial",
+          icon: FlaskConical,
+          label: m.batch_trial_menu(),
+          onClick: onTrial,
+        });
+      if (withClean && clean.length)
+        leading.push({
+          key: "clean",
+          icon: CheckCheck,
+          label: m.batch_confirm_clean({ count: clean.length }),
+          onClick: confirmClean,
+        });
+      return [
+        ...leading,
+        ...(leading.length ? [{ type: "divider" as const }] : []),
+        {
+          key: "revert",
+          icon: Undo2,
+          label: m.batch_revert_all(),
+          disabled: !revertible,
+          onClick: revertAll,
+        },
+        {
+          key: "reject",
+          icon: Ban,
+          danger: true,
+          label: m.batch_reject_rest(),
+          disabled: pending.length === 0,
+          onClick: rejectRest,
+        },
+      ];
+    },
   };
 }
 

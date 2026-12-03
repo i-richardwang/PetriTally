@@ -8,6 +8,7 @@ import {
   appendChanges,
   createChangeset,
   decideChanges,
+  submitChangeset,
 } from "../annotations/public";
 import { assignObservationImages } from "../experiments/observation-images";
 import { createObservation } from "../experiments/observations";
@@ -135,7 +136,7 @@ test("a photograph read by a version that finds fewer classes than its model nam
     [{ type: "add", box }],
     "agent",
   );
-  await decideChanges(batch.id, "agent", { kind: "submit" });
+  await submitChangeset(batch.id, "agent");
   await decideChanges(batch.id, "reviewer", { kind: "apply" });
   expect(await readReadings(ref, await database())).toMatchObject({
     complete: false,

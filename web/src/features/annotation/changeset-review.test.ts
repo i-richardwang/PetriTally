@@ -6,9 +6,8 @@ import {
   initialScanQueue,
   sortBatches,
 } from "../../domain/annotation/changesets";
-import { datasetImageNote, datasetImageState } from "../datasets/image-state";
+import { datasetImageState } from "../datasets/image-state";
 import {
-  type BatchDetail,
   type BatchSummary,
   batchImages,
   batchTitle,
@@ -157,7 +156,6 @@ test("an image's changes sum up as added, changed and removed boxes", () => {
 test("a scanned image waits on pending changes or an unconfirmed empty scan", () => {
   const image = {
     imageId: "i",
-    changesetId: "b",
     baseRevisionId: null,
     fullScan: true,
     complete: false,
@@ -171,7 +169,7 @@ test("a scanned image waits on pending changes or an unconfirmed empty scan", ()
       { ...image, imageId: "done", complete: true },
     ],
     ops: [row({ op: { type: "add", box, uncertain: true } }), row({ id: "s" })],
-  } as unknown as BatchDetail;
+  };
   expect(batchImages(detail)).toEqual([
     { imageId: "i", pending: 2, checks: 1, coverage: null, waiting: true },
     {
@@ -203,6 +201,4 @@ test("dataset images fall into four states, with what the state leaves unsaid as
   expect(datasetImageState(image)).toBe("unread");
   const partial = { ...image, partial: true, detectionCount: 2 };
   expect(datasetImageState(partial)).toBe("detected");
-  expect(datasetImageNote(partial)).toBe("partial");
-  expect(datasetImageNote({ ...image, reviewCount: 1 })).toBeNull();
 });

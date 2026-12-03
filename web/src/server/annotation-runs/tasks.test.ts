@@ -612,3 +612,24 @@ test("confirming a scanned image as a whole settles what its scan still proposes
     review: boxes,
   });
 });
+
+test("a scan that proposed nothing stops waiting once a person saves boxes on its image", async () => {
+  const { run, ref } = await setup("empty-scan-edited");
+  const { taskId } = await nextAnnotationTask(ref);
+  const preview = await savePreview(taskId, { instances: [] });
+  await submitProposal(taskId, preview.proposalId);
+  const db = await database();
+  const summary = async () =>
+    (await changesetSummaries(ref.modelId, db)).find((b) => b.id === run.id);
+  expect(await summary()).toMatchObject({
+    ops: 0,
+    unconfirmedScans: 1,
+    waitingImages: 1,
+  });
+  await storeAnnotation(ref, [], null, "reviewer");
+  // The image moved past the scan's base, so the scan can no longer confirm it.
+  expect(await summary()).toMatchObject({
+    unconfirmedScans: 0,
+    waitingImages: 0,
+  });
+});

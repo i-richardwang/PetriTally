@@ -14,7 +14,6 @@ import { Status } from "../../ui/kit/Status";
 import { Tag } from "../../ui/kit/Tag";
 import { Text } from "../../ui/kit/Text";
 import { ToggleGroup } from "../../ui/kit/ToggleGroup";
-import { formatCount } from "../../ui/numbers";
 import { Stepper } from "../../ui/Stepper";
 import { ShellActions } from "../../ui/shell/Shell";
 import {
@@ -141,9 +140,8 @@ export function ChangesetReview({
   };
   const previous = step(-1),
     next = step(1);
-  const frozen = detail.batch.frozen;
-  const canAccept = !!row && frozen && acceptable(row);
-  const pending = !!row && frozen && row.status === "pending";
+  const canAccept = !!row && acceptable(row);
+  const pending = !!row && row.status === "pending";
   const single = canAccept && row.delta.after.length === 1;
   const idle = !commands.busy;
 
@@ -199,22 +197,17 @@ export function ChangesetReview({
         <Status tone={allDone ? "success" : "warning"}>
           {detail.ops.length === 0 && unconfirmedScans > 0
             ? m.batch_progress_scan()
-            : m.batch_progress({
-                done: formatCount(decided),
-                total: formatCount(detail.ops.length),
-              })}
+            : m.batch_progress({ done: decided, total: detail.ops.length })}
         </Status>
       </WorkbenchStatus>
       <ShellActions>
         {compact ? null : (
-          <Button disabled={!frozen} onClick={() => setTrial(true)}>
-            {m.batch_trial()}
-          </Button>
+          <Button onClick={() => setTrial(true)}>{m.batch_trial()}</Button>
         )}
         {commands.certain > 0 ? (
           <Button
             type="primary"
-            disabled={!frozen || commands.busy}
+            disabled={commands.busy}
             onClick={commands.acceptCertain}
           >
             {m.batch_accept_certain({ count: commands.certain })}
@@ -223,7 +216,7 @@ export function ChangesetReview({
         <PageMenu
           label={m.item_actions({ name: title })}
           items={commands.menu({
-            onTrial: compact && frozen ? () => setTrial(true) : undefined,
+            onTrial: compact ? () => setTrial(true) : undefined,
             extra: onWholeImage
               ? [
                   {
@@ -266,7 +259,7 @@ export function ChangesetReview({
           <SpotReview
             key={row.id + row.status}
             row={row}
-            detail={detail}
+            batchId={detail.batch.id}
             classes={classes}
             imageName={names.get(row.imageId) ?? ""}
             validation={val.has(row.imageId)}

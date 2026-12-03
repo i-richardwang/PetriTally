@@ -9,15 +9,11 @@ import { Button } from "../../ui/kit/Button";
 import { Form } from "../../ui/kit/Form";
 import { Switch } from "../../ui/kit/Switch";
 import { Stepper } from "../../ui/Stepper";
-import {
-  Workbench,
-  WorkbenchEmpty,
-  WorkbenchFooter,
-} from "../../ui/shell/Workbench";
+import { WorkbenchFooter } from "../../ui/shell/Workbench";
 import { useBatchCommands } from "./batch-commands";
 import { ImageWorkbench } from "./ImageWorkbench";
 import { useWorkbenchKeys } from "./keys";
-import { type BatchView, batchImages } from "./review-queue";
+import { batchImages, type ImageBatchView } from "./review-queue";
 import { TrialDialog } from "./TrialDialog";
 
 /**
@@ -43,7 +39,7 @@ export function SweepReview({
   stepping,
   onChanges,
 }: {
-  view: BatchView;
+  view: ImageBatchView;
   title: string;
   onlyChecks: boolean;
   onOnlyChecksChange: (onlyChecks: boolean) => void;
@@ -58,7 +54,7 @@ export function SweepReview({
   const { detail, model, image } = view;
   const commands = useBatchCommands(detail);
   const [trial, setTrial] = useState(false);
-  const current = image?.review.ref.digest ?? null;
+  const current = image.review.ref.digest;
   const all = batchImages(detail);
   const listed = all.filter(
     (item) => !onlyChecks || item.checks > 0 || item.imageId === current,
@@ -105,10 +101,10 @@ export function SweepReview({
   // The AI's proposal is on view while the image has changes pending, until
   // the reader picks another reading of this image.
   const proposed =
-    !!image?.review.proposal &&
+    !!image.review.proposal &&
     !!all.find((item) => item.imageId === current)?.pending;
   const [picked, setPicked] = useState<{
-    digest: string | null;
+    digest: string;
     show: ReviewSource | undefined;
   } | null>(null);
   const show =
@@ -160,23 +156,6 @@ export function SweepReview({
       </Button>
     </WorkbenchFooter>
   );
-  const dialog = (
-    <TrialDialog
-      key={ownId}
-      open={trial}
-      onClose={() => setTrial(false)}
-      detail={detail}
-    />
-  );
-
-  if (!image)
-    return (
-      <Workbench title={title}>
-        {steps}
-        <WorkbenchEmpty title={m.dataset_no_matches()} />
-        {dialog}
-      </Workbench>
-    );
   return (
     <>
       <ImageWorkbench
@@ -210,7 +189,12 @@ export function SweepReview({
           onConfirmed: advance,
         }}
       />
-      {dialog}
+      <TrialDialog
+        key={ownId}
+        open={trial}
+        onClose={() => setTrial(false)}
+        detail={detail}
+      />
     </>
   );
 }

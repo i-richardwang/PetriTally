@@ -13,7 +13,7 @@ export const DATASET_IMAGE_STATES: readonly DatasetImageState[] = [
   "unread",
 ];
 
-interface StatedImage {
+export interface StatedImage {
   partial?: boolean;
   reviewCount: number | null;
   proposalCount: number | null;
@@ -26,14 +26,4 @@ export function datasetImageState(image: StatedImage): DatasetImageState {
   if (image.proposalCount !== null) return "proposed";
   if (image.detectionCount !== null) return "detected";
   return "unread";
-}
-
-/**
- * What the state alone leaves unsaid: boxes saved without confirming the
- * whole image.
- */
-export type DatasetImageNote = "partial";
-
-export function datasetImageNote(image: StatedImage): DatasetImageNote | null {
-  return image.partial ? "partial" : null;
 }

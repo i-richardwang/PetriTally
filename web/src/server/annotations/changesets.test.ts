@@ -20,7 +20,7 @@ import {
 import { observeTextsIntoDataset } from "../testing/datasets";
 import { traditionalVersion } from "../testing/models";
 import { createDatasetSnapshot } from "../training/snapshots";
-import { decideChanges } from "./adoption";
+import { decideChanges, submitChangeset } from "./adoption";
 import { changesetDetail, readChangesetOp } from "./changeset-queries";
 import { appendChanges, createChangeset } from "./changesets";
 import { storeAnnotation } from "./documents";
@@ -64,9 +64,7 @@ test("overlapping drafts coexist; a stale compound edit preserves its sources an
     { type: "add", box: box("c", 40) },
   ]);
   const other = await draft([{ type: "update", boxId: "b", class: "empty" }]);
-  await Promise.all(
-    [batch, other].map((s) => decideChanges(s.id, "agent", { kind: "submit" })),
-  );
+  await Promise.all([batch, other].map((s) => submitChangeset(s.id, "agent")));
   expect((await changesetDetail(batch.id, db)).ops[0]?.conflict).toBe(
     "pending-overlap",
   );
@@ -93,9 +91,7 @@ test("submitting writes nothing; every change waits for a reviewer, whose decisi
     { type: "add", box: box("c", 50), uncertain: true },
   ]);
   const b = await draft([{ type: "add", box: box("b", 25) }]);
-  await Promise.all(
-    [a, b].map((s) => decideChanges(s.id, "agent", { kind: "submit" })),
-  );
+  await Promise.all([a, b].map((s) => submitChangeset(s.id, "agent")));
   expect(await canonical(ref, db)).toBeNull();
   for (const batch of [a, b])
     expect(
@@ -143,7 +139,7 @@ test("revert preserves later edits even after the human restores identical coord
     { type: "add", box: a },
     { type: "add", box: b },
   ]);
-  await decideChanges(batch.id, "agent", { kind: "submit" });
+  await submitChangeset(batch.id, "agent");
   await decideChanges(batch.id, "reviewer", { kind: "apply" });
   const moved = [{ ...a, class: "empty" }, b];
   await storeAnnotation(ref, moved, [a, b]);
@@ -174,7 +170,7 @@ test("a trial freezes only train corrections, excludes partial cold starts, and 
     [{ type: "add", box: box("partial", 1) }],
     digests[2]!,
   );
-  await decideChanges(partial.id, "agent", { kind: "submit" });
+  await submitChangeset(partial.id, "agent");
   await decideChanges(partial.id, "reviewer", { kind: "apply" });
   const baseline = await transaction((db) =>
     createDatasetSnapshot(dataset.id, new Date(), db),
@@ -189,7 +185,7 @@ test("a trial freezes only train corrections, excludes partial cold starts, and 
       [{ type: "add", box: box("extra", 49) }],
       "agent",
     );
-  await decideChanges(batch.id, "agent", { kind: "submit" });
+  await submitChangeset(batch.id, "agent");
   const trial = await transaction((db) =>
     createDatasetSnapshot(dataset.id, new Date(), db, {
       changesetId: batch.id,
@@ -341,7 +337,7 @@ test("human adoption can resolve an occupied site, bare flags require dismissal,
     { type: "add", box: proposed },
     { type: "flag", point: { x: 40, y: 30 } },
   ]);
-  await decideChanges(batch.id, "agent", { kind: "submit" });
+  await submitChangeset(batch.id, "agent");
   const [add, flag] = (await changesetDetail(batch.id, db)).ops;
   expect(add).toMatchObject({ status: "pending", conflict: "site-occupied" });
   await expect(
@@ -396,7 +392,7 @@ test.each(["point", "box"] as const)(
     const existing = box("inspected", 10);
     if (anchor === "box") {
       const prior = await draft([{ type: "add", box: existing }]);
-      await decideChanges(prior.id, "agent", { kind: "submit" });
+      await submitChangeset(prior.id, "agent");
       await decideChanges(prior.id, "reviewer", { kind: "apply" });
     }
     const batch = await draft([
@@ -410,7 +406,7 @@ test.each(["point", "box"] as const)(
       .update(changesetImages)
       .set({ fullScan: true })
       .where(eq(changesetImages.changesetId, batch.id));
-    await decideChanges(batch.id, "agent", { kind: "submit" });
+    await submitChangeset(batch.id, "agent");
     const [add, flag] = (await changesetDetail(batch.id, db)).ops;
     await decideChanges(batch.id, "reviewer", {
       kind: "apply",
@@ -455,7 +451,7 @@ test("acknowledging a box records the observed flag without making it a later bo
   await storeAnnotation(ref, [], null);
   const added = box("seed", 3);
   const add = await draft([{ type: "add", box: added }]);
-  await decideChanges(add.id, "agent", { kind: "submit" });
+  await submitChangeset(add.id, "agent");
   await decideChanges(add.id, "reviewer", { kind: "apply" });
   const flag = {
     type: "flag",
@@ -463,7 +459,7 @@ test("acknowledging a box records the observed flag without making it a later bo
     reason: "Check emergence",
   } as const;
   const note = await draft([flag]);
-  await decideChanges(note.id, "agent", { kind: "submit" });
+  await submitChangeset(note.id, "agent");
   await decideChanges(note.id, "reviewer", { kind: "apply" });
   const [row] = (await changesetDetail(note.id, db)).ops;
   const [revision] = await db
@@ -493,7 +489,7 @@ test("editing a partial annotation preserves coverage until explicit whole-image
   const a = box("a", 1),
     b = box("b", 21);
   const batch = await draft([{ type: "add", box: a }]);
-  await decideChanges(batch.id, "agent", { kind: "submit" });
+  await submitChangeset(batch.id, "agent");
   await decideChanges(batch.id, "reviewer", { kind: "apply" });
   await storeAnnotation(ref, [a, b], [a]);
   expect((await canonical(ref, db))!.complete).toBe(false);
@@ -519,7 +515,7 @@ test("an overlapping split is marked at submission and stays pending until a hum
   const batch = await draft([
     { type: "split", sourceBoxId: a.id, boxes: [a, sibling] },
   ]);
-  await decideChanges(batch.id, "agent", { kind: "submit" });
+  await submitChangeset(batch.id, "agent");
   expect((await changesetDetail(batch.id, db)).ops[0]).toMatchObject({
     status: "pending",
     conflict: "site-occupied",
@@ -538,7 +534,7 @@ test("an uncertain replacement marks the removal it overlaps for review", async 
     { type: "add", box: replacement, uncertain: true },
     { type: "remove", boxId: old.id },
   ]);
-  await decideChanges(batch.id, "agent", { kind: "submit" });
+  await submitChangeset(batch.id, "agent");
   expect((await changesetDetail(batch.id, db)).ops).toMatchObject([
     { status: "pending" },
     { status: "pending", conflict: "pending-overlap" },
@@ -556,7 +552,7 @@ test("a moved source ID is marked at submission and cannot occupy another seed i
   const batch = await draft([
     { type: "update", boxId: source.id, bbox: neighbor.bbox },
   ]);
-  await decideChanges(batch.id, "agent", { kind: "submit" });
+  await submitChangeset(batch.id, "agent");
   expect((await changesetDetail(batch.id, db)).ops[0]).toMatchObject({
     status: "pending",
     conflict: "site-occupied",

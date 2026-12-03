@@ -9,6 +9,7 @@ import {
   appendChanges,
   createChangeset,
   decideChanges,
+  submitChangeset,
 } from "../annotations/public";
 import { addExperimentObservationImagesToNewDataset } from "../datasets/datasets";
 import { createModel, setModelSettings } from "../models/public";
@@ -56,7 +57,7 @@ test("an image waits once per model until someone reads it or while a run on it 
     [{ type: "add", box }],
     "agent",
   );
-  await decideChanges(partial.id, "agent", { kind: "submit" });
+  await submitChangeset(partial.id, "agent");
   await decideChanges(partial.id, "reviewer", { kind: "apply" });
   expect((await listed()).sort()).toEqual([...observed.digests].sort());
 

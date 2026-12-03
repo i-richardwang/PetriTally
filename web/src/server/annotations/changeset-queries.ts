@@ -60,8 +60,8 @@ export async function listChangesets(modelId: string, executor?: Executor) {
  * filename to name an untitled batch by, whether it is an initial whole-image
  * scan, and how its operations stand. `pendingCheck` counts pending
  * operations a person must look at (uncertain, flags, conflicts);
- * `unconfirmedScans` counts scanned images with no operation whose coverage
- * still waits for confirmation; `waitingImages` counts the images with
+ * `unconfirmedScans` counts scanned images with no operation, unchanged since
+ * the scan, whose coverage still waits for confirmation; `waitingImages` counts the images with
  * anything still waiting, a pending operation or an unconfirmed scan.
  */
 export async function changesetSummaries(modelId: string, db: Executor) {
@@ -95,7 +95,9 @@ export async function changesetSummaries(modelId: string, db: Executor) {
         eq(changesetOps.status, "pending"),
       ),
     );
-  const unconfirmedScan = sql`(${changesetImages.fullScan} and not coalesce(${annotations.complete}, false) and not ${exists(opsOfImage)})`;
+  // `scanCoverageAction`'s "apply": a scan that proposed nothing on an image
+  // nobody has changed since.
+  const unconfirmedScan = sql`(${changesetImages.fullScan} and not coalesce(${annotations.complete}, false) and ${annotations.revisionId} is not distinct from ${changesetImages.baseRevisionId} and not ${exists(opsOfImage)})`;
   const imageStats = db
     .select({
       changesetId: changesetImages.changesetId,
@@ -235,7 +237,7 @@ export async function changesetItems(
     .orderBy(asc(changesetOps.position));
   return { images, ops };
 }
-export async function changesetMemberships(
+async function changesetMemberships(
   batch: typeof batches.$inferSelect,
   db: Executor,
 ) {

@@ -166,7 +166,21 @@
     }
   ],
   "batch_next": "下一项",
-  "batch_notice_description": "共 {changes} 项改动，涉及 {images} 张图像，其中 {checks} 项需要逐一确认。",
+  "batch_notice_description": [
+    {
+      "declarations": [
+        "input changes",
+        "input images",
+        "input checks",
+        "local formattedChanges = changes: number",
+        "local formattedImages = images: number",
+        "local formattedChecks = checks: number"
+      ],
+      "match": {
+        "changes=*": "共 {formattedChanges} 项改动，涉及 {formattedImages} 张图像，其中 {formattedChecks} 项需要逐一确认。"
+      }
+    }
+  ],
   "batch_notice_open": "开始审阅",
   "batch_notice_scans": [
     {
@@ -192,7 +206,19 @@
   "batch_partial": "部分标注",
   "batch_pending": "待处理",
   "batch_previous": "上一项",
-  "batch_progress": "已处理 {done} / {total}",
+  "batch_progress": [
+    {
+      "declarations": [
+        "input done",
+        "input total",
+        "local formattedDone = done: number",
+        "local formattedTotal = total: number"
+      ],
+      "match": {
+        "done=*": "已处理 {formattedDone} / {formattedTotal}"
+      }
+    }
+  ],
   "batch_progress_done": [
     {
       "declarations": ["input count", "local formattedCount = count: number"],
@@ -201,7 +227,19 @@
       }
     }
   ],
-  "batch_progress_open": "{checks} 项待确认 · {certain} 项高把握",
+  "batch_progress_open": [
+    {
+      "declarations": [
+        "input checks",
+        "input certain",
+        "local formattedChecks = checks: number",
+        "local formattedCertain = certain: number"
+      ],
+      "match": {
+        "checks=*": "{formattedChecks} 项待确认 · {formattedCertain} 项高把握"
+      }
+    }
+  ],
   "batch_progress_scan": "整图待确认",
   "batch_queue": "审阅队列",
   "batch_reclassify": "按类别通过",
@@ -286,9 +324,10 @@
     }
   ],
   "batch_tab_done_empty": "还没有处理过的改动",
-  "batch_trial": "试训验证…",
+  "batch_trial": "试训验证",
   "batch_trial_all": "全部子集",
   "batch_trial_description": "试训把本批改动叠加到复核标注上，冻结成一份独立快照来训练；复核标注本身不会改变。",
+  "batch_trial_menu": "试训验证…",
   "batch_trial_not_started": "试训未开始",
   "batch_trial_scope": "改动范围",
   "batch_trial_start": "开始试训",

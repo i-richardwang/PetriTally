@@ -2,7 +2,7 @@ import type { DetectionQuality } from "../../domain/detection/schema";
 import type { ImageSplit } from "../../domain/training/schema";
 import { m } from "../../paraglide/messages";
 import type { StatusTone } from "../../ui/kit/Status";
-import type { DatasetImageNote, DatasetImageState } from "./image-state";
+import type { DatasetImageState } from "./image-state";
 
 const SPLIT_LABELS = {
   train: m.image_split_train,
@@ -33,14 +33,6 @@ const DATASET_IMAGE_STATE_TONE = {
 
 export function datasetImageStateTone(state: DatasetImageState): StatusTone {
   return DATASET_IMAGE_STATE_TONE[state];
-}
-
-const NOTE_LABELS = {
-  partial: m.batch_partial,
-} as const satisfies Record<DatasetImageNote, () => string>;
-
-export function datasetImageNoteLabel(note: DatasetImageNote): string {
-  return NOTE_LABELS[note]();
 }
 
 const WARNING_LABELS: ReadonlyMap<string, () => string> = new Map([

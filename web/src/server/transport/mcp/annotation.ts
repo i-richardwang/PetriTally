@@ -36,8 +36,8 @@ import {
   appendChanges,
   changesetDetail,
   createChangeset,
-  decideChanges,
   listChangesets,
+  submitChangeset,
 } from "../../annotations/public";
 import { snapshot } from "../../infra/db/client";
 import { findImages, pendingAnnotationsDetail } from "../../queries/public";
@@ -159,7 +159,7 @@ function registerAnnotationTools(server: McpServer, actor: string) {
     identifier,
     { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
     async (a) => {
-      await decideChanges(a.id, actor, { kind: "submit" });
+      await submitChangeset(a.id, actor);
       return {
         content: [
           textContent(await snapshot((db) => changesetDetail(a.id, db))),

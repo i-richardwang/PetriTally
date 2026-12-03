@@ -5,7 +5,6 @@ import type { Model } from "../../domain/models/schema";
 import { m } from "../../paraglide/messages";
 import { Alert } from "../../ui/kit/Alert";
 import { Button } from "../../ui/kit/Button";
-import { formatCount } from "../../ui/numbers";
 
 /**
  * What the AI has proposed for the model and still waits on a person: the
@@ -27,9 +26,9 @@ export function AiReviewNotice({
       description={
         summary.pendingChanges > 0
           ? m.batch_notice_description({
-              changes: formatCount(summary.pendingChanges),
-              images: formatCount(summary.pendingImages),
-              checks: formatCount(summary.checks),
+              changes: summary.pendingChanges,
+              images: summary.pendingImages,
+              checks: summary.checks,
             })
           : m.batch_notice_scans({ images: summary.pendingImages })
       }
