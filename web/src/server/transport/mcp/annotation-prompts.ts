@@ -64,7 +64,7 @@ function initialAnnotationPrompt(args: {
     [
       "5. Report completion:",
       '   - Report whole-image completion only after `annotation-submit` confirms `status: "succeeded"`.',
-      "   - After each completed sweep returns its `changesetId`, inspect `changeset-read` and summarize box counts, uncertain items, any coverage limitations (such as excluded halo owners), and whether operations applied under an active grant or await the user's AI annotation review on the model's page.",
+      "   - After each completed sweep returns its `changesetId`, inspect `changeset-read` and summarize box counts, uncertain items, any coverage limitations (such as excluded halo owners), and that its operations await the user's AI annotation review on the model's page.",
     ].join("\n"),
   ]);
 }
@@ -98,7 +98,7 @@ function calibratePrompt(args: {
     ].join("\n"),
     [
       "2. Inspect before proposing changes:",
-      "   - Locate named images with `annotation-find` (never ask for digests or model IDs) and inspect current state with `annotation-read` (`revisionId`, `complete`, `aiApplied`, `reading`).",
+      "   - Locate named images with `annotation-find` (never ask for digests or model IDs) and inspect current state with `annotation-read` (`revisionId`, `complete`, `reading`).",
       "   - Call `annotation-inspect` with `boxIds`, `points`, or `roi` to view native-resolution `CLEAN` and numbered `CANONICAL` panels.",
       "   - Treat the `classes` and `instructions` returned by `annotation-inspect` as the sole authority for visual criteria.",
       "   - Edit only inspected defects; leave uninspected neighbor boxes untouched.",
@@ -123,9 +123,9 @@ function calibratePrompt(args: {
       "   - When coordinating the whole batch yourself, freeze it once with `changeset-submit` after all images are appended.",
     ].join("\n"),
     [
-      "6. Handle conflicts, grants, and reporting:",
-      "   - After `changeset-submit`, inspect receipts with `changeset-read`. Never retry to force-overwrite conflicts or bypass exhausted or revoked grants.",
-      "   - Summarize receipts grouped by (a) auto-applied vs pending human review vs conflicted (naming exact reasons such as `source-changed`, `pending-overlap`, `site-occupied`, `id-occupied`), and (b) dataset and Train vs Validation split impact.",
+      "6. Handle conflicts and reporting:",
+      "   - After `changeset-submit`, inspect the batch with `changeset-read`. Never retry to force-overwrite conflicts.",
+      "   - Summarize operations grouped by (a) pending human review vs conflicted (naming exact reasons such as `source-changed`, `pending-overlap`, `site-occupied`, `id-occupied`, `class-unavailable`), and (b) dataset and Train vs Validation split impact.",
       "   - Direct the user to AI annotation review on the model's page, where a calibration is decided change by change; when evaluating training impact, remind them to run Trial training on the batch's training subset first without changing the reviewed annotations or the validation subset baseline.",
     ].join("\n"),
   ]);

@@ -7,7 +7,6 @@ import {
   AnnotationRunNotFoundError,
 } from "../../domain/annotation-runs/errors";
 import { storeAnnotation } from "../annotations/documents";
-import { createGrant } from "../annotations/grants";
 import {
   changesetDetail,
   changesetSummaries,
@@ -111,10 +110,7 @@ test("image-to-preview-to-submit is durable, idempotent and remains an unreviewe
   // An initial scan is reviewed where it is opened, not announced as a calibration.
   expect((await readReadings(ref, await database()))?.calibration).toBeNull();
   await decideChanges(run.id, "reviewer", { kind: "apply" });
-  expect(await readAnnotationReading(ref)).toMatchObject({
-    complete: true,
-    aiApplied: false,
-  });
+  expect(await readAnnotationReading(ref)).toMatchObject({ complete: true });
   await decideChanges(run.id, "reviewer", { kind: "revert" });
   expect(await readAnnotationReading(ref)).toMatchObject({
     complete: false,
@@ -365,7 +361,7 @@ test("a dish sweep from an older proposal can remove only boxes in scanned cores
     }
     return changesetDetail(run.id, db);
   }
-  const older = await sweep(null);
+  await sweep(null);
   const corner = {
     id: "corner",
     class: "ungerminated",
@@ -377,21 +373,12 @@ test("a dish sweep from an older proposal can remove only boxes in scanned cores
     bbox: { ...corner.bbox, x: 30, y: 30 },
   };
   await storeAnnotation(ref, [corner, center], null);
-  await createGrant(
-    {
-      modelId: ref.modelId,
-      instructionsHash: older.batch.instructionsHash,
-      allowed: ["remove"],
-      cap: 2,
-      datasetId: null,
-      split: null,
-    },
-    "reviewer",
-  );
   const batch = await sweep("proposal");
   expect(batch.ops).toMatchObject([
     { op: { type: "remove" }, delta: { before: [center] } },
   ]);
+  expect((await readAnnotation(ref))?.instances).toEqual([corner, center]);
+  await decideChanges(batch.batch.id, "reviewer", { kind: "apply" });
   expect((await readAnnotation(ref))?.instances).toEqual([corner]);
 });
 
@@ -623,5 +610,26 @@ test("confirming a scanned image as a whole settles what its scan still proposes
   expect(await readAnnotationReading(ref)).toMatchObject({
     complete: true,
     review: boxes,
+  });
+});
+
+test("a scan that proposed nothing stops waiting once a person saves boxes on its image", async () => {
+  const { run, ref } = await setup("empty-scan-edited");
+  const { taskId } = await nextAnnotationTask(ref);
+  const preview = await savePreview(taskId, { instances: [] });
+  await submitProposal(taskId, preview.proposalId);
+  const db = await database();
+  const summary = async () =>
+    (await changesetSummaries(ref.modelId, db)).find((b) => b.id === run.id);
+  expect(await summary()).toMatchObject({
+    ops: 0,
+    unconfirmedScans: 1,
+    waitingImages: 1,
+  });
+  await storeAnnotation(ref, [], null, "reviewer");
+  // The image moved past the scan's base, so the scan can no longer confirm it.
+  expect(await summary()).toMatchObject({
+    unconfirmedScans: 0,
+    waitingImages: 0,
   });
 });

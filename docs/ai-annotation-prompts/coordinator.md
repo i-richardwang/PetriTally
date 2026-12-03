@@ -4,7 +4,7 @@ The parent orchestrates workers directly; no coordination-only or reviewer child
 
 ## Visual criteria authority
 
-Visual classification and boxing rules live solely in each model's stored annotation instructions (`model.annotation.instructions`), delivered by the server in `annotation-context` and `annotation-inspect` and pinned by hash on changesets and grants.
+Visual classification and boxing rules live solely in each model's stored annotation instructions (`model.annotation.instructions`), delivered by the server in `annotation-context` and `annotation-inspect` and pinned by hash on each changeset.
 
 ## Route the task
 
@@ -28,10 +28,10 @@ Check each target image with `annotation-find` (never ask for a digest or model 
 ## Discipline, conflicts, and reporting
 
 - Verify receipts and live progress. Stop dispatch immediately when the user stops the task or a blocking failure needs attention. Preserve checkpoints and avoid blind retries.
-- Never retry to force-overwrite conflicts or bypass exhausted or revoked grants (`source-changed`, `pending-overlap`, `site-occupied`, `id-occupied`). Leave conflicted or ungranted operations for human review.
+- Never retry to force-overwrite conflicts (`source-changed`, `pending-overlap`, `site-occupied`, `id-occupied`, `class-unavailable`). Leave conflicted operations for human review.
 - Do not infer current counts from a prior published proposal while a run is active. Report whole-image completion only after the service confirms `status: "succeeded"`.
-- For all completed sweeps, report the returned `changesetId`, box and uncertainty counts, any coverage limitations (including excluded halo owners), and whether operations applied under an active grant or await review.
+- For all completed sweeps, report the returned `changesetId`, box and uncertainty counts, any coverage limitations (including excluded halo owners), and that its operations await human review.
 - For submitted calibration changesets, summarize `changeset-read` receipts grouped by:
-  1. **Auto-applied vs pending human review vs conflicted** (with exact conflict reasons), and
+  1. **Pending human review vs conflicted** (with exact conflict reasons), and
   2. **Dataset and Train vs Validation split impact**.
 - Direct the user to **AI annotation review** on the model's page: an initial scan is confirmed image by image on the whole image, and a calibration is decided change by change. When evaluating model-training impact, remind them they can run **Trial training** on the batch's training subset first without changing the reviewed annotations or the validation subset baseline.

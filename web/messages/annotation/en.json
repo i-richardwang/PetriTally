@@ -114,7 +114,6 @@
     }
   ],
   "batch_after": "After",
-  "batch_ai_applied": "AI-applied",
   "batch_all_done": "Everything in this batch is decided",
   "batch_all_done_description": "Go back to the batches, or look over and undo decisions under Decided.",
   "batch_applied": "Accepted",
@@ -188,7 +187,32 @@
     }
   ],
   "batch_next": "Next",
-  "batch_notice_description": "{changes} changes across {images} images; {checks} of them need a closer look.",
+  "batch_notice_description": [
+    {
+      "declarations": [
+        "input changes",
+        "input images",
+        "input checks",
+        "local formattedChanges = changes: number",
+        "local formattedImages = images: number",
+        "local formattedChecks = checks: number",
+        "local changesPlural = changes: plural",
+        "local imagesPlural = images: plural",
+        "local checksPlural = checks: plural"
+      ],
+      "selectors": ["changesPlural", "imagesPlural", "checksPlural"],
+      "match": {
+        "changesPlural=one, imagesPlural=one, checksPlural=one": "{formattedChanges} change across {formattedImages} image; {formattedChecks} needs a closer look.",
+        "changesPlural=one, imagesPlural=one, checksPlural=other": "{formattedChanges} change across {formattedImages} image; {formattedChecks} need a closer look.",
+        "changesPlural=one, imagesPlural=other, checksPlural=one": "{formattedChanges} change across {formattedImages} images; {formattedChecks} needs a closer look.",
+        "changesPlural=one, imagesPlural=other, checksPlural=other": "{formattedChanges} change across {formattedImages} images; {formattedChecks} need a closer look.",
+        "changesPlural=other, imagesPlural=one, checksPlural=one": "{formattedChanges} changes across {formattedImages} image; {formattedChecks} needs a closer look.",
+        "changesPlural=other, imagesPlural=one, checksPlural=other": "{formattedChanges} changes across {formattedImages} image; {formattedChecks} need a closer look.",
+        "changesPlural=other, imagesPlural=other, checksPlural=one": "{formattedChanges} changes across {formattedImages} images; {formattedChecks} needs a closer look.",
+        "changesPlural=other, imagesPlural=other, checksPlural=other": "{formattedChanges} changes across {formattedImages} images; {formattedChecks} need a closer look."
+      }
+    }
+  ],
   "batch_notice_open": "Start review",
   "batch_notice_scans": [
     {
@@ -223,7 +247,19 @@
   "batch_partial": "Partly annotated",
   "batch_pending": "Pending",
   "batch_previous": "Previous",
-  "batch_progress": "{done} of {total} decided",
+  "batch_progress": [
+    {
+      "declarations": [
+        "input done",
+        "input total",
+        "local formattedDone = done: number",
+        "local formattedTotal = total: number"
+      ],
+      "match": {
+        "done=*": "{formattedDone} of {formattedTotal} decided"
+      }
+    }
+  ],
   "batch_progress_done": [
     {
       "declarations": [
@@ -238,7 +274,19 @@
       }
     }
   ],
-  "batch_progress_open": "{checks} to check · {certain} high-confidence",
+  "batch_progress_open": [
+    {
+      "declarations": [
+        "input checks",
+        "input certain",
+        "local formattedChecks = checks: number",
+        "local formattedCertain = certain: number"
+      ],
+      "match": {
+        "checks=*": "{formattedChecks} to check · {formattedCertain} high-confidence"
+      }
+    }
+  ],
   "batch_progress_scan": "Whole image awaits confirmation",
   "batch_queue": "Review queue",
   "batch_reclassify": "Accept as class",
@@ -329,9 +377,10 @@
     }
   ],
   "batch_tab_done_empty": "Nothing decided yet",
-  "batch_trial": "Trial training…",
+  "batch_trial": "Trial training",
   "batch_trial_all": "All subsets",
   "batch_trial_description": "A trial lays this batch's changes over the reviewed annotations and trains on a frozen snapshot of the result. The reviewed annotations themselves stay as they are.",
+  "batch_trial_menu": "Trial training…",
   "batch_trial_not_started": "Trial not started",
   "batch_trial_scope": "Changes in",
   "batch_trial_start": "Start trial",

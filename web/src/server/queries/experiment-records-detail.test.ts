@@ -4,11 +4,11 @@ import {
   cellReadingFromImage,
   imageReview,
 } from "../../domain/experiments/cell-reading";
-import { createGrant } from "../annotations/grants";
 import {
   appendChanges,
   createChangeset,
   decideChanges,
+  submitChangeset,
 } from "../annotations/public";
 import { assignObservationImages } from "../experiments/observation-images";
 import { createObservation } from "../experiments/observations";
@@ -136,21 +136,10 @@ test("a photograph read by a version that finds fewer classes than its model nam
     [{ type: "add", box }],
     "agent",
   );
-  await createGrant(
-    {
-      modelId: ref.modelId,
-      instructionsHash: batch.instructionsHash,
-      datasetId: null,
-      split: null,
-      cap: 1,
-      allowed: ["add"],
-    },
-    "reviewer",
-  );
-  await decideChanges(batch.id, "agent", { kind: "submit" });
+  await submitChangeset(batch.id, "agent");
+  await decideChanges(batch.id, "reviewer", { kind: "apply" });
   expect(await readReadings(ref, await database())).toMatchObject({
     complete: false,
-    aiApplied: true,
     annotation: { instances: [box] },
   });
   const partial = await photograph();

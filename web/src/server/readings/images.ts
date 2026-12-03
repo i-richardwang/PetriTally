@@ -99,7 +99,6 @@ export function imageReadings({
   const active = alias(annotationRuns, "reading_runs");
   return {
     revisionId: annotation.revisionId,
-    aiApplied: sql<boolean>`coalesce(${annotation.aiApplied},false)`,
     complete: sql<boolean>`coalesce(${annotation.complete},false)`,
     annotation: sql<AnnotationDocument | null>`${annotation.document}`,
     proposed: sql<boolean>`${proposal.id} is not null`,
@@ -226,7 +225,6 @@ export async function readReadings(
         db
           .select({
             revisionId: readings.revisionId,
-            aiApplied: readings.aiApplied,
             complete: readings.complete,
             width: images.width,
             height: images.height,

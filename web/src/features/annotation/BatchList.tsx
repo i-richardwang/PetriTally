@@ -151,8 +151,8 @@ function Progress({ batch }: { batch: BatchSummary }) {
     return (
       <Text>
         {m.batch_progress_open({
-          checks: formatCount(batch.pendingCheck),
-          certain: formatCount(batch.pending - batch.pendingCheck),
+          checks: batch.pendingCheck,
+          certain: batch.pending - batch.pendingCheck,
         })}
       </Text>
     );

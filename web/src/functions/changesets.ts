@@ -35,12 +35,12 @@ export const getChangesetList = createServerFn({ method: "GET" })
 /**
  * One batch for review: its summary, its operations and images, and the view
  * it opens in: an initial scan is reviewed image by image unless `view` asks
- * for its changes, a calibration change by change. In the image view the
- * image on view (the one `image` names, or else the first still waiting) comes
- * with its readings, and an initial scan with `initialQueue`: the model's
- * initial scans still waiting, in the batch list's order and keeping this
- * one in its place, each with how many of its changes need a look, so the
- * review can move from one to the next.
+ * for its changes, a calibration change by change. The image view shows the
+ * image `image` names, or else the first still waiting, with its readings,
+ * and for an initial scan `initialQueue`: the model's initial scans still
+ * waiting, in the batch list's order and keeping this one in its place, each
+ * with how many of its changes need a look, so the review can move from one
+ * to the next. A batch with no image to show opens on its changes.
  */
 export const getChangeset = createServerFn({ method: "GET" })
   .validator(
@@ -59,61 +59,72 @@ export const getChangeset = createServerFn({ method: "GET" })
       const summary = summaries.find((batch) => batch.id === data.id);
       if (!summary) return null;
       const detail = await changesetDetail(data.id, db);
-      const view = data.view ?? (summary.initial ? "image" : "changes");
+      const changes = {
+        model,
+        summary,
+        detail,
+        view: "changes" as const,
+        initialQueue: null,
+        image: null,
+      };
+      if ((data.view ?? (summary.initial ? "image" : "changes")) !== "image")
+        return changes;
       const waiting = imageProgress(detail.images, detail.ops).find(
         (image) => image.waiting,
       );
       const onView =
-        view === "image"
-          ? (detail.images.find((image) => image.imageId === data.image) ??
-            detail.images.find((image) => image.imageId === waiting?.imageId) ??
-            detail.images[0])
-          : undefined;
-      const review = onView
-        ? await readReview(
-            { modelId: data.modelId, digest: onView.imageId },
-            onView.filename,
-            db,
-          )
-        : null;
+        detail.images.find((image) => image.imageId === data.image) ??
+        detail.images.find((image) => image.imageId === waiting?.imageId) ??
+        detail.images[0];
+      const review =
+        onView &&
+        (await readReview(
+          { modelId: data.modelId, digest: onView.imageId },
+          onView.filename,
+          db,
+        ));
+      if (!review) return changes;
       return {
         model,
         summary,
         detail,
-        view,
-        initialQueue:
-          view === "image" && summary.initial
-            ? initialScanQueue(summaries, summary.id).map((batch) => ({
-                id: batch.id,
-                checks: batch.pendingCheck,
-              }))
-            : null,
-        image: review
-          ? {
-              review,
-              unclear: (await readUnclearImages([review.ref.digest], db)).has(
-                review.ref.digest,
-              ),
-            }
+        view: "image" as const,
+        initialQueue: summary.initial
+          ? initialScanQueue(summaries, summary.id).map((batch) => ({
+              id: batch.id,
+              checks: batch.pendingCheck,
+            }))
           : null,
+        image: {
+          review,
+          unclear: (await readUnclearImages([review.ref.digest], db)).has(
+            review.ref.digest,
+          ),
+        },
       };
     });
   });
 
 /**
  * A reviewer's decision over a batch: accepting, rejecting or reverting the
- * changes `ids` names, or every change on the `images` named, or the whole
- * batch; `reclassify` accepts a single box as another class.
+ * changes `ids` names and every change on the `images` named, or, with
+ * neither, the whole batch; `reclassify` accepts a single box as another
+ * class.
  */
 export const updateChangeset = createServerFn({ method: "POST" })
   .validator(
-    z.strictObject({
-      id: z.uuid(),
-      kind: z.enum(["apply", "reject", "revert"]),
-      ids: z.array(z.uuid()).optional(),
-      images: z.array(z.string().min(1)).optional(),
-      reclassify: classNameSchema.optional(),
-    }),
+    z
+      .strictObject({
+        id: z.uuid(),
+        kind: z.enum(["apply", "reject", "revert"]),
+        ids: z.array(z.uuid()).optional(),
+        images: z.array(z.string().min(1)).optional(),
+        reclassify: classNameSchema.optional(),
+      })
+      .refine(
+        (data) => data.kind === "apply" || data.reclassify === undefined,
+        "Only an accepted change takes another class",
+      ),
   )
   .handler(async ({ data }) =>
     decideChanges(data.id, (await requireAccount()).id, data),

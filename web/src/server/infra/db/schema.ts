@@ -25,7 +25,6 @@ import {
   type BoxDelta,
   type Overlay,
   operationStatuses,
-  type Permission,
   type SemanticOp,
 } from "../../../domain/annotation/changesets";
 import type { AnnotationDocument } from "../../../domain/annotation/schema";
@@ -735,7 +734,6 @@ export const annotations = pgTable(
       .references(() => models.id),
     revisionId: uuid("revision_id").notNull(),
     complete: boolean("complete").notNull().default(true),
-    aiApplied: boolean("ai_applied").notNull().default(false),
     document: jsonb("document").$type<AnnotationDocument>().notNull(),
     /** The instances per class the review holds. */
     tally: jsonb("tally")
@@ -818,35 +816,6 @@ export const changesetOps = pgTable(
     ),
   ],
 );
-export const annotationGrants = pgTable(
-  "annotation_grants",
-  {
-    id: uuid("id").primaryKey(),
-    actor: text("actor").notNull(),
-    modelId: text("model_id")
-      .notNull()
-      .references(() => models.id, { onDelete: "cascade" }),
-    datasetId: uuid("dataset_id").references(() => datasets.id, {
-      onDelete: "cascade",
-    }),
-    split: text("split", { enum: IMAGE_SPLITS }),
-    allowed: jsonb("allowed").$type<Permission[]>().notNull(),
-    instructionsHash: text("instructions_hash").notNull(),
-    maxOps: integer("max_ops").notNull(),
-    remaining: integer("remaining").notNull(),
-    active: boolean("active").notNull().default(true),
-  },
-  (t) => [
-    check(
-      "grant_cap",
-      sql`${t.remaining} between 0 and ${t.maxOps} and ${t.maxOps} between 1 and 10000`,
-    ),
-    check(
-      "grant_split",
-      sql`${t.split} is null or (${t.datasetId} is not null and ${t.split} in ('train','val'))`,
-    ),
-  ],
-);
 export const annotationRevisions = pgTable(
   "annotation_revisions",
   {
@@ -861,11 +830,10 @@ export const annotationRevisions = pgTable(
       .references(() => models.id),
     actor: text("actor").notNull(),
     source: text("source", {
-      enum: ["human", "grant", "import", "legacy", "revert"],
+      enum: ["human", "import", "legacy", "revert"],
     }).notNull(),
     changesetId: uuid("changeset_id").references(() => annotationChangesets.id),
     opId: uuid("op_id").references((): AnyPgColumn => changesetOps.id),
-    grantId: uuid("grant_id").references(() => annotationGrants.id),
     beforeComplete: boolean("before_complete").notNull(),
     complete: boolean("complete").notNull(),
     ops: jsonb("ops").$type<SemanticOp[]>().notNull(),
@@ -883,7 +851,7 @@ export const annotationRevisions = pgTable(
     }),
     check(
       "revision_source",
-      sql`${t.source} in ('grant','human','import','legacy','revert') and ((${t.source}='grant')=(${t.grantId} is not null)) and (${t.grantId} is null or ${t.opId} is not null)`,
+      sql`${t.source} in ('human','import','legacy','revert')`,
     ),
   ],
 );

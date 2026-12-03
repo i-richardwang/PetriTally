@@ -30,10 +30,8 @@ export function standingStatus(
   standing: Standing,
   review: Review,
 ): { tone: StatusTone; label: () => string } {
-  if (standing === "reviewed") {
-    if (!review.complete) return { tone: "warning", label: m.batch_partial };
-    if (review.aiApplied) return { tone: "info", label: m.batch_ai_applied };
-  }
+  if (standing === "reviewed" && !review.complete)
+    return { tone: "warning", label: m.batch_partial };
   return STANDING_LABELS[standing];
 }
 

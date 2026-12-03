@@ -367,6 +367,20 @@ try {
       },
     },
   });
+  // The batch menu starts with its own commands, not with a separator.
+  await press(
+    body.querySelector(
+      `[aria-label="${m.item_actions({ name: "Calibration" })}"]`,
+    ),
+  );
+  const menu = await waitFor(
+    () => body.querySelector('[role="menu"]'),
+    "batch menu",
+  );
+  assert.equal(
+    menu.querySelector('[role="menuitem"], [role="separator"]')?.textContent,
+    m.batch_revert_all(),
+  );
   console.log("spot review complete");
 } finally {
   await unmount();

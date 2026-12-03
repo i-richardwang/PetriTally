@@ -122,7 +122,6 @@ const proposal = {
 const review = {
   revisionId: crypto.randomUUID(),
   complete: true,
-  aiApplied: false,
   ref: { digest: imageSize.digest, modelId: SEED_DETECTOR.id },
   filename: "seed.avif",
   width: imageSize.width,
@@ -439,12 +438,6 @@ assert.strictEqual(body.querySelector("img"), image);
 assert.equal(surface.style.transform, held);
 assert.equal(observed(), 1, "editing must not remount the viewport");
 assert.equal(disconnected(), 0);
-review.aiApplied = true;
-await render();
-assert.ok(says(m.batch_ai_applied()));
-await act(async () => button(m.annotation_confirm())!.click());
-assert.equal(saved?.data.complete, true);
-await act(async () => releaseSave?.());
 review.complete = false;
 await render();
 assert.ok(button(m.annotation_confirm_complete()));
@@ -471,7 +464,6 @@ const blank = {
   ...review,
   ref: { ...review.ref, digest: "b".repeat(64) },
   revisionId: null,
-  aiApplied: false,
   complete: false,
   annotation: null,
   proposal: null,

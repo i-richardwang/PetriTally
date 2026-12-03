@@ -12,6 +12,8 @@ export type BatchSummary = Awaited<
   ReturnType<typeof getChangesetList>
 >["batches"][number];
 export type BatchView = NonNullable<Awaited<ReturnType<typeof getChangeset>>>;
+/** A batch on view image by image, with the image on view. */
+export type ImageBatchView = Extract<BatchView, { view: "image" }>;
 export type BatchDetail = BatchView["detail"];
 export type ChangeRow = BatchDetail["ops"][number];
 
@@ -51,7 +53,9 @@ export function acceptable(row: ChangeRow): boolean {
 }
 
 /** Images of the batch that sit in a validation subset. */
-export function validationImages(detail: BatchDetail): Set<string> {
+export function validationImages(
+  detail: Pick<BatchDetail, "memberships">,
+): Set<string> {
   return new Set(
     detail.memberships
       .filter((member) => member.split === "val")
@@ -112,17 +116,13 @@ export function conflictLabel(conflict: string): string {
 }
 
 /** The decided state of a change, as a word. */
-export function decisionLabel(row: ChangeRow, detail: BatchDetail): string {
+export function decisionLabel(row: ChangeRow): string {
   if (row.conflict === "superseded") return m.batch_superseded();
   switch (row.status) {
     case "pending":
       return m.batch_pending();
     case "applied":
-      return detail.receipts.some(
-        (r) => r.opId === row.id && r.source === "grant",
-      )
-        ? m.batch_ai_applied()
-        : m.batch_applied();
+      return m.batch_applied();
     case "rejected":
       return m.batch_rejected();
     case "reverted":
@@ -159,7 +159,10 @@ export function nextAfter(
  * of which `checks` need a person's look, what a scan-only decision would do
  * to its coverage, and whether the image still waits on a person.
  */
-export function batchImages(detail: BatchDetail) {
+export function batchImages(detail: {
+  images: Parameters<typeof imageProgress>[0];
+  ops: readonly ChangeRow[];
+}) {
   return imageProgress(detail.images, detail.ops).map(
     ({ imageId, pending, coverage, waiting }) => ({
       imageId,

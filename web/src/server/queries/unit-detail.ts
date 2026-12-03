@@ -212,7 +212,6 @@ async function readReviewQueue(
                 eq(experimentObservationImages.observationId, observation.id),
                 or(
                   isNull(annotations.imageId),
-                  eq(annotations.aiApplied, true),
                   eq(annotations.complete, false),
                 ),
               ),

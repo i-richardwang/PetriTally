@@ -11,7 +11,6 @@ import { Empty } from "../../ui/kit/Empty";
 import { Icon } from "../../ui/kit/Icon";
 import { Input } from "../../ui/kit/Input";
 import { Pagination } from "../../ui/kit/Pagination";
-import { Status } from "../../ui/kit/Status";
 import {
   Table,
   TableBody,
@@ -20,21 +19,15 @@ import {
   TableHeader,
   TableRow,
 } from "../../ui/kit/Table";
-import { Text } from "../../ui/kit/Text";
 import { TextLink } from "../../ui/kit/TextLink";
 import { ToggleGroup } from "../../ui/kit/ToggleGroup";
-import { BoxCount, ImageQuality } from "./image-facts";
+import { BoxCount, ImageQuality, ImageStatus } from "./image-facts";
 import {
   DATASET_IMAGE_STATES,
   type DatasetImageState,
-  datasetImageNote,
   datasetImageState,
 } from "./image-state";
-import {
-  datasetImageNoteLabel,
-  datasetImageStateLabel,
-  datasetImageStateTone,
-} from "./labels";
+import { datasetImageStateLabel } from "./labels";
 import { RemoveImageButton } from "./RemoveImageButton";
 
 type Filter = DatasetImageState | "all";
@@ -130,8 +123,6 @@ export function DatasetImagesTable({
       </TableHeader>
       <TableBody>
         {shown.map((image) => {
-          const state = states.get(image.digest)!;
-          const note = datasetImageNote(image);
           return (
             <TableRow
               key={image.digest}
@@ -155,14 +146,7 @@ export function DatasetImagesTable({
                 </TextLink>
               </TableCell>
               <TableCell cellLabel={m.status_label()}>
-                <Status tone={datasetImageStateTone(state)}>
-                  {datasetImageStateLabel(state)}
-                </Status>
-                {note ? (
-                  <Text size="sm" type="tertiary">
-                    {datasetImageNoteLabel(note)}
-                  </Text>
-                ) : null}
+                <ImageStatus image={image} />
               </TableCell>
               <TableCell cellLabel={m.dataset_column_quality()}>
                 <ImageQuality image={image} />

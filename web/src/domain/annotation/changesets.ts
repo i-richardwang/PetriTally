@@ -157,48 +157,6 @@ export interface BoxDelta {
   before: Box[];
   after: Box[];
 }
-export const permissions = [
-  "add",
-  "remove",
-  "update-class",
-  "update-bbox",
-  "merge",
-  "split",
-] as const;
-export type Permission = (typeof permissions)[number];
-export function requiredPermissions(
-  op: SemanticOp,
-  before: Box[],
-): Permission[] {
-  if (op.type === "flag") return [];
-  if (op.type === "update") {
-    const needed: Permission[] = [];
-    if (op.class) needed.push("update-class");
-    if (op.bbox) needed.push("update-bbox");
-    return needed;
-  }
-  const needed: Permission[] = [op.type];
-  if (op.type === "merge") {
-    const kept = before.find((box) => box.id === op.kept.id);
-    if (kept?.class !== op.kept.class) needed.push("update-class");
-    if (!kept || canonicalJson(kept.bbox) !== canonicalJson(op.kept.bbox))
-      needed.push("update-bbox");
-  }
-  return needed;
-}
-export function permits(
-  allowed: Permission[],
-  op: SemanticOp,
-  before: Box[] = [],
-) {
-  return (
-    op.type !== "flag" &&
-    !op.uncertain &&
-    requiredPermissions(op, before).every((permission) =>
-      allowed.includes(permission),
-    )
-  );
-}
 export function locationFlag(op: SemanticOp) {
   return op.type === "flag" && !op.boxId;
 }
@@ -428,30 +386,6 @@ export function diffSweep(
   ];
 }
 
-export const scopeSchema = z
-  .strictObject({
-    datasetId: z.uuid().nullable(),
-    split: z.enum(["train", "val"]).nullable(),
-  })
-  .refine((s) => !s.split || !!s.datasetId, "A split belongs to a dataset");
-export type ScopeFilter = z.infer<typeof scopeSchema>;
-export function classifyImageScope(
-  memberships: readonly { datasetId: string; split: ScopeFilter["split"] }[],
-  scope: ScopeFilter,
-) {
-  if (!scope.datasetId) return "exclusive";
-  const matches = (member: (typeof memberships)[number]) =>
-    member.datasetId === scope.datasetId &&
-    (!scope.split || member.split === scope.split);
-  if (!memberships.some(matches)) return "outside";
-  return memberships.every(matches) ? "exclusive" : "shared";
-}
-export const grantSchema = scopeSchema.safeExtend({
-  modelId: z.string().min(1),
-  instructionsHash: z.string().regex(/^[a-f0-9]{64}$/),
-  allowed: z.array(z.enum(permissions)).min(1),
-  cap: z.int().min(1).max(10000),
-});
 export const overlaySchema = z.strictObject({
   changesetId: z.uuid(),
   opIds: z.array(z.uuid()).optional(),

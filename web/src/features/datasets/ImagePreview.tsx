@@ -6,16 +6,13 @@ import { m } from "../../paraglide/messages";
 import { Button } from "../../ui/kit/Button";
 import { Descriptions, DescriptionsItem } from "../../ui/kit/Descriptions";
 import { PreviewMedia } from "../../ui/kit/PreviewLayout";
-import { Status } from "../../ui/kit/Status";
-import { Text } from "../../ui/kit/Text";
 import { previewSrc } from "../../ui/viewport/picture";
-import { BoxCount, hasQualityNotes, ImageQuality } from "./image-facts";
-import { datasetImageNote, datasetImageState } from "./image-state";
 import {
-  datasetImageNoteLabel,
-  datasetImageStateLabel,
-  datasetImageStateTone,
-} from "./labels";
+  BoxCount,
+  hasQualityNotes,
+  ImageQuality,
+  ImageStatus,
+} from "./image-facts";
 
 /** One image beside the list: the photograph, where it stands, and the way into its annotation. */
 export function ImagePreview({
@@ -25,21 +22,12 @@ export function ImagePreview({
   dataset: string;
   image: DatasetImageOverview;
 }) {
-  const state = datasetImageState(image);
-  const note = datasetImageNote(image);
   return (
     <>
       <PreviewMedia src={previewSrc(image.digest)} alt={image.filename} />
       <Descriptions>
         <DescriptionsItem label={m.status_label()}>
-          <Status tone={datasetImageStateTone(state)}>
-            {datasetImageStateLabel(state)}
-          </Status>
-          {note ? (
-            <Text size="sm" type="tertiary">
-              {datasetImageNoteLabel(note)}
-            </Text>
-          ) : null}
+          <ImageStatus image={image} />
         </DescriptionsItem>
         <DescriptionsItem label={m.boxes_label()}>
           <BoxCount

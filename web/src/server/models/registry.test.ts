@@ -17,7 +17,6 @@ import {
   modelVersionSchema,
   sameModelVersion,
 } from "../../domain/models/schema";
-import { createGrant } from "../annotations/grants";
 import { createChangeset, storeAnnotation } from "../annotations/public";
 import { unassignObservationImage } from "../experiments/observation-images";
 import { deleteObservation } from "../experiments/public";
@@ -25,7 +24,6 @@ import { collectImages } from "../images/public";
 import { database } from "../infra/db/client";
 import { connect } from "../infra/db/connection";
 import { annotations, images, modelVersions } from "../infra/db/schema";
-import { documentDigest } from "../infra/digest";
 import {
   contendedTest,
   testDatabaseUrl,
@@ -391,7 +389,7 @@ test("the current version is one of the model's own, and a restart keeps the one
   }
 });
 
-test.each(["revision", "changeset", "grant"])(
+test.each(["revision", "changeset"])(
   "standalone %s history holds its model",
   async (record) => {
     const model = await createModel({
@@ -416,20 +414,8 @@ test.each(["revision", "changeset", "grant"])(
           .from(images)
           .where(eq(images.id, ref.digest)),
       ).toEqual([{ id: ref.digest }]);
-    } else if (record === "changeset") {
-      await createChangeset(model.id, "Draft", "agent");
     } else {
-      await createGrant(
-        {
-          modelId: model.id,
-          datasetId: null,
-          split: null,
-          instructionsHash: documentDigest(model.annotation.instructions),
-          cap: 1,
-          allowed: ["add"],
-        },
-        "reviewer",
-      );
+      await createChangeset(model.id, "Draft", "agent");
     }
     await expect(deleteModel({ model: model.id })).rejects.toBeInstanceOf(
       ModelUsageConflictError,

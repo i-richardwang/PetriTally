@@ -2,16 +2,13 @@ import { describe, expect, test } from "bun:test";
 
 import {
   applyDelta,
-  classifyImageScope,
   conflictsWithPending,
   deltaFor,
   diffSweep,
   isCoverageComplete,
-  permits,
   reclassifyOperation,
   type SemanticOp,
   scanCoverageAction,
-  scopeSchema,
   semanticOpSchema,
 } from "./changesets";
 
@@ -39,7 +36,7 @@ describe("semantic operations", () => {
     });
     expect(applyDelta([a], delta)).toEqual({ instances: [a, other] });
   });
-  test("anchors are exclusive, sources distinct, and class permission cannot move a box", () => {
+  test("anchors are exclusive and sources distinct", () => {
     expect(
       semanticOpSchema.safeParse({
         type: "flag",
@@ -54,18 +51,6 @@ describe("semantic operations", () => {
         kept: a,
       }).success,
     ).toBe(false);
-    expect(
-      permits(["update-class"], {
-        type: "update",
-        boxId: "a",
-        class: "live",
-        bbox: a.bbox,
-      }),
-    ).toBe(false);
-    expect(permits(["add"], { type: "add", box: b, uncertain: true })).toBe(
-      false,
-    );
-    expect(permits(["add"], { type: "flag", roi: a.bbox })).toBe(false);
   });
 });
 
@@ -222,24 +207,6 @@ test("a sweep reserves exact IDs and greedily reuses the boxes with the stronges
     { type: "add", box: a },
     { type: "add", box: b, uncertain: true },
   ]);
-});
-
-test("scope isolation requires every image membership to match", () => {
-  const train = { datasetId: crypto.randomUUID(), split: "train" as const };
-  const val = { ...train, split: "val" as const };
-  expect(classifyImageScope([], train)).toBe("outside");
-  expect(classifyImageScope([val], train)).toBe("outside");
-  expect(classifyImageScope([train], train)).toBe("exclusive");
-  expect(classifyImageScope([train, val], train)).toBe("shared");
-  expect(classifyImageScope([train, val], { ...train, split: null })).toBe(
-    "exclusive",
-  );
-  expect(classifyImageScope([], { datasetId: null, split: null })).toBe(
-    "exclusive",
-  );
-  expect(
-    scopeSchema.safeParse({ datasetId: null, split: "train" }).success,
-  ).toBe(false);
 });
 
 test("protected splits check sibling geometry while all writes require unique IDs", () => {

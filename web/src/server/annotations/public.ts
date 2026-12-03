@@ -1,4 +1,4 @@
-export { decideChanges } from "./adoption";
+export { decideChanges, submitChangeset } from "./adoption";
 export {
   changesetDetail,
   changesetItems,

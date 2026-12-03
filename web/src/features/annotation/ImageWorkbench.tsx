@@ -185,7 +185,7 @@ export function ImageSubject({
           run: confirmWhole,
         }
       : { label: m.save_action(), run: save }
-    : standing !== "reviewed" || review.aiApplied || unverified
+    : standing !== "reviewed" || unverified
       ? {
           label:
             context.confirmLabel ??

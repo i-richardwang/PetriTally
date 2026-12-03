@@ -4,7 +4,7 @@ import type { AnnotationRef } from "../../domain/annotation/schema";
 import { AnnotationRunConflictError } from "../../domain/annotation-runs/errors";
 import { collectRegions } from "../../domain/annotation-runs/results";
 import { prepareProposal } from "../../domain/annotation-runs/tasks";
-import { decideChanges, recordSweep } from "../annotations/public";
+import { recordSweep, submitChangeset } from "../annotations/public";
 import {
   database,
   operationTime,
@@ -133,7 +133,7 @@ export async function submitProposal(
         content,
         db,
       );
-      await decideChanges(run.id, actor, { kind: "submit" }, db);
+      await submitChangeset(run.id, actor, db);
     }
     const updated = single(
       await db

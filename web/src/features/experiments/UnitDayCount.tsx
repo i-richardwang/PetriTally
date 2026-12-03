@@ -55,7 +55,6 @@ export function UnitDayCount({
     const included = exclusion === null;
     const byPerson = reading.source === "review" || reading.source === "manual";
     if (reading.source === "manual") notes.push(m.experiment_cell_manual());
-    else if (reading.source === "ai-applied") notes.push(m.batch_ai_applied());
     else if (reading.source !== "review") {
       notes.push(m.to_review_label());
     }
