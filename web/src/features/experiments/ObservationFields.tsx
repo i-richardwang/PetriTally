@@ -7,7 +7,6 @@ import { CountedClassesField } from "../models/CountedClassesField";
 import { DayField } from "./DayField";
 import { ModelField } from "./ModelField";
 
-/** What a page of the notebook says about a day, apart from its photographs. */
 export interface ObservationValue {
   observedOn: CalendarDay;
   modelId: string;
@@ -26,7 +25,6 @@ export function ObservationFields({
   value: ObservationValue;
   onChange: (value: ObservationValue) => void;
   inoculatedOn: CalendarDay;
-  /** The days other observations already hold. */
   taken: readonly CalendarDay[];
   models: readonly Model[];
   disabled: boolean;
@@ -49,8 +47,6 @@ export function ObservationFields({
         disabled={disabled}
         models={models}
         value={value.modelId}
-        // Another model recognizes other classes, so the day counts the ones
-        // that model counts until told otherwise.
         onChange={(modelId) =>
           onChange({
             ...value,

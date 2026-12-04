@@ -1,7 +1,6 @@
 type DocumentImage =
   { digest: string } | { digest: string; width: number; height: number };
 
-/** A persisted document must describe the canonical image it belongs to. */
 export function assertDocumentImage(
   subject: string,
   document: DocumentImage,

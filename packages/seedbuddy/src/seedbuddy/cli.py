@@ -37,7 +37,6 @@ def _review(args: argparse.Namespace) -> int:
 
 
 def _unconfirmed(output: str | None) -> Path | None:
-    """Where the record may be written: a file that holds no confirmation."""
     if output is None:
         return None
     path = Path(output).expanduser()

@@ -1,5 +1,3 @@
-"""Worker HTTP connections and bounded retries."""
-
 from __future__ import annotations
 
 import time
@@ -21,16 +19,10 @@ class WorkerConnection:
 
 
 class WorkerRefusedError(Exception):
-    """
-    The workbench turned the worker away for a reason retrying cannot fix,
-    so this ends the process rather than joining the errors a worker loop
-    recovers from.
-    """
+    """Terminal server refusal that exits the worker rather than retrying."""
 
 
 class WorkerNotEnrolledError(WorkerRefusedError):
-    """The workbench does not know the token: the worker was removed or never enrolled."""
-
     def __init__(self) -> None:
         super().__init__(
             "the workbench does not recognize this worker's token; enroll the "
@@ -39,17 +31,13 @@ class WorkerNotEnrolledError(WorkerRefusedError):
 
 
 class WorkerSuspendedError(WorkerRefusedError):
-    """The account a personal worker belongs to is suspended, as the refusal says."""
+    pass
 
 
 class WorkerProtocolError(WorkerRefusedError):
-    """
-    The workbench speaks another revision of the worker protocol and says
-    which in its refusal.
-    """
+    pass
 
 
-# The statuses a workbench refuses a worker with whose answer is the reason.
 _REFUSALS: dict[int, type[WorkerRefusedError]] = {
     403: WorkerSuspendedError,
     426: WorkerProtocolError,

@@ -30,19 +30,12 @@ import { observationLabel } from "./labels";
 import { ObservationDialog } from "./ObservationDialog";
 import { type PhotoPlacing, readPhotoPlacing } from "./observation-photos";
 
-/** What each action on the day reads when it opens, and no more. */
 type DayReads = {
   images: PhotoPlacing;
   readings: ManualEntry;
   dataset: NamedDataset[];
 };
 
-/**
- * An observation day's column heading, opening what can be done to that day.
- * The day heads the column; what it asks, when that needs saying, sits on a
- * line under it. Each action reads what it needs of the day when it opens,
- * not with the table.
- */
 export function ObservationMenu({
   experiment,
   inoculatedOn,
@@ -55,10 +48,8 @@ export function ObservationMenu({
   experiment: string;
   inoculatedOn: string;
   observation: ObservationFrame;
-  /** Every observation of the experiment, whose days this one cannot move to. */
   observations: readonly ExperimentObservation[];
   treatments: readonly Treatment[];
-  /** The treatment the page is narrowed to, which counts are entered for first. */
   treatment: string | null;
   models: readonly Model[];
 }) {
@@ -74,8 +65,7 @@ export function ObservationMenu({
   );
   const addPhotos = () =>
     day.show("images", () => readPhotoPlacing(ref), m.observation_not_loaded());
-  // Counts are entered only on a day with units on the bench, so the
-  // experiment has a treatment to begin with.
+  // Only offered when observation.available > 0, so treatments is non-empty.
   const enterCounts = () =>
     day.show(
       "readings",
@@ -191,7 +181,6 @@ export function ObservationMenu({
   );
 }
 
-/** The dialog of the action last opened on the day, given what it read. */
 function ObservationDayDialog({
   experiment,
   observation,

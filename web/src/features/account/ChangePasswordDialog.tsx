@@ -11,7 +11,6 @@ import { authClient } from "./client";
 
 const FORM_ID = "change-password";
 
-/** The signed-in reader's password change; other sessions are signed out. */
 export function ChangePasswordDialog({
   open,
   onClose,

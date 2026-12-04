@@ -8,12 +8,6 @@ import type {
 
 import { cn } from "./cn";
 
-/*
- * Layout props become `--ui-flex-*` variables on the element; Flex.css maps
- * them onto the matching properties. The default axis is vertical. Numbers
- * are pixels.
- */
-
 type ContentPosition =
   | "center"
   | "end"
@@ -75,7 +69,6 @@ export function Flexbox({
   );
 }
 
-/** A Flexbox centered on both axes. */
 export function Center(props: Omit<FlexboxProps, "align" | "justify">) {
   return <Flexbox {...props} align="center" justify="center" />;
 }

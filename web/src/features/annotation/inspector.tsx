@@ -29,14 +29,6 @@ import { qualityWarningLabels } from "../datasets/labels";
 import { ClassLabel } from "./ClassLabel";
 import { sourceLabel } from "./labels";
 
-/**
- * How many of each class the boxes on view hold, and the number the image
- * gives its subject: their sum over the classes the subject counts, which
- * the figure names when they are fewer than the model finds. A class left
- * out of the sum is struck through. When the image has more than one
- * reading, they are offered side by side with the same sum; picking one
- * shows its boxes.
- */
 export function CountsSection({
   classes,
   counted,
@@ -111,10 +103,6 @@ export function CountsSection({
   );
 }
 
-/**
- * The agent's part: the progress of a run still at work, and the boxes its
- * proposal asks a person to confirm, stepped through one at a time.
- */
 export function ChecksSection({
   review,
   checks,
@@ -122,9 +110,7 @@ export function ChecksSection({
   onStep,
 }: {
   review: Review;
-  /** How many of the proposal's checks remain open against the boxes on view. */
   checks: number;
-  /** The check last brought into view, if any. */
   at: number | null;
   onStep: (index: number) => void;
 }) {
@@ -170,7 +156,6 @@ export function ChecksSection({
   );
 }
 
-/** What the image is: the page's own facts about it, its file, and what read it. */
 export function DetailsSection({
   review,
   facts,

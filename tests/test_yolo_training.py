@@ -24,11 +24,10 @@ READING = Tiling(768, 768)
 
 
 class Trainer:
-    """Stands in for the trainer and validator the adapter loads."""
+    pass
 
 
 def _reading(injected: Any) -> tuple[object, dict[str, object]]:
-    """What a trainer or validator was handed to the framework with."""
     return injected.func, injected.keywords
 
 
@@ -148,8 +147,6 @@ def _dataset(tmp_path: Path) -> Path:
 
 
 def _checkpointing_yolo(monkeypatch: pytest.MonkeyPatch):
-    """A trainer that checkpoints like Ultralytics: every epoch, stripped at the end."""
-
     class FakeYolo:
         checkpoints: ClassVar[dict[Path, dict[str, Any]]] = {}
         instances: ClassVar[list[Any]] = []

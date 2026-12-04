@@ -2,12 +2,7 @@ import { z } from "zod";
 
 const count = z.number().int().min(0);
 
-/**
- * Everything that can name a model: its versions and uploads, the observations read for it,
- * the reviews stored against it, the datasets that train it, and the runs that
- * produced its versions. A model none of these name is a question nobody has
- * answered yet, and can be withdrawn.
- */
+/** Reference counts across all entities referencing a model; deletion requires all counts to be zero. */
 const modelRecordsSchema = z.strictObject({
   versions: count,
   observations: count,

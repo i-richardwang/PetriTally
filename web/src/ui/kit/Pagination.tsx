@@ -4,11 +4,7 @@ import { m } from "../../paraglide/messages";
 import { Icon } from "./Icon";
 import { Select } from "./Select";
 
-/**
- * Whether a list's pagination shows anything: page buttons while the list
- * fills more than a page, and, given `pageSizes`, the picker while it holds
- * more than the smallest page would.
- */
+/** Returns true when page navigation or the page-size selector should be rendered. */
 export function paginates({
   pageSize,
   total,
@@ -21,14 +17,6 @@ export function paginates({
   return total > Math.min(...(pageSizes ?? []), pageSize);
 }
 
-/**
- * Small page buttons at the foot of a list: the step back, the first and
- * last pages, the pages around the current one with a gap where pages are
- * left out, and the step forward. The current page is outlined in the
- * primary color. Given `pageSizes`, a picker of how many rows a page holds
- * follows the buttons. A list shows it where `paginates` says it has
- * anything to show.
- */
 export function Pagination({
   current,
   pageSize,
@@ -108,10 +96,7 @@ export function Pagination({
   );
 }
 
-/**
- * The pages to show: the ends, and two on each side of `current`. A run left
- * out is a string naming the page it follows.
- */
+// Visible page indices (endpoints plus current ± 2) with string gap keys between skipped ranges.
 function pages(current: number, last: number): (number | string)[] {
   const shown = new Set([1, last]);
   for (let page = current - 2; page <= current + 2; page += 1) {

@@ -5,7 +5,6 @@ import traverse from "@babel/traverse";
 
 import { PROCESS_ENTRIES } from "./process-entries";
 
-/** Allowed server dependencies. Public entry points are the only cross-module API. */
 const dependencies: Record<string, readonly string[]> = {
   images: ["infra"],
   models: ["infra"],
@@ -87,7 +86,6 @@ const infrastructureEntries = new Set([
   "src/server/infra/digest.ts",
 ]);
 
-/** Framework adapters can cross runtime boundaries; pure rules cannot. */
 function layer(file: string): string | null {
   if (file === "src/start.ts" || file === "src/router.tsx") return "adapter";
   if (file === "src/server.ts") return "server";
@@ -125,7 +123,6 @@ const layerDependencies: Record<string, readonly string[]> = {
   ],
 };
 
-/** Browser-only capabilities are forbidden in same-code server/client rules. */
 function browserCapabilities(source: string): string[] {
   const found = new Set<string>();
   const forbidden = new Set([
@@ -197,7 +194,6 @@ function processEntry(file: string): boolean {
   return PROCESS_ENTRIES.some((entry) => entry.path === file);
 }
 
-/** Parse actual syntax, including type imports, re-exports and dynamic imports. */
 function importSpecifiers(source: string): string[] {
   const result: string[] = [];
   const tree = parse(source, {
@@ -255,7 +251,6 @@ function resolve(
   );
 }
 
-/** Reports a useful cycle path, rather than just whether one exists. */
 function cycles(graph: Map<string, Set<string>>): string[] {
   const complete = new Set<string>();
   const active: string[] = [];
@@ -278,7 +273,6 @@ function cycles(graph: Map<string, Set<string>>): string[] {
   return errors;
 }
 
-/** Paths are relative to web/. Tests may inspect internals; production never imports tests. */
 export function checkArchitecture(
   sources: ReadonlyMap<string, string>,
 ): string[] {

@@ -1,5 +1,3 @@
-/* Block order: root, tones, the mark and its dot, then the standalone dot and its tones. */
-
 .ui-status {
   display: inline-flex;
   gap: 4px;

@@ -9,7 +9,6 @@ import { formatList } from "../../ui/lists";
 import { classLabel, modelName } from "../../ui/model-names";
 import { formatCount } from "../../ui/numbers";
 
-/** A model in the catalogue: the classes it counts, and the versions, training sets and runs it holds. */
 export function ModelCard({
   model,
   records,

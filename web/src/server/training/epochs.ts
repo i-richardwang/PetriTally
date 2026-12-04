@@ -79,7 +79,7 @@ function epochStream(runId: string, attempt: number | null) {
   );
 }
 
-/** Caller locks the job or offline record for this stream. Merge measured cells, atomically. */
+/** Caller must hold the job or offline record lock for this stream. */
 export async function saveTrainingEpochs(
   runId: string,
   attempt: number | null,
@@ -125,7 +125,7 @@ export async function saveTrainingEpochs(
     if (Object.keys(changes).length) additions.set(report.epoch, changes);
   }
   if (!additions.size) return;
-  // Each row supplies only its new measurements. Preserve other cells and the original timestamp.
+  // Merge only newly supplied cells while preserving existing cells and the original timestamp.
   const rows = Array.from(additions, ([epoch, cells]) => ({
     runId,
     attempt,

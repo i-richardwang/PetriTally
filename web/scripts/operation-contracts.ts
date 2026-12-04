@@ -1,7 +1,6 @@
 import { parse } from "@babel/parser";
 import traverse from "@babel/traverse";
 
-/** Shared-transaction handlers must actually use their executor parameter. */
 export function checkOperationContracts(
   sources: ReadonlyMap<string, string>,
 ): string[] {

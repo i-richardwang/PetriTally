@@ -1,10 +1,3 @@
-/**
- * Model and version rows, written under two rules. Registration is write-once:
- * the same contents again are accepted, different contents under a registered
- * id are refused, so a deployment can install what it always has on every
- * start. Naming a task is a claim instead: the insert either takes the id or
- * finds it taken.
- */
 import { and, desc, eq, isNull } from "drizzle-orm";
 
 import {
@@ -87,7 +80,6 @@ export async function requireModel(
   return model;
 }
 
-/** Bounded version discovery for one model, in deterministic newest-first order. */
 export async function listModelVersions(
   modelId: string,
 ): Promise<ModelVersion[]> {
@@ -113,7 +105,6 @@ export async function readModelVersion(
   return row ? toModelVersion(row) : null;
 }
 
-/** Claims the id for this model, or nothing when the id is already claimed. */
 async function insertModel(model: Model, db: Executor): Promise<Model | null> {
   const [inserted] = await db
     .insert(models)
@@ -123,12 +114,7 @@ async function insertModel(model: Model, db: Executor): Promise<Model | null> {
   return inserted ? toModel(inserted) : null;
 }
 
-/**
- * Declares a model the deployment always has: the same one again is welcome.
- * The classes a day counts by default, its area and its annotation are the
- * deployment's settings to edit, so registration supplies a starting point
- * and never overrides what was changed since.
- */
+/** Write-once model registration; idempotent re-registration preserves existing deployment settings. */
 export async function registerModel(
   model: Model,
   db: Executor,
@@ -152,16 +138,6 @@ export async function registerModel(
   return existing;
 }
 
-/**
- * Names a task the workbench did not have. Classes are fixed here because
- * every review already stored for the model was drawn from them; a task whose
- * vocabulary changed would be a different task under the same name. Only a
- * release can add to what a model it ships declares, and it migrates the
- * deployments that have the model.
- *
- * The insert is what claims the name, so two people naming the same task at
- * once get one model and one refusal.
- */
 export async function createModel(
   request: ModelRequest,
   db?: Executor,
@@ -189,13 +165,6 @@ export async function createModel(
   return toModel(created);
 }
 
-/**
- * Changes which classes a day counts by default, where the task looks and
- * how agents annotate it. Its classes and records are untouched, and so is
- * everything already made under the old settings: observations keep the
- * classes they count, runs their coverage, snapshots their frame, and
- * trained versions read as they were trained.
- */
 export async function setModelSettings(
   request: ModelSettingsRequest,
   db?: Executor,
@@ -215,11 +184,7 @@ export async function setModelSettings(
   return toModel(row);
 }
 
-/**
- * Forgets a task nothing has recorded against yet. The model row is taken
- * before anything is counted against it, so the count is of every record that
- * got there first, and one arriving after finds the task gone.
- */
+// Lock the model row before counting references so concurrent inserts cannot race deletion.
 export async function deleteModel(ref: ModelRef, db?: Executor): Promise<void> {
   await inTransaction(db, async (db) => {
     const [taken] = await db
@@ -276,7 +241,6 @@ export async function registerModelVersion(
   return existing;
 }
 
-/** The version that reads for the model, or null while none has been chosen. */
 export async function readCurrentVersionId(
   modelId: string,
   db: Executor,
@@ -289,13 +253,6 @@ export async function readCurrentVersionId(
   return row.currentVersionId;
 }
 
-/**
- * Makes one of the model's versions the one that reads its images. Every
- * observation for the model reads anew by it; detections of the version
- * left behind are kept, so choosing it again shows them at once. Reviews
- * and agent proposals belong to the image and model, not to a version, and
- * are untouched.
- */
 export async function setCurrentVersion(
   ref: ModelVersionRef,
 ): Promise<ModelVersion> {
@@ -320,11 +277,7 @@ export async function listModels(db?: Executor): Promise<Model[]> {
   return rows.map(toModel);
 }
 
-/**
- * The models every deployment has: part of opening the database. The builtin
- * baseline reads until a person chooses another version, and never takes the
- * place of one they chose.
- */
+/** Registers builtin models on startup without overriding an existing current version selection. */
 export async function installBuiltinModels(db: Executor): Promise<void> {
   await registerModel(SEED_DETECTOR, db);
   await registerModelVersion(SEED_DETECTOR_BASELINE, db);

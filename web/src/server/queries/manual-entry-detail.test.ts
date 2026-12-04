@@ -30,7 +30,6 @@ describe("entering a day's counts", () => {
       observation: second.id,
       treatment: a!.id,
     });
-    // A-3 was counted by hand on the second day, two of every class.
     expect(
       secondA!.map(({ unit, manual }) => [unit.code, manual?.tally ?? null]),
     ).toEqual([
@@ -41,7 +40,6 @@ describe("entering a day's counts", () => {
         Object.fromEntries(second.countedClasses.map((name) => [name, 2])),
       ],
     ]);
-    // B-2 left the bench on the first day.
     const secondB = await manualEntryDetail({
       experiment: experiment.id,
       observation: second.id,

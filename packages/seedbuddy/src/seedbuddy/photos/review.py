@@ -1,9 +1,3 @@
-"""Serve the page on which a person confirms a record of sorted photographs.
-
-The page shows each dish with every photograph taken of it. The person takes
-the suggested photograph or another, and says whether its seeds can be counted.
-"""
-
 from __future__ import annotations
 
 import json
@@ -32,8 +26,7 @@ PAGES = {
     "/review.js": ("review.js", "text/javascript; charset=utf-8"),
 }
 THUMB_EDGE = 180
-# A photograph within this log ratio of the sharpest renders the seeds about as
-# well.
+# Log sharpness ratio within which a runner-up is comparable to the sharpest shot.
 COMPARABLE = 0.1
 MEDIA_CACHE = "private, max-age=86400"
 
@@ -78,13 +71,9 @@ class ReviewHandler(BaseHTTPRequestHandler):
         super().log_request(code, size)
 
     def parse_request(self) -> bool:
-        """Admit only requests made by the page this server serves.
-
-        A page on another site reaches this port under its own Origin, or
-        under a Host name it has pointed at this machine.
-        """
         if not super().parse_request():
             return False
+        # Reject cross-origin and DNS-rebinding requests.
         host, origin = self.headers.get("Host"), self.headers.get("Origin")
         if host != self.server.netloc or origin not in (None, self.server.origin):
             self.send_error(403)
@@ -183,7 +172,6 @@ def _index(text: str) -> int | None:
 
 
 def _shot_at(record: dict, place: str) -> dict | None:
-    """The shot at ``dish/shot``, both counted from zero."""
     dish, _, shot = place.partition("/")
     dish_index, shot_index = _index(dish), _index(shot)
     if dish_index is None or shot_index is None:
@@ -195,7 +183,6 @@ def _shot_at(record: dict, place: str) -> dict | None:
 
 
 def _view(record: dict) -> dict:
-    """What the page shows: the record with file names in place of paths."""
     return {
         "dishes": [
             {
@@ -220,11 +207,6 @@ def _view(record: dict) -> dict:
 
 
 def _doubtful(shots: list[dict]) -> bool:
-    """Whether the suggestion is one a person would want to look at.
-
-    Either the suggested photograph cannot be counted, or another photograph of
-    the dish renders the seeds about as well or was never compared.
-    """
     suggested, *others = shots
     return not suggested["suitable"] or any(
         other["sharpness"] is None or other["sharpness"] >= -COMPARABLE

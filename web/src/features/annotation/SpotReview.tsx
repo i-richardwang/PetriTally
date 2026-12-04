@@ -29,12 +29,6 @@ export type CompareMode = "side" | "blink";
 
 type Crop = Awaited<ReturnType<typeof getSpotCrop>>;
 
-/**
- * One change under review: what it does, in classes, with the AI's reason
- * and the image it is on; a conflict that stops it being accepted; its place
- * before and after, side by side or blinking in one frame while Space is
- * held; and the decisions over it at the foot, each with its key.
- */
 export function SpotReview({
   row,
   batchId,
@@ -56,7 +50,6 @@ export function SpotReview({
   busy: boolean;
   mode: CompareMode;
   onModeChange: (mode: CompareMode) => void;
-  /** Space is held: the blinking frame shows the place before the change. */
   showBefore: boolean;
   decide: (kind: Decision, reclassify?: string) => unknown;
   onOpen: () => unknown;
@@ -209,7 +202,6 @@ export function SpotReview({
   );
 }
 
-/** What a change does, in the classes of the boxes before and after it. */
 function Change({
   row,
   classes,
@@ -268,7 +260,6 @@ function Change({
   }
 }
 
-/** The place before and after the change, two frames side by side or one that blinks. */
 function Comparison({
   crop,
   failed,

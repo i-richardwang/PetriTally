@@ -16,19 +16,6 @@ import { useWorkbenchKeys } from "./keys";
 import { batchImages, type ImageBatchView } from "./review-queue";
 import { TrialDialog } from "./TrialDialog";
 
-/**
- * An initial scan reviewed image by image on the image workbench: the whole
- * dish with every box the AI drew and the places it asks to check, editable
- * once unlocked. Confirming the image (Enter) stores its boxes as the review,
- * settles what the scan proposed for it, and moves on to the next image still
- * waiting: in this batch, or else in the model's next initial scan still
- * waiting, so scans that arrive one image per batch are reviewed in one go.
- * Once nothing is left waiting, the top bar leads back to the batches. The
- * footer steps through the batch's images, or, for a one-image batch, through
- * the waiting initial scans, either kept to those with something to check;
- * it also leads to the batch's changes one by one; the menu confirms at once
- * the images with nothing to check.
- */
 export function SweepReview({
   view,
   title,
@@ -43,11 +30,8 @@ export function SweepReview({
   title: string;
   onlyChecks: boolean;
   onOnlyChecksChange: (onlyChecks: boolean) => void;
-  /** Shows another image of the batch. */
   stepTo: (imageId: string) => unknown;
-  /** Shows another initial scan, on its first image still waiting. */
   stepToBatch: (batchId: string) => unknown;
-  /** Another image is on its way. */
   stepping: boolean;
   onChanges: () => void;
 }) {
@@ -73,7 +57,7 @@ export function SweepReview({
     queueAt === -1
       ? undefined
       : [...queue.slice(queueAt + 1), ...queue.slice(0, queueAt)][0];
-  // A one-image batch steps through the waiting initial scans instead.
+  // For single-image batches, step across queued initial scans instead of within the batch.
   const acrossScans = all.length === 1 && queueAt !== -1 && queue.length > 1;
   const neighbor = (offset: number) => {
     if (acrossScans) {
@@ -98,8 +82,7 @@ export function SweepReview({
     !scans.some((scan) => scan.id !== ownId);
   useWorkbenchKeys({ ArrowLeft: toPrevious, ArrowRight: toNext });
 
-  // The AI's proposal is on view while the image has changes pending, until
-  // the reader picks another reading of this image.
+  // Default to the AI proposal while changes are pending, until the user selects another source.
   const proposed =
     !!image.review.proposal &&
     !!all.find((item) => item.imageId === current)?.pending;

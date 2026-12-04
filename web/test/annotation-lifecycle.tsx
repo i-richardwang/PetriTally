@@ -1,4 +1,3 @@
-/** Isolated DOM harness: real workbench, draft, viewport, controls and keys. */
 import assert from "node:assert/strict";
 
 import { mock } from "bun:test";
@@ -15,7 +14,6 @@ Object.defineProperty(browser.HTMLElement.prototype, "clientHeight", {
   configurable: true,
   get: () => 400,
 });
-/** Elements each resize observer watched, and those whose observer let go. */
 const observations: unknown[] = [];
 const disconnections: unknown[] = [];
 Object.defineProperty(globalThis, "ResizeObserver", {
@@ -71,7 +69,6 @@ mock.module("../src/ui/shell/Shell", () => ({
 let saved:
   { data: { base: unknown; instances: unknown; complete?: true } } | undefined;
 let saves = 0;
-/** What the next save answers once released. */
 let saveStatus: "saved" | "conflict" = "saved";
 let releaseSave: (() => void) | undefined;
 mock.module("../src/functions/review", () => ({
@@ -144,7 +141,6 @@ const render = ({
   onNext?: () => void;
   counted?: string[];
   reading?: Review;
-  /** The batch whose review opened the image. */
   fromBatch?: string;
 } = {}) =>
   renderNode(
@@ -162,11 +158,9 @@ const render = ({
       context: { counted, ...returnToReview(SEED_DETECTOR.id, fromBatch) },
     }),
   );
-/** A busy button stays focusable and shows it is busy. */
 const pending = (
   element: { getAttribute(name: string): string | null } | undefined,
 ) => element?.getAttribute("aria-busy") === "true";
-/** Clicks a busy button and tells whether no further save started. */
 const refuses = async (element: { click(): void } | undefined) => {
   const before = saves;
   await act(async () => element!.click());
@@ -184,7 +178,6 @@ const boxes = () =>
     "rect[vector-effect]:not([stroke-dasharray]):not([data-handle])",
   ).length;
 const checks = () => surface.querySelectorAll("rect[stroke-dasharray]").length;
-/** How often the viewport's frame was observed, and released, for resizing. */
 const observed = () => observations.filter((target) => target === frame).length;
 const disconnected = () =>
   disconnections.filter((target) => target === frame).length;
@@ -205,7 +198,6 @@ const pointer = async (
       }),
     );
   });
-/** Presses the image without dragging, where nothing is drawn. */
 const tapEmpty = async () => {
   const empty = body
     .querySelector("img")!
@@ -344,7 +336,6 @@ frame.releasePointerCapture = () => {};
 await pointer(frame, "pointerdown", 200, 120);
 await pointer(frame, "pointermove", 140, 80);
 await pointer(frame, "pointerup", 140, 80);
-/** The view the person last chose, which editing must hold. */
 const held = surface.style.transform;
 assert.notEqual(held, zoomed, "the pointer must establish a manual pan");
 

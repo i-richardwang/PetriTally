@@ -7,7 +7,6 @@ import { useConfirmDestructive } from "../../ui/confirmDestructive";
 import { ActionIcon } from "../../ui/kit/ActionIcon";
 import { toast } from "../../ui/kit/Toast";
 
-/** Takes one image out of a dataset, after asking. */
 export function RemoveImageButton({
   dataset,
   image,

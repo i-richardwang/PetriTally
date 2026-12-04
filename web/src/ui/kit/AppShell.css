@@ -1,7 +1,3 @@
-/*
- * The sidebar on the canvas, the page in a card beside it. Below 992px the
- * sidebar becomes a drawer and the workspace loses its card frame.
- */
 .ui-app-shell {
   overflow: hidden;
   display: flex;
@@ -32,7 +28,6 @@
   }
 }
 
-/* A `DraggablePanel` on the left, its seam unruled beside the card's own border. */
 .ui-app-shell-sidebar {
   block-size: 100%;
   color: var(--color-fg-secondary);
@@ -42,7 +37,6 @@
   color: var(--color-fg-secondary);
 }
 
-/* Top row: the signed-in person or a section trail, and the toggle at its end. */
 .ui-app-shell-sidebar-header {
   display: flex;
   flex: none;
@@ -61,11 +55,7 @@
   min-inline-size: 0;
 }
 
-/*
- * The toggle and the account's chevron take no room until the pointer or
- * focus is in the sidebar, where they open to their width. A touch screen
- * has no hover, and keeps them.
- */
+/* Collapse sidebar toggle and account chevron until hovered/focused; keep visible on touch devices. */
 .ui-app-shell-sidebar-toggle {
   overflow: hidden;
   display: flex;
@@ -142,7 +132,6 @@
   min-block-size: 0;
 }
 
-/* A row of small commands at the sidebar's end, such as the color scheme. */
 .ui-app-shell-sidebar-footer {
   display: flex;
   flex: none;
@@ -196,11 +185,6 @@
   color: var(--color-fg-tertiary);
 }
 
-/*
- * The page's card: inset 8px from the canvas, except on the side where the
- * sidebar stands. A full-strength border and no shadow; a phone drops the
- * frame.
- */
 .ui-app-shell-workspace {
   overflow: hidden;
   display: flex;
@@ -215,8 +199,6 @@
   border-radius: var(--radius-md);
 
   background: var(--color-container);
-
-  /* In step with the sidebar's fold. */
   transition: margin var(--duration-panel-fold) var(--ease-soft);
 
   .ui-app-shell[data-sidebar="hidden"] & {
@@ -248,7 +230,7 @@
   padding-inline: 8px;
 }
 
-/* With nothing to hold, the top bar folds away and the page starts at the card's top. */
+/* Hide the top bar when it has no toggle, breadcrumb, or tools. */
 .ui-app-shell-topbar:not([data-toggle]):not(
     :has(
       .ui-app-shell-topbar-main :not(:empty),
@@ -276,7 +258,7 @@
   margin-inline-start: auto;
 }
 
-/* The surface gutter (see app.css) is the inline padding; flush content resets it. */
+/* --surface-gutter mirrors inline padding for full-bleed descendants (see app.css); flush views reset it. */
 .ui-app-shell-main {
   --ui-app-shell-main-padding-block: 24px;
   --ui-app-shell-main-padding-inline: 32px;
@@ -293,7 +275,7 @@
   padding-block: var(--ui-app-shell-main-padding-block);
   padding-inline: var(--ui-app-shell-main-padding-inline);
 
-  /* Focus lands here when a click hits empty space; only the skip link draws a ring. */
+  /* Suppress focus ring on click/programmatic focus; show it only via the skip link. */
   &:focus {
     outline: none;
   }
@@ -303,7 +285,7 @@
     outline-offset: calc(var(--focus-ring-width) * -1);
   }
 
-  /* Content scrolls instead of squeezing children, which may clip their own overflow. */
+  /* Prevent flex shrinking so children scroll instead of clipping. */
   > * {
     flex-shrink: 0;
   }
@@ -313,7 +295,6 @@
   }
 }
 
-/* Read by the flush content as well, so its edge follows the card's padding. */
 @variant max-mobile {
   .ui-app-shell-main {
     --ui-app-shell-main-padding-block: 16px;
@@ -321,7 +302,7 @@
   }
 }
 
-/* Its margin box is exactly the card's content box, so the card never scrolls. */
+/* Cancel main padding via negative margins so flush content fills the viewport without triggering parent scroll. */
 .ui-app-shell-main > .ui-app-shell-flush {
   --surface-gutter: 0px;
 

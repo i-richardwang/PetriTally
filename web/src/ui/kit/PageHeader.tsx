@@ -3,13 +3,6 @@ import type { ReactNode } from "react";
 import type { IconProps } from "./Icon";
 import { IconTile } from "./IconTile";
 
-/*
- * The title block at the top of a page's content, with the page's commands
- * at its end: a 24px title followed by the page's `status`, a line of
- * `description`, and a line of `meta` facts (13px, tertiary). A page about
- * one thing sets its `icon`, which stands on a 40px tile before the title
- * block, the same mark its card carries in the list.
- */
 export function PageHeader({
   actions,
   description,
@@ -18,7 +11,6 @@ export function PageHeader({
   status,
   title,
 }: {
-  /** At most one primary button, then a menu. */
   actions?: ReactNode;
   description?: ReactNode;
   icon?: IconProps["icon"];

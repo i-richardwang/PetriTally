@@ -12,7 +12,6 @@ import { Text } from "../../ui/kit/Text";
 import { DEFAULT_REPLICATES, ReplicatesInput } from "./ReplicatesField";
 import { TreatmentDot } from "./TreatmentDot";
 
-/** A treatment being designed; `id` keeps its inputs with it when rows are removed. */
 export type DesignRow = { id: number; name: string; replicates: number };
 
 function emptyRow(id: number): DesignRow {
@@ -31,11 +30,6 @@ export function submittedDesign(rows: DesignRow[]): TreatmentDesignInput[] {
     .filter((row) => row.name !== "");
 }
 
-/**
- * The design of an experiment: one row per treatment with the number of
- * replicates it is laid out in. The column headings and the rows share one
- * grid, so they line up.
- */
 export function DesignField({
   disabled,
   rows,

@@ -15,14 +15,8 @@ import {
 } from "../infra/db/schema";
 import { imageReadings, type JoinedReadings } from "../readings/public";
 
-/** How many images one listing names; the total says how many remain. */
 const PENDING_ANNOTATIONS_LIST_LIMIT = 100;
 
-/**
- * An image waits for an agent while a run on it is in progress, or while
- * its canonical coverage is incomplete and an AI proposal is still needed, provided its
- * model says how to annotate.
- */
 function awaiting(readings: JoinedReadings) {
   return or(
     isNotNull(readings.progress),
@@ -34,10 +28,6 @@ function awaiting(readings: JoinedReadings) {
   );
 }
 
-/**
- * The images in datasets and experiment observations waiting for an agent,
- * runs already at work first. One model narrows the listing to its images.
- */
 export async function pendingAnnotationsDetail(
   modelId?: string,
 ): Promise<PendingAnnotationsDetail> {

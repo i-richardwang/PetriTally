@@ -20,31 +20,14 @@ import {
   useRepopOnFarSwitch,
 } from "./popupHandle";
 
-/*
- * With neither `title` nor `hotkey`, children are returned as is. The trigger
- * is a single element whose props and ref merge into it, with no extra
- * wrapper (see floating.ts). A disabled control takes no pointer events, so
- * it is wrapped in a span that hosts the tooltip and can say why it is
- * disabled. Each tooltip has one trigger.
- *
- * Inside a `TooltipGroup` the triggers share one popup: once it is open,
- * moving to a neighbour shows that one's text without the opening delay.
- *
- * `OverflowTooltip` is for a name cut to one line with an ellipsis: it shows
- * the whole name only while the child's box is cutting it.
- */
-
 const OPEN_DELAY = 400;
 const CLOSE_DELAY = 100;
 
-/** The side of the trigger the tooltip sits on, centered along it. */
 type TooltipPlacement = "top" | "right" | "bottom";
 
 export interface TooltipProps {
   children: ReactElement;
-  /** The trigger stays in place and the tooltip does not open. */
   disabled?: boolean;
-  /** Written like Hotkey's `keys` (`mod+k`). */
   hotkey?: string;
   placement?: TooltipPlacement;
   title?: ReactNode;
@@ -76,12 +59,13 @@ export function Tooltip({
   if (title == null && !hotkey) return children;
 
   const child = children as ReactElement<Record<string, unknown>>;
-  // When the child is itself a popup trigger (aria-haspopup with an id), the tooltip trigger keeps that id.
+  // Preserve the child's id when it is itself a popup trigger (aria-haspopup).
   const popupTriggerId =
     child.props["aria-haspopup"] !== undefined &&
     typeof child.props.id === "string"
       ? child.props.id
       : undefined;
+  // Disabled controls ignore pointer events; wrap in a span so the tooltip can trigger.
   const render = child.props.disabled ? (
     <span className="ui-tooltip-disabled-trigger">{children}</span>
   ) : (
@@ -133,7 +117,6 @@ export function OverflowTooltip({
   placement,
   title,
 }: {
-  /** The element whose own box cuts the text. */
   children: ReactElement;
   placement?: TooltipPlacement;
   title: string;
@@ -159,14 +142,6 @@ export function OverflowTooltip({
   );
 }
 
-/**
- * One popup for every `Tooltip` inside. With `layoutAnimation` it glides
- * from trigger to trigger, its box morphing while the old text and the new
- * crossfade, which suits controls that stand together, as in a toolbar;
- * across more than 280px it reappears at the new trigger instead. Without,
- * it only skips the opening delay, which suits a whole page. A group inside
- * another takes over its own tooltips.
- */
 export function TooltipGroup({
   children,
   layoutAnimation = true,
@@ -193,7 +168,7 @@ export function TooltipGroup({
 
   return (
     <TooltipGroupContext value={handle}>
-      {/* The children stand outside Root: a new handle remounts Root, and they must outlive it. */}
+      {/* Keep children outside Root so replacing the handle remounts only Root, not triggers. */}
       {children}
       <BaseTooltip.Root handle={handle} key={key}>
         {({ payload }) => {

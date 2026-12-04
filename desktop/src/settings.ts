@@ -1,15 +1,10 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-/** What the app keeps between launches. */
 export interface Settings {
-  /** The origin of the workbench the app opens, or null until one is chosen. */
   server: string | null;
-  /** The name this computer serves under as a Worker. */
   workerName: string;
-  /** Whether the Worker profile holds a token the workbench issued it. */
   enrolled: boolean;
-  /** Whether this computer serves as a Worker while the app runs. */
   serving: boolean;
 }
 
@@ -27,7 +22,6 @@ function isSettings(value: unknown): value is Settings {
   );
 }
 
-/** The settings a file holds, or `initial` when it holds none that read. */
 export async function readSettings(
   file: string,
   initial: () => Settings,
@@ -42,7 +36,6 @@ export async function readSettings(
   }
 }
 
-/** Replaces the file whole, so a crash never leaves half a document. */
 export async function writeSettings(
   file: string,
   settings: Settings,

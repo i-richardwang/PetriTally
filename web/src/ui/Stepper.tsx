@@ -5,13 +5,11 @@ import { ActionIcon } from "./kit/ActionIcon";
 import { Skeleton } from "./kit/Skeleton";
 import { Text } from "./kit/Text";
 
-/** One way through a sequence; without `onClick` there is nothing further that way. */
 interface Step {
   label: string;
   onClick?: () => unknown;
 }
 
-/** Where a sequence stands, such as images or units, between the steps back and forward through it. */
 export function Stepper({
   previous,
   next,
@@ -32,7 +30,6 @@ export function Stepper({
   );
 }
 
-/** A `Stepper` while its sequence loads. */
 export function StepperSkeleton() {
   return (
     <span aria-hidden className="flex flex-none items-center gap-1">

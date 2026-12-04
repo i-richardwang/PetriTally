@@ -9,11 +9,6 @@ import { IconTile } from "./IconTile";
 import { Skeleton } from "./Skeleton";
 import { OverflowTooltip } from "./Tooltip";
 
-/*
- * Things a reader opens one at a time, laid out as `SummaryCard`s: columns
- * at least 480px wide, 20px apart, one column on a phone. With no things,
- * its `empty` stands in its place on a dashed band of fill.
- */
 export function CardGrid({
   "aria-label": ariaLabel,
   children,
@@ -33,13 +28,6 @@ export function CardGrid({
   );
 }
 
-/*
- * One thing at a glance, linking to its page: its icon tile, its name (16px,
- * 600) over a line of facts, an arrow at the end of that row; and at the
- * foot `footer`, usually `SummaryCardStats`. `render` is the link, a router
- * `<Link>`; the name and the arrow both follow it, the arrow hidden from
- * assistive technology.
- */
 export function SummaryCard({
   description,
   footer,
@@ -92,7 +80,6 @@ export function SummaryCard({
   );
 }
 
-/** Counts along the card's foot, each a figure over its label, divided by hairlines. */
 export function SummaryCardStats({
   items,
 }: {
@@ -110,7 +97,6 @@ export function SummaryCardStats({
   );
 }
 
-/** A `CardGrid` while it loads. */
 export function CardGridSkeleton({ cards = 2 }: { cards?: number }) {
   return (
     <div aria-hidden className="ui-card-grid">

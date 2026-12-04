@@ -18,23 +18,12 @@ import { readWorkerInstallCommand, workerSetupCommand } from "./commands";
 
 const FORM_ID = "enroll-worker";
 
-/**
- * What a computer needs to become the Worker: the command that installs the
- * package this workbench ships, when it ships one, the setup command and the
- * token the Worker connects with.
- */
 interface Enrollment {
   install: string | null;
   setup: string;
   token: string;
 }
 
-/**
- * An account names a Worker: its own computer, or, for an administrator, one
- * shared by everyone. Once enrolled, the form closes and the commands and
- * token are shown, the only time the token is visible; the Worker list
- * refreshes when that closes.
- */
 export function EnrollWorkerDialog({
   administers,
   open,
@@ -120,8 +109,7 @@ function EnrollWorkerForm({
         const form = new FormData(event.currentTarget);
         void run(
           async () => {
-            // Read before enrolling: the token exists only in the answer to
-            // the enrollment, so nothing may fail after it.
+            // Fetch install command before enrolling so a failure cannot discard the one-time token.
             const install = await readWorkerInstallCommand();
             const { workerId, token } = await createWorker({
               data: {

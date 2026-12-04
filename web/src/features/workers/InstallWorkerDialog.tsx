@@ -3,11 +3,6 @@ import { CopyableCode } from "../../ui/CopyableCode";
 import { Modal } from "../../ui/kit/Modal";
 import { Text } from "../../ui/kit/Text";
 
-/**
- * The command that installs `seedctl` on a Worker from the package this
- * workbench ships, or updates it after the workbench has; a workbench that
- * ships none says so.
- */
 export function InstallWorkerDialog({
   command,
   open,

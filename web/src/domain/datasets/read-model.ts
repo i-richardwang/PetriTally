@@ -19,22 +19,14 @@ export interface DatasetImageDetail {
   dataset: Dataset;
   model: Model;
   review: Review;
-  /** Whether a person marked the photograph unclear. */
   unclear: boolean;
   split: ImageSplit | null;
-  /** Where the image stands in the dataset's order, counted from 1. */
   position: { index: number; total: number };
   previous: DatasetImageStep | null;
   next: DatasetImageStep | null;
-  /** The first image after this one, wrapping around, that nobody has reviewed. */
   nextUnreviewed: DatasetImageStep | null;
 }
 
-/**
- * What a training set's page shows: its model and images, how many are
- * reviewed and so train, the state of training with the recipe a new run
- * starts from, and the set's runs.
- */
 export interface DatasetDetail {
   dataset: Dataset;
   model: Model;
@@ -46,7 +38,6 @@ export interface DatasetDetail {
   runs: TrainingRunOverview[];
 }
 
-/** A dataset with its size; only reviewed images are used for training. */
 export const datasetOverviewSchema = z.strictObject({
   dataset: datasetSchema,
   imageCount: z.number().int().nonnegative(),
@@ -56,23 +47,19 @@ export const datasetOverviewSchema = z.strictObject({
 export type DatasetOverview = z.infer<typeof datasetOverviewSchema>;
 
 export interface DatasetTrainingReadiness {
-  /** The model's run in progress, whichever training set feeds it. */
+  // Active training run for this model across any dataset.
   active: TrainingRun | null;
   reviewedSinceLastRun: number;
-  /** The workers the reader may send a run to. */
   workers: TrainingWorkerOverview[];
 }
 
 export interface DatasetImageOverview extends DatasetImageRef {
   filename: string;
-  /** Boxes of the newest detection, or null until a version has run. */
   detectionCount: number | null;
-  /** Boxes of the newest AI proposal, or null until an agent has drawn one. */
   proposalCount: number | null;
   partial?: boolean;
-  /** Boxes of the stored review, or null until someone has reviewed the image. */
   reviewCount: number | null;
   quality: DetectionQuality | null;
-  /** Whether a person marked the photograph unclear; it trains all the same. */
+  // Unclear images are still included in training.
   unclear: boolean;
 }

@@ -22,11 +22,9 @@ import {
 import { datasetDetail } from "./dataset-detail";
 import { modelDetail } from "./model-detail";
 
-/** The account that sends this file's runs and reads their pages. */
 const account = (await signInAs("member")).user.id;
 
-/** This test's clock; workers heartbeating at wall-clock time are offline here. */
-/** Test wall clock anchors the fixture or expiry assertion relative to the live database. */
+// Future test clock so workers heartbeating at real wall-clock time appear offline.
 const HEARTBEAT_AT = new Date(Date.now() + 24 * 60 * 60 * 1000);
 const OVERVIEW_AT = new Date(HEARTBEAT_AT.getTime() + 10_000);
 

@@ -4,10 +4,6 @@ import { canTrain, takesTrainingFrom } from "../../domain/workers/schema";
 import { database, type Executor, operationTime } from "../infra/db/client";
 import { listEnrolledWorkers, listWorkers } from "../workers/public";
 
-/**
- * The workers the user may send training to: the shared ones and the user's
- * own. A worker that has connected without the training runtime is left out.
- */
 export async function listTrainingWorkerOverviews(
   user: string,
   suppliedAt?: Date,

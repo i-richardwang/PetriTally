@@ -5,7 +5,6 @@ import { timestampSchema } from "../time";
 
 const photoBatchIdSchema = z.uuid();
 
-/** What its owner calls a batch, such as the day or the experiment it was taken for. */
 const photoBatchNameSchema = z
   .string()
   .trim()
@@ -24,10 +23,7 @@ export const photoBatchRefSchema = z.strictObject({
 
 export type PhotoBatchRef = z.infer<typeof photoBatchRefSchema>;
 
-/**
- * Photographs uploaded together and not yet placed in an experiment. A batch
- * is its owner's alone.
- */
+/** Owner-scoped staging batch of uploaded images not yet assigned to an experiment. */
 export const photoBatchSchema = z.strictObject({
   id: photoBatchIdSchema,
   name: photoBatchNameSchema,
@@ -36,14 +32,12 @@ export const photoBatchSchema = z.strictObject({
 
 export type PhotoBatch = z.infer<typeof photoBatchSchema>;
 
-/** One photograph of a batch. */
 export const batchPhotoRefSchema = photoBatchRefSchema.extend({
   digest: imageDigestSchema,
 });
 
 export type BatchPhotoRef = z.infer<typeof batchPhotoRefSchema>;
 
-/** A stored photograph joining a batch under the name it was uploaded with. */
 export const batchPhotoAdditionSchema = batchPhotoRefSchema.extend({
   filename: imageFilenameSchema,
 });

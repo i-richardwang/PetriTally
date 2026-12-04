@@ -25,14 +25,6 @@ import { Timestamp } from "../../ui/Timestamp";
 import type { TrainingRunControl } from "./run-control";
 import { TrainingAttemptState } from "./TrainingRunState";
 
-/**
- * Each time a Worker took the run up, the latest first, with how it ended
- * and why; the attempt under way has lost contact once its Worker no longer
- * holds the run, before the next claim records it so. What keeps the run
- * from moving stands over the table: a failure or a stall with the command
- * that moves it again when it will not move on its own, and another run of
- * its model in progress with the way to it.
- */
 export function TrainingAttempts({
   detail: { run, stall, blockedByRunId, attempts },
   control,
@@ -149,12 +141,6 @@ export function TrainingAttempts({
   );
 }
 
-/**
- * Why a running run has stopped moving, and what moves it again. A lost
- * Worker hands an unpinned run to the next free one on its own; a pinned run
- * waits for its Worker, and one whose Worker holds it without progress waits
- * for no one, so both offer the pause that frees it for another.
- */
 function StallAlert({
   stall,
   worker,

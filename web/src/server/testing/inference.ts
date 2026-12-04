@@ -5,7 +5,6 @@ import { storeInferenceOutcome } from "../inference/outcomes";
 import { operationTime, transaction } from "../infra/db/client";
 import { inferenceTasks } from "../infra/db/schema";
 
-/** Seed a successful task and its canonical result without a worker lease. */
 export async function seedDetectionResult(
   target: InferenceTarget,
   result: DetectionResult,
@@ -32,7 +31,6 @@ export async function seedDetectionResult(
   });
 }
 
-/** Seed a terminal task failure, which has no detection document. */
 export async function seedInferenceTaskFailure(
   target: InferenceTarget,
   error: string,

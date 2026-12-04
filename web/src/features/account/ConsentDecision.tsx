@@ -16,7 +16,6 @@ import { Text } from "../../ui/kit/Text";
 import { mcpServerLabel } from "../integrations/labels";
 import { authClient, continuation } from "./client";
 
-/** The client, which brings no mark of its own, joined to the product. */
 const connection = (
   <AuthConnection
     client={AppWindow}
@@ -101,7 +100,6 @@ export function ConsentDecision({
   );
 }
 
-/** The consent page while the client is looked up: its heading and the two decisions. */
 export function ConsentDecisionSkeleton() {
   return (
     <AuthPage
@@ -125,10 +123,6 @@ export function ConsentDecisionSkeleton() {
   );
 }
 
-/**
- * Allow and Deny. Once one is chosen, it spins and the other is disabled;
- * the skeleton holds both while there is nothing to decide yet.
- */
 function ConsentDecisions({
   choice,
   onDecide,

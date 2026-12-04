@@ -54,14 +54,12 @@ test("a unit page shows its newest image or the day asked, its place among the u
   expect(newest?.observations.map((item) => item.image?.state ?? null)).toEqual(
     ["pending", "pending"],
   );
-  // Each day's photograph carries its size, to be framed beside another.
   const latest = newest?.observations[1]?.image;
   expect(latest && [latest.width, latest.height]).toEqual([
     newest!.shown!.review.width,
     newest!.shown!.review.height,
   ]);
   expect(newest?.observation).toBe(day14.id);
-  // S-1 awaits review on its newest day; S-2 has no photograph that day.
   expect(newest?.navigation).toMatchObject({
     treatment: null,
     position: 1,
@@ -80,7 +78,6 @@ test("a unit page shows its newest image or the day asked, its place among the u
     previous: { id: units.get("S-1")!, code: "S-1" },
     next: null,
   });
-  // S-2 has a photograph, so it stays.
   expect(second?.removable).toBeFalse();
 
   const earlier = await unitSeries(ref, { observation: day7.id });
@@ -121,7 +118,6 @@ test("the next unit to review is the first after this one, then around again", a
     note: "",
     ...reading(version),
   });
-  // Q-3 has no photograph, so nothing of it awaits review.
   await assignImages(experiment.id, day.id, units, {
     "Q-1": "queue-q1",
     "Q-2": "queue-q2",

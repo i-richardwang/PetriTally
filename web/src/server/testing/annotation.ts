@@ -9,11 +9,6 @@ import { previewAnnotationTask } from "../annotation-runs/views";
 import { database } from "../infra/db/client";
 import { requireModel, setModelSettings } from "../models/public";
 
-/**
- * An agent's proposal for the image under the model, reached the way an
- * agent reaches one: the model says how to annotate, a run starts, and the
- * agent finds nothing in each region it is shown, so the run succeeds.
- */
 export async function agentProposal(ref: AnnotationRef) {
   const { countedClasses } = await requireModel(ref.modelId, await database());
   await setModelSettings({

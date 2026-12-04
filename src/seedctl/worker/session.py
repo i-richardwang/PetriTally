@@ -1,11 +1,3 @@
-"""What every Worker process is to the workbench: one session of one worker.
-
-The token names the enrolled worker; the session names this process. A
-session heartbeats what it can do, and the work it holds is a lease the
-workbench fences by the session. Inference and training keep their own
-protocols for the work itself.
-"""
-
 from __future__ import annotations
 
 import threading
@@ -37,7 +29,7 @@ LEASE_REFRESH_SECONDS = 30.0
 
 
 class LeaseLostError(RuntimeError):
-    """The workbench no longer holds this session as the owner of its work."""
+    pass
 
 
 @dataclass(frozen=True)
@@ -64,7 +56,6 @@ class WorkerSettings:
 
 
 def available_runtimes() -> tuple[RuntimeDescriptor, ...]:
-    """The adapters this process executes; training needs the ultralytics one."""
     runtimes = [TraditionalDetector(DEFAULT_PIPELINE_CONFIG, DEFAULT_MODEL).runtime]
     if ultralytics_installed():
         runtimes.append(ultralytics_runtime_descriptor())
@@ -73,8 +64,6 @@ def available_runtimes() -> tuple[RuntimeDescriptor, ...]:
 
 @dataclass(frozen=True)
 class WorkerSession:
-    """One process incarnation of a worker and what it can do."""
-
     session_id: str
     started_at: str
     runtimes: tuple[RuntimeDescriptor, ...]
@@ -93,7 +82,6 @@ class WorkerSession:
 
     @property
     def can_train(self) -> bool:
-        """Training runs on the ultralytics runtime; without it a worker only detects."""
         return any(runtime.adapter == "ultralytics" for runtime in self.runtimes)
 
     def heartbeat(self) -> dict[str, object]:
@@ -105,8 +93,6 @@ class WorkerSession:
 
 
 class WorkerClient(WorkerHttpClient):
-    """The workbench as one worker session sees it."""
-
     def __init__(
         self,
         connection: WorkerConnection,
@@ -135,7 +121,6 @@ class WorkerClient(WorkerHttpClient):
 
     @staticmethod
     def require_current_session(response: httpx.Response) -> None:
-        """A 409 means another session of this worker owns it or its work."""
         if response.status_code == 409:
             raise LeaseLostError(response.text)
         response.raise_for_status()
@@ -148,7 +133,6 @@ def keep_lease(
     *,
     cancelled: Callable[[], bool],
 ) -> Iterator[Callable[[], bool]]:
-    """Renew one lease and heartbeat until work ends or ownership is lost."""
     renew()
     closed = threading.Event()
     error: Exception | None = None

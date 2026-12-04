@@ -18,7 +18,7 @@ interface Chart {
   key: string;
   title: () => string;
   series: Series[];
-  /** Metrics live in [0, 1]; losses take whatever range the run produces. */
+  /** Clamp Y-axis to [0, 1] for bounded metrics. */
   unit?: boolean;
 }
 
@@ -101,10 +101,6 @@ const OPTIMIZER_CHARTS: Chart[] = [
 
 const CHART_HEIGHT = 300;
 
-/**
- * Four titled charts of per-epoch curves, two abreast on a wide screen; a
- * dashed line marks the selected weight epoch, or the best observed fitness.
- */
 export function EpochCharts({
   epochs,
   total,
@@ -153,7 +149,6 @@ export function EpochCharts({
   );
 }
 
-/** `EpochCharts` while the run loads: the four titles, each over a bone the chart's height. */
 export function EpochChartsSkeleton() {
   return (
     <div aria-hidden className="grid gap-x-8 gap-y-6 laptop:grid-cols-2">
@@ -166,7 +161,6 @@ export function EpochChartsSkeleton() {
   );
 }
 
-/** A chart's title over the bone that holds its place. */
 function ChartFigure({
   title,
   children,

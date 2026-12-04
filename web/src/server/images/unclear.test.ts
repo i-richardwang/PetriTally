@@ -22,7 +22,6 @@ test("a photograph found unclear is marked on its image, wherever it is shown", 
     inoculatedOn: INOCULATED,
     treatments: [{ name: "A", replicates: 2 }],
   });
-  // Unclear photographs do not count unless the experiment says so.
   expect(experiment.countsUnclear).toBe(false);
   const units = await unitsOf(experiment.id);
   const day7 = await createObservation({
@@ -32,7 +31,6 @@ test("a photograph found unclear is marked on its image, wherever it is shown", 
     ...reading(version),
   });
   const [fogged, clear] = await storeTexts(["u-a1", "u-a2"]);
-  // A photograph known to be unclear is marked as it is placed.
   await assignObservationImages({
     experiment: experiment.id,
     observation: day7.id,
@@ -59,13 +57,11 @@ test("a photograph found unclear is marked on its image, wherever it is shown", 
   expect(page?.shown?.unclear).toBe(true);
   expect(page?.observations[0]?.image?.unclear).toBe(true);
 
-  // Marking again is harmless; the image is not read again.
   expect(await markImageUnclear({ digest: fogged! })).toEqual({
     digest: fogged,
     marked: false,
   });
 
-  // The mark is the image's: another experiment showing it shows the mark.
   const other = await createExperiment({
     name: "Unclear elsewhere",
     inoculatedOn: INOCULATED,
@@ -88,7 +84,6 @@ test("a photograph found unclear is marked on its image, wherever it is shown", 
   });
   expect((await cellOf(other.id, otherUnits.get("A-1")!)).unclear).toBe(true);
 
-  // Clearing makes it clear again, and clearing twice is harmless.
   expect(await clearImageUnclear({ digest: fogged! })).toEqual({
     digest: fogged,
     cleared: true,

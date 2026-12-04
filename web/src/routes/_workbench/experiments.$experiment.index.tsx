@@ -47,11 +47,6 @@ import {
 import { Tabs } from "../../ui/kit/Tabs";
 import { Page, PageColumnSkeleton } from "../../ui/Page";
 
-/**
- * The address names what the page shows: the tab, and on the units' tab the
- * treatment they are narrowed to, the page, and how many units a page holds.
- * Each is left out while it holds its default.
- */
 const searchDefaults = {
   tab: "units",
   page: 1,
@@ -70,10 +65,6 @@ const experimentSearchSchema = z.object({
 
 type ExperimentSearch = z.infer<typeof experimentSearchSchema>;
 
-/**
- * What the address asks the page to show. Only the units' tab reads the
- * treatment, the page and its size; the other tabs ignore them.
- */
 function viewOf(search: ExperimentSearch): ExperimentView {
   return search.tab === "units"
     ? {
@@ -99,8 +90,6 @@ export const Route = createFileRoute("/_workbench/experiments/$experiment/")({
       data: { experiment: params.experiment, view },
     });
     if (!page) throw notFound();
-    // A page of units the address cannot show gives way to the nearest one
-    // it can.
     if ("instead" in page) {
       throw redirect({
         to: "/experiments/$experiment",
@@ -137,8 +126,6 @@ function ExperimentPage() {
   const { frame, models, view } = Route.useLoaderData();
   const navigate = Route.useNavigate();
   const { experiment, treatments, observations } = frame;
-  // A new observation's photographs are matched to the experiment's units,
-  // read when one is recorded rather than with every page.
   const recording = useLoadedDialog<{ record: PhotoPlacing }>();
   const record = () =>
     recording.show(
@@ -188,13 +175,12 @@ function ExperimentPage() {
           { key: "summary", label: m.experiment_summary() },
           { key: "treatments", label: m.treatments_label() },
         ]}
-        // The treatment, page and size belong to the units' tab, and are
-        // left behind with it.
+        // Reset units-tab params (treatment, page, size) when switching tabs.
         onChange={(tab) => void navigate({ search: { tab }, replace: true })}
       />
       {view.tab === "units" ? (
         <UnitsTable
-          // A selection belongs to the page it was made on.
+          // Reset row selection when the filter or page changes.
           key={`${view.units.treatment ?? ""}:${view.units.page}:${view.units.pageSize}`}
           frame={frame}
           models={models}

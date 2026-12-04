@@ -13,7 +13,6 @@ import { ReplicatesField } from "./ReplicatesField";
 
 const FORM_ID = "add-replicates";
 
-/** Lays out more replicates of a treatment, continuing its code series. */
 export function ReplicatesDialog({
   experiment,
   treatment,

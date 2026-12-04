@@ -26,11 +26,6 @@ const FILE_STATUS = {
   failed: "error",
 } as const satisfies Record<PhotoOnHand["state"]["status"], DropZoneFileStatus>;
 
-/**
- * Takes source images by drop or chooser and lists the photographs on hand,
- * those on their way to the store and those it holds. Without `multiple` a
- * new image replaces the one listed.
- */
 export function ImageDropZone({
   photos,
   onUpload,
@@ -43,7 +38,6 @@ export function ImageDropZone({
   onUpload: (files: File[]) => void;
   onRemove: (id: number) => void;
   disabled: boolean;
-  /** Controls placed on a listed photograph, before its remove button. */
   annotate?: (photo: PhotoOnHand) => ReactNode;
   multiple?: boolean;
 }) {

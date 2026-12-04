@@ -24,7 +24,7 @@ from seedctl.detectors.traditional.identity import ExecutionIdentity
 from seedctl.detectors.traditional.pipeline import count_seeds
 from seedctl.detectors.traditional.scoring import CandidateModel
 
-#: Every body the detector finds is a seed it cannot yet judge as germinated.
+# Traditional pipeline detects seeds without classifying germination state.
 TRADITIONAL_CLASS = "ungerminated"
 
 _BOX_SIDE_FRACTION = 0.025

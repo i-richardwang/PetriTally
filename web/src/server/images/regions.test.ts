@@ -33,7 +33,7 @@ async function fixture() {
   return { image, store, tracked, reads, sourceReads: () => sourceReads };
 }
 
-// Pixel correctness, not an encoding-speed benchmark: allow CPU-only CI headroom.
+// Allow CPU-only CI headroom; this test checks pixel accuracy, not encoding speed.
 test.each([1, 2, 4])(
   "prepared evidence preserves source-pipeline pixels at edges and halos at %ix scale",
   async (displayScale) => {

@@ -25,10 +25,7 @@ import { refuse, requireBatch } from "./changesets";
 import { inverseFor } from "./revert";
 import { canonical, writeRevision } from "./revisions";
 
-/**
- * Takes the locks of a batch's images in digest order. A stable order also
- * serializes overlapping drafts submitted or decided concurrently.
- */
+// Lock batch images in digest order to prevent deadlocks and serialize concurrent submissions/decisions.
 async function lockBatchImages(id: string, db: Executor) {
   const members = await db
     .select({ digest: changesetImages.imageId })
@@ -47,14 +44,7 @@ async function lockModel(id: string, db: Executor) {
   return model ?? refuse("Missing model");
 }
 
-/**
- * The author freezes a draft for review. Submitting writes no annotation: it
- * marks, for a reviewer, each change that overlaps another pending change,
- * no longer fits the canonical boxes (`applyDelta`'s protected mode) or
- * names a class the model no longer has, so the change waits for a look
- * rather than being accepted with the certain suggestions. Submitting a
- * frozen batch again changes nothing.
- */
+/** Freezes a draft without modifying canonical annotations, flagging conflicts for review. Idempotent once frozen. */
 export async function submitChangeset(
   id: string,
   actor: string,
@@ -106,13 +96,7 @@ export async function submitChangeset(
   });
 }
 
-/**
- * A reviewer's decision over a submitted batch, the only way its changes
- * reach the canonical boxes: applying, rejecting or reverting the changes
- * `ids` names and every change on the `images` named, or, with neither, the
- * whole batch. An image taken whole also takes its scan-only coverage
- * (`scanCoverageAction`). `reclassify` accepts a single box as another class.
- */
+/** Targets `ids` and all ops on `images`, or the entire batch when neither is provided. */
 export type Decision = {
   ids?: string[];
   images?: string[];

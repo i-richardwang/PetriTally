@@ -1,9 +1,4 @@
-/*
- * Block order: root and its pressed state, then sizes. `&&` raises
- * specificity to two classes so the glyph color and size beat the button
- * variant and size classes; the pressed state adds its attribute, so it wins,
- * hovered or not.
- */
+/* && doubles specificity to override Button variant and size styles. */
 
 .ui-action-icon {
   && {

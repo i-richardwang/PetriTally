@@ -13,7 +13,6 @@ import { TreatmentDialog } from "./TreatmentDialog";
 
 type Action = "edit" | "replicates";
 
-/** What can be done to one treatment of the design. */
 export function TreatmentMenu({
   experiment,
   treatment,
@@ -21,7 +20,6 @@ export function TreatmentMenu({
 }: {
   experiment: string;
   treatment: Treatment;
-  /** The last treatment of an experiment is not offered for deletion. */
   deletable: boolean;
 }) {
   const confirmDestructive = useConfirmDestructive();

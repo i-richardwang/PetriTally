@@ -1,10 +1,3 @@
-/**
- * Reads the records an experiment's views resolve their rows from: the
- * photographs placed on its units, each with what it reads under its day's
- * model, and the counts entered by hand. A view reads the records of the
- * units it shows, so what it costs follows the page, not the experiment;
- * the photographs are only counted over the whole experiment.
- */
 import { and, count, eq, isNotNull, not, type SQL, sql } from "drizzle-orm";
 import type { PgSelect } from "drizzle-orm/pg-core";
 
@@ -42,10 +35,6 @@ import {
   imageReadings,
 } from "../readings/public";
 
-/**
- * A placed photograph's readings under its day's model, and its detection by
- * the version that reads for the model now. Joined by `withReadings`.
- */
 function dayReadings() {
   return {
     model: imageReadings({
@@ -61,18 +50,12 @@ function dayReadings() {
 
 type DayReadings = ReturnType<typeof dayReadings>;
 
-/** Joins each placed photograph to its day and the day's model. */
 function onTheirDays<Query extends PgSelect>(query: Query) {
   return query
     .innerJoin(experimentObservations, atImageObservation())
     .innerJoin(models, eq(models.id, experimentObservations.modelId));
 }
 
-/**
- * Joins each photograph, on its day, to its readings under the day's model
- * and to the task of the version that reads for the model now, which ends in
- * the detection or fails.
- */
 function withReadings<Query extends PgSelect>(
   query: Query,
   { model, detection }: DayReadings,
@@ -82,7 +65,6 @@ function withReadings<Query extends PgSelect>(
     .leftJoin(inferenceTasks, atReadingTask());
 }
 
-/** The task of the version that reads for a photograph's day's model now. */
 function atReadingTask() {
   return and(
     eq(inferenceTasks.imageId, experimentObservationImages.imageId),
@@ -92,18 +74,11 @@ function atReadingTask() {
 
 const taskFailed = sql<boolean>`${inferenceTasks.status} = 'failed'`;
 
-/**
- * What a photograph's state turns on, beside its model's version and that
- * version's task: whether an agent's proposal stands for it, and whether the
- * version has detected it. A listing reads them off the photograph's
- * readings; a count asks them of every photograph at once.
- */
 interface ReadingFacts {
   proposed: SQL;
   detected: SQL;
 }
 
-/** The facts as a photograph's joined readings show them. */
 function factsOf({ model, detection }: DayReadings): ReadingFacts {
   return {
     proposed: model.proposed,
@@ -111,12 +86,6 @@ function factsOf({ model, detection }: DayReadings): ReadingFacts {
   };
 }
 
-/**
- * Where a photograph stands under its day's model: proposed once an agent's
- * proposal stands for it, unread while the model has no version to read
- * with, failed or analyzed once that version's task has ended, and pending
- * until then.
- */
 function imageState({ proposed, detected }: ReadingFacts) {
   return sql<ImageAnalysisState>`case
     when ${proposed} then 'proposed'
@@ -126,12 +95,7 @@ function imageState({ proposed, detected }: ReadingFacts) {
     else 'pending' end`;
 }
 
-/**
- * The photographs `imageState` holds pending, as conditions a query can
- * answer for a whole experiment at once: in a filter, the facts asked by
- * `hasProposal` and `hasDetection` run as anti-joins, where inside the
- * state's `case` they would be asked of each photograph in turn.
- */
+// Expressed as WHERE predicates rather than CASE branches so Postgres can plan anti-joins.
 function pending({ proposed, detected }: ReadingFacts) {
   return and(
     not(proposed),
@@ -141,11 +105,6 @@ function pending({ proposed, detected }: ReadingFacts) {
   );
 }
 
-/**
- * The classes a photograph's day's model declares that the version reading
- * for it now does not find, in the model's order; none while that version
- * has no detection of the photograph to show.
- */
 function detectionUnfound({ detection }: DayReadings) {
   return sql<string[]>`case
     when ${taskFailed} or not ${detection.detected} then '[]'::jsonb
@@ -160,7 +119,6 @@ function detectionUnfound({ detection }: DayReadings) {
     ) end`;
 }
 
-/** The experiment's photographs in scope, each with what it reads. */
 export async function listImageCells(
   experimentId: string,
   db: Executor,
@@ -193,12 +151,7 @@ export async function listImageCells(
   ).where(recordsIn(experimentObservationImages, experimentId, scope));
 }
 
-/**
- * The experiment's photographs counted: how many each observation holds,
- * an observation without any being absent, and how far they all have come.
- * The waiting are counted apart, so their filter runs as anti-joins over
- * the photographs alone.
- */
+// Waiting count runs as a separate query so `pending()` executes as anti-joins.
 export async function countPhotographs(
   experimentId: string,
   db: Executor,
@@ -248,11 +201,6 @@ export async function countPhotographs(
   };
 }
 
-/**
- * The records of the experiment's units in scope, in the experiment's order,
- * or of the run of them `window` names: the units with their culture events,
- * and their photographs and counts on every observation.
- */
 export async function experimentRecords(
   design: ExperimentDesign,
   db: Executor,

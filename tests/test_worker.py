@@ -20,8 +20,6 @@ ULTRALYTICS = RuntimeDescriptor(adapter="ultralytics", fingerprint="c" * 64)
 
 
 class Workbench:
-    """Answers every claim with nothing and records what was asked."""
-
     def __init__(self) -> None:
         self.calls: list[str] = []
         self.enrolled = True

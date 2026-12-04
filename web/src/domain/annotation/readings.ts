@@ -14,16 +14,9 @@ import {
   type ReviewSource,
 } from "./schema";
 
-/**
- * One image as it is read for one model.
- *
- * The workbench can display the canonical annotation at any coverage level,
- * the newest completed sweep proposal and the model detection. The canonical
- * head supplies its revision, provenance and coverage. Experiment counts
- * use the canonical tally only once coverage is complete.
- */
 const imageReadingsSchema = z.strictObject({
   revisionId: z.uuid().nullable(),
+  // Experiment counts use the canonical annotation only when complete is true.
   complete: z.boolean(),
   ref: annotationRefSchema,
   width: z.number().int().min(1),
@@ -32,17 +25,12 @@ const imageReadingsSchema = z.strictObject({
   proposal: annotationProposalSchema.nullable(),
   annotation: annotationSchema.nullable(),
   progress: annotationProgressSchema.nullable(),
-  /**
-   * The newest submitted calibration still waiting on this image, a change
-   * on part of it or a whole-image redraw of it once reviewed, which a
-   * person reviews in that batch.
-   */
+  // Newest submitted calibration batch still pending review on this image.
   calibration: z.strictObject({ id: z.uuid() }).nullable(),
 });
 
 export type ImageReadings = z.infer<typeof imageReadingsSchema>;
 
-/** The readings as a page shows them, under the name the page knows the file by. */
 export const reviewSchema = imageReadingsSchema.extend({
   filename: z.string(),
 });
@@ -75,11 +63,6 @@ function readingSource(readings: ImageReadings): ReviewSource | null {
   return availableSources(readings)[0] ?? null;
 }
 
-/**
- * The readings as an agent reads them: every reading as boxes in source
- * pixels, and which one the image reads by. A run names one of these
- * readings as the boxes it begins from.
- */
 export function annotationReading(readings: ImageReadings) {
   return {
     ref: readings.ref,

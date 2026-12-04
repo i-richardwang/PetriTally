@@ -6,11 +6,6 @@ import { m } from "../../paraglide/messages";
 import { Alert } from "../../ui/kit/Alert";
 import { Button } from "../../ui/kit/Button";
 
-/**
- * What the AI has proposed for the model and still waits on a person: the
- * batches, their changes and how many need a closer look, with the way into
- * their review. Nothing shows while nothing waits.
- */
 export function AiReviewNotice({
   model,
   summary,

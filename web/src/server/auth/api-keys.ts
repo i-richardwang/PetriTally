@@ -1,8 +1,3 @@
-/**
- * Personal API keys. Issuing goes through Better Auth so the secret is hashed
- * the way its verifier expects; listing and revoking address the owner's rows
- * directly. A key opens a surface only while its owner is in good standing.
- */
 import { and, desc, eq } from "drizzle-orm";
 
 import { ApiKeyNotFoundError } from "../../domain/auth/errors";
@@ -53,7 +48,6 @@ function toApiKey(row: {
   });
 }
 
-/** The keys `user` holds, newest first. */
 export async function listApiKeys(user: string): Promise<ApiKey[]> {
   const rows = await (
     await database()
@@ -65,7 +59,7 @@ export async function listApiKeys(user: string): Promise<ApiKey[]> {
   return rows.map(toApiKey);
 }
 
-/** Issues a key to `user`; the returned secret is not recoverable afterwards. */
+/** Issued via Better Auth so secret hashing matches its verifier; the returned secret is not recoverable. */
 export async function issueApiKey(
   user: string,
   input: ApiKeyCreate,
@@ -88,7 +82,6 @@ export async function issueApiKey(
   });
 }
 
-/** Deletes one of `user`'s keys; requests presenting it are refused at once. */
 export async function revokeApiKey(user: string, id: string): Promise<void> {
   const deleted = await (
     await database()
@@ -101,11 +94,6 @@ export async function revokeApiKey(user: string, id: string): Promise<void> {
   }
 }
 
-/**
- * The account and key a request's bearer API key admits to `scope`, or null.
- * A request carrying no key, an unknown, expired, or out-of-scope one, or a
- * key whose owner has been suspended or removed is not admitted.
- */
 export async function apiKeyPrincipal(
   request: Request,
   scope: ApiScope,

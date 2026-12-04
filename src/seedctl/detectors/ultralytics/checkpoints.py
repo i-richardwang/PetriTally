@@ -1,5 +1,3 @@
-"""Files maintained by the local Ultralytics trainer for resuming execution."""
-
 EPOCH_JOURNAL = "epochs.jsonl"
 LAST_CHECKPOINT = "weights/last.pt"
 BEST_CHECKPOINT = "weights/best.pt"

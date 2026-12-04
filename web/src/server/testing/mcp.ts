@@ -3,7 +3,6 @@ const meta = {
   "io.modelcontextprotocol/clientCapabilities": {},
 };
 
-/** A request in the MCP 2026-07-28 shape, optionally carrying a bearer token. */
 export function modernRequest(
   url: string,
   method: string,
@@ -32,7 +31,6 @@ export function modernRequest(
   });
 }
 
-/** A stateless Streamable HTTP request using the 2025-06-18 lifecycle. */
 export function legacyRequest(
   url: string,
   method: string,
@@ -64,7 +62,6 @@ export const requestEras = [
   ["2025-06-18", legacyRequest],
 ] as const;
 
-/** The last JSON-RPC message of a JSON or event-stream response. */
 export async function rpcMessage(response: Response): Promise<{
   // biome-ignore lint/suspicious/noExplicitAny: a result has the shape of whichever method was called; tests read it directly
   result?: any;

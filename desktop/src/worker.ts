@@ -5,29 +5,16 @@ import path from "node:path";
 
 import { run } from "./commands";
 
-/** What a Worker process is doing or how it left off, as `seedctl` records it. */
 export interface WorkerStatus {
-  /**
-   * `starting`, `running` or `training` while it serves; `stopped`, `failed`,
-   * `unenrolled`, `suspended` or `incompatible` once it has ended. The
-   * package the workbench ships decides which there are.
-   */
+  // Active: starting, running, training. Terminal: stopped, failed, unenrolled, suspended, incompatible.
   state: string;
   detail?: string;
 }
 
 const STATUS_POLL_MS = 2_000;
-/**
- * A stop can fail without surrendering the still-running owner's identity.
- * Python owns execution cleanup and its own cooperative shutdown deadline.
- */
+// Exceeds Python's cooperative shutdown deadline so it can finish execution cleanup.
 const STOP_GRACE_MS = 40_000;
 
-/**
- * A Worker name for the computer called `hostname`: that name in the
- * characters a Worker name allows, and a suffix that tells two computers of
- * one name apart.
- */
 export function workerNameFor(hostname: string, suffix: string): string {
   const base = hostname
     .replace(/\.local$/i, "")
@@ -54,15 +41,12 @@ function isWorkerStatus(
 }
 
 /**
- * The Worker process this app keeps: one `seedctl` profile under a home of
- * the app's, run in the foreground as the app's child instead of as a
- * system service. Closing standard input requests cleanup. The app retains
- * the process until it exits, including when cleanup exceeds the stop timeout.
+ * Manages a foreground `seedctl` child process. Closing stdin triggers
+ * shutdown; ownership is retained until exit even if stop() times out.
  */
 export class HostedWorker {
   readonly #seedctl: () => string;
   readonly #home: string;
-  /** The process, and when its end has been told. */
   #running: { child: ChildProcess; ended: Promise<void> } | null = null;
 
   constructor(seedctl: () => string, home: string) {
@@ -74,10 +58,6 @@ export class HostedWorker {
     return { ...process.env, SEEDBUDDY_HOME: this.#home };
   }
 
-  /**
-   * Saves the profile the Worker runs from, once `seedctl` has checked the
-   * token against the workbench, the runtime and the device.
-   */
   async configure(
     workerName: string,
     server: string,
@@ -102,7 +82,7 @@ export class HostedWorker {
     );
   }
 
-  /** Only the process launched for this host run may report its status. */
+  // Match SEEDBUDDY_HOST_RUN (and PID on Unix) to ignore stale status.json files.
   async #status(
     workerName: string,
     hostRun: string,
@@ -114,8 +94,7 @@ export class HostedWorker {
       const status: unknown = JSON.parse(await readFile(file, "utf8"));
       if (
         !isWorkerStatus(status) ||
-        // On Windows, seedctl.exe launches Python and waits for it.
-        // Python records its own PID and inherits our unique hostRun.
+        // On Windows, seedctl.exe wraps Python, which writes its own PID; rely on SEEDBUDDY_HOST_RUN.
         (process.platform !== "win32" && status.pid !== pid) ||
         status.hostRun !== hostRun
       )
@@ -128,11 +107,6 @@ export class HostedWorker {
     }
   }
 
-  /**
-   * Runs the profile. `onStatus` is told each status the process reports
-   * while it serves, and `onExit` the status it left: the one it ended with,
-   * one of work under way when it was killed, or null when it wrote none.
-   */
   start(
     workerName: string,
     onStatus: (status: WorkerStatus) => void,
@@ -154,9 +128,7 @@ export class HostedWorker {
       stderr = (stderr + chunk.toString("utf8")).slice(-4000);
     });
     child.stdin?.on("error", () => {});
-    /** Why the process could not be run or kept, when it could not. */
     let failure: Error | null = null;
-    /** Whether the process has ended, after which it reports nothing more. */
     let over = false;
     const exited = new Promise<number | null>((resolve) => {
       child.once("exit", resolve);
@@ -180,8 +152,8 @@ export class HostedWorker {
       ended: exited.then(async (code) => {
         over = true;
         clearInterval(watch);
-        // A descendant may keep stderr open after the root exits. Diagnostics
-        // have a bounded tail drain; they never define process completion.
+        // Bound stderr draining after exit so a descendant holding the pipe
+        // open cannot block completion.
         await new Promise<void>((resolve) => {
           const stream = child.stderr;
           if (!stream || stream.destroyed) return resolve();

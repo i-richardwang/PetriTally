@@ -2,12 +2,6 @@ import type { CalendarDay } from "../../domain/experiments/schema";
 import { DatePicker } from "../../ui/kit/DatePicker";
 import { Form } from "../../ui/kit/Form";
 
-/**
- * A required calendar day; it always holds one, so it cannot be cleared.
- * `earliest` greys the days before it in the calendar and rejects them on
- * submit, since the starting value can already lie before it; `taken`
- * rejects days already used.
- */
 export function DayField({
   label,
   disabled,
@@ -26,7 +20,7 @@ export function DayField({
   return (
     <Form.Field
       label={label}
-      // Days written YYYY-MM-DD sort as text in calendar order.
+      // CalendarDay is ISO YYYY-MM-DD, so string comparison matches date order.
       validate={() =>
         earliest && value < earliest.day
           ? earliest.error

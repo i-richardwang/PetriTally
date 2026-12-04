@@ -7,21 +7,6 @@ import type {
 } from "./read-model";
 import { sheetRows } from "./sheet";
 
-/**
- * The summary is the experiment by treatment: on each observation, how many
- * of a treatment's units have a number in the analysis, the mean of those
- * numbers, and how far they spread. The unit is the replicate, so the
- * statistics are taken over units, never over the individuals they hold.
- *
- * Two numbers are summarised, both as the unit's row holds them. The count
- * is what the unit read that day. The rate is that count over what the
- * unit's rates are taken over: its own count on the first observation, the
- * day everything sown was counted, unless the unit names another. A
- * germination trial's rate is the seeds germinated over the seeds sown in
- * the same dish.
- */
-
-/** A treatment's summary on an observation, or none for a pair the summary does not hold. */
 export function summaryCell(
   summary: ExperimentSummary,
   treatment: string,
@@ -32,14 +17,8 @@ export function summaryCell(
   );
 }
 
-/** Which of a day's two numbers is the one to read. */
 export type SummaryMeasure = "count" | "rate";
 
-/**
- * The number a day is read by: its rate, where any treatment has one that
- * day, else its count. The first observation and a day read for another
- * model have counts alone.
- */
 export function summaryMeasure(
   summary: ExperimentSummary,
   observation: string,
@@ -51,7 +30,6 @@ export function summaryMeasure(
     : "count";
 }
 
-/** The sample statistics of `values`, or nothing for none. */
 export function statistic(values: readonly number[]): Statistic | null {
   const n = values.length;
   if (n === 0) return null;
@@ -62,17 +40,11 @@ export function statistic(values: readonly number[]): Statistic | null {
   return { n, mean, sd, se: sd / Math.sqrt(n) };
 }
 
-/** The treatment's units on the observation, keyed as the summary gathers them. */
 function summaryKey(treatment: string, observation: string): string {
   return `${treatment}:${observation}`;
 }
 
-/**
- * The experiment summarised by treatment on every observation, from the row
- * of every unit the records hold as the analysis reads it.
- */
 export function recordsSummary(records: ExperimentRecords): ExperimentSummary {
-  // Every unit's numbers on every day, before they are gathered by treatment.
   const numbers = new Map<string, { count: number; rate: number | null }[]>();
   const unrated: ExperimentSummary["unrated"] = [];
   for (const { unit, cells, baseline } of sheetRows(records)) {

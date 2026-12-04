@@ -45,11 +45,6 @@ import {
   taskKey,
 } from "./tasks";
 
-/**
- * The dish a `dish` version reads the image within, from the analysis the
- * image holds now. Without one the version reads the whole image, as a run
- * or snapshot of the same image would have, and the claim says why.
- */
 async function taskCoverage(db: Executor, task: Task, version: ModelVersion) {
   if (
     version.artifact.kind !== "ultralytics" ||
@@ -105,13 +100,12 @@ async function assignment(
   });
 }
 
-/** One execution slot, with idempotent claim delivery and no private backlog. */
 export async function claimInferenceTask(
   owner: WorkerIdentity,
   suppliedAt?: Date,
 ) {
-  // Reconciliation owns task locks only. Complete it before locking this
-  // worker's slot, so concurrent reclaimers cannot invert worker/task locks.
+  // Lock ordering: run task-only reconciliation before locking the worker session
+  // to prevent deadlocks with concurrent reclaimers.
   await maintainInferenceTasks(suppliedAt);
   return transaction(async (db) => {
     const worker = await lockWorkerSession(owner, db);
@@ -308,7 +302,7 @@ export async function renewInferenceTask(
   });
 }
 
-/** Receipt replay remains safe after expiry; uncommitted stale results never land. */
+/** Idempotent on receipt replay after lease expiry; fences stale uncommitted writes. */
 export async function completeInferenceTask(
   target: InferenceTarget,
   result: DetectionResult,

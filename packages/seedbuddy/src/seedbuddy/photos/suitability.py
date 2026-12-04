@@ -1,11 +1,3 @@
-"""Decide whether the seeds in one photograph can be told apart.
-
-The seeds lie on the filter paper, inside the rim. They can be counted when
-their own mark is crisp against the paper. They cannot when that mark has gone
-soft, or when tiny droplets carpet the paper and would be counted in the seeds'
-place. A germinated seed is a mark of its own, and counts.
-"""
-
 from __future__ import annotations
 
 import cv2
@@ -13,13 +5,11 @@ import numpy as np
 
 from seedbuddy.photos.dish import DishCircle
 
-# The paper is judged where the dish has this radius, so a threshold expressed
-# in pixels holds at any camera distance.
+# Normalize dish radius so pixel-scale thresholds are camera-distance invariant.
 PAPER_RADIUS = 420
-# Inside the rim, where the filter paper lies and the lid labels do not.
+# Inner fraction excluding rim and lid labels.
 PAPER_REACH = 0.62
-# Color departure at the scale of a seed. The weave of the paper is finer and
-# drops out between these two blurs.
+# Band-pass DoG sigmas isolating seed-scale chroma from finer paper weave.
 MARK_FINE = 1.4
 MARK_COARSE = 12.0
 PEAK_SPAN = 13
@@ -29,13 +19,10 @@ PEAKS = 30
 EDGE_REACH = 8
 EDGE_SHARE = 90
 SLOPE_SIGMA = 1.2
-# A seed mark softer than this cannot be told from the paper. Thin seeds that
-# can still be counted one by one, and germinated seeds, stay above it.
+# Minimum Sobel gradient around seed marks; below this, seeds are too defocused to count.
 SOFT_EDGE = 22.0
 
-# A carpet of droplets is many tiny, round, nearly gray spots spread across
-# the paper. Colored seeds that still have a crisp edge are not that carpet,
-# even when a few of them are round and bright.
+# Condensation-droplet carpet thresholds: dense, widely distributed, low-chroma bright spots.
 DROPLET_SPOTS = 400
 DROPLET_CELLS = 40
 DROPLET_CHROMA = 5.0
@@ -52,7 +39,6 @@ GRID = 8
 
 
 def uncountable(color: np.ndarray, dish: DishCircle) -> str | None:
-    """Why the seeds in a photograph cannot be counted; None when they can."""
     view, paper, centre = _paper(color, dish)
     edge, chroma = _seed_edge(view, paper)
     spots = _spots(view, paper)
@@ -80,11 +66,6 @@ def _paper(
 
 
 def _seed_edge(view: np.ndarray, paper: np.ndarray) -> tuple[float, float]:
-    """How crisp the strongest seed-colored marks are, and how colored they are.
-
-    The edge is read around a mark, so a large germinated seed counts as well
-    as a thin one.
-    """
     if not np.any(paper):
         return 0.0, 0.0
     mark = _mark(_chroma(view, paper))
@@ -131,11 +112,7 @@ def _chroma(view: np.ndarray, paper: np.ndarray) -> np.ndarray:
 
 
 def _spread(spots: list[tuple[float, float]], centre: tuple[float, float]) -> int:
-    """How many cells of the paper hold at least one droplet.
-
-    Germinated seeds sit in a cluster. Droplets that hide the seeds are spread
-    over the whole paper.
-    """
+    # Occupied grid cells across the paper distinguish uniform droplets from clustered seeds.
     if not spots:
         return 0
     reach = PAPER_RADIUS * PAPER_REACH

@@ -1,13 +1,11 @@
 import { canonicalJson } from "../../lib/json/canonical";
 import type { AnnotationInstance, ReviewSource } from "./schema";
 
-/** The boxes of a draft and the reading they descend from. */
 interface DraftState {
   instances: AnnotationInstance[];
   origin: ReviewSource | null;
 }
 
-/** The unsaved edits to an image's annotation. */
 export interface AnnotationDraft extends DraftState {
   base: AnnotationInstance[] | null;
   past: DraftState[];
@@ -16,20 +14,13 @@ export interface AnnotationDraft extends DraftState {
 }
 
 export type DraftAction =
-  /** An edit: the boxes change, their lineage does not. */
   | { type: "replace"; instances: AnnotationInstance[] }
-  /** Beginning again from one of the image's readings. */
   | { type: "restart"; instances: AnnotationInstance[]; origin: ReviewSource }
   | { type: "undo" }
   | { type: "redo" }
   | { type: "submit" }
   | { type: "failed" };
 
-/**
- * A draft begins from the boxes the page was showing and the reading they
- * came from; the stored review is kept apart as the base a save is checked
- * against. Undo and redo restore boxes and lineage together.
- */
 export function openDraft(
   base: AnnotationInstance[] | null,
   start: DraftState,
@@ -51,7 +42,7 @@ function commit(state: AnnotationDraft, next: DraftState): AnnotationDraft {
   };
 }
 
-/** Submission freezes the draft, including replacements already queued by gestures. */
+// Ignore all actions except "failed" while saving so queued gestures cannot mutate the draft.
 export function reduceDraft(
   state: AnnotationDraft,
   action: DraftAction,

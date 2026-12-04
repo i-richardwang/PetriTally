@@ -22,10 +22,7 @@ import {
 } from "../workers/public";
 import { imageFilenames } from "./image-filenames";
 
-/**
- * A held lease belongs to its worker's current session, so each worker's
- * activity is keyed by the worker alone.
- */
+// Keyed by workerId because active leases belong to the worker's current session.
 async function inferenceActivity(
   at: Date,
   db: Executor,
@@ -94,11 +91,6 @@ async function trainingActivity(
   );
 }
 
-/**
- * Every enrolled worker as the reader sees it: whose it is, whether the
- * reader removes it, and its latest session: presence, what it is doing, and
- * how long ago it was heard from. A worker that never connected has none.
- */
 export async function workerPresenceDetail(
   reader: Pick<WorkbenchUser, "id" | "role">,
 ): Promise<WorkerPresenceDetail> {

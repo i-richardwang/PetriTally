@@ -1,8 +1,4 @@
-/*
- * Switch.tsx writes `--ui-switch-on` and `--ui-switch-stretch` on the thumb,
- * each from 0 to 1. Pressed, the thumb grows by `--ui-switch-stretch-width`
- * toward the track's middle.
- */
+/* --ui-switch-on and --ui-switch-stretch (0..1) are driven imperatively by Switch.tsx. */
 
 .ui-switch {
   --ui-switch-padding: 2px;

@@ -42,15 +42,6 @@ import {
 import { observationLabel, summaryMeasureLabel } from "./labels";
 import { TreatmentName } from "./TreatmentName";
 
-/**
- * The experiment by treatment: a chart of one day's means with their
- * standard deviations as error bars, on a card over a table of every day. The
- * table groups two columns under each day, the treatment's mean ± SD over its
- * units in the analysis and how many there were. A day is read by its rate,
- * each unit's count over its own baseline, where it has one, and by its
- * count otherwise; the first observation always by its count. The rate's
- * definition shows on its column head.
- */
 export function TreatmentSummary({
   treatments,
   observations,
@@ -144,16 +135,11 @@ export function TreatmentSummary({
   );
 }
 
-/**
- * The two heads under a day: what the day is measured by, the rate's
- * definition on hover, and n.
- */
 function MeasureHeads({
   measure,
   first,
 }: {
   measure: SummaryMeasure;
-  /** The experiment's first observation, which the rate's definition names. */
   first: ExperimentObservation | undefined;
 }) {
   const label = <span>{summaryMeasureLabel(measure)}</span>;
@@ -189,7 +175,6 @@ function formatMeasure(value: number, measure: SummaryMeasure): string {
   return measure === "rate" ? formatRate(value) : formatDecimal(value, 1);
 }
 
-/** A statistic as a line: the mean, with its spread when more than one unit gave it. */
 function formatStatistic(statistic: Statistic, measure: SummaryMeasure) {
   const mean = formatMeasure(statistic.mean, measure);
   return statistic.sd === null
@@ -197,7 +182,6 @@ function formatStatistic(statistic: Statistic, measure: SummaryMeasure) {
     : m.summary_mean_sd({ mean, sd: formatMeasure(statistic.sd, measure) });
 }
 
-/** A day's two cells for a treatment: mean ± SD and n, or absent where no unit gave a number. */
 function SummaryCells({
   statistic,
   measure,
@@ -218,14 +202,8 @@ function SummaryCells({
 }
 
 const CHART_HEIGHT = 280;
-
-/** A rate's axis is marked by quarters. */
 const RATE_TICK = 0.25;
 
-/**
- * One day's means by treatment, each bar in its treatment's color with an
- * error bar of one standard deviation; the day is chosen over the chart.
- */
 function SummaryChart({
   treatments,
   observations,
@@ -260,8 +238,7 @@ function SummaryChart({
     0,
     ...items.map((item) => (item.value ?? 0) + (item.spread ?? 0)),
   );
-  // A rate's axis is marked by quarters up to the whole, and past it only as
-  // far as an error bar reaches.
+  // Scale rate y-axis to at least 100%, rounding up in 25% steps to fit error bars.
   const rateTop = Math.max(1, Math.ceil(reach / RATE_TICK) * RATE_TICK);
   const ticks =
     measure === "rate"

@@ -5,25 +5,17 @@ import { useClientValue } from "./clientValue";
 import { Center, Flexbox } from "./Flex";
 import { Icon } from "./Icon";
 
-/*
- * `keys` joins key names with `+` (`mod+k`). `mod`, `shift` and `backspace`
- * are drawn as symbols on Apple devices and spelled out elsewhere; any other
- * key is shown uppercased.
- */
-
 interface HotkeyProps {
-  /** Puts all keys in one keycap, as after a tooltip's text. */
+  /** Renders all keys in a single keycap instead of separate keycaps. */
   compact?: boolean;
   keys: string;
 }
 
 const APPLE = /mac|iphone|ipod|ipad|ios/i;
 
-/** The server has no `navigator`; it draws the non-Apple names. */
 const useIsAppleDevice = () =>
   useClientValue(() => APPLE.test(navigator.userAgent), false);
 
-/** Modifier order as system menus write shortcuts. */
 const MODIFIER_ORDER = ["mod", "shift"];
 
 const modifierRank = (key: string) => {
@@ -31,7 +23,6 @@ const modifierRank = (key: string) => {
   return rank === -1 ? MODIFIER_ORDER.length : rank;
 };
 
-/** Modifiers first; the sort is stable, so other keys keep their order. */
 const splitKeys = (keys: string) =>
   keys.split("+").sort((a, b) => modifierRank(a) - modifierRank(b));
 

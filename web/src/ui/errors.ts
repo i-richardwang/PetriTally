@@ -41,10 +41,7 @@ function imageAlreadyUsed(details: BusinessFailure["details"]): string | null {
   return m.error_image_already_used({ images });
 }
 
-/**
- * RPC failures are validated data, never reconstructed Error subclasses. A
- * refusal says what stood in the way when its details name it.
- */
+/** RPC failures arrive as plain validated objects rather than Error instances. */
 export function errorMessage(error: unknown): string {
   const failure = businessFailureSchema.safeParse(error);
   if (failure.success) {

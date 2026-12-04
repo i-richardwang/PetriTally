@@ -1,5 +1,3 @@
-"""One portable model bundle: a manifest and immutable weights, never a checkpoint."""
-
 from __future__ import annotations
 
 import json
@@ -55,7 +53,6 @@ def write_bundle(
     *,
     history: dict[str, Any] | None = None,
 ) -> Path:
-    """Write an already validated bundle atomically."""
     with atomic_directory(output) as temporary:
         if history is not None:
             validate_wire_contract("training-history", history, "training history")
@@ -74,9 +71,6 @@ def training_bundle(
     *,
     mode: InferenceMode,
 ) -> dict[str, Any]:
-    """Derive both schema-required metric fields from the publication's
-    validation, and record the frame the dataset was exported in, which the
-    version reads in from now on."""
     publication = json.loads(result.summary.read_text())
     inference = dict(publication["inference"])
     if inference.pop("ready") is not True:

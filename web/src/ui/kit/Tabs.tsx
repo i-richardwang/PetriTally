@@ -1,13 +1,6 @@
 import { Tabs as BaseTabs } from "@base-ui/react/tabs";
 import type { ReactNode } from "react";
 
-/*
- * A row of tabs over a hairline, the selected one in the primary color with
- * a 2px bar under it that slides to the next selection. It only switches: the
- * caller renders the part `activeKey` names. The bar is placed on the server
- * already, so the first frame does not slide it in from the start.
- */
-
 interface TabsItem<Key extends string> {
   key: Key;
   label: ReactNode;

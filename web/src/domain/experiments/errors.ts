@@ -47,11 +47,10 @@ export class TreatmentConflictError extends ConflictError {
 export class UnitConflictError extends ConflictError {
   readonly code = "unit_conflict";
 }
-/** A selection by treatment was made over another number of units than it now covers. */
+// Treatment selection count changed between request and execution.
 export class UnitSelectionConflictError extends ConflictError {
   readonly code = "unit_selection_conflict";
 }
-/** The requested image assignment conflicts with the observation or unit state. */
 export class ObservationImageConflictError extends ConflictError {
   readonly code = "observation_image_conflict";
 }
@@ -59,12 +58,10 @@ export class ManualReadingConflictError extends ConflictError {
   readonly code = "manual_reading_conflict";
 }
 
-/** The photographs a refused assignment would have placed a second time. */
 export const imageAlreadyUsedDetailsSchema = z.strictObject({
   images: z.array(placedPhotoSchema).min(1),
 });
 
-/** The same photograph already represents a unit in this experiment. */
 export class ExperimentObservationImageConflictError extends ConflictError {
   readonly code = "experiment_observation_image_conflict";
   override get details() {

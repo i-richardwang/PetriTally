@@ -3,13 +3,7 @@ import { useCallback, useState } from "react";
 
 import { loadPicture, previewSrc } from "../viewport/picture";
 
-/**
- * Steps from one framed subject to the next. The page on view stays until
- * the next one's data and the previews of its pictures are on hand, and is
- * then replaced whole, so a step never passes through an empty frame. `warm`
- * fetches a subject the reader is likely to step to, ahead of the step.
- * `picturesOf` names the pictures a page frames from its loader data.
- */
+/** Preloads route data and preview images before navigating so stepping avoids blank frames. */
 export function useStep(
   picturesOf: (loaderData: unknown) => readonly string[],
 ) {
@@ -33,7 +27,7 @@ export function useStep(
       try {
         await warm(target);
       } finally {
-        // Lowered before the next page renders, so it does not arrive pending.
+        // Clear pending before navigation so the next route does not mount in a pending state.
         setPending(false);
       }
       await router.navigate(target);

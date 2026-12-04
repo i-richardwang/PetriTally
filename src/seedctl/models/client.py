@@ -1,5 +1,3 @@
-"""The operator HTTP surface used by CLI model and training commands."""
-
 from __future__ import annotations
 
 from pathlib import Path

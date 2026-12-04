@@ -1,5 +1,3 @@
-"""Identifier patterns and vocabularies shared by the Server contracts and local tools."""
-
 from __future__ import annotations
 
 import re

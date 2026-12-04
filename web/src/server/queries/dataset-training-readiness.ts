@@ -12,10 +12,6 @@ import {
 } from "../training/public";
 import { listTrainingWorkerOverviews } from "./list-training-worker-overviews";
 
-/**
- * Reviews the last run did not train on: images reviewed since, and images
- * whose review has changed since the snapshot froze it.
- */
 async function reviewedSinceLastRun(
   records: ImageRecord[],
   latest: TrainingRun | null,
@@ -36,7 +32,6 @@ async function reviewedSinceLastRun(
   ).length;
 }
 
-/** The boxes of a review in a form two reviews can be compared by. */
 function boxes(annotation: AnnotationDocument): string {
   return canonicalJson(
     annotation.instances.map(({ id, class: className, bbox }) => [
@@ -50,11 +45,6 @@ function boxes(annotation: AnnotationDocument): string {
   );
 }
 
-/**
- * Readiness is the dataset's own; the active run is the model's, because one
- * run at a time trains a model whichever dataset feeds it. The workers are
- * the ones the user may send a run to.
- */
 export async function datasetTrainingReadiness(
   dataset: Dataset,
   records: ImageRecord[],

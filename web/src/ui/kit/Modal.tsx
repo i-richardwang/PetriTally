@@ -21,12 +21,6 @@ import { defaultPortalContainer } from "./floating";
 import { panelTransition } from "./motionToken";
 import { useScrollEdges } from "./ScrollShadow";
 
-/*
- * `Modal` unmounts its root after the exit animation (see dialogPresence.tsx).
- * To ask before an action, call `confirmModal(...)`: it needs no React context
- * and is drawn by `<ModalHost />`, mounted once at the root.
- */
-
 const modalMotionConfig = (): MotionProps => ({
   animate: { opacity: 1, scale: 1 },
   exit: {
@@ -38,7 +32,6 @@ const modalMotionConfig = (): MotionProps => ({
   transition: panelTransition("modal", "enter"),
 });
 
-/** Panel widths: `default` (520) for a form in one column, `wide` (640) for a table or a form laid out in two columns. */
 export type ModalWidth = "default" | "wide";
 
 const WIDTH = {
@@ -47,31 +40,24 @@ const WIDTH = {
 } as const;
 
 type ModalProps = {
-  /** Called after the exit animation. */
   afterClose?: () => void;
-  /** While true, OK spins, Cancel is disabled, and Esc, the backdrop and the close button do nothing. */
   busy?: boolean;
   children?: ReactNode;
-  /** False makes a backdrop click shake the panel instead of closing it. */
   dismissOnBackdrop?: boolean;
-  /** Cancel, the close button, Esc and the backdrop all call it. */
   onClose: () => void;
   open: boolean;
   title: ReactNode;
   width?: ModalWidth;
 } & (
   | {
-      /** Draws OK as destructive. */
       danger?: boolean;
       footer?: undefined;
-      /** The form in the body that OK submits; without it OK calls `onOk`. */
       formId?: string;
       okDisabled?: boolean;
       okText: ReactNode;
       onOk?: () => void;
     }
   | {
-      /** The dialog's own buttons; `null` leaves the footer out. */
       footer: ReactNode;
       danger?: never;
       formId?: never;
@@ -165,10 +151,6 @@ export function Modal({
   );
 }
 
-/**
- * The body scrolls between the header and the footer, which stay in place; an
- * edge with content hidden past it is marked so a hairline separates it.
- */
 function ModalContent({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const edges = useScrollEdges(ref, children);
@@ -184,7 +166,6 @@ function ModalContent({ children }: { children: ReactNode }) {
   );
 }
 
-/** The full-viewport popup and the panel centered in it. */
 function ModalPopup({
   children,
   className,
@@ -217,16 +198,10 @@ function ModalPopup({
 
 interface ConfirmConfig {
   content?: ReactNode;
-  /** Draws the OK button as destructive. */
   danger?: boolean;
   okText: ReactNode;
-  /** Called when the reader cancels: Cancel, the close button, Esc or the backdrop. */
   onCancel?: () => void;
-  /**
-   * Returning a Promise spins the OK button and closes once it resolves; until
-   * then the dialog cannot be dismissed. On rejection the dialog stays open and
-   * the buttons are clickable again; the caller reports the error.
-   */
+  /** Returning a Promise keeps the dialog busy until settled; rejection leaves it open. */
   onOk: () => void | Promise<void>;
   title: ReactNode;
 }
@@ -237,11 +212,7 @@ interface ConfirmEntry {
   open: boolean;
 }
 
-/*
- * Closing first sets the entry's `open` to false; it leaves the list after its
- * exit animation. An entry closed before its dialog mounted has no animation to
- * wait for and leaves at once.
- */
+// Mounted confirms transition to open=false for exit animation; unmounted ones are removed immediately.
 let confirmStack: ConfirmEntry[] = [];
 let confirmSeed = 0;
 const mountedConfirms = new Set<number>();
@@ -270,12 +241,7 @@ const closeConfirm = (id: number) =>
       : confirmStack.filter((entry) => entry.id !== id),
   );
 
-/**
- * Asks for confirmation in a dialog with Cancel and OK. The backdrop, Esc, the
- * close button and Cancel all cancel, except while a returned Promise runs.
- * Returns a function that closes the dialog without an answer, for a question
- * that its caller can withdraw.
- */
+/** Opens an imperative confirmation dialog via `<ModalHost />`; returns a callback to dismiss it. */
 export function confirmModal(config: ConfirmConfig): () => void {
   const id = confirmSeed++;
   setConfirmStack([...confirmStack, { config, id, open: true }]);

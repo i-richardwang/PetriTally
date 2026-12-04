@@ -4,7 +4,6 @@ import { Form } from "../../ui/kit/Form";
 import { Select } from "../../ui/kit/Select";
 import { TreatmentName } from "./TreatmentName";
 
-/** One treatment of the design, each shown with its series color. */
 export function TreatmentField({
   disabled,
   treatments,

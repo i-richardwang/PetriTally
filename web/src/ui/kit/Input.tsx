@@ -13,12 +13,6 @@ import { m } from "../../paraglide/messages";
 import { cn } from "./cn";
 import { Icon } from "./Icon";
 
-/*
- * Text, multiline, password and number fields share one shell. The shell is
- * outlined in the light scheme and filled in the dark one; CSS picks it from
- * `.dark`, so rendering never reads the theme.
- */
-
 type InputSize = "small" | "middle" | "large";
 
 const SIZE = {
@@ -27,7 +21,7 @@ const SIZE = {
   small: "ui-input-size-small",
 } as const;
 
-/** Class names of the field shell, also worn by DatePicker's field. */
+/** Shared field shell classes, also used by DatePicker. */
 export const shellClass = (size?: InputSize) =>
   cn("ui-input", size && SIZE[size]);
 
@@ -61,7 +55,6 @@ export function Input({
   );
 }
 
-/** A password field with an eye button that reveals the password. */
 export function InputPassword(props: Omit<InputProps, "type" | "suffix">) {
   const [visible, setVisible] = useState(false);
   return (
@@ -89,7 +82,6 @@ interface TextAreaProps extends Omit<
   ComponentProps<"textarea">,
   "prefix" | "style"
 > {
-  /** Grows with the content between `minRows` and `maxRows`. */
   autoSize?: { maxRows?: number; minRows?: number };
 }
 
@@ -133,11 +125,9 @@ interface InputNumberProps extends Omit<
 > {
   className?: string;
   onChange: (value: number | null) => void;
-  /** Stands in the field while it is empty, such as what an empty value falls back to. */
   placeholder?: string;
 }
 
-/** A number field with increment and decrement buttons. */
 export function InputNumber({
   "aria-label": ariaLabel,
   className,

@@ -9,12 +9,10 @@ import {
 } from "./photos-on-hand";
 
 interface Options {
-  /** How a file reaches the store; by default it is uploaded and nothing more. */
   store?: StorePhoto;
   onStored?: (digests: readonly string[]) => void;
 }
 
-/** A form's photographs on hand as one render sees them, with the means to change them. */
 export interface PhotosOnHandView extends Pick<
   PhotosOnHand,
   "upload" | "take" | "remove"
@@ -24,11 +22,6 @@ export interface PhotosOnHandView extends Pick<
   failed: boolean;
 }
 
-/**
- * A form's photographs on hand, for as long as the form is mounted: leaving
- * it cancels what is still on the wire. The options in force are those of
- * the latest render.
- */
 export function usePhotosOnHand(options: Options = {}): PhotosOnHandView {
   const latest = useRef(options);
   useEffect(() => {

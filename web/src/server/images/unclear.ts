@@ -1,9 +1,3 @@
-/**
- * Whether a photograph could be read clearly is said of the canonical image,
- * wherever it is shown. Marking or clearing it changes no reading: the units' table,
- * the spreadsheet and the dataset pages read the mark beside the readings
- * they have.
- */
 import { type Column, eq, inArray, type SQL, sql } from "drizzle-orm";
 
 import type { ImageRef } from "../../domain/images/schema";
@@ -16,12 +10,10 @@ import { unclearImages } from "../infra/db/schema";
 import { lockImage } from "./lock";
 import { requireStoredImage } from "./records";
 
-/** Whether the image a query names is marked unclear, as a column of that query. */
 export function markedUnclear(imageId: Column): SQL<boolean> {
   return sql<boolean>`exists (select 1 from ${unclearImages} where ${unclearImages.imageId} = ${imageId})`;
 }
 
-/** Marks the image unclear. Marking one already marked is harmless. */
 export async function markImageUnclear(
   { digest }: ImageRef,
   db?: Executor,
@@ -38,7 +30,7 @@ export async function markImageUnclear(
   });
 }
 
-/** Insert marks after the caller has locked and verified every image. */
+/** Caller must lock and verify all image digests before calling. */
 export async function insertUnclearImages(
   digests: readonly string[],
   db: Executor,
@@ -50,7 +42,6 @@ export async function insertUnclearImages(
     .onConflictDoNothing();
 }
 
-/** Clears the image's mark: it reads as clear again. Clearing twice is harmless. */
 export async function clearImageUnclear(
   { digest }: ImageRef,
   db?: Executor,
@@ -66,7 +57,6 @@ export async function clearImageUnclear(
   });
 }
 
-/** Which of the named images are marked unclear. */
 export async function readUnclearImages(
   digests: readonly string[],
   db?: Executor,

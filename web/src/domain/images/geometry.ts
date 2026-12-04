@@ -46,7 +46,6 @@ export function intersectionOverUnion(
     : 0;
 }
 
-/** The source pixel containing a fractional image coordinate. */
 export function sourcePixel(point: { x: number; y: number }): ImageRectangle {
   return {
     x: Math.floor(point.x),

@@ -1,7 +1,6 @@
 import { app, dialog } from "electron";
 
-// Electron holds `ready` back until this module has run, so the app, which
-// works with what is there once Electron is ready, is a module loaded then.
+// Defer loading ./app until Electron is ready; top-level evaluation blocks the ready event.
 if (app.requestSingleInstanceLock())
   void app
     .whenReady()

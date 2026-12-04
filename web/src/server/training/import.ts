@@ -23,7 +23,6 @@ import { saveTrainingEpochs } from "./epochs";
 
 type VersionTarget = Extract<RecordImport["target"], { kind: "version" }>;
 
-/** The delivered version and its optional observations commit together. */
 export function importModelUpload(
   uploadId: string,
   history?: TrainingHistoryBatch,
@@ -105,7 +104,7 @@ async function versionRecord(
   };
 }
 
-/** Serialize imports for this run, including two callers declaring it for the first time. */
+/** Serializes imports per run, including concurrent first-time declarations. */
 async function lockOfflineRecord(
   modelId: string,
   runId: string,
@@ -115,8 +114,7 @@ async function lockOfflineRecord(
 ) {
   if (inputs) {
     const { recipe, dataset } = inputs;
-    // Keep the external declaration verbatim. Only a snapshot of this model
-    // can link the record to a dataset in this workbench.
+    // Only link to a local dataset if the snapshot belongs to this model; otherwise keep external declaration verbatim.
     const [snapshot] = dataset.snapshotId
       ? await db
           .select({ id: datasetSnapshots.id })

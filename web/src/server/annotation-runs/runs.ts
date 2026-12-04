@@ -30,7 +30,6 @@ import { annotationRuns, annotationTasks } from "../infra/db/schema";
 import { requireModel } from "../models/public";
 import { readReadings } from "../readings/public";
 
-/** The image's run in progress for the model, of which there is at most one. */
 export const inProgress = (ref: AnnotationRef) =>
   and(
     eq(annotationRuns.imageId, ref.digest),
@@ -38,11 +37,6 @@ export const inProgress = (ref: AnnotationRef) =>
     eq(annotationRuns.status, "running"),
   );
 
-/**
- * Starts the image's run with its definition and regions frozen. It stays
- * open until every region is accepted or it is cancelled, and any connected
- * agent continues it.
- */
 export async function createAnnotationRun(
   request: StartAnnotationRun,
 ): Promise<{ id: string; progress: AnnotationProgress }> {
@@ -98,7 +92,6 @@ export async function createAnnotationRun(
   });
 }
 
-/** Freeze a reading's boxes and, for an AI proposal, which await confirmation. */
 function readingInput(readings: ImageReadings | null, source: ReviewSource) {
   const instances = readings && sourceInstances(readings, source);
   if (!instances)
@@ -114,10 +107,6 @@ function readingInput(readings: ImageReadings | null, source: ReviewSource) {
   };
 }
 
-/**
- * The request's definition as the image, its readings and its model stand
- * now, with why a dish run covers the whole image when it does.
- */
 async function freezeDefinition(request: StartAnnotationRun, db: Executor) {
   const image = await requireStoredImage(request.ref.digest, db);
   const model = await requireModel(request.ref.modelId, db);
@@ -171,10 +160,6 @@ async function freezeDefinition(request: StartAnnotationRun, db: Executor) {
   return { definition, fallback: dish?.fallback ?? null };
 }
 
-/**
- * Gives up the image's run in progress and its accepted regions, so another
- * can start with different input or scope.
- */
 export async function cancelAnnotationRun(ref: AnnotationRef): Promise<void> {
   return transaction(async (db) => {
     const [cancelled] = await db

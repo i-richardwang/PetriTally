@@ -16,15 +16,6 @@ import {
   type PanelControllerOptions,
 } from "./draggablePanelController";
 
-/*
- * A panel at one side of the page, `right` unless placed `left`, resized by
- * dragging its seam. The seam is a separator: drag to resize, double-click
- * to return to `defaultWidth`, arrow keys to step. It draws a 1px stroke
- * unless `border` is off, for a panel the page already frames. Whether it
- * stands open is the caller's to say with `expand`; folded, it leaves no
- * trace in the page.
- */
-
 type DraggablePanelPlacement = "left" | "right";
 
 const PAN_THRESHOLD = 3;
@@ -73,8 +64,7 @@ export function DraggablePanel({
 
   const [controller] = useState(() => createPanelController(options));
   const state = useStore(controller.subscribe, () => controller.state);
-  // Subscribed, not read: a collapse that changes only the target would otherwise
-  // leave the content unclipped and painted outside the zero-width box.
+  // Subscribe to target so collapsing to 0 re-renders with overflow: clip.
   const target = useStore(controller.subscribe, () => controller.target);
   const elementRef = useRef<HTMLElement>(null);
 
@@ -136,8 +126,7 @@ export function DraggablePanel({
           onDoubleClick={() => {
             if (!draggedRef.current) controller.reset();
           }}
-          // Capture can be stolen mid-drag and the pointerup then never arrives; the
-          // pointer is wherever the user last dragged it, so commit rather than snap back.
+          // Commit current drag position if pointer capture is lost before pointerup.
           onLostPointerCapture={() => {
             if (draggingRef.current) controller.drag.end();
             pressedRef.current = null;
@@ -151,11 +140,10 @@ export function DraggablePanel({
           onPointerDown={(event) => {
             draggedRef.current = false;
             pressedRef.current = { x: event.clientX, y: event.clientY };
-            // A synthetic pointerdown carries no active pointer, and capturing throws.
             try {
               event.currentTarget.setPointerCapture(event.pointerId);
             } catch {
-              // Nothing to capture.
+              // Synthetic pointerdown events have no active pointer.
             }
           }}
           onPointerMove={(event) => {

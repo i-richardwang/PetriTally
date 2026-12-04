@@ -41,16 +41,11 @@ import {
   usePhotosOnHand,
 } from "../upload/usePhotosOnHand";
 
-/**
- * What placing a day's photographs is read with: the units the day's
- * photographs go to, and the reader's batches of photographs still waiting.
- */
 export interface PhotoPlacing {
   slots: PhotoSlots;
   batches: PhotoBatchOverview[];
 }
 
-/** Reads what placing photographs needs, when the dialog that places them opens. */
 export async function readPhotoPlacing(
   request: PhotoSlotsRequest,
 ): Promise<PhotoPlacing> {
@@ -61,48 +56,27 @@ export async function readPhotoPlacing(
   return { slots: found(slots), batches };
 }
 
-/** A unit a photograph is matched to, by its code. */
 type PhotoUnit = Pick<PhotoSlot, "id" | "code">;
 
-/** The photographs on hand for one observation day, each matched to its unit. */
 interface ObservationPhotos {
-  /** The photographs to place: those uploaded here and those taken from batches. */
   onHand: PhotosOnHandView;
-  /** The reader's batches that hold photographs to place. */
   batches: readonly PhotoBatchOverview[];
-  /** Takes a batch's waiting photographs on hand, to be matched like uploaded ones. */
   addBatch: (batch: string) => void;
-  /** Whether a batch's photographs are being read. */
   addingBatch: boolean;
-  /** The units on the bench that day, in the experiment's order. */
   units: readonly PhotoUnit[];
-  /** Units that already have a photograph that day. */
   assigned: ReadonlySet<string>;
   conflicts: ReadonlyMap<number, PhotoConflict>;
   chosen: ReadonlyMap<number, string>;
   choose: (photo: number, unit: string | null) => void;
   fillInOrder: () => void;
-  /** Every stored photograph that has a unit. */
   ready: UnitPhoto[];
-  /** Stored photographs still without a unit. */
   unmatched: number;
-  /** Units still without a photograph. */
   vacant: number;
-  /** Whether the server could not say which photographs the experiment holds. */
   checkFailed: boolean;
-  /** Asks the server again about the photographs it could not answer for. */
   recheck: () => void;
-  /** Still uploading or checking, a photograph failed to upload, is already used, or has no unit. */
   pending: boolean;
 }
 
-/**
- * Uploads the photographs of one observation day, or takes them from the
- * reader's batches, and matches each to its unit: the reader's choice where
- * there is one, otherwise the unit its file name suggests, or the shooting
- * order on request. A photograph the experiment already holds cannot be
- * placed again.
- */
 export function useObservationPhotos({
   experiment,
   placing: { slots, batches },
@@ -110,7 +84,6 @@ export function useObservationPhotos({
 }: {
   experiment: string;
   placing: PhotoPlacing;
-  /** The day photographed, which decides the units still on the bench. */
   day: CalendarDay;
 }): ObservationPhotos {
   const units = slots.units.filter((unit) => onBenchOn(unit.leftOn, day));
@@ -161,7 +134,6 @@ export function useObservationPhotos({
     chosen,
     choose: (photo, unit) =>
       setChoices((current) => ({ ...current, [photo]: unit })),
-    /** Camera names say nothing about dishes; shooting order does. */
     fillInOrder: () => {
       const claimed = new Set(chosen.values());
       const waiting = free.filter((photo) => !chosen.has(photo.id));
@@ -189,17 +161,11 @@ export function useObservationPhotos({
   };
 }
 
-/** What the server answered for a photograph: where it is placed, nothing, or no answer yet or at all. */
 type PlacedAnswer = PlacedPhoto | null | "checking" | "failed";
 
 /**
- * Which photographs the experiment already holds, asked of the server as
- * each is stored (`check`). `of` reads the answers for the photographs still
- * on hand: a photograph is checking until its answer comes, and one the
- * server could not answer for fails the check until it is asked again, with
- * every other that failed, a batch at a time. Every asking of a photograph
- * gets the same answer, so an answer, once come, stands: asking again does
- * not set it back to checking, and a failure replaces only a check.
+ * Checks which photo digests are already placed in the experiment.
+ * Settled results are immutable: retries skip settled entries and failures only overwrite `"checking"`.
  */
 function usePlacedPhotos(experiment: string) {
   const [answers, setAnswers] = useState<ReadonlyMap<string, PlacedAnswer>>(
@@ -256,7 +222,6 @@ function usePlacedPhotos(experiment: string) {
   return { check: ask, of };
 }
 
-/** The drop zone of an observation's photographs, each with the unit it shows. */
 export function ObservationPhotosField({
   photos,
   disabled,
@@ -356,11 +321,6 @@ export function ObservationPhotosField({
   );
 }
 
-/**
- * The unit each free photograph goes to: the reader's choice where there is
- * one and the unit can still take it, otherwise the unit its file name
- * suggests, unless an earlier photograph already holds that unit.
- */
 function matchPhotos(
   free: readonly StoredOnHand[],
   choices: Readonly<Record<number, string | null>>,
@@ -386,7 +346,6 @@ function matchPhotos(
   return matched;
 }
 
-/** Where a photograph already is, in place of the unit it cannot take. */
 function ConflictTag({ conflict }: { conflict: PhotoConflict }) {
   return (
     <Tag color="warning" size="small">
@@ -400,7 +359,6 @@ function ConflictTag({ conflict }: { conflict: PhotoConflict }) {
   );
 }
 
-/** The unit a stored photograph shows; clearing it leaves the photograph unmatched. */
 function UnitChoice({
   photo,
   units,

@@ -11,7 +11,6 @@ import type { DpopKey } from "./dpop";
 
 export const TEST_PASSWORD = "correct-horse-battery";
 
-/** A fresh signed-in account with `role`; the headers carry its session cookie. */
 export async function signInAs(
   role: UserRole,
 ): Promise<{ user: UserAccount; headers: Headers }> {
@@ -39,7 +38,6 @@ export async function signInAs(
   };
 }
 
-/** Signs in with the password and returns headers carrying the session cookie. */
 export async function sessionHeaders(
   email: string,
   password: string,
@@ -57,7 +55,6 @@ export async function sessionHeaders(
   return new Headers({ cookie });
 }
 
-/** Headers presenting `secret` as an API key. */
 export function apiKeyHeaders(secret: string): Headers {
   return new Headers({ authorization: `Bearer ${secret}` });
 }
@@ -72,12 +69,6 @@ interface McpAuthorization {
   refreshToken: string | undefined;
 }
 
-/**
- * Runs the authorization flow an MCP client runs against the loopback auth
- * server: registers a public client unless one is given, sends the signed-in
- * browser through authorize and consent, and exchanges the code with PKCE
- * for an access token bound to one MCP server.
- */
 export async function authorizeMcpClient(
   session: Headers,
   {

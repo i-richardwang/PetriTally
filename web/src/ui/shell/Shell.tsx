@@ -48,7 +48,6 @@ function places(): AppNavItem[] {
   ];
 }
 
-/** The experiments, each a place of its own under the main ones. */
 function experimentGroup(
   experiments: { id: string; name: string }[],
 ): AppNavGroup {
@@ -64,7 +63,6 @@ function experimentGroup(
   };
 }
 
-/** The settings section, which takes the sidebar's place while one of its pages is open. */
 function settingsPlaces(user: WorkbenchUser): AppNavItem[] {
   const items: AppNavItem[] = [
     { href: "/account", icon: CircleUser, label: m.account_label() },
@@ -77,12 +75,7 @@ function settingsPlaces(user: WorkbenchUser): AppNavItem[] {
   return items;
 }
 
-/*
- * The router sets `aria-current="page"` on a link it counts as active, over
- * the kit's own marking; matching exactly keeps it off the ancestors a
- * breadcrumb links to. The kit names an address as one string; its query is
- * handed to the router as the search it was written from.
- */
+// Use exact matching so ancestor breadcrumb links do not receive aria-current="page", and split query strings for TanStack Router.
 const routerLink = ({
   href,
   ...props
@@ -109,30 +102,22 @@ const InspectorFold = createContext<{
   onCollapsedChange: (collapsed: boolean) => void;
 }>({ collapsed: false, onCollapsedChange: () => {} });
 
-/** Whether a workbench's inspector is folded, a choice kept from one subject to the next. */
 export function useInspectorFold() {
   return use(InspectorFold);
 }
 
-/** A workbench's commands, at the end of the shell's top bar. */
 export function ShellActions({ children }: { children: ReactNode }) {
   const slot = use(TopBarSlots).actions;
   if (!slot) return null;
   return createPortal(children, slot);
 }
 
-/** The command folding a workbench's inspector, after every other command in the top bar. */
 export function ShellInspectorToggle({ children }: { children: ReactNode }) {
   const slot = use(TopBarSlots).inspector;
   if (!slot) return null;
   return createPortal(children, slot);
 }
 
-/**
- * The way back up from a page below the top level: the breadcrumb at the
- * start of the shell's top bar, its last crumb the page itself, followed by
- * the `status` of a workbench's subject, which has no header of its own.
- */
 export function ShellTrail({ status }: { status?: ReactNode }) {
   const slot = use(TopBarSlots).trail;
   if (!slot) return null;
@@ -145,17 +130,6 @@ export function ShellTrail({ status }: { status?: ReactNode }) {
   );
 }
 
-/**
- * The signed-in frame: navigation on the canvas, the page in a card whose
- * top bar shows only when it has something to hold: the sidebar's toggle
- * while the sidebar is hidden, the way back up on any page below the top
- * level, and a workbench's commands.
- * The sidebar opens with the signed-in person, lists the places and then the
- * experiments, and ends with the color scheme. A settings page swaps the
- * person and the places for a trail home and the settings section. Whether
- * the sidebar is hidden, and whether a workbench's inspector is folded, are
- * owned by the caller so the server renders the stored choices.
- */
 export function Shell({
   children,
   account,
@@ -239,7 +213,6 @@ export function Shell({
   );
 }
 
-/** The way back up to the current page. */
 function Trail() {
   const crumbs = useCrumbs();
   if (crumbs.length < 2) return null;

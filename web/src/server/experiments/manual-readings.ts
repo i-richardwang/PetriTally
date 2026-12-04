@@ -24,12 +24,7 @@ import {
   requireUnits,
 } from "./records";
 
-/**
- * A count a person enters answers the day's question: it names only classes
- * the day's model recognizes, and every class the day counts. A photograph's
- * tally may leave out a class it found none of; a person's count may not,
- * since nothing shows whether they counted it.
- */
+// Manual tallies must explicitly include every counted class (omission is not treated as zero, unlike detections).
 function checkTally(
   tally: Tally,
   observation: ExperimentObservation,
@@ -54,13 +49,6 @@ function checkTally(
   }
 }
 
-/**
- * Records the counts people entered for units on one observation, in one
- * step: a tally replaces whatever count the unit had that day, and `null`
- * withdraws it. A unit removed from the bench before the observation can no
- * more be counted by hand than photographed. Returns the counts the
- * observation holds afterwards.
- */
 export async function recordManualReadings(
   value: ManualReadingsRequest,
   db?: Executor,

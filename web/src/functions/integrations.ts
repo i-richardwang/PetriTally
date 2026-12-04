@@ -53,10 +53,6 @@ export const removeMcpClient = createServerFn({ method: "POST" })
     disconnectMcpClient((await requireAccount()).id, data.client),
   );
 
-/**
- * The client named by an authorization request and the MCP servers it asks
- * for, as the consent page shows them.
- */
 export const getOAuthClient = createServerFn({ method: "GET" })
   .validator(
     z.strictObject({ clientId: z.string(), resources: z.array(z.string()) }),

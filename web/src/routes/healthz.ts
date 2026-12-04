@@ -6,11 +6,6 @@ import { reachBlobStore } from "../server/infra/blobs/store";
 import { database } from "../server/infra/db/client";
 import { readModelVersion } from "../server/models/public";
 
-/**
- * Succeeds while the database answers with its builtin models in place and
- * the blob store answers. The server refuses to start until this passes, so
- * a deployment reads what is wrong from the check that refused it.
- */
 export const Route = createFileRoute("/healthz")({
   server: {
     handlers: {

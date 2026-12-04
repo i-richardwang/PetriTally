@@ -15,14 +15,8 @@ import { settleScannedProposals } from "./changesets";
 import { canonical, writeRevision } from "./revisions";
 
 /**
- * Stores the instances a reviewer decided on as the image's review for the model.
- * The document is composed here, on the stored image, so a review can only
- * ever describe the image it is addressed to. The base is those stored
- * instances at open, or null for a first review. Only that base can be replaced.
- * An ordinary save preserves the coverage read under the image lock, including
- * a concurrent confirmation. A first save is partial unless `complete: true`
- * explicitly confirms whole-image coverage. A confirmation also settles what
- * whole-image scans still propose for the image (`settleScannedProposals`).
+ * Optimistically replaces `base` (null for initial review) under the image lock.
+ * Preserves existing `complete` status unless `complete: true` promotes it and settles pending full-scan proposals.
  */
 export async function storeAnnotation(
   ref: AnnotationRef,
@@ -62,7 +56,7 @@ export async function storeAnnotation(
   });
 }
 
-/** Insert prevalidated reviews while the caller holds each image lock and has refused existing reviews. */
+/** Caller must hold each image lock and verify no annotations exist for these images. */
 export async function insertImportedAnnotations(
   modelId: string,
   documents: readonly AnnotationDocument[],

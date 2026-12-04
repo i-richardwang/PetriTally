@@ -1,5 +1,3 @@
-/** Isolated DOM harness for the shared dialog entry; the scenario to run is the first argument. */
-
 import assert from "node:assert/strict";
 
 import { type ReactNode, useState } from "react";
@@ -9,7 +7,6 @@ import { body, button, press, pressKey, render, unmount, waitFor } from "./dom";
 
 const { DialogSession, FormDialog } = await import("../src/ui/FormDialog");
 
-/** A count the reader raises; it shows whether state survived a reopening. */
 function Counter({ label }: { label: string }) {
   const [count, setCount] = useState(0);
   return (
@@ -21,7 +18,6 @@ function Counter({ label }: { label: string }) {
 
 const closed = () => button(m.ui_cancel()) === undefined;
 
-/** Raises the counter once, closes the dialog and opens it again. */
 async function reopenAfterRaising(
   dialog: (open: boolean) => ReactNode,
   label: string,

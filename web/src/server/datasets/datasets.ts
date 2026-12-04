@@ -100,7 +100,6 @@ export async function readDataset(
   return row ? toDataset(row) : null;
 }
 
-/** The dataset of this name, whatever its case. */
 export async function readDatasetByName(
   name: string,
   db?: Executor,
@@ -131,7 +130,6 @@ export async function listDatasetsForModel(
   return rows.map(toDataset);
 }
 
-/** Two datasets cannot share a name, whatever its case. */
 async function refuseTakenDatasetName<T>(
   name: string,
   write: () => Promise<T>,
@@ -153,7 +151,7 @@ export async function createDataset(
   });
 }
 
-/** Insert a dataset after the caller has resolved its model. */
+/** Caller must verify that `modelId` exists. */
 export async function insertDataset(
   { name, modelId }: DatasetRequest,
   at: Date,
@@ -171,7 +169,6 @@ export async function insertDataset(
   return toDataset(row);
 }
 
-/** Renames the dataset; its images, splits, and training history stay. */
 export async function updateDataset(
   { dataset: datasetId, name }: DatasetUpdate,
   db?: Executor,
@@ -212,7 +209,6 @@ interface ObservedImage {
   modelId: string;
 }
 
-/** The experiment's photographs with the model their observation reads for, to be narrowed. */
 function observedImages(db: Executor) {
   return db
     .select({
@@ -239,7 +235,6 @@ function observedImages(db: Executor) {
     .$dynamic();
 }
 
-/** Every photograph of one observation, all read for its model. */
 async function resolveObservationImages(
   { experiment, observation }: ObservationRef,
   db: Executor,
@@ -259,10 +254,6 @@ async function resolveObservationImages(
   return { modelId: first.modelId, observed };
 }
 
-/**
- * The experiment images named, or every photograph of the observation
- * named, which must all be observed for one model.
- */
 async function resolveObservedImages(
   images: ObservationPhotographs,
   db: Executor,
@@ -332,7 +323,6 @@ async function insertMemberships(
   };
 }
 
-/** Adds experiment images atomically to a dataset for their observation's model. */
 export async function addExperimentObservationImages(
   { dataset: datasetId, images }: DatasetImageAddition,
   db?: Executor,
@@ -352,7 +342,6 @@ export async function addExperimentObservationImages(
   });
 }
 
-/** Creates a dataset for the images' model and adds them, in one step. */
 export async function addExperimentObservationImagesToNewDataset({
   name,
   images,
@@ -365,11 +354,7 @@ export async function addExperimentObservationImagesToNewDataset({
   });
 }
 
-/**
- * Removes images from the dataset atomically. Their reviews belong to the
- * image and the model, so they survive; the images outlive the membership
- * too, and snapshots already taken keep what they froze.
- */
+/** Removes dataset memberships only; underlying images, annotations, and snapshots are retained. */
 export async function removeDatasetImages(
   value: DatasetImageRemoval,
   db?: Executor,

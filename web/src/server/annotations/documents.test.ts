@@ -12,7 +12,6 @@ import { testHeartbeat } from "../testing/workers";
 import { storeAnnotation } from "./documents";
 import { canonical } from "./revisions";
 
-/** Uploads one image, detects it, and returns the boxes a review begins from. */
 async function detected(name: string, worker: string) {
   const { version } = await observeImages(name, [name]);
   const digest = await imageDigest(name);

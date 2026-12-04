@@ -42,13 +42,6 @@ function prepareOperation(
     : failure("invalid_request", z.prettifyError(parsed.error));
 }
 
-/**
- * The execution boundary both protocol faces share: it parses the input
- * against the operation's schema, runs the operation for the account the
- * caller acts for, a command in one transaction that a failure rolls back
- * whole, classifies a failure by the domain error that raised it, and checks
- * the result against the published output contract before it leaves.
- */
 export async function executeAgentOperation(
   name: string,
   input: unknown,
@@ -71,7 +64,6 @@ export async function executeAgentOperation(
   }
 }
 
-/** Classifies service failures for every agent protocol adapter. */
 export function classifyAgentFailure(
   error: unknown,
   operation: string,

@@ -14,17 +14,7 @@ import {
 } from "../infra/db/schema";
 import { deploymentEndpoint } from "../infra/deployment";
 
-/**
- * The MCP clients an account has authorized. A consent is what the OAuth
- * server checks before issuing a code without asking again. The MCP resource
- * server checks the same consent on every request.
- *
- * A consent records the servers of the client's latest approval only, while
- * its earlier grants live on in their refresh tokens; together they name every
- * server the client can reach.
- */
-
-/** The clients `user` has approved, most recently approved first. */
+/** Combines latest consent resources with active refresh-token grants, since consent only stores the most recent approval. */
 export async function listMcpClients(user: string): Promise<McpClient[]> {
   const db = await database();
   const rows = await db
@@ -75,7 +65,6 @@ export async function listMcpClients(user: string): Promise<McpClient[]> {
   );
 }
 
-/** Withdraw consent and every refresh path for one of `user`'s clients. */
 export async function disconnectMcpClient(
   user: string,
   id: string,

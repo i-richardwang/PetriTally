@@ -21,7 +21,6 @@ import { toast } from "../../ui/kit/Toast";
 import { Timestamp } from "../../ui/Timestamp";
 import { mcpServerLabel } from "./labels";
 
-/** Approved MCP clients. */
 export function McpClientsGroup({
   mcpClients,
   empty,

@@ -6,7 +6,6 @@ import { m } from "../../paraglide/messages";
 import { SummaryCard, SummaryCardStats } from "../../ui/kit/SummaryCard";
 import { formatCount } from "../../ui/numbers";
 
-/** A training set on its model's page: its images, and how many are reviewed and so can train. */
 export function DatasetCard({
   dataset,
   imageCount,

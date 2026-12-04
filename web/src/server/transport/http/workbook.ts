@@ -9,19 +9,14 @@ import type {
 const CONTENT_TYPE =
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
-/** A count is whole. */
 const COUNT_FORMAT = "0";
-/** A day reads largest unit first, the order that sorts as it reads. */
 const DATE_FORMAT = "yyyy-mm-dd";
-/** A ratio reads as a percentage to one decimal. */
 const RATIO_FORMAT = "0.0%";
 
-/** A measured value reads to the decimals it was given. */
 function decimalFormat(digits: number): string {
   return digits > 0 ? `0.${"0".repeat(digits)}` : "0";
 }
 
-/** A cell a heading covers is written by that heading, and left empty here. */
 function encode(cell: WorkbookCell): Cell {
   const style = {
     fontWeight: cell.strong ? ("bold" as const) : undefined,
@@ -62,7 +57,6 @@ function encode(cell: WorkbookCell): Cell {
   }
 }
 
-/** A sheet as the writer takes it: its name, its cells encoded, its widths and frozen panes. */
 function sheet(item: WorkbookSheet) {
   return {
     sheet: item.name,
@@ -73,10 +67,6 @@ function sheet(item: WorkbookSheet) {
   };
 }
 
-/**
- * A name a browser saves the file under. The encoded form carries everything
- * outside ASCII, and the plain form is what a client without it reads.
- */
 function attachment(filename: string): string {
   const plain = filename.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
   const encoded = encodeURIComponent(filename).replace(
@@ -91,7 +81,7 @@ export async function workbookResponse(
   filename: string,
 ): Promise<Response> {
   const file = await writeExcelFile(workbook.sheets.map(sheet)).toBuffer();
-  // A Buffer is a window on a shared pool, so the response takes its own bytes.
+  // Copy out of Buffer's shared slab before constructing the Response body.
   const bytes = new Uint8Array(file.byteLength);
   bytes.set(file);
   return new Response(bytes, {

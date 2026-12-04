@@ -6,7 +6,6 @@ import {
   type StorePhoto,
 } from "./photos-on-hand";
 
-/** A store whose uploads wait to be settled by the test, in the order they began. */
 function heldStore() {
   const uploads: {
     file: File;
@@ -104,7 +103,6 @@ describe("photographs on hand", () => {
     onHand.remove(a!.id);
     expect(uploads[0]!.signal.aborted).toBe(true);
 
-    // A store that had already answered is not listened to either.
     uploads[0]!.arrive("digest-a");
     uploads[1]!.arrive("digest-b");
     await settled();

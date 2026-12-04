@@ -1,8 +1,4 @@
-"""The worker protocol revision this package speaks, and the header stating it.
-
-The workbench owns both and generates them into this package beside the wire
-schemas. A workbench refuses a worker process that states another revision.
-"""
+"""Worker protocol revision and header generated from the web workbench."""
 
 from __future__ import annotations
 

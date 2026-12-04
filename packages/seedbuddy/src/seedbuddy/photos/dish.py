@@ -1,8 +1,3 @@
-"""Locate the dish circle in a grayscale photograph.
-
-The dish recipe is byte-identical to the workbench recipe.
-"""
-
 from __future__ import annotations
 
 import json
@@ -13,6 +8,7 @@ from importlib.resources import files
 import cv2
 import numpy as np
 
+# Kept byte-identical to the workbench dish recipe.
 RECIPE = json.loads(files("seedbuddy.photos").joinpath("dish-recipe.json").read_text())
 
 
@@ -45,7 +41,6 @@ def locate_dish(gray: np.ndarray) -> DishCircle | None:
     )
     if circles is None:
         return None
-    # The dish is the large circle near the middle of the frame.
     centre = np.array([small.shape[1] / 2.0, small.shape[0] / 2.0])
     x, y, radius = min(
         circles[0],

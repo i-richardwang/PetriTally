@@ -186,8 +186,6 @@ export async function deleteObservation(
         "An observation with images, counts or culture events cannot be deleted",
       );
     }
-    // A unit that took its rates against the observation takes them
-    // against the first again.
     await db
       .update(experimentUnits)
       .set({ baselineObservationId: null })

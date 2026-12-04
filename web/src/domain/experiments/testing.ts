@@ -93,7 +93,6 @@ export function records(
   };
 }
 
-/** What a unit read on a day, or nothing while its cell has no reading. */
 export function unitReading(
   cells: ObservationCells,
   unit: string,
@@ -103,7 +102,6 @@ export function unitReading(
   return cellReading(day, observation);
 }
 
-/** The unit's cell among `rows` on `day`. */
 export function rowCell(
   rows: readonly SheetRow[],
   unit: string,

@@ -3,15 +3,6 @@ import type { ReactNode } from "react";
 import { m } from "../../paraglide/messages";
 import { Skeleton } from "./Skeleton";
 
-/*
- * Loading shape of a page. `PageSkeleton` is the root: it stacks its parts
- * like the page's content and announces the load in a polite live region.
- * The parts (`PageHeaderSkeleton`, `TabsSkeleton`, `TableSkeleton`, and the
- * skeletons kept beside other components, such as `StatisticHeroSkeleton`)
- * are laid out in the order the page draws them. Bones are sized by their
- * classes.
- */
-
 const LINE_WIDTHS = ["68%", "52%", "76%", "58%"] as const;
 const HEAD = [96, 72, 64, 48];
 
@@ -26,7 +17,6 @@ export function PageSkeleton({ children }: { children: ReactNode }) {
   );
 }
 
-/** A `PageHeader`; `icon`, `description` and `meta` match what it shows. */
 export function PageHeaderSkeleton({
   description,
   icon,
@@ -48,7 +38,6 @@ export function PageHeaderSkeleton({
   );
 }
 
-/** `Tabs`, a bone for each of `tabs` labels. */
 export function TabsSkeleton({ tabs }: { tabs: number }) {
   return (
     <div aria-hidden className="ui-tabs">
@@ -63,7 +52,6 @@ export function TabsSkeleton({ tabs }: { tabs: number }) {
   );
 }
 
-/** An outlined `Table`: its header band and `rows` rows in the same card. */
 export function TableSkeleton({ rows = 6 }: { rows?: number }) {
   return (
     <div aria-hidden className="ui-page-skeleton-table">

@@ -1,5 +1,3 @@
-"""A disposable trainer process; the worker retains control even if a GPU call hangs."""
-
 from __future__ import annotations
 
 import json

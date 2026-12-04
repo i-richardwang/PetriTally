@@ -29,7 +29,6 @@ import { type AgentCallResult, executeAgentOperation } from "./execution";
 import { agentOperations, describeAgentOperations } from "./operations";
 import { failure } from "./testing";
 
-/** The account these calls act for. */
 const account = (await signInAs("member")).user.id;
 
 function output(result: AgentCallResult): unknown {
@@ -192,7 +191,6 @@ describe("agent operations", () => {
     const sheet = await readSheet(experiment.id);
     expect(sheet.treatments.map(({ name }) => name)).toContain("T1");
     expect(sheet.units.rows).toHaveLength(2);
-    // A cell for every unit on the one day, with nothing in it yet.
     expect(cellsOf(sheet)).toHaveLength(2);
     expect(
       cellsOf(sheet).every((cell) => cell.observation === observation.id),
@@ -290,7 +288,6 @@ describe("agent operations", () => {
     expect(cellOf(sheet, lost!.id, second.id).exclusion).toMatchObject({
       reason: "event",
     });
-    // Harvesting keeps the day it was recorded on and takes the unit off the bench after.
     expect(cellOf(sheet, kept!.id, first.id).exclusion).toBeNull();
     expect(cellOf(sheet, kept!.id, second.id).exclusion).toEqual({
       reason: "event",
@@ -310,7 +307,6 @@ describe("agent operations", () => {
     expect(
       cellOf(await readSheet(experiment.id), spare!.id, first.id).exclusion,
     ).toBeNull();
-    // A unit with a record stays, and so does its observation.
     expect(
       failure(
         await executeAgentOperation(
@@ -324,8 +320,6 @@ describe("agent operations", () => {
       ).code,
     ).toBe("conflict");
 
-    // A treatment's units take the event, those that cannot are passed over,
-    // and a selection made over another number of units is refused.
     const treatment = (await readSheet(experiment.id)).treatments[0]!;
     const select = (expected: number) =>
       executeAgentOperation(
@@ -361,7 +355,6 @@ describe("agent operations", () => {
     const [photo] = await storeTexts(["agent-counted"]);
     const units = unitsOn(await readSheet(experiment.id));
     const [photographed, counted] = units;
-    // The day is created with the one photograph taken on it.
     const observation = output(
       await executeAgentOperation(
         "create-observation",
@@ -402,7 +395,6 @@ describe("agent operations", () => {
         account,
       ),
     ) as ManualReading[];
-    // The day's counts come back as listed, in no particular order of units.
     const byUnit = ({ unit }: { unit: string }, other: { unit: string }) =>
       unit.localeCompare(other.unit);
     expect(
@@ -446,7 +438,6 @@ describe("agent operations", () => {
       unfound: [],
     });
 
-    // A class the day counts must be given; a class the model lacks is refused.
     expect(
       failure(
         await executeAgentOperation(
@@ -555,7 +546,6 @@ describe("agent operations", () => {
       pages: 2,
     });
     expect(unitsOn(narrowed).map(({ code }) => code)).toEqual(["B-2"]);
-    // A page past the last holds no units, and says how many pages there are.
     const past = await readSheet(experiment.id, { page: 4, pageSize: 2 });
     expect(past.units).toMatchObject({ page: 4, pages: 3, rows: [] });
     expect(
@@ -648,10 +638,8 @@ describe("agent operations", () => {
       );
     expect((await cells()).get(fogged!)).toBe(true);
     expect((await cells()).get(blurred!)).toBe(false);
-    // The experiment does not count unclear photographs unless it says so.
     expect(experiment.countsUnclear).toBe(false);
 
-    // Marking twice is harmless: the second call finds the mark there.
     for (const marked of [true, false]) {
       expect(
         output(

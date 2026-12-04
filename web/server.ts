@@ -7,8 +7,7 @@ import { MAX_MODEL_ARTIFACT_REQUEST_BYTES } from "./src/domain/models/transfer";
 const CLIENT_DIR = `${process.cwd()}/dist/client`;
 const port = Number(process.env.PORT ?? 3000);
 
-// Reach the database and the blob store before accepting traffic, so a bad
-// DATABASE_URL or blob-store configuration fails the start rather than a request.
+// Fail fast at startup if the database or blob store is unreachable.
 const health = await handler.fetch(new Request("http://localhost/healthz"));
 if (!health.ok) {
   throw new Error(`Server is not ready: ${await health.text()}`);

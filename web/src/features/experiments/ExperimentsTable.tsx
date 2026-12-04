@@ -23,7 +23,6 @@ import { TextLink } from "../../ui/kit/TextLink";
 import { formatCount } from "../../ui/numbers";
 import { joinFacts } from "./copy";
 
-/** What an experiment is found by: its name and what it grows on what. */
 function searchable({ experiment }: ExperimentOverview): string {
   return [
     experiment.name,
@@ -33,11 +32,6 @@ function searchable({ experiment }: ExperimentOverview): string {
   ].join("\n");
 }
 
-/**
- * Every experiment, one row each: what it grows, when it was inoculated, the
- * size of its design and how far its observations have come. `empty` stands
- * in for no experiments at all.
- */
 export function ExperimentsTable({
   experiments,
   empty,

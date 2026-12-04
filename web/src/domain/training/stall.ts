@@ -1,20 +1,10 @@
 import type { TrainingRun } from "./schema";
 
-/** How long a running run may go without progress before it reads as stalled. */
 export const TRAINING_STALL_MINUTES = 15;
 
-/**
- * Why a running run has stopped moving: its worker no longer holds it
- * (`worker-lost`), or it holds it without finishing a phase or an epoch for
- * `TRAINING_STALL_MINUTES` (`no-progress`).
- */
 export type TrainingRunStall = "worker-lost" | "no-progress";
 
-/**
- * Whether a run has stalled as of `at`. `leaseHeld` is whether its worker
- * still holds it as a claim judges it, its lease unexpired and its session
- * current, which only the server can tell.
- */
+/** `leaseHeld` must reflect both an unexpired lease and a current worker session. */
 export function trainingRunStall(
   run: Pick<TrainingRun, "state" | "lastProgressAt">,
   { at, leaseHeld }: { at: Date; leaseHeld: boolean },

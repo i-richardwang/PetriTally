@@ -14,7 +14,6 @@ import {
   ImageStatus,
 } from "./image-facts";
 
-/** One image beside the list: the photograph, where it stands, and the way into its annotation. */
 export function ImagePreview({
   dataset,
   image,

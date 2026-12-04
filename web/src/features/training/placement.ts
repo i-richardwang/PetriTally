@@ -1,7 +1,6 @@
 import type { TrainingRun } from "../../domain/training/schema";
 import { m } from "../../paraglide/messages";
 
-/** Where a queued or running run runs, or will. */
 export function runPlacement({ state, targetWorkerId }: TrainingRun) {
   if (state.status === "running")
     return m.training_worker_running({ worker: state.workerId });

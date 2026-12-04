@@ -8,12 +8,6 @@ import { countUnits } from "../experiments/public";
 import type { Executor } from "../infra/db/client";
 import { experimentRecords } from "./experiment-records";
 
-/**
- * A page of the experiment's rows, cut by the database from its units in
- * the experiment's order: only the units on the page are read. A page past
- * the last holds no rows; the caller decides what to show instead. Nothing
- * for a treatment the design does not have.
- */
 export async function experimentUnitPage(
   design: ExperimentDesign,
   { treatment, page, pageSize }: UnitPageRequest,

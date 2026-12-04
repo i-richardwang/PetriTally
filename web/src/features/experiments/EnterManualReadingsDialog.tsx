@@ -45,13 +45,11 @@ import { TreatmentName } from "./TreatmentName";
 
 const FORM_ID = "enter-manual-readings";
 
-/** One treatment's units on the day, as counts are entered for them. */
 export interface ManualEntry {
   treatment: string;
   rows: ManualEntryRow[];
 }
 
-/** Reads one treatment's units on the day, to enter their counts. */
 export async function readManualEntry(
   ref: ObservationRef,
   treatment: string,
@@ -60,15 +58,6 @@ export async function readManualEntry(
   return { treatment, rows: found(rows) };
 }
 
-/**
- * Enters the counts of the units on one observation day by hand, one
- * treatment's units at a time, a row per unit and a field per class the day
- * counts: for a day that was not photographed, or whose dishes were counted
- * at the bench. Beside the fields stands what the day's photograph reads,
- * where there is one, so a count entered over it is entered knowingly. What
- * is typed for one treatment stays while another is shown, and saving
- * records every treatment's. A unit's row left empty keeps no count.
- */
 export function EnterManualReadingsDialog({
   experiment,
   observation,
@@ -80,7 +69,6 @@ export function EnterManualReadingsDialog({
   experiment: string;
   observation: ExperimentObservation;
   treatments: readonly Treatment[];
-  /** The treatment the dialog opens on, read. */
   entry: ManualEntry;
   open: boolean;
   onClose: () => void;
@@ -128,7 +116,6 @@ function ManualReadingsForm({
   const classes = observation.countedClasses;
   const loading = useAsyncAction();
   const [shown, setShown] = useState(entry.treatment);
-  // Every treatment read so far, and what was typed for its units.
   const [read, setRead] = useState<ReadonlyMap<string, ManualEntryRow[]>>(
     () => new Map([[entry.treatment, entry.rows]]),
   );
@@ -290,7 +277,6 @@ function ManualReadingsForm({
   );
 }
 
-/** The drafts of the units read, as the form opens on them: their counts already entered. */
 function draftsOf(
   classes: readonly string[],
   rows: readonly ManualEntryRow[],

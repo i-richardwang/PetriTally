@@ -65,7 +65,7 @@ const NEXT_PHASE: Record<TrainingPhase, TrainingPhase | null> = {
 
 type Row = typeof trainingJobs.$inferSelect;
 
-/** Every state column, so a transition never leaves stale values behind. */
+// Explicitly set every state column so transitions never leave stale fields behind.
 function stateColumns(
   state: TrainingRun["state"],
 ): Pick<
@@ -157,7 +157,7 @@ function ownedBy(owner: AttemptOwner, at: Date) {
   );
 }
 
-/** The update itself fences writes from expired or replaced owners. */
+/** Conditional UPDATE that fences writes from expired or superseded owners. */
 async function fencedUpdate(
   runId: string,
   owner: AttemptOwner,
@@ -182,10 +182,6 @@ function leaseUntil(at: Date): Date {
   return new Date(at.getTime() + LEASE_MILLISECONDS);
 }
 
-/**
- * Whether a run's worker still holds it at `at`, judged as a claim judges
- * it; a run nobody runs is held by no one.
- */
 export async function trainingLeaseIsHeld(
   runId: string,
   at: Date,
@@ -226,10 +222,6 @@ export async function activeTrainingRun(
   return row ? toTrainingRun(row) : null;
 }
 
-/**
- * Freezes the dataset into a snapshot and queues one run of the recipe, for
- * any shared worker or for the worker named, as sent by the user.
- */
 export async function createTrainingRun(
   datasetId: string,
   recipe: TrainingRecipe,
@@ -278,12 +270,7 @@ export async function createTrainingRun(
   });
 }
 
-/**
- * Leases the oldest claimable run to a worker session. A live session gets its
- * run back idempotently; a run whose lease no longer holds starts a fresh
- * attempt under whichever session claims it first. A worker claims only the
- * runs sent to it.
- */
+/** Claims the oldest eligible run; idempotent for an active session, starts a new attempt after lease expiry. */
 export async function claimTrainingRun(
   owner: WorkerIdentity,
   suppliedAt?: Date,
@@ -379,7 +366,6 @@ export async function lockTrainingRun(
   return toTrainingRun(row);
 }
 
-/** Renew ownership without changing the run's phase or business progress. */
 export async function renewTrainingRun(
   runId: string,
   owner: AttemptOwner,
@@ -397,7 +383,6 @@ export async function renewTrainingRun(
   });
 }
 
-/** Advance through the ordered execution phases; retries are idempotent. */
 export async function enterTrainingPhase(
   runId: string,
   phase: TrainingPhase,
@@ -438,10 +423,7 @@ export async function enterTrainingPhase(
   });
 }
 
-/**
- * Records one finished epoch and carries the run's progress with it. A repeated
- * identical report is idempotent; conflicting observations roll back.
- */
+/** Records an epoch idempotently; conflicting duplicate reports roll back. */
 export async function recordTrainingEpoch(
   runId: string,
   report: TrainingEpochReport,

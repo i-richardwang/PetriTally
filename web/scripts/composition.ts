@@ -3,11 +3,7 @@ import traverse from "@babel/traverse";
 
 const RULES = "docs/interface.md";
 
-/**
- * Files that draw on the image viewport, where position, scale and cursor
- * follow the pointer and the image's own coordinates at render time. Their
- * marks are drawn on the image, not set in the page's type.
- */
+// Viewport drawing components exempt from inline-style and typography rules.
 const DRAWING_FILES = new Set([
   "src/features/annotation/box-layers.tsx",
   "src/ui/viewport/ImageViewport.tsx",
@@ -15,11 +11,9 @@ const DRAWING_FILES = new Set([
 
 const STOCK_BREAKPOINTS = new Set(["sm", "md", "lg", "xl", "2xl"]);
 
-/** Utilities that set a size, a weight or a text color of type. */
 const TYPE =
   /^(text-(xs|sm|base|lg|xl|[2-9]xl|fg(-\w+)?)|font-(thin|light|normal|medium|semibold|bold|extrabold|black))$/;
 
-/** Code that composes kit components: everything in the app outside the kit itself. */
 function composes(file: string): boolean {
   return (
     /^src\/(features|routes|ui)\/.*\.tsx?$/.test(file) &&
@@ -28,7 +22,6 @@ function composes(file: string): boolean {
   );
 }
 
-/** What is wrong with one class token, if anything; a drawing may set its own type. */
 function classViolation(token: string, drawing: boolean): string | null {
   const segments = token.split(":");
   const utility = (segments.pop() ?? "").replace(/^!?-?/, "");
@@ -53,12 +46,6 @@ function classViolations(text: string, drawing: boolean): string[] {
     .filter((message): message is string => message !== null);
 }
 
-/**
- * Style rules for code outside the kit: classes compose semantic utilities,
- * type and surfaces come from components, and inline styles and type of
- * their own are left to drawings.
- * Paths are relative to web/.
- */
 export function checkComposition(
   sources: ReadonlyMap<string, string>,
 ): string[] {

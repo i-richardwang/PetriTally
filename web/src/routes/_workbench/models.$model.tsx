@@ -28,7 +28,6 @@ import {
   PageSectionSkeleton,
 } from "../../ui/Page";
 
-/** `version` names the version whose comparison with the current one is open. */
 const modelSearchSchema = z.object({
   version: z.string().optional().catch(undefined),
 });
@@ -71,11 +70,6 @@ export const Route = createFileRoute("/_workbench/models/$model")({
   component: ModelPage,
 });
 
-/**
- * One model, for whoever keeps it accurate: what it counts, its versions
- * with the one that reads and how each candidate compares with it, the
- * training sets that train it, and their runs.
- */
 function ModelPage() {
   const { model, records, versions, datasets, runs, comparison, aiReview } =
     Route.useLoaderData();

@@ -6,10 +6,6 @@ import { toast } from "../kit/Toast";
 
 type ActionResult<T> = { ok: true; value: T } | { ok: false; error: unknown };
 
-/**
- * Runs `work` and reports a failure as an error toast titled `failure`; the
- * result says whether the work succeeded.
- */
 async function runAction<T>(
   work: () => Promise<T>,
   failure: string,
@@ -23,12 +19,11 @@ async function runAction<T>(
 }
 
 export interface ActionSuccess<T> {
-  /** Runs after the write succeeds, while busy, before reloading. */
+  /** Runs after work succeeds and before route invalidation, while busy is still true. */
   onSuccess?: (value: T) => void | Promise<void>;
   invalidate?: false;
 }
 
-/** One action's busy flag and a `run` that raises it while the work runs. */
 export function useAsyncAction() {
   const router = useRouter();
   const [busy, setBusy] = useState(false);

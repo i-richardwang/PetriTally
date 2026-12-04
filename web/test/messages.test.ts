@@ -18,7 +18,6 @@ async function messageKeys(module: string, locale: string): Promise<string[]> {
   return Object.keys(bundle).filter((key) => key !== "$schema");
 }
 
-/** Every `m.<key>` the hand-written sources call. */
 async function calledKeys(): Promise<Set<string>> {
   const paths = Array.from(
     new Bun.Glob("src/**/*.{ts,tsx}").scanSync({ cwd: WEB_DIR }),
@@ -83,7 +82,6 @@ test("each English text has one key across all modules", async () => {
   }
 });
 
-// Trained and comparison image totals share one count message.
 test("image and photo counts use locale numbers and singular English grammar", async () => {
   const { m } = await import("../src/paraglide/messages");
   const en = { locale: "en" } as const;

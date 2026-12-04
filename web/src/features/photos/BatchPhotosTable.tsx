@@ -24,7 +24,6 @@ import {
 import { TextLink } from "../../ui/kit/TextLink";
 import { toast } from "../../ui/kit/Toast";
 
-/** The photographs waiting in a batch, searched by file name; a name opens its preview. */
 export function BatchPhotosTable({
   batch,
   photos,
@@ -33,7 +32,6 @@ export function BatchPhotosTable({
 }: {
   batch: PhotoBatch;
   photos: BatchPhotoOverview[];
-  /** The photograph previewed beside the table. */
   photo?: string;
   empty: ReactNode;
 }) {
@@ -123,7 +121,6 @@ export function BatchPhotosTable({
   );
 }
 
-/** Takes one photograph out of a batch, after asking. */
 function RemovePhotoButton({
   batch,
   photo,

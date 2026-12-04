@@ -10,7 +10,6 @@ import {
 import { returnToReview } from "../../features/annotation/return-to-review";
 import { getAnnotationImage } from "../../functions/review";
 
-/** `fromBatch` names the AI annotation batch whose review opened the image, to lead back. */
 export const Route = createFileRoute(
   "/_workbench/models/$model_/images/$digest",
 )({

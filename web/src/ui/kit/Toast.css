@@ -1,9 +1,4 @@
-/*
- * Stacking reads the variables Base UI writes on each toast: `--toast-index`
- * is its position (the newest is 0), `--toast-frontmost-height` is the height
- * of the front toast, `--toast-offset-y` is the total height of the toasts in
- * front of it when expanded.
- */
+/* Stacking geometry uses Base UI's --toast-* CSS variables (index 0 = frontmost). */
 
 .ui-toast-viewport {
   --ui-toast-edge: 16px;
@@ -23,7 +18,6 @@
   }
 }
 
-/* Collapsed, every toast takes the front toast's height; hovered (data-expanded) each takes its own. */
 .ui-toast {
   --ui-toast-gap: 12px;
   --ui-toast-peek: 12px;
@@ -72,7 +66,7 @@
     opacity var(--duration-toast),
     height var(--duration-base);
 
-  /* Fills the gap between toasts so moving the pointer across it does not collapse the stack. */
+  /* Hover bridge across the inter-toast gap so moving the pointer does not collapse the stack. */
   &::after {
     content: "";
     position: absolute;
@@ -99,7 +93,6 @@
     opacity: 0;
   }
 
-  /* Beyond the visible limit a toast stays hidden until one in front closes. */
   &[data-limited] {
     opacity: 0;
   }
@@ -109,7 +102,6 @@
   }
 }
 
-/* Toasts behind the front show only their edge; their content appears when expanded. */
 .ui-toast-content {
   overflow: hidden;
   transition: opacity var(--duration-slow);
@@ -172,7 +164,6 @@
   }
 }
 
-/* Without a title the description is the message, in body color. */
 .ui-toast-description-standalone {
   color: var(--color-fg);
 }

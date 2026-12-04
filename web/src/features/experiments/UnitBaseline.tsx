@@ -17,19 +17,10 @@ const BASELINE_GAP_LABELS = {
   model: m.unit_baseline_gap_model,
 } as const satisfies Record<BaselineGap, () => string>;
 
-/** Why a baseline has no number, in a few words. */
 export function baselineGapLabel(gap: BaselineGap): string {
   return BASELINE_GAP_LABELS[gap]();
 }
 
-/**
- * What a unit's rates are taken over, read like a day's count: a number a
- * person stands behind is shown plain and one nobody has reviewed yet
- * provisional. A line under it names the observation where the unit names
- * one. A baseline a rate waits on asks for attention, in its color and by
- * name, with the observation and why it gave no number under it; one nothing
- * waits on is only absent.
- */
 export function UnitBaselineValue({
   baseline,
   observations,

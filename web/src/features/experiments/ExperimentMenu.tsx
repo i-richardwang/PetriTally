@@ -11,10 +11,6 @@ import type { DropdownItem } from "../../ui/kit/DropdownMenu";
 import { toast } from "../../ui/kit/Toast";
 import { ExperimentDialog } from "./ExperimentDialog";
 
-/**
- * An experiment page's secondary actions. The workbook is served as an
- * attachment, so following it downloads the file and leaves the page open.
- */
 export function ExperimentMenu({
   experiment,
   hasRecords,

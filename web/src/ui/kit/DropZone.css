@@ -1,9 +1,3 @@
-/*
- * The area is a faint fill with a dashed outline drawn by `::before`, so the
- * outline can brighten while files are held over it without shifting the
- * layout. Files are rows of a bordered list under the area.
- */
-
 .ui-drop-zone {
   display: flex;
   flex-direction: column;

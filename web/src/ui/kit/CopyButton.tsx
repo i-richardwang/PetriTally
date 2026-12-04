@@ -5,11 +5,6 @@ import { m } from "../../paraglide/messages";
 import { ActionIcon } from "./ActionIcon";
 import { toast } from "./Toast";
 
-/*
- * Writes `content` to the clipboard on press, then shows a check for a
- * moment. `title` names what is copied when "Copy" alone would not.
- */
-
 const COPIED_MS = 2000;
 
 export function CopyButton({

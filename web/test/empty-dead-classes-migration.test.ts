@@ -8,7 +8,6 @@ const MIGRATION = "0013_empty_dead_classes";
 const TWO_STATES = ["ungerminated", "germinated"];
 const FOUR_STATES = [...TWO_STATES, "empty", "dead"];
 
-/** The instructions the seed model shipped with while it told two states apart. */
 const SHIPPED_INSTRUCTIONS = `Box every visible seed separately, germinated or not. A seed is germinated
 once a radicle or shoot has visibly broken through its coat, and ungerminated
 until then; mark a box uncertain when its state cannot be told. Enclose the seed
@@ -62,10 +61,8 @@ const importedSource = {
   },
 };
 
-/** A deployment as the release before left it, holding the seed model with `instructions`. */
 async function deployed(
   instructions: string,
-  /** What else the deployment held before the release reached it. */
   held: (db: PGlite) => Promise<unknown> = async () => {},
 ) {
   const db = new PGlite();
@@ -138,8 +135,6 @@ async function deployed(
     "shoot-detector",
   );
 
-  // A germination trial: every seed counted the day it was sown, the
-  // germinated ones a week later, with a dish counted by hand on each day.
   await db.query(
     "insert into experiments(id,name,plant_material,explant_type,base_medium,notes,inoculated_on,created_at) values($1,'Trial','','','','','2026-09-01',now())",
     [EXPERIMENT],
@@ -251,13 +246,10 @@ test("a day counts the seeds that hold an embryo from now on, and what was recor
     const recorded = Object.fromEntries(
       days.rows.map((day) => [day.id, [day.counted_classes, day.tally]]),
     );
-    // The day that counted every seed still does, and so does its count.
     expect(recorded[DAYS.sown]).toEqual([
       FOUR_STATES,
       { ungerminated: 40, germinated: 5, empty: 0, dead: 0 },
     ]);
-    // A day that named what it counts, and a count that answered only that,
-    // say nothing about the other states.
     expect(recorded[DAYS.grown]).toEqual([["germinated"], { germinated: 30 }]);
     expect(recorded[DAYS.shoots]).toEqual([["shoot"], { shoot: 12 }]);
   } finally {
@@ -305,7 +297,6 @@ test("a model declares no more classes than there are colors to draw them in", a
   } finally {
     await db.close();
   }
-  // A deployment that already holds such a model is not taken into the release.
   await expect(
     deployed(SHIPPED_INSTRUCTIONS, (db) =>
       db.query(

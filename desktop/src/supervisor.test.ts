@@ -20,7 +20,6 @@ const manifest: WorkerPackage = {
 };
 const SHIPPED = { id: manifest.id, manifest };
 
-/** `step`, unless the signal drops it first. */
 function unlessDropped<T>(step: Promise<T>, signal: AbortSignal): Promise<T> {
   signal.throwIfAborted();
   return Promise.race([
@@ -31,20 +30,15 @@ function unlessDropped<T>(step: Promise<T>, signal: AbortSignal): Promise<T> {
   ]);
 }
 
-/** A computer and a workbench the supervisor acts on, and what it did to them. */
 class World implements Ports {
   shipped: RuntimePackage | null = SHIPPED;
   device: WindowsTrainingDevice | null = null;
   installedId: string | null = null;
   enrollments: Enrollment[] = [];
   failure: Error | null = null;
-  /** What an install waits for before it is done, unless it is dropped. */
   installing: Promise<void> = Promise.resolve();
-  /** What reading the installed package, a step no signal drops, waits for. */
   reading: Promise<void> = Promise.resolve();
-  /** What the settings being written waits for. */
   writing: Promise<void> = Promise.resolve();
-  /** What a process asked to stop waits for, and the state it then leaves. */
   ending: Promise<void> = Promise.resolve();
   leaves = "stopped";
   settings: ServingSettings;
@@ -131,7 +125,6 @@ class World implements Ports {
     this.running = { onStatus, onExit };
   }
 
-  /** The Worker process ends, having reported `state`. */
   async exit(state: string | null, detail?: string) {
     const running = this.running;
     this.running = null;
@@ -166,13 +159,11 @@ class World implements Ports {
     };
   }
 
-  /** Lets what was set off without being awaited run to its end. */
   async settled() {
     for (let turn = 0; turn < 20; turn++) await Promise.resolve();
   }
 }
 
-/** A computer set up from the package a workbench shipped before this one. */
 function setUpFromAnOlderPackage(): World {
   const world = new World({ enrolled: true });
   world.shipped = {
@@ -183,7 +174,6 @@ function setUpFromAnOlderPackage(): World {
   return world;
 }
 
-/** A computer set up from the package the workbench ships. */
 function setUp(): World {
   const world = new World({ enrolled: true });
   world.installedId = SHIPPED.id;

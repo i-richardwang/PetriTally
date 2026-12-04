@@ -27,10 +27,6 @@ type Wanted =
   | { kind: "unit"; experiment: string; unit: string; observation?: string }
   | { kind: "dataset"; dataset: string; digest: string };
 
-/**
- * What a person names an image by: a link to the page showing it, or else
- * its filename, with or without its extension.
- */
 function wanted(image: string): Wanted | null {
   const text = image.trim();
   const link = /^(?:[a-z]+:\/\/[^/]*)?(\/[^?#\s]*)(?:\?([^#\s]*))?/i.exec(text);
@@ -58,7 +54,6 @@ function wanted(image: string): Wanted | null {
   return text ? { kind: "filename", name: text.toLowerCase() } : null;
 }
 
-/** A filename matches a name with or without its extension, in any case. */
 function named(filename: SQLWrapper, name: string) {
   return or(
     sql`lower(${filename}) = ${name}`,
@@ -66,11 +61,6 @@ function named(filename: SQLWrapper, name: string) {
   );
 }
 
-/**
- * The images a person names, each once per model it is annotated for, with
- * every place it is seen. A link names the one image its page shows; a
- * filename may name several, which the places tell apart.
- */
 export async function findImages(
   image: string,
 ): Promise<ImageSearchOverview[]> {
@@ -139,7 +129,7 @@ export async function findImages(
             )
             .orderBy(datasets.name),
     ]);
-    // A unit's page without a day shows the newest day it was photographed on.
+    // A unit link without an observation defaults to its latest photographed observation.
     const experimentRows =
       want.kind === "unit" && !want.observation
         ? inExperiments.slice(-1)

@@ -9,7 +9,6 @@ import {
   workerErrorResponse,
 } from "../server/transport/http/worker";
 
-/** The claim a request speaks for: its target, held by the calling session. */
 async function claimOf(params: unknown, request: Request, workerId: string) {
   const target = parseWorkerValue(
     params,

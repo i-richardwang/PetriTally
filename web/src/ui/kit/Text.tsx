@@ -2,19 +2,6 @@ import type { ElementType, HTMLAttributes, ReactNode } from "react";
 
 import { cn } from "./cn";
 
-/*
- * A run of text on the type scale, rendered as a `div` unless `as` says
- * otherwise. Text takes three colors by what it says: names in the text
- * color, descriptive values `secondary`, and descriptions, dates, metadata
- * and counts beside a name `tertiary`; `quaternary` is a mark that steps
- * back further. `warning` and `error` color a word of state; `success` and
- * `error` a change for the better or the worse. `size` is a step of the
- * type scale, inherited when unset; `weight` is `medium` for a name, and
- * `regular` sets a run apart inside a heavier line such as a column header.
- * `disabled` draws the label of a disabled control; `ellipsis` cuts the
- * text to one line.
- */
-
 const SIZE = {
   xs: "ui-text-xs",
   sm: "ui-text-sm",

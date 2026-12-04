@@ -4,16 +4,6 @@ import type { ReactNode } from "react";
 import { cn } from "./cn";
 import { Icon, type IconProps } from "./Icon";
 
-/*
- * The frame of the pages outside the signed-in shell: one bordered surface
- * inset 8px from the viewport, the brand in its top row, a bottom bar for
- * page-wide controls such as the language, and the content bare in the
- * middle. The content is a heading, the page's body with 32px above and
- * below it, and then its `actions`; a `hero` such as an `AuthConnection`
- * goes 16px above the heading. `centered` narrows the column to 400px and
- * centers the heading, for a question put to the reader. The frame scrolls
- * itself when the content is taller than the viewport.
- */
 export function AuthLayout({
   actions,
   brand,
@@ -69,10 +59,6 @@ export function AuthLayout({
   );
 }
 
-/**
- * Who is asking and what they ask to reach: the client's icon and the
- * product's mark in two tiles, joined by a link.
- */
 export function AuthConnection({
   client,
   product,
@@ -93,7 +79,6 @@ export function AuthConnection({
   );
 }
 
-/** A divider between the page-wide controls in the footer. */
 export function AuthLayoutSeparator() {
   return <span aria-hidden className="ui-auth-layout-separator" />;
 }

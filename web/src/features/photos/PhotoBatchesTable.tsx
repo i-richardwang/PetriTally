@@ -15,7 +15,6 @@ import { TextLink } from "../../ui/kit/TextLink";
 import { formatCount } from "../../ui/numbers";
 import { Timestamp } from "../../ui/Timestamp";
 
-/** The reader's batches, the newest first, each with how many photographs wait in it. */
 export function PhotoBatchesTable({
   batches,
   empty,

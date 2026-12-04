@@ -33,11 +33,8 @@ const ACTIVE_TRAINING_RUN_STATUS_SET = new Set<string>(
 const RESUMABLE_TRAINING_RUN_STATUS_SET = new Set<string>(["paused", "failed"]);
 
 /**
- * One image a snapshot trains on, with the dish coverage it is framed to:
- * the annotation's boxes stay in canonical pixels, and the Worker crops
- * pixels and boxes alike to the covered dish. Null frames the whole image,
- * which is every image of an `image` snapshot and, with its reason logged,
- * an image of a `dish` snapshot whose analysis found no dish.
+ * Annotations stay in canonical pixels; the worker crops both image and boxes to `coverage`.
+ * Null `coverage` uses the full image (always for `image` snapshots, or when no dish was detected).
  */
 const snapshotImageSchema = z
   .strictObject({
@@ -75,7 +72,7 @@ export const datasetSnapshotSchema = z
     datasetId: resourceIdSchema,
     modelId: resourceIdSchema,
     classes: classListSchema,
-    /** The model's area when the snapshot froze; the mode its version reads in. */
+    /** Model `area` captured at snapshot creation; fixes inference mode for trained versions. */
     area: modelAreaSchema,
     createdAt: timestampSchema,
     images: z.array(snapshotImageSchema).min(MIN_SNAPSHOT_IMAGES),
@@ -218,7 +215,6 @@ export function isTrainingRunActive(run: Pick<TrainingRun, "state">): boolean {
   return ACTIVE_TRAINING_RUN_STATUS_SET.has(run.state.status);
 }
 
-/** A paused or failed run can be continued. */
 export function isTrainingRunResumable(
   run: Pick<TrainingRun, "state">,
 ): boolean {

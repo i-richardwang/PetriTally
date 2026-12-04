@@ -1,4 +1,4 @@
-/* The box's edge is the strongest fill, which keeps its contrast on both schemes' surfaces. */
+/* Use --color-fill for the unchecked border so contrast holds on both light and dark surfaces. */
 .ui-checkbox {
   cursor: pointer;
   display: inline-flex;

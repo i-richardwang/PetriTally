@@ -59,7 +59,6 @@ def _annotated(digest: str, split: str | None = None) -> AnnotatedImage:
 def _annotated_blobs(
     data_root: Path, count: int, splits: tuple[str | None, ...] = ()
 ) -> list[AnnotatedImage]:
-    """Annotated images whose blobs are written in variant order."""
     return [
         _annotated(
             write_blob(data_root, encoded_image(variant=variant)),
@@ -92,7 +91,7 @@ def test_resume_migration_preserves_frozen_export_without_requiring_available_ca
         if mode == "whole_image":
             entry["window"] = None
         elif layout == "cropped-png":
-            # Legacy dish exports are already-cropped PNGs, never migration inputs.
+            # Legacy dish exports stored pre-cropped PNGs.
             destination = Path(entry["image"]).with_suffix(".png")
             source = old / entry["image"]
             pixels = PixelWindow(**entry["window"]).of(read_image(source))
@@ -104,7 +103,6 @@ def test_resume_migration_preserves_frozen_export_without_requiring_available_ca
     if layout != "cropped-png":
         for image in images:
             blob_path(data, image.digest).unlink()
-    # Assigning again would yield different splits: saved export membership wins.
     unassigned = [replace(image, split=None) for image in images]
     dataset = prepare_yolo_dataset(
         unassigned, SEED_CLASSES, data, old, mode=mode, seed=999
@@ -122,7 +120,6 @@ def test_resume_migration_preserves_frozen_export_without_requiring_available_ca
             old / entry["label"]
         ).read_bytes()
     assert (old / "manifest.json").read_text() == old_manifest
-    # Opening a published current export no longer consults its migration source.
     (old / "manifest.json").unlink()
     assert (
         prepare_yolo_dataset(unassigned, SEED_CLASSES, data, old, mode=mode, seed=999)
@@ -378,7 +375,6 @@ def test_dish_export_frames_an_image_and_its_labels_to_the_covered_dish(
             "train",
             coverage,
         ),
-        # A dish image whose analysis found no dish trains whole, as it is read.
         DatasetImage(
             whole_digest,
             100,
@@ -396,7 +392,6 @@ def test_dish_export_frames_an_image_and_its_labels_to_the_covered_dish(
     )
 
     assert manifest["mode"] == "dish"
-    # Reach 34.5 around (50, 40): x 15..85 and y 5..75, clipped to 80.
     framed, whole = sorted(
         manifest["images"], key=lambda e: e["digest"] != framed_digest
     )

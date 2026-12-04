@@ -2,8 +2,6 @@ import type { ComponentProps } from "react";
 
 import { cn } from "./cn";
 
-/** A filled label; `color` tints it with a status color. */
-
 type TagSize = "small" | "middle";
 type TagStatusColor = "warning";
 

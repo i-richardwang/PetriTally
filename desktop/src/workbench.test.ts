@@ -22,7 +22,6 @@ const RUNTIME = {
 
 const { signal } = new AbortController();
 
-/** A workbench that answers every request with one response, and keeps the requests. */
 function workbench(response: () => Response) {
   const requests: { url: string; init?: RequestInit }[] = [];
   const fetch: Fetch = async (url, init) => {

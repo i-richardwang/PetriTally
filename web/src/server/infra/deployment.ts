@@ -3,7 +3,7 @@ import type { McpServerName } from "../../domain/auth/integrations";
 interface DeploymentEndpoint {
   origin: string;
   hostname: string;
-  /** Each MCP server's canonical URL, which its access tokens are bound to. */
+  /** Canonical MCP resource URLs that access tokens are bound to. */
   mcpResources: Record<McpServerName, string>;
 }
 
@@ -16,7 +16,6 @@ function isLoopback(hostname: string): boolean {
   );
 }
 
-/** The canonical public endpoint of this workbench deployment. */
 export function deploymentEndpoint(): DeploymentEndpoint {
   const configured = process.env.BETTER_AUTH_URL;
   if (!configured) {

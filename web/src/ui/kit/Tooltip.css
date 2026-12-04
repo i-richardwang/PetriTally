@@ -1,9 +1,5 @@
-/* Enter and exit scale and slide from the trigger's side: a tooltip above rises from below. */
-
 .ui-tooltip-positioner {
-  /* The entering curve is a spring sampled into linear(): stiffness 700,
-     damping 38, a damping ratio of about 0.72 and an overshoot of about 4%.
-     `--duration-tooltip-enter` is its settling time. */
+  /* Sampled spring (stiffness 700, damping 38, ~4% overshoot); settles in --duration-tooltip-enter. */
   --ui-tooltip-max-width: 320px;
   --ui-tooltip-animation-duration: var(--duration-tooltip-enter);
   --ui-tooltip-fade-duration: var(--duration-base);
@@ -39,8 +35,7 @@
     1.005,
     1.003
   );
-  /* A shared popup gliding to another trigger: a softer spring, stiffness
-     380 and damping 28, settling in `--duration-tooltip-glide`. */
+  /* Sampled glide spring (stiffness 380, damping 28); settles in --duration-tooltip-glide. */
   --ui-tooltip-layout-duration: var(--duration-tooltip-glide);
   --ui-tooltip-layout-ease: linear(
     0,
@@ -97,7 +92,7 @@
     transition: none;
   }
 
-  /* Never shown while its anchor is hidden or it has fallen back to the viewport's corner. */
+  /* Hide when the anchor is hidden or unanchored at viewport origin (0, 0). */
   &[data-anchor-hidden],
   &[data-zero-origin="true"] {
     pointer-events: none;
@@ -121,9 +116,7 @@
 }
 
 .ui-tooltip-popup {
-  /* The popup stays on its own compositor layer. Otherwise the browser drops
-     the layer when the opacity transition ends and re-rasterizes on whole
-     pixels, and a fractional width (single-line tooltips) jumps for a frame. */
+  /* Keep a compositor layer to avoid subpixel re-rasterization jumps after opacity ends. */
   will-change: transform, opacity;
   pointer-events: none;
   user-select: none;
@@ -133,9 +126,7 @@
 
   box-sizing: border-box;
 
-  /* The width cap is on the viewport: Base UI sets --available-width to
-     max-content while measuring, where min(cap, max-content) is invalid and
-     the unclamped size would be measured. */
+  /* Width cap stays on the viewport; Base UI sets --available-width to max-content while measuring, breaking min(). */
   max-width: var(--available-width);
   border-radius: var(--radius-sm);
 
@@ -148,18 +139,14 @@
     var(--elevation-sm),
     0 0 0 1px var(--color-ring);
 
-  /* Opacity uses a monotonic curve: on the overshooting spring it seems to stall
-     near 0.96 and then jump to 1 where it clamps, which reads as a dropped
-     frame. The spring drives only transform. */
+  /* Opacity uses a monotonic curve (clamping an overshooting spring stalls/jumps); spring drives transform only. */
   transition-timing-function:
     var(--ui-tooltip-fade-ease), var(--ui-tooltip-animation-ease-out);
   transition-duration:
     var(--ui-tooltip-fade-duration), var(--ui-tooltip-animation-duration);
   transition-property: opacity, transform;
 
-  /* Base UI writes the old size into --popup-width and --popup-height when
-     the trigger changes and the new size a frame later; the box morphs only
-     if its width and height read them. */
+  /* Read Base UI's --popup-width/--popup-height (previous size, then target size next frame) to morph the box. */
   &[data-layout-animation] {
     width: var(--popup-width, auto);
     height: var(--popup-height, auto);
@@ -214,8 +201,6 @@
   overflow-wrap: break-word;
   white-space: normal;
 
-  /* The old text and the new overlap in one clip box while the box morphs;
-     blurring both during the crossfade turns the overlap into a soft smear. */
   [data-previous],
   [data-current] {
     transform: translateX(0);
@@ -246,8 +231,7 @@
     filter: blur(var(--ui-tooltip-content-blur));
   }
 
-  /* Each text keeps its own final width, so neither wraps anew while the box
-     morphs; the clip reveals the new text as the box grows over it. */
+  /* Pin previous and incoming content to target widths so text does not re-wrap while the popup morphs. */
   [data-previous] {
     position: absolute;
     inset-block-start: 4px;
@@ -272,7 +256,6 @@
     transition: none;
   }
 
-  /* The old text leaves toward where the pointer came from, the new arrives from where it went. */
   &[data-activation-direction~="right"] [data-previous][data-ending-style] {
     transform: translateX(calc(var(--ui-tooltip-content-shift) * -1));
     opacity: 0;

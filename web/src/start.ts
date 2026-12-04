@@ -10,15 +10,7 @@ import { apiRequestAuthorization } from "./server/transport/http/authorization";
 import { withRequestLocale } from "./server/transport/http/locale";
 import { readSession, redirect } from "./server/transport/http/session";
 
-/**
- * Paths that answer without a browser session: readiness, sign-in, the
- * worker package this workbench ships and its description, which are read
- * before a worker holds any credential, the auth API with its OAuth
- * discovery documents, the agent API, which resolves the account behind the
- * API key it is given, the worker API, whose parent route admits only an
- * enrolled worker's token, and the two MCP servers, which verify their
- * credentials themselves so they can issue the discovery challenge.
- */
+// Routes that bypass browser session gating because they are public or perform their own credential checks (API key, worker token, OAuth/MCP).
 function answersForItself(pathname: string): boolean {
   return (
     pathname === "/healthz" ||

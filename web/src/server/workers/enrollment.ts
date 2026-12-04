@@ -22,10 +22,6 @@ import { contentDigest } from "../infra/digest";
 
 const TOKEN_PREFIX = "vfw_";
 
-/**
- * Enrolls a machine under a name and returns the token to hand it. The token
- * is the worker's identity on every request, and only its hash is kept.
- */
 async function enroll(
   db: Executor,
   workerId: string,
@@ -50,10 +46,6 @@ async function enroll(
   return { workerId, token };
 }
 
-/**
- * Enrolls a worker under a name nobody holds. A worker without an owner is
- * shared; one with an owner is that account's own computer.
- */
 export async function enrollWorker(
   workerId: string,
   owner: string | null,
@@ -61,12 +53,7 @@ export async function enrollWorker(
   return enroll(await database(), workerId, owner);
 }
 
-/**
- * Enrolls the user's own computer under a name it may have held before. A
- * personal worker the user already has under it gives way, which revokes its
- * token and ends its session, so a computer that lost its token takes its
- * name back. A name any other worker holds is taken.
- */
+/** Re-enrolls a user's personal worker under the same name, revoking its previous token and session. */
 export async function reenrollPersonalWorker(
   user: string,
   workerId: string,
@@ -79,7 +66,6 @@ export async function reenrollPersonalWorker(
   });
 }
 
-/** Removes the named worker, provided it also meets `condition`. */
 async function remove(workerId: string, condition?: SQL): Promise<void> {
   const [removed] = await (
     await database()
@@ -90,16 +76,11 @@ async function remove(workerId: string, condition?: SQL): Promise<void> {
   if (!removed) throw new WorkerNotFoundError(`No worker named ${workerId}`);
 }
 
-/**
- * Removing a worker revokes its token and ends its session, so the work it
- * holds loses its lease and its pending writes are fenced off. Local training
- * recovery remains bound to that worker until explicitly restarted.
- */
+/** Revokes token and ends session so active leases expire and pending writes are fenced; local training recovery stays bound until restarted. */
 export async function removeWorker(workerId: string): Promise<void> {
   await remove(workerId);
 }
 
-/** Removes a personal worker of the user's; anyone else's is not found. */
 export async function removePersonalWorker(
   user: string,
   workerId: string,
@@ -107,11 +88,6 @@ export async function removePersonalWorker(
   await remove(workerId, eq(workers.ownerId, user));
 }
 
-/**
- * What a token proves: the enrolled worker it belongs to, and whether that
- * worker is a personal one whose owner's account is suspended; null for any
- * other string.
- */
 export async function authenticateWorker(
   token: string,
 ): Promise<{ workerId: string; suspended: boolean } | null> {
@@ -128,7 +104,6 @@ export async function authenticateWorker(
     : null;
 }
 
-/** The enrolled workers with their owners, in the order they were enrolled. */
 export function listEnrolledWorkers(db: Executor): Promise<WorkerOwnership[]> {
   return db
     .select({

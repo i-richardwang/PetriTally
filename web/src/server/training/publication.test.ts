@@ -19,7 +19,6 @@ import { completeTrainingRun } from "./publication";
 import { claimTrainingRun, createTrainingRun } from "./runs";
 import { readDatasetSnapshot } from "./snapshots";
 
-/** The account that sends this file's runs. */
 const account = (await signInAs("member")).user.id;
 
 async function preparedPublication(name: string) {

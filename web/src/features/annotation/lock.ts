@@ -1,10 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-/*
- * Whether the boxes are locked against edits. Every visit begins locked;
- * unlocking holds from one image to the next until the page is loaded again.
- */
-
+// Module-level edit lock: starts locked on page load and persists across image navigations.
 let locked = true;
 const listeners = new Set<() => void>();
 

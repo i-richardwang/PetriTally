@@ -21,12 +21,7 @@ function toWorker(row: typeof workerSessions.$inferSelect): Worker {
   });
 }
 
-/**
- * A worker heartbeats while polling for work and while it holds a lease;
- * presence is derived from the heartbeat age. A worker runs one process at a
- * time: a newer session replaces an older one, and an older session that
- * heartbeats afterwards is refused.
- */
+/** Records heartbeat; one active session per worker—newer sessions supersede older ones and fence their heartbeats. */
 export async function recordWorkerHeartbeat(
   heartbeat: WorkerHeartbeat,
   suppliedAt?: Date,
@@ -88,10 +83,6 @@ function sessionOf(
   return toWorker(row);
 }
 
-/**
- * The worker as its current session, or a conflict when the roster holds no
- * such session: a process must heartbeat before it can own work.
- */
 export async function currentWorkerSession(
   identity: WorkerIdentity,
   db: Executor,
@@ -100,7 +91,7 @@ export async function currentWorkerSession(
   return sessionOf(identity, row);
 }
 
-/** The current session with its row locked, so one worker claims one task at a time. */
+/** Locks the current session row to serialize task claims per worker. */
 export async function lockWorkerSession(
   identity: WorkerIdentity,
   db: Executor,
@@ -109,18 +100,12 @@ export async function lockWorkerSession(
   return sessionOf(identity, row);
 }
 
-/** A session named by values, or by the columns of a row that holds work. */
 interface SessionRef {
   workerId: string | SQLWrapper;
   sessionId: string | SQLWrapper;
 }
 
-/**
- * A session is a fencing token: a predicate that holds only while the roster
- * still names it, so a write from a replaced process never lands. A session
- * ends when a newer process of its worker heartbeats or the worker is
- * removed.
- */
+/** Fencing predicate: true only while this session remains active in worker_sessions. */
 function sessionIsCurrent(session: SessionRef) {
   return sql`exists (
     select 1 from ${workerSessions}
@@ -129,10 +114,7 @@ function sessionIsCurrent(session: SessionRef) {
   )`;
 }
 
-/**
- * A lease holds while it is unexpired and its session is still current.
- * Work whose lease no longer holds is free for any session to take.
- */
+/** True while lease is unexpired and its session is still current. */
 export function leaseIsHeld(
   lease: SessionRef & { leaseExpiresAt: AnyPgColumn },
   at: Date,
@@ -140,7 +122,6 @@ export function leaseIsHeld(
   return sql<boolean>`(${gt(lease.leaseExpiresAt, at)} and ${sessionIsCurrent(lease)})`;
 }
 
-/** The latest session of every worker that has connected, newest first. */
 export async function listWorkers(db: Executor): Promise<Worker[]> {
   const rows = await db
     .select()

@@ -40,12 +40,7 @@ import {
   type UnitScope,
 } from "./records";
 
-/**
- * Records one event on several units in one transaction. Units named one by
- * one must each take it; of a treatment's units, or the experiment's, those
- * that cannot are passed over, once the selection is found to cover as many
- * units as it was made over.
- */
+/** Explicit unit lists fail if any unit is ineligible; scoped selections skip ineligible units after verifying `expected` count. */
 export async function recordCultureEvents(
   value: CultureEventsRequest,
   db?: Executor,
@@ -57,8 +52,7 @@ export async function recordCultureEvents(
     const observation = requireObservation(observations, value.observation);
     const named = Array.isArray(value.units);
     const { units, scope } = await selectedUnits(experimentId, value.units, db);
-    // Leaving the bench is refused where records follow it, so only the
-    // later observations' records are read.
+    // Terminal events are rejected if later records exist, so only observations after the event date are queried.
     const recordedOn = cultureEventIsTerminal(value.type)
       ? await recordedDays(
           experimentId,
@@ -122,10 +116,6 @@ const REFUSAL_MESSAGES: Record<CultureEventRefusal, string> = {
     "the unit has records after this observation and cannot leave the bench here",
 };
 
-/**
- * The observations each unit in scope has a photograph or an entered count
- * on, of those named in `among` where it is given.
- */
 async function recordedDays(
   experimentId: string,
   units: UnitScope,
@@ -158,7 +148,6 @@ async function recordedDays(
   return days;
 }
 
-/** Erases an event that was recorded by mistake. */
 export async function deleteCultureEvent(
   { experiment: experimentId, event: eventId }: CultureEventRef,
   db?: Executor,
@@ -180,10 +169,6 @@ export async function deleteCultureEvent(
   });
 }
 
-/**
- * A unit's records end on the day it left the bench: refuses where one of
- * `units` that left has a photograph, a count or an event of a later day.
- */
 export async function assertRecordsEndOffBench(
   experimentId: string,
   units: readonly Unit[],

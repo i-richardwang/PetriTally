@@ -22,7 +22,6 @@ def _dish(
     color: tuple[int, int, int] = BROWN,
     scale: float = 1.0,
 ) -> np.ndarray:
-    """A dish seen from above: seeds on the paper, a label on the lid."""
     rng = np.random.default_rng(variant)
     image = np.full((SIZE[1], SIZE[0], 3), BENCH, np.uint8)
     cv2.circle(image, (900, 600), RADIUS, (210, 214, 208), -1)
@@ -42,7 +41,6 @@ def _dish(
 
 
 def _somewhere(rng: np.random.Generator, reach: float) -> tuple[int, int]:
-    """A point within ``reach`` dish radii of the centre."""
     angle = rng.uniform(0, 2 * np.pi)
     distance = RADIUS * reach * np.sqrt(rng.uniform())
     return (
@@ -68,7 +66,6 @@ def _shot(dish: np.ndarray, angle: float, shift: tuple[float, float]) -> np.ndar
 def _defocus_seeds(
     image: np.ndarray, sigma: float, shift: tuple[float, float] = (0, 0)
 ) -> np.ndarray:
-    """Focus on the lid: the seeds blur while the label stays crisp."""
     blurred = cv2.GaussianBlur(image, (0, 0), sigma)
     inside = np.zeros(image.shape[:2], np.uint8)
     centre = (round(CENTRE[0] + shift[0]), round(CENTRE[1] + shift[1]))
@@ -112,8 +109,6 @@ def test_each_photograph_is_carried_onto_the_first_of_its_dish(folder: Path) -> 
     sharp, label = sort_photographs(folder, progress=lambda _: None).dishes[0].shots
 
     assert sharp.alignment == ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0))
-    # The dish's centre lies at CENTRE + (-30, 10) in one and CENTRE + (20, -15)
-    # in the other.
     carried = np.array(label.alignment) @ [CENTRE[0] - 30, CENTRE[1] + 10, 1.0]
     assert np.hypot(*(carried - [CENTRE[0] + 20, CENTRE[1] - 15])) < 6
 

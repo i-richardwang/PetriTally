@@ -63,23 +63,10 @@ import {
   type TrainingRecipe,
 } from "../../../domain/training/schema";
 
-/**
- * Control plane, detections, and review state live in Postgres; images
- * and model weights are blobs addressed by relative key. Relationships between
- * rows are declared here so that no combination of rows the domain forbids can
- * exist. Images are atomic assets that datasets and snapshots refer to by
- * digest; the references, not the rows, keep an image alive.
- */
-
 const instant = (name: string) =>
   timestamp(name, { withTimezone: true, mode: "date" }).notNull();
 
-/**
- * Accounts and browser sessions, owned by Better Auth over these tables. The
- * property names are the field names it addresses; the columns follow the
- * naming of the rest of the schema. A user holds exactly one workbench role.
- */
-
+// Better Auth tables: TS property names must match Better Auth's expected field names; SQL columns use snake_case.
 export const users = pgTable(
   "users",
   {
@@ -173,11 +160,7 @@ export const verifications = pgTable(
 const optionalInstant = (name: string) =>
   timestamp(name, { withTimezone: true, mode: "date" });
 
-/**
- * Personal API keys, owned by the Better Auth API key plugin. The secret is
- * stored hashed; `start` keeps its leading characters for display and
- * `permissions` the JSON statement naming the scopes the key opens.
- */
+// Better Auth API key plugin table; TS property names must match the plugin's field names.
 export const apiKeys = pgTable(
   "api_keys",
   {
@@ -222,12 +205,7 @@ export const jwks = pgTable("jwks", {
   crv: text("crv"),
 });
 
-/**
- * The OAuth 2.1 authorization server behind the MCP endpoint, owned by the
- * Better Auth MCP plugin: registered clients, the protected resources they
- * may address, the tokens issued to them, and the consent each account gave.
- */
-
+// Better Auth MCP OAuth 2.1 tables; TS property names must match the plugin's field names.
 export const oauthClients = pgTable(
   "oauth_clients",
   {
@@ -420,20 +398,12 @@ export const models = pgTable(
     name: text("name").notNull(),
     task: text("task").notNull(),
     classes: jsonb("classes").$type<string[]>().notNull(),
-    /** The classes a day counts unless it names its own; observations keep theirs as they are made. */
     countedClasses: jsonb("counted_classes").$type<string[]>().notNull(),
-    /** Where in a photograph the task looks; snapshots and runs freeze it as they are made. */
     area: text("area", { enum: MODEL_AREAS }).notNull(),
     annotation: jsonb("annotation").$type<ModelAnnotation>().notNull(),
-    /**
-     * The version a person chose to read the model's images. A trained
-     * version waits here as a candidate until someone chooses it; none
-     * leaves the images for a reviewer.
-     */
     currentVersionId: text("current_version_id"),
   },
   (table) => [
-    /** The current version is one of the model's own. */
     foreignKey({
       columns: [table.currentVersionId, table.id],
       foreignColumns: [modelVersions.id, modelVersions.modelId],
@@ -457,7 +427,6 @@ export const modelVersions = pgTable(
     modelId: text("model_id")
       .notNull()
       .references((): AnyPgColumn => models.id),
-    /** The classes the version finds, of its model's and in the model's order. */
     classes: jsonb("classes").$type<string[]>().notNull(),
     createdAt: instant("created_at"),
     source: jsonb("source").$type<ModelVersion["source"]>().notNull(),
@@ -506,9 +475,7 @@ export const modelVersions = pgTable(
       sql`${table.selectedEpoch} is null or (${table.artifactKind} = 'ultralytics' and ${table.selectedEpoch} between 1 and coalesce((${table.artifact}->'training'->'parameters'->>'epochs')::integer, 0))`,
     ),
     index("model_versions_model_idx").on(table.modelId, table.createdAt),
-    /** Lets referencing rows assert that a version belongs to their model. */
     unique("model_versions_id_model").on(table.id, table.modelId),
-    /** Runtime records bind to executable content, not just a version name. */
     unique("model_versions_id_digest").on(table.id, table.artifactDigest),
     unique("model_versions_publication_identity").on(
       table.id,
@@ -548,16 +515,10 @@ export const modelUploads = pgTable("model_uploads", {
   versionId: text("version_id").references(() => modelVersions.id),
 });
 
-/**
- * A training set for one model: the images whose reviews for that model
- * train its next version. Datasets draw from experiment images; they
- * never receive uploads of their own.
- */
 export const datasets = pgTable(
   "datasets",
   {
     id: uuid("id").primaryKey(),
-    /** How people and transfer address the dataset; renaming keeps the id. */
     name: text("name").notNull(),
     modelId: text("model_id")
       .notNull()
@@ -565,9 +526,8 @@ export const datasets = pgTable(
     createdAt: instant("created_at"),
   },
   (table) => [
-    /** Lets snapshot rows assert that they froze this dataset for its model. */
     unique("datasets_id_model").on(table.id, table.modelId),
-    /** Data roots keep a dataset in a folder of its name, on any file system. */
+    // Case-insensitive uniqueness so dataset names map safely to filesystem directories.
     uniqueIndex("datasets_name").on(sql`lower(${table.name})`),
     check(
       "datasets_name_check",
@@ -576,15 +536,7 @@ export const datasets = pgTable(
   ],
 );
 
-/**
- * An image, identified by the SHA-256 digest of its bytes. Images belong
- * to nothing; experiments, datasets, snapshots, and annotations refer to them.
- * Geometry describes the bytes; analysis metadata records detection and retries.
- *
- * An image with no reference is unclaimed: bytes arrive before the observation they
- * join is submitted. `receivedAt` is when the bytes last arrived and bounds
- * how long that submission may still be in progress.
- */
+// Unreferenced images are unclaimed uploads; `receivedAt` bounds the GC grace window.
 export const images = pgTable(
   "images",
   {
@@ -624,7 +576,6 @@ export const images = pgTable(
     )`,
     ),
     check("images_size_check", sql`${table.width} > 0 and ${table.height} > 0`),
-    /** The collector reads unreferenced images oldest first. */
     index("images_received_idx").on(table.receivedAt),
     index("images_analysis_attempted_idx").on(
       table.dishAnalysisAttemptedAt.asc().nullsFirst(),
@@ -633,13 +584,6 @@ export const images = pgTable(
   ],
 );
 
-/**
- * A photograph a person could not read clearly. The mark is the canonical
- * image's, whichever experiment or dataset shows it, and no row means the
- * photograph is clear. Each experiment decides whether its unclear
- * photographs count. A mark roots nothing: an image that is collected takes
- * its mark with it.
- */
 export const unclearImages = pgTable("unclear_images", {
   imageId: text("image_id")
     .primaryKey()
@@ -655,10 +599,9 @@ export const datasetImages = pgTable(
     imageId: text("image_id")
       .notNull()
       .references(() => images.id),
-    /** The name the image was added under; shown and searched, never its identity. */
     filename: text("filename").notNull(),
     addedAt: instant("added_at"),
-    /** Assigned the first time the image enters a snapshot; stable afterwards. */
+    // Assigned on first snapshot entry and immutable thereafter.
     split: text("split", { enum: IMAGE_SPLITS }),
   },
   (table) => [
@@ -671,13 +614,6 @@ export const datasetImages = pgTable(
   ],
 );
 
-/**
- * What a model version found in an image, addressed by its canonical business
- * key. Experiment sheets read the current version of each observation's model;
- * reviews may show one as a reference but never own it. A row is written once:
- * an identical resubmission is accepted and a different one refused, so the
- * result stays a record and never a cache.
- */
 export const inferenceOutcomes = pgTable(
   "inference_outcomes",
   {
@@ -686,7 +622,6 @@ export const inferenceOutcomes = pgTable(
       .references(() => images.id, { onDelete: "cascade" }),
     modelVersionId: text("model_version_id").notNull(),
     document: jsonb("document").$type<DetectionResult>().notNull(),
-    /** The instances per class the document holds, kept beside it so a reading need not open it. */
     tally: jsonb("tally")
       .$type<Tally>()
       .notNull()
@@ -699,7 +634,6 @@ export const inferenceOutcomes = pgTable(
   (table) => [
     primaryKey({ columns: [table.imageId, table.modelVersionId] }),
     index("inference_outcomes_version_idx").on(table.modelVersionId),
-    /** The document was produced by the registered artifact of its version. */
     foreignKey({
       columns: [table.modelVersionId, table.artifactDigest],
       foreignColumns: [modelVersions.id, modelVersions.artifactDigest],
@@ -715,14 +649,6 @@ export const inferenceOutcomes = pgTable(
   ],
 );
 
-/**
- * What a reviewer decided about one image for one model: the human truth the
- * model's next version trains on. The review is the same document whether it
- * is opened from an experiment or from a dataset, because it belongs to the
- * image and the model, not to the place it was opened from. It refers to no
- * detection: what a version found is that version's record, and the review
- * outlives every version it was compared with.
- */
 export const annotations = pgTable(
   "annotations",
   {
@@ -735,7 +661,6 @@ export const annotations = pgTable(
     revisionId: uuid("revision_id").notNull(),
     complete: boolean("complete").notNull().default(true),
     document: jsonb("document").$type<AnnotationDocument>().notNull(),
-    /** The instances per class the review holds. */
     tally: jsonb("tally")
       .$type<Tally>()
       .notNull()
@@ -865,7 +790,6 @@ export const experiments = pgTable(
     baseMedium: text("base_medium").notNull(),
     notes: text("notes").notNull(),
     inoculatedOn: date("inoculated_on", { mode: "string" }).notNull(),
-    /** Whether a unit with a photograph marked unclear stays in the analysis. */
     countsUnclear: boolean("counts_unclear").notNull().default(false),
     createdAt: instant("created_at"),
   },
@@ -938,13 +862,6 @@ export const experimentTreatments = pgTable(
   ],
 );
 
-/**
- * One occasion on which the experiment was observed. The day it happened
- * places it in the series and, against the inoculation date, names it. The
- * observation names the model its images are read for, and which of that
- * model's classes the day counts; which of the model's versions has read
- * them, if any, is recorded per image.
- */
 export const experimentObservations = pgTable(
   "experiment_observations",
   {
@@ -956,10 +873,6 @@ export const experimentObservations = pgTable(
     modelId: text("model_id")
       .notNull()
       .references(() => models.id),
-    /**
-     * A tally keeps every class its image holds and the day's count sums only
-     * these, so changing them recounts the same readings.
-     */
     countedClasses: jsonb("counted_classes").$type<string[]>().notNull(),
     createdAt: instant("created_at"),
   },
@@ -972,7 +885,6 @@ export const experimentObservations = pgTable(
     })
       .onDelete("cascade")
       .onUpdate("cascade"),
-    /** An experiment observes its units once a day at most. */
     unique("experiment_observations_day").on(
       table.experimentId,
       table.observedOn,
@@ -992,11 +904,6 @@ export const experimentObservations = pgTable(
   ],
 );
 
-/**
- * The experimental units: the vessels a treatment is applied to and
- * measurements are made on. A unit replicates exactly one treatment, exists
- * before any image, and keeps its identity when its code is corrected.
- */
 export const experimentUnits = pgTable(
   "experiment_units",
   {
@@ -1005,20 +912,12 @@ export const experimentUnits = pgTable(
       .references(() => experiments.id, { onDelete: "cascade" }),
     id: uuid("id").notNull(),
     code: text("code").notNull(),
-    /**
-     * The code as units are ordered by: its numbers compared by value, so
-     * `T1-2` precedes `T1-10`, and its letters regardless of case. Compared
-     * bytewise (`collate "C"`); generated by `unit_code_order` (migration
-     * 0011), the one definition of the experiment's order of units.
-     */
+    // Natural-sort key generated by `unit_code_order` (migration 0011), compared bytewise with `collate "C"`.
     codeOrder: text("code_order")
       .notNull()
       .generatedAlwaysAs(sql`unit_code_order(code)`),
     treatmentId: uuid("treatment_id").notNull(),
-    /**
-     * The observation the unit's rates are taken against where a person
-     * named one; null takes them against the experiment's first.
-     */
+    // Null falls back to the experiment's first observation.
     baselineObservationId: uuid("baseline_observation_id"),
   },
   (table) => [
@@ -1096,10 +995,6 @@ export const experimentCultureEvents = pgTable(
   ],
 );
 
-/**
- * One image assigned to a unit and an observation. The filename
- * records the image's origin and identifies nothing.
- */
 export const experimentObservationImages = pgTable(
   "experiment_observation_images",
   {
@@ -1107,7 +1002,6 @@ export const experimentObservationImages = pgTable(
     id: uuid("id").notNull(),
     unitId: uuid("unit_id").notNull(),
     observationId: uuid("observation_id").notNull(),
-    /** An assigned observation image is a reference root; deletion is refused. */
     imageId: text("image_id")
       .notNull()
       .references(() => images.id),
@@ -1126,13 +1020,11 @@ export const experimentObservationImages = pgTable(
         experimentObservations.id,
       ],
     }).onDelete("cascade"),
-    /** One unit has one image per observation. */
     unique("experiment_observation_images_cell").on(
       table.experimentId,
       table.unitId,
       table.observationId,
     ),
-    /** The same image cannot represent two units or two occasions. */
     unique("experiment_observation_images_image").on(
       table.experimentId,
       table.imageId,
@@ -1145,13 +1037,6 @@ export const experimentObservationImages = pgTable(
   ],
 );
 
-/**
- * A count a person entered for a unit on an observation: what they counted
- * at the bench, whether or not the dish was photographed. It is kept by
- * class, like the tally a photograph yields, so the day counts it over the
- * classes it names. A unit has one such count per observation, and it
- * outranks every reading of the day's photograph.
- */
 export const experimentManualReadings = pgTable(
   "experiment_manual_readings",
   {
@@ -1187,10 +1072,6 @@ export const experimentManualReadings = pgTable(
   ],
 );
 
-/**
- * Photographs one account uploaded together and has yet to place in an
- * experiment. A batch is its owner's alone and goes when the account does.
- */
 export const photoBatches = pgTable(
   "photo_batches",
   {
@@ -1198,7 +1079,6 @@ export const photoBatches = pgTable(
     ownerId: text("owner_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    /** What its owner calls it; it identifies nothing. */
     name: text("name").notNull(),
     createdAt: instant("created_at"),
   },
@@ -1211,17 +1091,12 @@ export const photoBatches = pgTable(
   ],
 );
 
-/**
- * A photograph waiting in a batch, under the name it was uploaded with. It
- * leaves the batch when it is placed in an experiment.
- */
 export const photoBatchPhotos = pgTable(
   "photo_batch_photos",
   {
     batchId: uuid("batch_id")
       .notNull()
       .references(() => photoBatches.id, { onDelete: "cascade" }),
-    /** A waiting photograph is a reference root; deletion is refused. */
     imageId: text("image_id")
       .notNull()
       .references(() => images.id),
@@ -1233,12 +1108,7 @@ export const photoBatchPhotos = pgTable(
   ],
 );
 
-/**
- * A machine enrolled as a worker. One an administrator enrolled for everyone
- * is shared and has no owner; one an account enrolled is that account's own
- * computer and goes when the account does. Its token is its identity: only
- * the token's hash is kept, and removing the worker revokes it.
- */
+// `ownerId` is null for admin-enrolled shared workers and non-null for user-owned personal workers.
 export const workers = pgTable(
   "workers",
   {
@@ -1252,10 +1122,6 @@ export const workers = pgTable(
   (table) => [index("workers_owner_idx").on(table.ownerId)],
 );
 
-/**
- * The process currently serving as a worker, by what it can execute. What it
- * is doing follows from the lease it holds.
- */
 export const workerSessions = pgTable(
   "worker_sessions",
   {
@@ -1270,7 +1136,6 @@ export const workerSessions = pgTable(
   (table) => [index("worker_sessions_seen_idx").on(table.lastSeenAt)],
 );
 
-/** Durable image/version work and the bounded attempts that execute it. */
 export const inferenceTasks = pgTable(
   "inference_tasks",
   {
@@ -1315,7 +1180,7 @@ export const inferenceAttempts = pgTable(
     imageId: text("image_id").notNull(),
     modelVersionId: text("model_version_id").notNull(),
     attempt: integer("attempt").notNull(),
-    // History remains meaningful after a worker is unenrolled.
+    // Intentionally no FK to `workers` so execution history survives worker unenrollment.
     workerId: text("worker_id").notNull(),
     sessionId: text("session_id").notNull(),
     startedAt: instant("started_at"),
@@ -1365,14 +1230,11 @@ export const datasetSnapshots = pgTable(
     id: text("id").primaryKey(),
     datasetId: uuid("dataset_id").notNull(),
     modelId: text("model_id").notNull(),
-    /** The model's classes as the snapshot froze them; its version finds these. */
     classes: jsonb("classes").$type<string[]>().notNull(),
-    /** The model's area as the snapshot froze it; its images are framed to it. */
     area: text("area", { enum: MODEL_AREAS }).notNull(),
     createdAt: instant("created_at"),
   },
   (table) => [
-    /** A snapshot's model is its dataset's model. */
     foreignKey({
       columns: [table.datasetId, table.modelId],
       foreignColumns: [datasets.id, datasets.modelId],
@@ -1386,11 +1248,6 @@ export const datasetSnapshots = pgTable(
   ],
 );
 
-/**
- * The reviewed images a snapshot froze, with the annotation as reviewed and
- * the dish coverage the image is framed to, null for the whole image. The
- * image reference keeps the bytes alive for as long as the snapshot exists.
- */
 export const datasetSnapshotImages = pgTable(
   "dataset_snapshot_images",
   {
@@ -1421,7 +1278,6 @@ export const datasetSnapshotImages = pgTable(
   ],
 );
 
-/** The training history exists independently of a scheduler and of publication. */
 export const trainingRecords = pgTable(
   "training_records",
   {
@@ -1454,7 +1310,6 @@ export const trainingRecords = pgTable(
   ],
 );
 
-/** Managed job state. Its model and snapshot keys fence scheduling and publication. */
 export const trainingJobs = pgTable(
   "training_jobs",
   {
@@ -1464,11 +1319,7 @@ export const trainingJobs = pgTable(
     datasetSnapshotId: text("dataset_snapshot_id").notNull(),
     attempt: integer("attempt").notNull(),
     targetWorkerId: text("target_worker_id"),
-    /**
-     * The account that sent the run to its worker, when it started the run or
-     * last resumed it; null once that account is deleted. A personal worker
-     * takes a run only from its owner.
-     */
+    // User who started or last resumed the run; personal workers only accept runs from their owner.
     senderId: text("sender_id").references(() => users.id, {
       onDelete: "set null",
     }),
@@ -1517,7 +1368,6 @@ export const trainingJobs = pgTable(
       ],
     }),
     check("training_jobs_attempt_check", sql`${table.attempt} >= 0`),
-    /** Each status has exactly the columns its state carries. */
     check(
       "training_jobs_state_check",
       sql`case ${table.status}
@@ -1530,7 +1380,6 @@ export const trainingJobs = pgTable(
         else false
       end`,
     ),
-    /** A model trains one run at a time. */
     uniqueIndex("training_jobs_one_active_per_model")
       .on(table.modelId)
       .where(sql`${table.status} in ('queued', 'running')`),
@@ -1576,7 +1425,6 @@ export const trainingAttempts = pgTable(
   ],
 );
 
-/** Managed observations belong to a worker attempt. Offline observations belong directly to their run. */
 export const trainingEpochs = pgTable(
   "training_epochs",
   {
@@ -1618,7 +1466,6 @@ export const trainingEpochs = pgTable(
   ],
 );
 
-/** Frozen definitions and separate AI proposals; only accepted annotations train. */
 export const annotationRuns = pgTable(
   "annotation_runs",
   {
@@ -1638,7 +1485,6 @@ export const annotationRuns = pgTable(
     result: jsonb("result").$type<
       AnnotationContent & { changesetId?: string }
     >(),
-    /** The instances per class the result proposes; null until the run succeeds. */
     tally: jsonb("tally")
       .$type<Tally>()
       .generatedAlwaysAs(sql`document_tally(result->'document')`),
@@ -1667,7 +1513,6 @@ export const annotationRuns = pgTable(
   ],
 );
 
-/** Each region of a run, with the proposal accepted for it. */
 export const annotationTasks = pgTable(
   "annotation_tasks",
   {
@@ -1689,7 +1534,6 @@ export const annotationTasks = pgTable(
   ],
 );
 
-/** Immutable proposals previewed for a region; submission accepts one of them. */
 export const annotationPreviews = pgTable(
   "annotation_previews",
   {

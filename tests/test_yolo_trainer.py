@@ -1,5 +1,3 @@
-"""Exercise dataset adaptation and checkpoint recovery with the pinned runtime."""
-
 import json
 import pickle
 import shutil
@@ -59,8 +57,7 @@ def test_validation_uses_actual_per_device_batch(monkeypatch, actual_batch):
     assert val.batch_size == actual_batch
     assert calls == [(4, 0, "train"), (actual_batch, 0, "val")]
 
-    # OOM recovery replaces both the loader and the existing validator's loader;
-    # epoch validation and final_eval must not retain the old, larger batch.
+    # OOM recovery must update both train_loader and any existing validator dataloader.
     trainer.validator = SimpleNamespace(dataloader=val, args=SimpleNamespace(batch=4))
     trainer.train_loader = SimpleNamespace(batch_size=1)
     reduced = trainer.get_dataloader("val", batch_size=2, mode="val")
@@ -83,12 +80,10 @@ def test_validator_creation_sets_the_same_final_evaluation_batch(tmp_path):
 
 
 COVERAGE = ImageCoverage(x=50.0, y=40.0, radius=30.0, margin=0.15)
-#: A dish frame, 70 pixels a side, read as it is stored.
 FRAME = Tiling(70, 70)
 
 
 def _coordinates(_path) -> np.ndarray:
-    """A 100 by 80 image whose every pixel says where it is: (x, y, 0)."""
     pixels = np.zeros((80, 100, 3), np.uint8)
     pixels[..., 0] = np.arange(100)
     pixels[..., 1] = np.arange(80)[:, None]
@@ -98,7 +93,6 @@ def _coordinates(_path) -> np.ndarray:
 def _dataset(
     tmp_path: Path, coverage: ImageCoverage | None, tiling: Tiling, *, mode="val"
 ) -> StoredImageDataset:
-    """What the framework builds over exported images under `coverage`."""
     data_root = tmp_path / "data"
     box = AnnotationInstance("seed", SEED_CLASSES[0], BoundingBox(40, 30, 10, 10))
     images = []
@@ -148,11 +142,9 @@ def test_detection_dataset_reads_the_dish_frame_as_inference_does(
 
     pixels = dataset.get_image_and_label(0)["img"]
 
-    # Reach 34.5 around (50, 40): x 15..85 and y 5..75.
     assert pixels.shape == (70, 70, 3)
     assert pixels[0, 0].tolist() == [15, 5, 0]
     assert pixels[-1, -1].tolist() == [84, 74, 0]
-    # Validation batches take the shape of the frame, not of the stored image.
     assert dataset.batch_shapes.tolist() == [[96, 96]]
 
 
@@ -164,7 +156,6 @@ def test_validation_reads_every_tile_of_a_frame_with_the_objects_it_holds(
 
     samples = [dataset.get_image_and_label(index) for index in range(len(dataset))]
 
-    # Tiles start at x 0 and 36 and at y 0 and 16.
     assert [sample["img"][0, 0].tolist() for sample in samples] == [
         [0, 0, 0],
         [36, 0, 0],
@@ -174,7 +165,6 @@ def test_validation_reads_every_tile_of_a_frame_with_the_objects_it_holds(
     assert {sample["img"].shape for sample in samples} == {(64, 64, 3)}
     assert {sample["tiles"] for sample in samples} == {4}
     assert len({sample["im_file"] for sample in samples}) == 1
-    # The object at 40..50 by 30..40 lies in all four, in each tile's own pixels.
     assert [(sample["instances"].bboxes[0] * 64).tolist() for sample in samples] == [
         pytest.approx([45, 35, 10, 10]),
         pytest.approx([9, 35, 10, 10]),
@@ -192,7 +182,6 @@ def test_training_draws_tiles_that_cover_each_frame_once(tmp_path, monkeypatch):
     dataset.max_buffer_length = 2
 
     assert dataset.augment
-    # Three frames, each four tiles' worth of area.
     assert len(dataset) == 12
     assert len({id(label) for label in dataset.labels}) == 12
     for index in range(len(dataset)):
@@ -201,7 +190,6 @@ def test_training_draws_tiles_that_cover_each_frame_once(tmp_path, monkeypatch):
         assert "tile" not in sample
         x, y, _ = map(int, sample["img"][0, 0])
         assert 0 <= x <= 36 and 0 <= y <= 16
-        # The object centred at (45, 35) is labelled where the drawn tile holds it.
         held = x <= 45 < x + 64 and y <= 35 < y + 64
         assert len(sample["cls"]) == held
         if held:
@@ -214,8 +202,6 @@ def test_a_tile_clips_the_objects_that_cross_its_edge(tmp_path, monkeypatch):
     monkeypatch.setattr(image_loading, "read_image", _coordinates)
     dataset = _dataset(tmp_path, None, Tiling(100, 48))
 
-    # Tiles start at x 0, 26 and 52: the middle one holds the centre of the
-    # object at 40..50 by 30..40 whole, the tile at y 32 only its lower part.
     samples = [dataset.get_image_and_label(index) for index in range(len(dataset))]
     lower = next(
         sample for sample in samples if sample["img"][0, 0].tolist() == [26, 32, 0]
@@ -240,7 +226,7 @@ def test_standalone_validation_reads_the_same_tiles_without_changing_global_load
         validation.get_image_and_label(0)["img"],
         training.get_image_and_label(0)["img"],
     )
-    # Unrelated disk caches never override canonical pixels and crop windows.
+    # Stale .npy cache files must not override canonical pixels or crop windows.
     np.save(validation.npy_files[0], np.zeros((9, 13), dtype=np.uint8))
     validation._latest = None
     assert validation.get_image_and_label(0)["img"][0, 0].tolist() == [15, 5, 0]
@@ -276,7 +262,6 @@ def test_validation_scores_a_frame_once_from_what_each_tile_answers_for():
     }
 
     def read() -> dict:
-        # Each tile finds one object near its left edge and one near its right.
         return {
             "bboxes": torch.tensor([[4.0, 4.0, 12.0, 12.0], [50.0, 4.0, 58.0, 12.0]]),
             "conf": torch.tensor([0.9, 0.8]),
@@ -289,8 +274,6 @@ def test_validation_scores_a_frame_once_from_what_each_tile_answers_for():
             [read()], {"tile": (tile,), "tiles": (2,), "im_file": ("frame.avif",)}
         )
 
-    # The tiles meet at x 50: the left answers for its first object, the right
-    # for its second, and the frame is matched against its one whole truth.
     [stats] = scored
     assert validator.seen == 1
     assert stats["found"] == [[4.0, 4.0, 12.0, 12.0], [86.0, 4.0, 94.0, 12.0]]

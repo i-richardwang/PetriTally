@@ -18,13 +18,6 @@ import {
   experimentUnits,
 } from "../infra/db/schema";
 
-/**
- * The units a day's photographs are placed on: every unit of the experiment
- * by its code, in the experiment's order, with the day it left the bench,
- * so the day chosen decides which can take one; and, for a day already
- * recorded, the units it holds a photograph of. Nothing for an unknown
- * experiment or observation.
- */
 export function photoSlotsDetail(
   ref: ExperimentRef & { observation?: string },
 ): Promise<PhotoSlots | null> {

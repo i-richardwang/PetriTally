@@ -9,11 +9,7 @@ import { requireBlob } from "../infra/blobs/store";
 import { readDataset } from "./datasets";
 import { datasetManifest } from "./transfer";
 
-/**
- * The dataset as one archive: its manifest, then each image it names, read
- * from the store as the archive streams so that the response holds one
- * image at a time.
- */
+/** Streams the manifest followed by each image one at a time to bound memory usage. */
 export async function datasetArchive(
   datasetId: string,
 ): Promise<{ name: string; archive: ReadableStream<Uint8Array> } | null> {

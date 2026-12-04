@@ -1,5 +1,3 @@
-"""Pixel dimensions of annotated images."""
-
 from collections.abc import Sequence
 
 

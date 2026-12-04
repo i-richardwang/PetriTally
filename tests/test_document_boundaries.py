@@ -1,5 +1,3 @@
-"""Document boundaries validate structure once, including all nested documents."""
-
 from __future__ import annotations
 
 import json

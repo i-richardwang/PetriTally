@@ -1,14 +1,11 @@
 import { createHash } from "node:crypto";
 
-/** A request as the app's window makes it: with its cookies, through its proxy. */
 export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
-/** The Worker package a workbench ships, as `/worker-package.json` describes it. */
 export interface WorkerPackage {
-  /** Identity of the wheel, pinned dependencies, Python and host contract. */
+  // Composite SHA-256 of wheel, pinned requirements, Python version, and host protocol.
   id: string;
   filename: string;
-  /** The SHA-256 of the package, as lower-case hex. */
   digest: string;
   hostProtocol: number;
   python: string;
@@ -18,30 +15,19 @@ export interface WorkerPackage {
 export class IncompatibleRuntime extends Error {}
 export const HOST_PROTOCOL = 1;
 
-/**
- * What asking a workbench to enroll this computer comes to: the Worker's
- * token, nobody signed in to enroll it for, or a name another Worker holds.
- */
 export type Enrollment =
   | { kind: "enrolled"; token: string }
   | { kind: "signed-out" }
   | { kind: "taken" };
 
-/** A `seedctl` wheel by name, and nothing that leads out of a folder. */
 const WHEEL = /^seedctl-[^/\\]+\.whl$/;
 const SHA256 = /^[a-f0-9]{64}$/;
-/** How long the workbench has to answer a question, and to send its package. */
 const ANSWER_MS = 10_000;
 const DOWNLOAD_MS = 5 * 60_000;
 
-/** `signal`, or the workbench taking longer than `ms`. */
 const within = (ms: number, signal: AbortSignal) =>
   AbortSignal.any([signal, AbortSignal.timeout(ms)]);
 
-/**
- * The origin of the workbench a person names, or null when what they typed
- * is no web address. A bare host is taken as https.
- */
 export function parseServer(input: string): string | null {
   const typed = input.trim();
   if (!typed) return null;
@@ -54,7 +40,6 @@ export function parseServer(input: string): string | null {
     : null;
 }
 
-/** The fields of the JSON object a workbench answered with; none for anything else. */
 async function fieldsOf(response: Response): Promise<Record<string, unknown>> {
   const body: unknown = await response.json().catch(() => null);
   return typeof body === "object" && body !== null
@@ -62,10 +47,6 @@ async function fieldsOf(response: Response): Promise<Record<string, unknown>> {
     : {};
 }
 
-/**
- * Whether a workbench answers at `server` itself: an address that leads on
- * to another site is not a workbench's.
- */
 export function answers(fetch: Fetch, server: string): Promise<boolean> {
   return fetch(`${server}/healthz`, {
     redirect: "error",
@@ -76,7 +57,6 @@ export function answers(fetch: Fetch, server: string): Promise<boolean> {
   );
 }
 
-/** Which Worker package the workbench ships, or null when it ships none. */
 export async function describePackage(
   fetch: Fetch,
   server: string,
@@ -112,7 +92,6 @@ export async function describePackage(
   return { id, filename, digest, hostProtocol, python, requirements };
 }
 
-/** The package the workbench ships, once what arrived is what it described. */
 export async function downloadPackage(
   fetch: Fetch,
   server: string,
@@ -134,11 +113,7 @@ export async function downloadPackage(
   return content;
 }
 
-/**
- * Enrolls this computer under `workerName` as the personal Worker of the
- * account signed in to the workbench. Asking again under the same name gives
- * a new token.
- */
+/** Enrolls workerName for the signed-in account; re-enrolling the same name rotates its token. */
 export async function enroll(
   fetch: Fetch,
   server: string,

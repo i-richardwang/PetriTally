@@ -29,14 +29,12 @@ const counting: AnalysisFrame = {
   experiment: { countsUnclear: true },
 };
 
-/** The dish: 20 seeds sown, 8 germinated by the second day and 12 by the third. */
 const TALLIES: Record<string, number>[] = [
   { ungerminated: 20 },
   { ungerminated: 11, germinated: 8, dead: 1 },
   { ungerminated: 7, germinated: 12, dead: 1 },
 ];
 
-/** The unit photographed on every day, unclear on the days named. */
 function photographed(
   unclearOn: readonly ExperimentObservation[] = [],
 ): UnitDay[] {
@@ -122,7 +120,6 @@ describe("why a unit's day stays out of the analysis", () => {
   });
 });
 
-/** What the unit's rates are taken over, naming `baseline` or the first observation. */
 function baselineOf(
   unit: readonly UnitDay[],
   baseline: string | null = null,
@@ -151,7 +148,6 @@ describe("what a unit's rates are taken over", () => {
   });
 
   test("no number where the first photograph is unclear", () => {
-    // The later days have numbers and nothing to rate them by.
     expect(baselineOf(photographed([day1]))).toEqual({
       observation: day1.id,
       count: null,
@@ -180,8 +176,7 @@ describe("what a unit's rates are taken over", () => {
           ? { ...day, manual: counted("dish", day2, tally) }
           : day,
       );
-    // The day's own count answers the day and leaves the baseline to the
-    // photograph, which is unclear.
+    // Partial manual count falls back to the unclear image; complete count succeeds.
     expect(baselineOf(entered({ germinated: 8 }), day2.id)?.count).toBe(null);
     expect(
       baselineOf(entered({ ungerminated: 10, germinated: 8, dead: 1 }), day2.id)
@@ -214,12 +209,12 @@ describe("what a unit's rates are taken over", () => {
       day.observation === day1 ? { ...day, image: null } : day,
     );
     expect(gap(unread)).toEqual(["unread", true]);
-    // Nothing read after the first day either: no rate is lost.
+    // No later days have readings, so no rate depends on the baseline.
     expect(gap(unread.map((day) => ({ ...day, image: null })))).toEqual([
       "unread",
       false,
     ]);
-    // A unit out from the first day has no day to rate.
+    // Excluded from day 1, so no later day needs a rate.
     expect(gap(photographed(), [event("contaminated", day1)])).toEqual([
       "event",
       false,

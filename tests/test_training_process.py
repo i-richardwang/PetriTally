@@ -13,8 +13,8 @@ from seedctl.detectors.ultralytics import YoloTrainingInterruptedError
 from seedctl.worker import training_process
 
 
+# Top-level function required for multiprocessing "spawn" pickling.
 def _run_trainer(trainer, *args):
-    """A spawn-importable task using the real training event protocol."""
     training_process.train_yolo_detector = trainer
     training_process._train(*args)
 

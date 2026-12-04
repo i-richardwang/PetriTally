@@ -3,16 +3,6 @@ import { cn } from "./cn";
 import { Icon, type IconProps } from "./Icon";
 import { Tooltip, type TooltipProps } from "./Tooltip";
 
-/*
- * A borderless square Button with a tertiary glyph color. `small` and
- * `middle` are Button's sizes, 24 and 32, with glyphs 14 and 16; `header`,
- * 28 with glyph 16, sits in the shell's top bar; `bar`, 36 with glyph 20,
- * stands alone in floating toolbars. A `title` wraps it in a tooltip.
- * `pressed` makes it a toggle, on or off under one name: it sets
- * `aria-pressed` and draws the pressed state. Without it the icon is a
- * command.
- */
-
 type ActionIconSize = "small" | "middle" | "header" | "bar";
 
 export interface ActionIconProps extends Omit<
@@ -44,7 +34,7 @@ export function ActionIcon({
   ...props
 }: ActionIconProps) {
   const preset = SIZE[size];
-  // The tooltip does not name its trigger, so a string title names the button when no aria-label is given.
+  // Tooltip does not label its trigger; fall back to a string title for aria-label.
   const ariaLabel =
     props["aria-label"] ?? (typeof title === "string" ? title : undefined);
   const button = (
@@ -74,5 +64,5 @@ export function ActionIcon({
   );
 }
 
-/** Popup triggers recognize a native `<button>` by this name (see `nativeButton.ts`). */
+// Recognized as a native <button> by popup triggers (see nativeButton.ts).
 ActionIcon.displayName = "ActionIcon";

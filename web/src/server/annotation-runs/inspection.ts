@@ -69,8 +69,7 @@ export async function inspectRegion(
   const render = (side: AnnotationInstance[]) =>
     markCrop(clean, crop, side, model.classes, comparison?.anchor);
   const delta = comparison?.delta;
-  // Historical evidence fixes both sides of the decision even after a later edit.
-  // A pending proposal still needs to show the reviewer what occupies the site today.
+  // Recorded decisions render historical delta.before; pending proposals render current live boxes.
   const affected = new Set(
     [...(delta?.before ?? []), ...(delta?.after ?? [])].map((b) => b.id),
   );

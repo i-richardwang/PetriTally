@@ -17,7 +17,6 @@ interface RouteRequest {
   params?: Record<string, string>;
 }
 
-/** The handler a server route answers `method` with, called directly. */
 export function routeHandler(route: ServerRoute, method: Method): Handler {
   const handlers = route.options.server?.handlers as
     Partial<Record<Method, Handler>> | undefined;
@@ -26,17 +25,12 @@ export function routeHandler(route: ServerRoute, method: Method): Handler {
   return selected;
 }
 
-/** A request as a worker process of this workbench's protocol revision sends it. */
 export function workerRequest(url: string, init?: RequestInit): Request {
   const headers = new Headers(init?.headers);
   headers.set(WORKER_PROTOCOL_HEADER, String(WORKER_PROTOCOL));
   return new Request(url, { ...init, headers });
 }
 
-/**
- * A worker route as a request reaches it: through the middleware of the
- * worker API's parent route, then the handler with the context it provides.
- */
 export function workerRoute(
   route: ServerRoute,
   method: Method,

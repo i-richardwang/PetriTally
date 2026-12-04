@@ -1,5 +1,3 @@
-"""Exercise CUDA and apply the selected device to an enrolled Worker profile."""
-
 import json
 import sys
 from contextlib import redirect_stdout

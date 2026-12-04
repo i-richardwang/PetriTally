@@ -11,10 +11,6 @@ import { getDatasetImageDetail } from "../../functions/datasets";
 import { m } from "../../paraglide/messages";
 import { documentTitle } from "../../ui/documentTitle";
 
-/**
- * `show` names the reading on view; the best shows otherwise. `fromBatch`
- * names the AI annotation batch whose review opened the image, to lead back.
- */
 const datasetImageSearchSchema = z.object({
   show: z.enum(REVIEW_SOURCES).optional().catch(undefined),
   fromBatch: z.uuid().optional().catch(undefined),

@@ -16,7 +16,6 @@ import {
 } from "../server/photos/public";
 import { requireAccount } from "./access";
 
-/** The reader's own batches of photographs waiting to be placed. */
 export const getPhotoBatches = createServerFn({ method: "GET" }).handler(
   async () => listPhotoBatchOverviews((await requireAccount()).id),
 );

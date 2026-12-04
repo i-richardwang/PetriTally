@@ -97,7 +97,6 @@ describe("dataset transfer", () => {
     if (!manifest) throw new Error("no manifest");
     expect(manifest.images).toHaveLength(2);
     expect(manifest.images.every((image) => image.annotation)).toBe(true);
-    // Seed germination keeps to the dish; fixture images show none.
     expect(manifest.model.area).toBe("dish");
     expect(manifest.images.map((image) => image.coverage)).toEqual([
       null,
@@ -171,8 +170,6 @@ describe("dataset transfer", () => {
       false,
     ]);
 
-    // As another workbench would hold them: the first unmarked, the last
-    // already marked by someone there.
     await clearImageUnclear({ digest: fogged! });
     await markImageUnclear({ digest: local! });
     await importDataset({ ...manifest, dataset: "transfer-unclear-copy" });
@@ -262,8 +259,6 @@ describe("dataset transfer", () => {
     });
     expect(await imageDigest("th-a")).toBe(unreviewed[0]!.digest);
 
-    // A manifest written while the model told fewer states apart names the
-    // classes it was annotated with, and holds none of the ones added since.
     expect(
       await importDataset({
         ...manifest,

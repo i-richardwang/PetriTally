@@ -20,7 +20,6 @@ const SHIPPED = { id: manifest.id, manifest };
 const download = async () => new TextEncoder().encode("a wheel");
 const { signal } = new AbortController();
 
-/** A stand-in for `uv` that records how it was called, then exits with `code`. */
 async function recordingUv(
   directory: string,
   code: number,

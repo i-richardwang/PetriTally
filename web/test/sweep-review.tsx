@@ -1,4 +1,3 @@
-/** Isolated DOM harness: an initial scan reviewed image by image on the image workbench. */
 import assert from "node:assert/strict";
 
 import { mock } from "bun:test";
@@ -244,7 +243,6 @@ try {
     says(m.batch_calibration_title()),
     "a calibration waiting on the image is named, without locking it",
   );
-  // Scans that arrive one image per batch are reviewed one after another.
   const later = "5b0e5b0e-0000-4000-8000-000000000003",
     last = "5b0e5b0e-0000-4000-8000-000000000004";
   const oneImage = {
@@ -289,7 +287,6 @@ try {
   );
   assert.ok(!says(m.batch_back_to_list()));
 
-  // Once the last waiting scan is confirmed, the way back is offered.
   const decided = oneImage.ops.map((row) => ({ ...row, status: "applied" }));
   await show(null, {
     images: oneImage.images,
@@ -301,7 +298,6 @@ try {
   assert.ok(says("1 / 1"));
   assert.ok(command(m.batch_confirm_last()), "nothing is left to move on to");
 
-  // The batch list leads into the waiting initial scans, newest first.
   const summary = (over: Record<string, unknown>) => ({
     ...batch,
     createdAt: "2026-12-01T00:00:00.000Z",

@@ -13,11 +13,11 @@ import { mergeRefs } from "./refs";
 
 interface ScrollShadowProps extends ComponentProps<"div"> {
   as?: ElementType;
-  /** Fade length as a percentage of the box. */
+  /** Fade length as a percentage of container height. */
   size: number;
 }
 
-/** Pixels scrolled before an edge counts as overflowing. */
+/** Scroll threshold (px) before an edge counts as overflowing. */
 const OFFSET = 8;
 
 type Edges = { top: boolean; bottom: boolean };
@@ -28,11 +28,7 @@ const POSITION = {
   "top-bottom": "ui-scroll-shadow-top-bottom-shadow",
 } as const;
 
-/**
- * Which edges have content hidden past them, measured on scroll, window
- * resize and box resize. State changes only when an edge flips; new children
- * re-measure because they can resize the content without resizing the box.
- */
+// Re-measure on children changes since content height can change without resizing the container.
 export function useScrollEdges(
   element: { current: HTMLElement | null },
   children: unknown,
@@ -69,7 +65,6 @@ export function useScrollEdges(
   return edges;
 }
 
-/** Vertical scroll container that fades the edges with hidden content past them. */
 export function ScrollShadow({
   as: Container = "div",
   className,

@@ -1,9 +1,6 @@
 /*
- * Block order is cascade order: trigger, size, variant, then the trigger's
- * parts and the popup's. The popup and its options are drawn by the
- * DropdownMenu.css blocks; this file adds the select's own popup sizing. The
- * automatic variant sits inside `:where()`, so it has the specificity of a
- * single class.
+ * Cascade order: trigger, size, variant, parts. Popup/item styles come from DropdownMenu.css.
+ * :where() keeps .ui-select-auto at single-class specificity so explicit variants override it.
  */
 
 .ui-select-trigger {
@@ -33,7 +30,6 @@
     opacity: 1;
   }
 
-  /* A disabled value stays readable in the secondary color, apart from a placeholder; the chevron fades. */
   &[data-disabled] {
     cursor: not-allowed;
     color: var(--color-fg-secondary);
@@ -164,7 +160,6 @@
   outline: none;
 }
 
-/* At least as wide as the trigger and at most 512px tall, within the room the viewport leaves. */
 .ui-select-popup {
   transform-origin: var(--transform-origin);
   display: flex;

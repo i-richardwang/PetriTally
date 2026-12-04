@@ -9,7 +9,6 @@ import { formatNumber } from "../../ui/numbers";
 import { parameterLabel, unsetParameterLabel } from "./labels";
 import { PARAMETER_GROUPS } from "./parameter-fields";
 
-/** The recipe's parameters by group, flowing into two columns on wider screens. */
 export function ParametersList({
   parameters,
 }: {
@@ -20,7 +19,6 @@ export function ParametersList({
   );
 }
 
-/** `ParametersList` while the run loads: the labels, with a bone for each value. */
 export function ParametersListSkeleton() {
   return (
     <div aria-hidden>

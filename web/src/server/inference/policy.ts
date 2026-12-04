@@ -4,9 +4,7 @@ export const INFERENCE_LEASE_SECONDS = 90;
 export const INFERENCE_MAX_ATTEMPTS = 3;
 export const INFERENCE_WORKER_COOLDOWN_SECONDS = 60;
 
-/** Cold loading, transfer and inference share a fixed, server-owned budget.
- * Larger inference inputs receive more time; the budget never grows on renewal.
- */
+/** Fixed per-attempt timeout budget (scales with input size; never extended on renewal). */
 export function inferenceBudgetSeconds(artifact: ModelArtifact): number {
   if (artifact.kind === "traditional") return 600;
   return Math.min(

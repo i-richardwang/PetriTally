@@ -24,7 +24,6 @@ import { Timestamp } from "../../ui/Timestamp";
 import { apiScopeLabel } from "./labels";
 import { NewApiKeyDialog } from "./NewApiKeyDialog";
 
-/** The reader's API keys, and the one place a new key is created. */
 export function ApiKeysGroup({
   apiKeys,
   empty,

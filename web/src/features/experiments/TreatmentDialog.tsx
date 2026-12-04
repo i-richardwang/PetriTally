@@ -18,7 +18,6 @@ import { DEFAULT_REPLICATES, ReplicatesField } from "./ReplicatesField";
 
 const FORM_ID = "treatment";
 
-/** Creates a treatment with its replicates, or edits one. */
 export function TreatmentDialog({
   experiment,
   treatment,

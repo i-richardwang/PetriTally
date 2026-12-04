@@ -2,12 +2,7 @@ import { animate, type MotionValue, motionValue } from "motion/react";
 
 import { foldTransition } from "./motionToken";
 
-/*
- * Width state of a DraggablePanel, outside React. Two motion values drive
- * the panel: `size` is the visible width and `content` the width the
- * children are laid out at, so a fold clips the content instead of reflowing
- * it.
- */
+// Imperative width controller for DraggablePanel: `size` animates visible width while `content` keeps layout width so folding clips instead of reflowing.
 
 const clamp = (value: number, min: number, max: number) =>
   Math.min(Math.max(value, min), max);
@@ -33,7 +28,6 @@ const isRtl = (element: Element | null) =>
 let locks = 0;
 let saved: Partial<CSSStyleDeclaration> = {};
 
-/** Holds the resize cursor and blocks text selection while dragging; Esc cancels. */
 const lockBody = (onEscape: () => void) => {
   const { style } = document.body;
   const onKeyDown = (event: KeyboardEvent) => {
@@ -136,7 +130,7 @@ export const createPanelController = (
     }
   };
 
-  /** A panel grows away from its side: one on the right leftward, mirrored in RTL. */
+  // Positive drag sign for growing the panel, inverted for right placement and RTL.
   const growSign = () =>
     (options.placement === "right" ? -1 : 1) * (isRtl(element) ? -1 : 1);
 
@@ -222,8 +216,7 @@ export const createPanelController = (
     }
     if (state.dragging) return;
     if (size.get() === target) {
-      // A reversal can land back on the target before the outgoing animation
-      // has moved; without this it keeps running past the new target.
+      // Stop any in-flight animation when a reversal returns target to the current size before motion starts.
       size.stop();
       content.stop();
       if (state.folding) {

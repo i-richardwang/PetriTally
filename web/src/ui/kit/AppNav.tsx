@@ -14,14 +14,7 @@ export interface AppNavItem {
   label: string;
 }
 
-/**
- * A titled run of places under the main ones, such as the experiments:
- * its heading (12px, 500, secondary) with the count after it folds the run
- * away, the panel closing over its rows as they fade. Its items carry 16px
- * icons.
- */
 export interface AppNavGroup {
-  /** Shown in place of the items when there are none. */
   empty: string;
   items: AppNavItem[];
   key: string;
@@ -34,27 +27,20 @@ export interface AppNavLinkProps {
   className: string;
   "data-active": boolean;
   href: string;
-  /** Closes the compact navigation drawer. */
   onClick: () => void;
 }
 
-/** Whether `pathname` is the item's page or one below it. */
 export function matchesNavPath(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-/** Longest matching href wins, so a nested page lights up only its own item. */
+// Prefer the longest matching href so nested routes highlight only the most specific item.
 function resolveActiveHref(pathname: string, items: readonly AppNavItem[]) {
   return items
     .filter((item) => matchesNavPath(pathname, item.href))
     .sort((left, right) => right.href.length - left.href.length)[0]?.href;
 }
 
-/**
- * The sidebar's list of places: each a 36px row with its icon in a 28px slot.
- * The current place is filled; the others stay secondary until hovered.
- * `groups` follow the places, 8px apart, each open at first.
- */
 export function AppNav({
   groups,
   items,
@@ -64,10 +50,6 @@ export function AppNav({
   groups: AppNavGroup[];
   items: AppNavItem[];
   pathname: string;
-  /**
-   * Renders each item link, for example as a router link that receives
-   * `href`, `className`, the `data-*` and `aria-*` props and `onClick`.
-   */
   renderLink: (props: AppNavLinkProps) => ReactNode;
 }) {
   const activeHref = resolveActiveHref(pathname, [

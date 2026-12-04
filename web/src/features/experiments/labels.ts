@@ -12,7 +12,6 @@ import { m } from "../../paraglide/messages";
 import { formatDay } from "../../ui/Day";
 import type { StatusTone } from "../../ui/kit/Status";
 
-/** An observation is named by the day it was made. */
 export function observationLabel(observation: ExperimentObservation): string {
   return formatDay(observation.observedOn);
 }
@@ -36,7 +35,6 @@ const CULTURE_EVENT_REFUSAL_LABELS = {
   later_records: m.culture_event_refusal_later_records,
 } as const satisfies Record<CultureEventRefusal, () => string>;
 
-/** Why a unit was passed over when an event was recorded. */
 export function cultureEventRefusalLabel(reason: CultureEventRefusal): string {
   return CULTURE_EVENT_REFUSAL_LABELS[reason]();
 }
@@ -62,7 +60,6 @@ const SUMMARY_MEASURE_LABELS = {
   count: m.summary_measure_count,
 } as const satisfies Record<SummaryMeasure, () => string>;
 
-/** The number a summary reads a day by, named. */
 export function summaryMeasureLabel(measure: SummaryMeasure): string {
   return SUMMARY_MEASURE_LABELS[measure]();
 }

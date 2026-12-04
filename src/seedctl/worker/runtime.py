@@ -1,10 +1,8 @@
-"""Installed runtime capabilities checked before a host activates it."""
-
 HOST_PROTOCOL = 1
 
 
 def runtime_description() -> dict[str, int]:
-    """Validate execution adapters without loading models or enrolling."""
+    """Verify Ultralytics imports without loading weights or network access and report host protocol 1."""
     from seedctl.detectors.ultralytics.runtime import load_training_trainer, load_yolo
 
     load_yolo()

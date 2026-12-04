@@ -18,7 +18,6 @@ export const ULTRALYTICS_RUNTIME: RuntimeDescriptor = {
   fingerprint: "e".repeat(64),
 };
 
-/** A heartbeat from a worker that executes only `TEST_RUNTIME`. */
 export function testHeartbeat(workerId: string): WorkerHeartbeat {
   return {
     workerId,
@@ -28,10 +27,6 @@ export function testHeartbeat(workerId: string): WorkerHeartbeat {
   };
 }
 
-/**
- * A heartbeat from a worker the test enrolled, enrolling it on first use as an
- * administrator would.
- */
 export async function recordTestHeartbeat(
   heartbeat: WorkerHeartbeat,
   at?: Date,

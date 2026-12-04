@@ -31,13 +31,6 @@ import {
   toDatasetImage,
 } from "./datasets";
 
-/**
- * A dataset image with the documents that decide its state, loaded in one
- * query. The annotation is the review for the dataset's model; the detection
- * is the one a reviewer is shown, the current version's once it has detected
- * the image, else the newest version's that has; the proposal is the newest
- * an agent drew for it; the dish is what a dish task would frame it to today.
- */
 export interface ImageRecord {
   image: DatasetImage;
   complete: boolean;
@@ -46,11 +39,9 @@ export interface ImageRecord {
   proposal: AnnotationDocument | null;
   annotation: AnnotationDocument | null;
   dish: DishCoverageResolution;
-  /** Whether a person marked the photograph unclear. */
   unclear: boolean;
 }
 
-/** An image that has been reviewed; the annotation is present by construction. */
 export interface ReviewedRecord extends ImageRecord {
   annotation: AnnotationDocument;
 }
@@ -72,7 +63,6 @@ export function summarizeDatasetImage(
   };
 }
 
-/** Memberships with their images and the documents that decide their state. */
 function recordQuery(db: Executor) {
   const readings = imageReadings({
     imageId: datasetImages.imageId,
@@ -135,9 +125,6 @@ export async function listImageRecords(
   return rows.map(toRecord);
 }
 
-/**
- * Images that have been reviewed, the only ones training may use.
- */
 export async function listReviewedRecords(
   datasetId: string,
   db: Executor,
@@ -165,7 +152,6 @@ export function countReviewedDatasetImages(records: ImageRecord[]): number {
   ).length;
 }
 
-/** Every dataset, or those training one model, with its image and review counts. */
 export async function listDatasetOverviews(
   modelId?: string,
   db?: Executor,
@@ -187,7 +173,6 @@ export async function listDatasetOverviews(
   });
 }
 
-/** One dataset's images, or null when no dataset has the id. */
 export async function readDatasetContents(
   datasetId: string,
 ): Promise<DatasetContents | null> {

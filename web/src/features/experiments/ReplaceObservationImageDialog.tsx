@@ -16,7 +16,6 @@ interface ReplaceObservationImageDialogProps {
   onClose: () => void;
 }
 
-/** Puts another photograph in place of the one a unit holds at this observation. */
 export function ReplaceObservationImageDialog(
   props: ReplaceObservationImageDialogProps,
 ) {

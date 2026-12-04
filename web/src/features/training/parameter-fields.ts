@@ -14,7 +14,6 @@ interface ParameterGroup {
   parameters: (keyof TrainingParameters)[];
 }
 
-/** The recipe's parameters by what they govern, in the order a run is read. */
 export const PARAMETER_GROUPS: ParameterGroup[] = [
   {
     key: "training",
@@ -62,11 +61,10 @@ export interface ParameterField {
   max: number;
   step: number;
   advanced: boolean;
-  /** What the value does that its label does not say. */
   help?: () => string;
 }
 
-/** The schema supplies validation bounds; only interaction steps are UI choices. */
+// Derive numeric bounds from the Zod schema; only step/help UI metadata is defined here.
 const properties = z.toJSONSchema(trainingOverridesSchema).properties!;
 const FIELD_OPTIONS = {
   epochs: { step: 1, advanced: false },

@@ -5,19 +5,6 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
 import { ToolbarButton } from "./Toolbar";
 import { Tooltip } from "./Tooltip";
 
-/*
- * An exclusive group of compact toggles; once one is selected, clicking it
- * again keeps it selected. An option's `mark` leads its label, such as the
- * dot of a state or the swatch of a color, and the key that selects it shows
- * on hover (`hotkey`; the caller binds the key). `outlined` is a list's
- * filter: the toggles share one 24px outlined box, parted by hairlines, the
- * selected one on fill.
- *
- * The selected toggle's fill is one indicator that slides to the next
- * selection. Until it has been measured, on the server and in the first
- * client frame, the selected toggle draws the fill itself.
- */
-
 const useIsomorphicLayoutEffect =
   typeof window === "undefined" ? useEffect : useLayoutEffect;
 
@@ -41,7 +28,6 @@ const place = (group: HTMLElement) => {
 
 interface ToggleGroupOption<Value extends string> {
   disabled?: boolean;
-  /** Written like Hotkey's `keys` (`mod+k`). */
   hotkey?: string;
   label: string;
   mark?: ReactNode;
@@ -49,11 +35,9 @@ interface ToggleGroupOption<Value extends string> {
 }
 
 interface ToggleGroupProps<Value extends string> {
-  /** Accessible name of the group. */
   "aria-label": string;
   onChange: (value: Value) => void;
   options: ToggleGroupOption<Value>[];
-  /** Nothing is selected while undefined. */
   value: Value | undefined;
   variant?: "ghost" | "outlined";
   toolbar?: boolean;
@@ -69,7 +53,7 @@ export function ToggleGroup<Value extends string>({
 }: ToggleGroupProps<Value>) {
   const groupRef = useRef<HTMLDivElement>(null);
 
-  // Every render may move the selected toggle: another value, another label.
+  // Run after every render (no deps) since value or option labels may shift the active item's geometry.
   useIsomorphicLayoutEffect(() => {
     if (groupRef.current) place(groupRef.current);
   });

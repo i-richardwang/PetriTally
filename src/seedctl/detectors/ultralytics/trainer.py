@@ -1,7 +1,4 @@
-"""Stored-image training, validation and resume for the pinned Ultralytics runtime.
-
-Imported lazily: the base seedctl installation does not require Ultralytics.
-"""
+"""Lazy-imported Ultralytics trainer and validator adapters for tiled stored-image datasets."""
 
 from copy import copy
 from pathlib import Path
@@ -18,9 +15,7 @@ from seedctl.image_geometry.tiles import Tiling
 
 
 class StoredImageValidator(DetectionValidator):
-    """Score frames, not tiles: each tile contributes the predictions it
-    answers for, and a frame is matched against its whole truth once every
-    tile of it has been read."""
+    """Merge owned per-tile predictions and score each frame once all its tiles are processed."""
 
     def __init__(self, *args, tiling: Tiling, **kwargs) -> None:
         super().__init__(*args, **kwargs)
@@ -61,7 +56,6 @@ class StoredImageValidator(DetectionValidator):
                 self._score(file, self._reads.pop(file))
 
     def _score(self, file: str, reads: list[dict[str, torch.Tensor]]) -> None:
-        """Match one frame's merged predictions against its truth."""
         self.seen += 1
         found = {key: torch.cat([read[key] for read in reads]) for key in reads[0]}
         classes, boxes = cast(Any, self.dataloader).dataset.truth[file]
@@ -92,16 +86,13 @@ class StoredImageValidator(DetectionValidator):
 
 
 class StoredImageDetectionTrainer(DetectionTrainer):
-    """Own dataset adaptation and resume locations; bound validation memory."""
-
     def __init__(self, *args, tiling: Tiling, **kwargs) -> None:
         self.tiling = tiling
         super().__init__(*args, **kwargs)
 
     def check_resume(self, overrides):
         super().check_resume(overrides)
-        # Frozen training arguments come from the checkpoint; run locations
-        # come from the caller. Relocation never rewrites the checkpoint.
+        # Keep checkpoint hyperparameters; override only caller-supplied run paths on resume.
         for name in ("data", "project", "name", "save_dir", "exist_ok"):
             if name in overrides:
                 setattr(self.args, name, overrides[name])

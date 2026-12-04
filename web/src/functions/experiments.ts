@@ -69,33 +69,23 @@ export const getExperimentNames = createServerFn({ method: "GET" }).handler(
   () => findExperimentNames(),
 );
 
-/**
- * The experiment's page: its frame, the models an observation may be read
- * for, and the view on show, a page of units or the summary.
- */
 export const getExperimentPage = createServerFn({ method: "GET" })
   .validator(experimentPageRequestSchema)
   .handler(({ data }) => experimentPage(data.experiment, data.view));
 
-/** How many photographs the experiment holds, and how many still wait for their reading. */
 export const getExperimentProgress = createServerFn({ method: "GET" })
   .validator(experimentRefSchema)
   .handler(({ data }) => experimentProgressDetail(data.experiment));
 
-/** The units a day's photographs are placed on, and those the day holds one of. */
 export const getPhotoSlots = createServerFn({ method: "GET" })
   .validator(photoSlotsRequestSchema)
   .handler(({ data }) => photoSlotsDetail(data));
 
-/** One treatment's units on a day, as counts are entered for them. */
 export const getManualEntry = createServerFn({ method: "GET" })
   .validator(manualEntryRequestSchema)
   .handler(({ data }) => manualEntryDetail(data));
 
-/**
- * Which of a batch's photographs the experiment already holds. A read, sent
- * as a POST because a batch of digests outgrows an address.
- */
+/** Read-only; uses POST because digest lists can exceed URL length limits. */
 export const getPlacedPhotos = createServerFn({ method: "POST" })
   .validator(placedPhotosRequestSchema)
   .handler(({ data }) => findPlacedPhotos(data.experiment, data.digests));

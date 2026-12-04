@@ -3,12 +3,6 @@ import { CheckboxGroup } from "../../ui/kit/Checkbox";
 import { Form } from "../../ui/kit/Form";
 import { ClassLabel } from "../annotation/ClassLabel";
 
-/**
- * Which of a model's classes are counted: by a day, or by every day that
- * does not choose its own. A model with one class leaves nothing to choose,
- * and a count always takes at least one, so the last class left checked
- * holds.
- */
 export function CountedClassesField({
   label,
   desc,

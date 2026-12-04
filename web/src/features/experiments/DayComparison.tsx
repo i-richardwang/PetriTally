@@ -22,10 +22,6 @@ import { UnitDayCount } from "./UnitDayCount";
 
 type UnitObservation = UnitDetail["observations"][number];
 
-/**
- * The day to set beside the day in view at first: the last one the unit was
- * photographed on before it, or else the first after it.
- */
 export function referenceDay(
   observations: readonly UnitObservation[],
   inView: string | null,
@@ -36,13 +32,6 @@ export function referenceDay(
   return [...before, ...after].find((item) => item.image)?.observation.id;
 }
 
-/**
- * Two days of one unit side by side, the reference day on the left and the
- * day in view on the right, each named by the choice of it over its corner.
- * Both photographs are placed by one view, so zooming or panning either
- * shows the same part of the dish in both. Either side is chosen from the
- * days the unit was photographed on.
- */
 export function DayComparison({
   reference,
   inView,
@@ -54,12 +43,10 @@ export function DayComparison({
   reference: UnitObservation;
   inView: UnitObservation | undefined;
   observations: readonly UnitObservation[];
-  /** Another unit is on its way; both photographs stay until it arrives. */
   pending: boolean;
   onReferenceChange: (observation: string) => void;
   onInViewChange: (observation: string) => void;
 }) {
-  // In-workbench panels own their empty states; the day selectors remain available.
   const [view, setView] = useState<RelativeView>(FILL);
   const link: ViewportLink = { view, onChange: setView };
   const options = (
@@ -115,12 +102,6 @@ export function DayComparison({
   );
 }
 
-/**
- * What the two days read, a row each in the order they stand, the reference
- * day first, each read as the experiment's sheet reads it. When both days
- * enter the analysis and count alike, the change between them follows,
- * signed in the text color, since a count's rise is neither better nor worse.
- */
 export function DayCountsSection({
   reference,
   inView,
@@ -128,7 +109,6 @@ export function DayCountsSection({
 }: {
   reference: UnitObservation;
   inView: UnitObservation | undefined;
-  /** A day's reading, and why it stays out of the analysis if it does. */
   analysis: (day: UnitObservation) => DayAnalysis;
 }) {
   const change =
@@ -164,7 +144,6 @@ export function DayCountsSection({
   );
 }
 
-/** A `DayComparison` while its unit is read. */
 export function DayComparisonSkeleton() {
   return (
     <ComparisonFrame
@@ -174,7 +153,6 @@ export function DayComparisonSkeleton() {
   );
 }
 
-/** The two sides of a comparison: side by side, or one above the other on a phone. */
 function ComparisonFrame({ start, end }: { start: ReactNode; end: ReactNode }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col mobile:flex-row">
@@ -186,10 +164,6 @@ function ComparisonFrame({ start, end }: { start: ReactNode; end: ReactNode }) {
   );
 }
 
-/**
- * One day's photograph, with the choice of the day over its corner, and its
- * unclear mark over its foot when a person found it unclear.
- */
 function ComparedDay({
   day,
   link,

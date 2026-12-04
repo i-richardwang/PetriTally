@@ -1,4 +1,3 @@
-/** Prepare only the native executables that belong in the target package. */
 import { createHash } from "node:crypto";
 import {
   chmod,

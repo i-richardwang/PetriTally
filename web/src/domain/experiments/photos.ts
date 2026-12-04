@@ -3,7 +3,6 @@ import { z } from "zod";
 import { imageDigestSchema } from "../images/schema";
 import { calendarDaySchema, experimentIdSchema } from "./schema";
 
-/** A photograph an experiment holds, named by the unit and day it shows. */
 export const placedPhotoSchema = z.strictObject({
   digest: imageDigestSchema,
   filename: z.string(),
@@ -13,25 +12,17 @@ export const placedPhotoSchema = z.strictObject({
 
 export type PlacedPhoto = z.infer<typeof placedPhotoSchema>;
 
-/** The most photographs one question about a batch names. */
 export const MAX_PLACED_PHOTOS_ASKED = 500;
 
-/** Which of a batch's photographs, by digest, the experiment already holds. */
 export const placedPhotosRequestSchema = z.strictObject({
   experiment: experimentIdSchema,
   digests: z.array(imageDigestSchema).max(MAX_PLACED_PHOTOS_ASKED),
 });
 
-/** Why a photograph in a batch cannot take a unit. */
 export type PhotoConflict =
   | { kind: "placed"; placed: PlacedPhoto }
   | { kind: "repeated"; filename: string };
 
-/**
- * An experiment holds each photograph once. A photograph it already holds
- * cannot take a unit, and neither can a later copy of one earlier in the
- * same batch; every other photograph is free.
- */
 export function photoConflicts<Id>(
   batch: readonly { id: Id; digest: string; filename: string }[],
   placed: readonly PlacedPhoto[],

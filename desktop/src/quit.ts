@@ -1,4 +1,4 @@
-/** The application cannot leave while it still owns asynchronous cleanup. */
+/** Defers Electron's before-quit until async cleanup finishes, then re-invokes app.quit(). */
 export function finishBeforeQuit(
   app: {
     on(

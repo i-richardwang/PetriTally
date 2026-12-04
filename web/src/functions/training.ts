@@ -25,10 +25,6 @@ export const getTrainingRecord = createServerFn({ method: "GET" })
     trainingRecordDetail(data.model, data.runId, (await requireAccount()).id),
   );
 
-/**
- * Freezes the reviewed annotations into a snapshot and queues one training run
- * of the recipe with the chosen parameters, as the signed-in account.
- */
 export const createTrainingRun = createServerFn({ method: "POST" })
   .validator(
     datasetRefSchema.extend({

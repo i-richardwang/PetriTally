@@ -2,8 +2,6 @@ import { Circle } from "lucide-react";
 
 import { Icon } from "./Icon";
 
-/* The series legend of the charts: a marker and a name per series. */
-
 const CHART_COLORS = [
   "var(--color-chart-1)",
   "var(--color-chart-2)",
@@ -15,7 +13,6 @@ const CHART_COLORS = [
   "var(--color-chart-8)",
 ];
 
-/** The color of the series at zero-based `index`; past the last color the sequence repeats. */
 export function chartColor(index: number): string {
   return CHART_COLORS[index % CHART_COLORS.length]!;
 }
@@ -25,7 +22,6 @@ export function Legend({
   labels,
 }: {
   categories: string[];
-  /** Display names by category. */
   labels: Record<string, string>;
 }) {
   return (

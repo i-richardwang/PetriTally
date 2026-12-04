@@ -20,7 +20,6 @@ const BASIC_FIELDS = PARAMETER_FIELDS.filter((field) => !field.advanced);
 
 const ADVANCED_FIELDS = PARAMETER_FIELDS.filter((field) => field.advanced);
 
-/** Display resolved values while retaining only the user's adjustments. */
 export function TrainingParametersForm(props: TrainingParametersFormProps) {
   return (
     <>
@@ -39,7 +38,6 @@ export function TrainingParametersForm(props: TrainingParametersFormProps) {
   );
 }
 
-/** Fields under one heading, which restores its own fields to the preset's values. */
 function ParametersGroup({
   parameters,
   overrides,

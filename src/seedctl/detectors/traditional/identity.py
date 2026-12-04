@@ -44,8 +44,6 @@ def pipeline_fingerprint() -> str:
 
 @dataclass(frozen=True)
 class ExecutionIdentity:
-    """Pipeline, model, and configuration that produced a set of results."""
-
     pipeline_name: str
     pipeline_fingerprint: str
     model_name: str

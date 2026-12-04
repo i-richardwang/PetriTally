@@ -19,7 +19,6 @@ import { useWorkbenchKeys } from "../annotation/keys";
 import { returnToReview } from "../annotation/return-to-review";
 import { splitLabel } from "./labels";
 
-/** The picture a dataset image's page frames. */
 const shownPictures = (loaderData: unknown) => {
   const view = loaderData as DatasetImageDetail | undefined;
   return view ? [view.review.ref.digest] : [];
@@ -34,7 +33,6 @@ export function DatasetImageWorkbench({
   view: DatasetImageDetail;
   show: ReviewSource | undefined;
   onShowChange: (show: ReviewSource | undefined) => void;
-  /** The AI annotation batch whose review opened the image, to lead back to. */
   fromBatch?: string;
 }) {
   const {
@@ -64,7 +62,6 @@ export function DatasetImageWorkbench({
       params: { dataset: dataset.id, digest: image.digest },
     });
   const neighbors = [targetOf(previous), targetOf(next)];
-  // The images an arrow key leads to are fetched while this one is read.
   const warmNeighbors = useEffectEvent(() => {
     for (const target of neighbors) if (target) void warm(target);
   });

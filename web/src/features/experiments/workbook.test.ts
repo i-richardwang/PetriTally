@@ -149,12 +149,10 @@ function source(
   };
 }
 
-/** The records sheet of the trial's workbook. */
 function trial(overrides: Partial<ExperimentWorkbookSource> = {}) {
   return recordsSheet(source(overrides), "2026-09-20");
 }
 
-/** The summary sheet of the trial's workbook. */
 function summary(overrides: Partial<ExperimentWorkbookSource> = {}) {
   return summarySheet(source(overrides), "2026-09-20");
 }
@@ -243,7 +241,6 @@ describe("the experiment workbook", () => {
       { kind: "text", text: "CK" },
       { kind: "text", text: "BA 0 mg/L" },
       { kind: "text", text: "A1" },
-      // What the unit's rates are taken over, then its days.
       { kind: "count", count: 20 },
       { kind: "count", count: 20 },
       { kind: "count", count: 15 },
@@ -276,7 +273,6 @@ describe("the experiment workbook", () => {
       image("A2", ROOTED.id, { rooted: 10 }),
     ];
     const [first, second] = readings(trial({ images }));
-    // One photograph cannot be read; the dish's other days stand.
     expect(first?.slice(4)).toEqual([
       { kind: "count", count: 20 },
       { kind: "text", text: "Unclear" },
@@ -285,7 +281,6 @@ describe("the experiment workbook", () => {
       { kind: "count", count: 20 },
       { kind: "count", count: 10 },
     ]);
-    // Where unclear photographs count, the numbers stand.
     const [counted] = readings(
       trial({ experiment: { ...EXPERIMENT, countsUnclear: true }, images }),
     );

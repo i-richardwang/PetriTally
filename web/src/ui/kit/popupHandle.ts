@@ -9,13 +9,7 @@ import {
 import { prefersReducedMotion } from "./mediaQuery";
 import { repopTiming } from "./motionToken";
 
-/*
- * For a popup shared by several triggers through a Base UI handle. The
- * handle's typings leave out `store` and `subscribeStore`, which detached
- * triggers still rely on at runtime: the handle points at an inert store
- * until a Root attaches in an effect, so the store is read through a
- * subscription, not captured once.
- */
+// Base UI's detached handle types omit store/subscribeStore; subscribe rather than capturing once because the handle swaps from an inert store when Root mounts.
 
 interface PopupStore {
   state: {
@@ -42,7 +36,6 @@ export function usePopupHandleStore(handle: object): PopupStore {
   return useSyncExternalStore(subscribe, get, get);
 }
 
-/** Gone from the document, or under an ancestor with `display: none`. */
 function isLost(element: Element | null | undefined) {
   if (!element?.isConnected) return true;
   for (let node: Element | null = element; node; node = node.parentElement) {
@@ -51,11 +44,7 @@ function isLost(element: Element | null | undefined) {
   return false;
 }
 
-/**
- * Calls `destroy` when the open popup's trigger leaves the document or is
- * hidden. It looks every frame while open, since a stylesheet can hide the
- * trigger without touching the DOM.
- */
+/** Destroys the popup when its trigger detaches or becomes display:none (polled via rAF to catch CSS-only hiding). */
 export function useDestroyOnLostTrigger(
   store: PopupStore,
   destroy: () => void,
@@ -79,10 +68,7 @@ export function useDestroyOnLostTrigger(
 
 const ORIGIN_THRESHOLD = 0.5;
 
-/**
- * Marks the positioner `data-zero-origin` while it sits at the viewport's
- * corner, where it lands when it has no anchor, so its styles can hide it.
- */
+/** Sets data-zero-origin while the positioner falls back to viewport (0, 0) so CSS can hide unanchored frames. */
 export function useMarkPositionerAtOrigin(store: PopupStore) {
   const open = Boolean(store.useState("open"));
   const positioner = store.useState("positionerElement") as
@@ -125,12 +111,7 @@ function centerOf(element: Element) {
   return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
 }
 
-/**
- * Whether the popup just moved to a trigger more than 280px from the last.
- * A morph over that distance reads as a stray box crossing the page, so the
- * switch is made at once and the popup replays a short entrance at the new
- * trigger.
- */
+/** Skips layout glide and replays a short entrance when switching to a trigger >280px away. */
 export function useRepopOnFarSwitch(store: PopupStore, enabled: boolean) {
   const trigger =
     (store.useState("activeTriggerElement") as Element | null | undefined) ??

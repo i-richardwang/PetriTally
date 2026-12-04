@@ -13,7 +13,6 @@ import { DISH_RECIPE_ID, type DishRequest } from "./dish-recipe";
 import type { CanonicalImage } from "./ingest";
 import { processImage } from "./processing";
 
-/** Analyze canonical bytes once, independently of models, runs and regional assets. */
 export function createImageAnalyzer(
   detector: (request: DishRequest) => Promise<DishCircle | null> = detectDish,
 ) {
@@ -58,11 +57,6 @@ export function createImageAnalyzer(
 
 export const analyzeImage = createImageAnalyzer();
 
-/**
- * The dish coverage an image's analysis supports right now, or why a dish
- * task falls back to the whole image: analysis still pending or from an
- * older recipe, no dish found, or a circle the image cannot hold.
- */
 export interface DishCoverageResolution {
   coverage: ImageCoverage | null;
   fallback: "pending" | "obsolete" | "no-candidate" | "invalid-circle" | null;

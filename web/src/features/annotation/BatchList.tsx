@@ -35,11 +35,6 @@ const STATES = {
   { tone: StatusTone; label: () => string }
 >;
 
-/**
- * A model's AI annotation batches, those still waiting first: what each is,
- * how far its review has come, the images it touches and when it arrived.
- * A batch's name opens its review.
- */
 export function BatchList({
   modelId,
   batches,
@@ -112,11 +107,6 @@ export function BatchList({
   );
 }
 
-/**
- * The way to review the waiting initial scans (`initialScanQueue`) one after
- * another on the image workbench, from the first in the list's order, with
- * how many of their images wait.
- */
 export function ReviewInitialScans({
   modelId,
   scans,
@@ -145,7 +135,6 @@ export function ReviewInitialScans({
   );
 }
 
-/** What is left of a batch's review, or, once nothing is, how much was decided. */
 function Progress({ batch }: { batch: BatchSummary }) {
   if (batch.pending > 0) {
     return (

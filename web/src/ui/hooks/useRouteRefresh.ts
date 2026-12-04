@@ -1,12 +1,7 @@
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useRef } from "react";
 
-/**
- * Reloads the current route's data every `intervalMs` while the tab is visible
- * and `enabled` holds. A tick that falls while the router is loading, a
- * reload still under way or the way to another page, is skipped: reloading
- * then would begin that load again.
- */
+/** Polls route invalidation while visible; skips ticks during active loads to avoid restarting them. */
 export function useRouteRefresh(intervalMs: number, enabled = true): void {
   const router = useRouter();
   useEffect(() => {
@@ -22,15 +17,7 @@ export function useRouteRefresh(intervalMs: number, enabled = true): void {
   }, [enabled, intervalMs, router]);
 }
 
-/**
- * Asks `probe` every `intervalMs` while the tab is visible and `enabled`
- * holds, and reloads the current route's data only once the answer differs
- * from `current`, what the data on show says: a page watching something
- * change asks a small question instead of reading itself again. Answers are
- * plain values, compared as they are. A tick that falls while the last
- * question is unanswered is skipped; a failed probe is asked again at the
- * next tick.
- */
+/** Polls `probe` while visible and invalidates only when its result differs from `current`. */
 export function useRefreshOnChange<T extends string | number | boolean | null>(
   probe: () => Promise<T>,
   current: T,
@@ -39,7 +26,7 @@ export function useRefreshOnChange<T extends string | number | boolean | null>(
 ): void {
   const router = useRouter();
   const asking = useRef(false);
-  // Read when the answer comes, against the data on show by then.
+  // Compare against the latest `current` value when the probe resolves.
   const changed = useEffectEvent((answer: T) => answer !== current);
   const ask = useEffectEvent(async () => {
     if (
@@ -71,10 +58,6 @@ export function useRefreshOnChange<T extends string | number | boolean | null>(
 
 const RETURN_INTERVAL_MS = 5 * 60 * 1000;
 
-/**
- * Reloads the current route's data when the reader comes back to a tab left
- * for five minutes or more, so what they return to is not what they left.
- */
 export function useRefreshOnReturn(): void {
   const router = useRouter();
   useEffect(() => {

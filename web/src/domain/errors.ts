@@ -25,7 +25,7 @@ export abstract class ValidationError extends DomainError {
   readonly category = "invalid_request" as const;
 }
 
-/** Expected refusals cross RPC as data, independent of Error serialization. */
+// Serialize expected domain errors as plain RPC data rather than thrown Errors.
 export function businessFailure(error: DomainError): BusinessFailure {
   return {
     kind: "business_failure",

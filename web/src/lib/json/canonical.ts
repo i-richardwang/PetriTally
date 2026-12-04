@@ -1,4 +1,4 @@
-/** Sort keys by code unit, independent of locale. Application-generated digest documents use ASCII identifier keys; imported record keys follow the same code-unit ordering. */
+/** Deterministic JSON serializer sorting object keys by UTF-16 code unit (locale-independent). */
 export function canonicalJson(value: unknown): string {
   const encoded = JSON.stringify(value, (_, item: unknown) =>
     item && typeof item === "object" && !Array.isArray(item)

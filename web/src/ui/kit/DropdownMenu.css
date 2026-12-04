@@ -1,10 +1,4 @@
-/*
- * Blocks follow the order the component composes them: positioner; popup;
- * item, danger, empty; separator; item-content; icon; label. Select reuses
- * the popup, item, empty, item-content and label blocks. Modifier classes
- * come after their base class and win at equal specificity. The open
- * trigger's fill lives in the base layer of `app.css`.
- */
+/* Shared with Select (popup, item, empty, item-content, label); open-trigger fill lives in app.css. */
 
 .ui-dropdown-menu-positioner {
   --ui-dropdown-menu-closed-scale: 0.92;
@@ -53,9 +47,7 @@
     var(--elevation-md),
     0 0 0 1px var(--color-ring);
 
-  /* Arrow keys move data-highlighted while the item under the pointer keeps
-     its :hover fill; with a highlighted item, other items lose the hover fill
-     so two items never light up together. */
+  /* Suppress :hover fill on other items while keyboard navigation sets data-highlighted. */
   &:has([data-highlighted]) {
     [role^="menuitem"]:hover:not([data-highlighted]),
     [role="option"]:hover:not([data-highlighted]) {
@@ -110,7 +102,7 @@
   }
 }
 
-/* `&&` lifts the danger look over the item's own states; pointer and keyboard light it alike. */
+/* && doubles specificity to override base item colors and hover/highlight states. */
 .ui-dropdown-menu-danger {
   --ui-dropdown-menu-icon-color: var(--color-error);
 
@@ -124,7 +116,7 @@
   }
 }
 
-/* The row a Select shows when no option matches. */
+/* Used by Select for its empty state. */
 .ui-dropdown-menu-empty {
   cursor: default;
   font-style: italic;

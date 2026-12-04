@@ -4,7 +4,6 @@ import { m } from "../paraglide/messages";
 import { Button } from "./kit/Button";
 import { WorkbenchEmpty } from "./shell/Workbench";
 
-/** A route that could not be shown, in place of the whole page, with the way back to the experiments. */
 export function RouteNotice({
   title,
   description,

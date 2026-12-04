@@ -14,13 +14,11 @@ export interface BreadcrumbLinkProps {
   href: string;
 }
 
-/** The trail to the page; a phone shows the page's own crumb alone. */
 export function Breadcrumb({
   items,
   renderLink,
 }: {
   items: BreadcrumbItem[];
-  /** Renders each ancestor link, for example as a router link. */
   renderLink: (props: BreadcrumbLinkProps) => ReactElement;
 }) {
   return (

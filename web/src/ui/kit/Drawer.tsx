@@ -13,13 +13,6 @@ import {
 import { defaultPortalContainer } from "./floating";
 import { panelTransition } from "./motionToken";
 
-/*
- * A panel along the left or right edge. The root unmounts after the exit
- * animation (see dialogPresence.tsx). Backdrop and popup sit on the
- * `--z-index-popup` step and portal to `<body>`, so a later drawer covers an
- * earlier one by document order.
- */
-
 type DrawerPlacement = "left" | "right";
 
 const POPUP_PLACEMENT = {
@@ -47,7 +40,6 @@ const drawerMotionConfig = (placement: DrawerPlacement): MotionProps => ({
   transition: panelTransition("drawer", "enter"),
 });
 
-/** The edge panel; the popup clamps `width` to the viewport. */
 function DrawerPopup({
   "aria-label": ariaLabel,
   children,
@@ -87,20 +79,16 @@ type DrawerProps = {
   onClose: () => void;
   open: boolean;
   placement?: DrawerPlacement;
-  /** In pixels. */
   width: number;
 } & (
   | {
-      /** Names the dialog. */
       "aria-label": string;
-      /** No header row; the close button floats at the top end. */
       noHeader: true;
       title?: never;
     }
   | {
       "aria-label"?: never;
       noHeader?: false;
-      /** The header's title, which names the dialog. */
       title: ReactNode;
     }
 );

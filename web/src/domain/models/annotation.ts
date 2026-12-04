@@ -40,7 +40,6 @@ at different angles; their rectangles may overlap naturally. Do not force an
 expected count or mechanically shrink, expand, or pad boxes.`,
 };
 
-/** Complete visual task settings, shared by product assignments and standalone runs. */
 export const annotationConfigSchema = annotationRegionSchema
   .extend({
     area: modelAreaSchema,

@@ -1,5 +1,3 @@
-"""One inference task per execution slot, with bounded ownership and supervision."""
-
 from __future__ import annotations
 
 import logging

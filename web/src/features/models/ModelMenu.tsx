@@ -28,10 +28,6 @@ import { ModelAreaField } from "./ModelAreaField";
 
 const FORM_ID = "model-settings";
 
-/**
- * A model page's secondary actions: its AI annotation batches once there are
- * any, its settings, and deleting a model nothing has been recorded against.
- */
 export function ModelMenu({
   model,
   records,
@@ -39,7 +35,6 @@ export function ModelMenu({
 }: {
   model: Model;
   records: ModelRecords;
-  /** How many AI annotation batches the model has, waiting or not. */
   aiBatches: number;
 }) {
   const navigate = useNavigate();

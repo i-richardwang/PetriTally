@@ -32,7 +32,6 @@ def _shot(path: str, sharpness: float | None, reason: str | None) -> dict:
 
 
 def _record(folder: Path) -> Path:
-    """Three dishes: a clear win that is soft, a close call, and a single shot."""
     record = {
         "dishes": [
             {

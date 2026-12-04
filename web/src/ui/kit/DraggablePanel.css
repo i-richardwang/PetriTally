@@ -1,4 +1,3 @@
-/* The seam between panel and page is the handle, a 1px stroke down its middle. */
 .ui-draggable-panel {
   position: relative;
   display: flex;
@@ -7,7 +6,7 @@
   min-height: 0;
 }
 
-/* Lays the content out at its own width, pinned to the panel's side, so a narrower frame clips it. */
+/* Pin content to the panel edge so collapsing width clips from the inner edge without reflow. */
 .ui-draggable-panel-frame {
   display: flex;
   flex-shrink: 0;

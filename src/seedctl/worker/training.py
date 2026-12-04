@@ -44,8 +44,6 @@ ARTIFACT_PART_BYTES = 8 * 1024 * 1024
 
 
 class TrainingClient:
-    """The training protocol: claim a run, feed it, report on it, publish it."""
-
     def __init__(self, worker: WorkerClient) -> None:
         self.worker = worker
 
@@ -160,12 +158,6 @@ def materialize_snapshot(
     images: ImageCache,
     cancelled: Callable[[], bool],
 ) -> Path:
-    """
-    Build the run's dataset from the images this machine already holds,
-    fetching the rest concurrently. The dataset links the cached files, so
-    it costs no second copy and a later run over the same images fetches
-    nothing.
-    """
     if cancelled():
         raise YoloTrainingInterruptedError("training interrupted")
     dataset = output / "dataset.yaml"
@@ -212,7 +204,6 @@ def materialize_snapshot(
 
 
 def _prune_stale_runs(runs: Path) -> None:
-    """Expire idle scratch directories while preserving recoverable local work."""
     if not runs.is_dir():
         return
     horizon = time.time() - STALE_RUN_SECONDS
@@ -235,7 +226,6 @@ def _train_bundle(
     cancelled: Callable[[], bool],
     processes: ProcessScope,
 ) -> Path:
-    """Train against the frozen snapshot and produce the final model bundle."""
     recipe = claim.recipe
     dataset = materialize_snapshot(
         client,
@@ -290,7 +280,7 @@ def serve_training_claim(
     _prune_stale_runs(runs)
     root = attempt_directory(runs, claim.run_id, claim.attempt)
     root.mkdir(parents=True, exist_ok=True)
-    os.utime(root)  # a run ages from its latest claim
+    os.utime(root)  # Reset mtime so stale-run pruning ages from the latest claim.
     try:
         with keep_lease(
             client.worker,

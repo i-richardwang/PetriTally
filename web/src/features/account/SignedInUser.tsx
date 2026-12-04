@@ -8,7 +8,6 @@ import { useNavigateAfterWrite } from "../../ui/hooks/useNavigateAfterWrite";
 import { AppShellAccount, useAppShell } from "../../ui/kit/AppShell";
 import { authClient } from "./client";
 
-/** The signed-in person atop the sidebar: settings and signing out. */
 export function SignedInUser({ user }: { user: WorkbenchUser }) {
   const navigateAfterWrite = useNavigateAfterWrite();
   const navigate = useNavigate();

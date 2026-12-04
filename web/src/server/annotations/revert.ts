@@ -4,7 +4,7 @@ import type { AnnotationRef } from "../../domain/annotation/schema";
 import type { Executor } from "../infra/db/client";
 import { annotationRevisions as history } from "../infra/db/schema";
 
-/** Even a change followed by restoration counts as a later edit of the source. */
+/** Any later revision touching the affected boxes blocks revert, even if a subsequent edit restored them. */
 export async function inverseFor(
   opId: string,
   ref: AnnotationRef,

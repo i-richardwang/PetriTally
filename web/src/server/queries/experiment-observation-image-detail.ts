@@ -1,4 +1,3 @@
-/** Loads one observation photograph with its review and unit navigation. */
 import { and, eq } from "drizzle-orm";
 
 import type { ExperimentObservationImageDetail } from "../../domain/experiments/read-model";

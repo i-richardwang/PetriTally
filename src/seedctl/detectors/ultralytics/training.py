@@ -44,8 +44,6 @@ class ValidationMetrics(Protocol):
 
 @dataclass(frozen=True)
 class DetectionLosses:
-    """Framework-neutral detection losses exposed by the training protocol."""
-
     box: float
     classification: float
     regression: float
@@ -60,8 +58,6 @@ class DetectionLosses:
 
 @dataclass(frozen=True)
 class EpochReport:
-    """What Ultralytics knows after one epoch's validation pass."""
-
     epoch: int
     train: DetectionLosses
     val: DetectionLosses
@@ -119,7 +115,7 @@ class YoloTrainingInterruptedError(RuntimeError):
 
 
 def _smooth_curve(values: np.ndarray, fraction: float) -> np.ndarray:
-    """Apply the box filter Ultralytics uses when selecting max-F1."""
+    """Match Ultralytics' edge-padded box filter used for max-F1 confidence selection."""
     width = round(len(values) * fraction * 2) // 2 + 1
     padding = np.ones(width // 2)
     padded = np.concatenate((padding * values[0], values, padding * values[-1]))
@@ -127,7 +123,6 @@ def _smooth_curve(values: np.ndarray, fraction: float) -> np.ndarray:
 
 
 def best_f1_confidence(metrics: ValidationMetrics) -> float | None:
-    """Select inference confidence from Ultralytics' public detection curves."""
     confidence = np.asarray(metrics.box.px, dtype=float)
     f1_curve = np.asarray(metrics.box.f1_curve, dtype=float)
     if confidence.size == 0 or f1_curve.size == 0:
@@ -195,7 +190,6 @@ def _validation_summary(metrics: ValidationMetrics) -> dict[str, float]:
 
 
 def epoch_report(trainer: Any) -> EpochReport:
-    """Read one finished epoch from an Ultralytics trainer after validation."""
     metrics = trainer.validator.metrics
     validation = _validation_summary(metrics)
     loss_names = tuple(trainer.loss_names)
@@ -227,12 +221,9 @@ def _load_checkpoint(path: Path) -> Mapping[str, Any]:
 
 
 def _completed_epochs(output: Path, epochs: int) -> tuple[EpochReport, ...]:
-    """The epochs an interrupted training in ``output`` resumes after.
+    """Return journaled epochs for an incomplete run.
 
-    Ultralytics saves ``last.pt`` with its optimizer after every epoch and strips
-    the optimizer once training ends; the journal holds the report of each epoch
-    the checkpoint covers. A finished, torn, or partly journaled training has
-    no resumable epochs. The caller decides whether a fresh start is allowed.
+    Ultralytics strips optimizer state from last.pt when training completes.
     """
     checkpoint = output / LAST_CHECKPOINT
     journal = output / EPOCH_JOURNAL
@@ -269,14 +260,9 @@ def train_yolo_detector(
     resume_required: bool,
     on_execution: Callable[[dict[str, Any]], None] | None = None,
 ) -> YoloTrainingResult:
-    """Fine-tune, validate, and publish inference calibration for a YOLO detector.
+    """Fine-tune and calibrate a YOLO detector.
 
-    `parameters` are the training arguments the run fixes, recorded verbatim in
-    the published summary: Ultralytics' own, where `imgsz` is the resolution a
-    frame is read at, and `tile`, the side of the tiles it is read through.
-    Ultralytics is given the tile as its image size. `output_dir` belongs to this
-    training: one interrupted there resumes after its last completed epoch, and
-    `on_epoch` still sees every epoch from the first.
+    Passes tile size as Ultralytics imgsz while recording full frame resolution.
     """
     fixed_parameters = dict(parameters)
     tiling = Tiling.reading(fixed_parameters["imgsz"], fixed_parameters.get("tile"))
@@ -333,8 +319,7 @@ def train_yolo_detector(
 
     def record_execution(trainer: Any) -> None:
         nonlocal last_execution
-        # Keep requested recipe identity intact. Record actual runtime settings
-        # separately, including OOM reductions and the pinned runtime defaults.
+        # Record effective runtime settings separately from requested recipe parameters.
         execution = {
             "parameters": dict(vars(trainer.args)),
             "batch": trainer.batch_size,
@@ -352,8 +337,7 @@ def train_yolo_detector(
         if on_execution:
             on_execution(execution)
 
-    # Ultralytics strips the epoch from the final best weights. Remember each
-    # actual best save, including ties, and recover its epoch when resuming.
+    # Ultralytics strips epoch metadata from final best.pt; track best saves and recover on resume.
     selected_epoch = None
     if completed and (output / BEST_CHECKPOINT).is_file():
         saved_epoch = _load_checkpoint(output / BEST_CHECKPOINT).get("epoch", -1)

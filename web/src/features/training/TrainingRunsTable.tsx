@@ -20,10 +20,6 @@ import { Tooltip } from "../../ui/kit/Tooltip";
 import { Metric } from "../../ui/Metric";
 import { TrainingRunState } from "./TrainingRunState";
 
-/**
- * Training runs, each with its own status column; across training sets
- * (`datasetColumn`) each run names its set. `empty` stands in for no runs.
- */
 export function TrainingRunsTable({
   runs,
   datasetColumn = false,
@@ -123,7 +119,6 @@ export function TrainingRunsTable({
   );
 }
 
-/** Completed epochs over the planned number, with a thin bar under them. */
 function EpochProgress({
   completed,
   total,

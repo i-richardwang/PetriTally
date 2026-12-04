@@ -1,13 +1,4 @@
-/*
- * Outlined, the table draws its own card and insets its first and last
- * columns 16px. Borderless, the wrapper's negative margins take the table to
- * the surface's edges and the edge padding brings the first and last columns
- * back in line with the content; outside any surface padding the edge is 16px.
- *
- * A cell paints `--ui-table-cell-bg`. Several of its values are translucent, so
- * a pinned cell lays the same color over the container color to hide what
- * scrolls under it.
- */
+/* Borderless tables bleed to the surface edge via negative --surface-gutter and restore column inset via --ui-table-padding-edge. */
 
 .ui-table-wrapper {
   --ui-table-padding-block: 8px;
@@ -87,11 +78,7 @@
     white-space: nowrap;
   }
 
-  /*
-   * Grouped columns: a group's head spans its columns and is ruled off from
-   * them. The lower row starts mid-table, so its first cell keeps the
-   * common inset rather than the edge's.
-   */
+  /* Sub-header rows under colSpan groups start mid-table and keep standard inline padding. */
   .ui-table-thead > tr > th[colspan] {
     text-align: center;
     border-block-end: 1px solid var(--color-border-secondary);
@@ -111,13 +98,11 @@
     transition: background-color var(--duration-fast) var(--ease-out);
   }
 
-  /* The name cell's weight belongs to the table; the card layout has its own step. */
   .ui-table-tbody > tr > td[data-slot="title"] {
     font-weight: 500;
   }
 }
 
-/* Bands inside the card: a toolbar over the header, a footer under the rows. */
 .ui-table-wrapper .ui-table-toolbar,
 .ui-table-wrapper .ui-table-footer {
   display: flex;
@@ -139,7 +124,6 @@
   border-block-start: 1px solid var(--color-border-secondary);
 }
 
-/* Inherits the header cell's type; only the chevron has its own color until hover. */
 .ui-table-head-menu {
   cursor: pointer;
 
@@ -174,11 +158,7 @@
   transition: color var(--duration-fast) var(--ease-out);
 }
 
-/*
- * Row actions wait for the row, and stay while one of them is at work. They
- * stay in the layout while hidden, so a row does not change width when they
- * appear.
- */
+/* Hide row actions with opacity (not display: none) to prevent row width shifts. */
 @media (hover: hover) {
   .ui-table-wrapper .ui-table-tbody > tr > td[data-slot="actions"] > * {
     opacity: 0;
@@ -194,12 +174,7 @@
   }
 }
 
-/*
- * The box sits centered in the column; as the first column it also keeps the
- * edge padding. The box is a block of its own, so the cell centers the box
- * itself whatever line height the header or body gives the row, rather than
- * a text line it would sit on the baseline of.
- */
+/* Flex layout centers the checkbox within the cell rather than aligning it to the text baseline. */
 .ui-table-wrapper {
   table tr th.ui-table-selection-column,
   table tr td.ui-table-selection-column {
@@ -222,7 +197,7 @@
   }
 }
 
-/* Hover sits in `:where()` and adds no specificity, so a selected row's background beats it. */
+/* :where() keeps row hover at zero specificity so [data-state="selected"] wins. */
 .ui-table-wrapper .ui-table-tbody .ui-table-row {
   &[data-state="selected"] > .ui-table-cell {
     --ui-table-cell-bg: var(--color-primary-bg);
@@ -243,20 +218,13 @@
       color: var(--color-info);
     }
 
-    /* The row's hover already says the name leads somewhere. */
     > [data-slot="title"] a {
       text-decoration: none;
     }
   }
 }
 
-/*
- * Pinned columns. A pinned start column overlays a pinned end column when
- * they meet. While content scrolls under a pinned column, a soft edge fades
- * from its inner side: drawn by each cell as a gradient the cell's full
- * height, so the cells' edges join into one unbroken strip. Without a pinned
- * column on a side, the container draws the same edge there instead.
- */
+/* Pinned cells composite translucent --ui-table-cell-bg over --color-container; start columns stack above end columns. */
 .ui-table-wrapper {
   --ui-table-scroll-edge-size: 10px;
 
@@ -341,14 +309,7 @@
   }
 }
 
-/*
- * Card layout: the wrapper is a size container, and the cards switch on at
- * 600px of the table's own width rather than at a viewport breakpoint,
- * because the same table sits in a full page or beside a sidebar or an
- * inspector. Each row becomes an outlined card, inset back to the content
- * edge; cards keep their background on hover and selected cards use the
- * primary-side background. Row actions always show.
- */
+/* Container query (not viewport) so narrow cards trigger in split panes as well as small screens. */
 .ui-table-wrapper.ui-table-narrow-cards {
   container-type: inline-size;
 }
@@ -424,7 +385,7 @@
       justify-content: flex-end;
     }
 
-    /* Title and actions share the first row; both stretch to its height so their bottom borders meet in one line. */
+    /* Stretch title and actions cells to equal height so their bottom borders meet seamlessly. */
     .ui-table-tbody > tr > td[data-slot="title"] {
       grid-column: 1;
       grid-row: 1;

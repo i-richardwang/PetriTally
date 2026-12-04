@@ -35,7 +35,6 @@ test("a tiled preset states the resolution and the tiles it reads through", () =
     resolveTrainingRecipe("yolo26s-tiled-3072-v1", { tile: 1024 }).parameters
       .tile,
   ).toBe(1024);
-  // A recipe that states no tile reads whole, and may be given one.
   expect(
     resolveTrainingRecipe("yolo26s-whole-2048-v1", {}).parameters.tile,
   ).toBeUndefined();

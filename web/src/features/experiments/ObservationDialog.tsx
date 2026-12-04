@@ -17,7 +17,6 @@ import { ObservationFields, type ObservationValue } from "./ObservationFields";
 
 const FORM_ID = "observation";
 
-/** Changes an observation day's date, model, the classes it counts, or note. */
 export function ObservationDialog({
   experiment,
   inoculatedOn,

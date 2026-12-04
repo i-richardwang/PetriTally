@@ -27,7 +27,6 @@ def atomic_directory(destination: str | Path) -> Iterator[Path]:
 
 @contextmanager
 def atomic_file(destination: str | Path) -> Iterator[BinaryIO]:
-    """Write a file that appears at ``destination`` complete or not at all."""
     target = Path(destination)
     target.parent.mkdir(parents=True, exist_ok=True)
     descriptor, temporary_name = tempfile.mkstemp(
@@ -50,18 +49,15 @@ def write_text_atomically(path: str | Path, content: str) -> None:
 
 
 def file_digest(path: str | Path) -> str:
-    """SHA-256 of a file."""
     with Path(path).open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256")
     return digest.hexdigest()
 
 
 def content_digest(data: bytes) -> str:
-    """SHA-256 of bytes."""
     return hashlib.sha256(data).hexdigest()
 
 
 def verify_digest(actual: str, expected: str) -> None:
-    """Require the computed SHA-256 to match the expected content identity."""
     if actual != expected:
         raise ValueError(f"Content failed digest verification against {expected}")

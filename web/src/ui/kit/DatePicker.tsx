@@ -32,30 +32,8 @@ import { defaultPortalContainer } from "./floating";
 import { Icon } from "./Icon";
 import { shellClass } from "./Input";
 
-/*
- * A controlled single-day picker that always holds a day. The field shows the
- * day formatted for the active locale; pressing it opens a dialog with three
- * views: days of a month, months of a year, years of a decade. The header's
- * month and year buttons switch to the coarser views; picking a year leads
- * to its months, picking a month to its days.
- *
- * Each view is an ARIA grid with one tab stop. Arrows move by a cell (a
- * day, or a row of a week / three months / three years); PageUp and
- * PageDown step the view like its innermost header arrows, Shift like its
- * outermost; Home and End go to the start and end of the row; Enter and
- * Space pick. The grid follows the keyboard into neighboring months.
- *
- * The trigger is the control of an enclosing Base UI Field: the field's
- * label names it, and the field's invalid state and errors apply to it.
- *
- * The field is the Input shell, so it looks and responds like the text
- * fields beside it. Today is read only inside the open dialog, which renders
- * only in the browser.
- */
-
 interface DatePickerProps {
   disabled?: boolean;
-  /** The earliest day that can be picked. */
   earliest?: CalendarDay;
   onChange: (day: CalendarDay) => void;
   value: CalendarDay;
@@ -69,7 +47,7 @@ interface Step {
   previous: () => string;
 }
 
-/** How far each view's header arrows move it, outermost first. */
+// Ordered outermost-first so index 0 is the coarse step (double arrow and Shift+PageUp/Down).
 const STEPS: Record<View, Step[]> = {
   day: [
     {
@@ -128,7 +106,7 @@ export function DatePicker({
   };
   const isDisabled = (candidate: CalendarDate) =>
     earliestDate !== undefined && candidate.compare(earliestDate) < 0;
-  // Formatted in UTC so the runtime's time zone cannot move the day.
+  // Format in UTC so the local time zone cannot shift the calendar date.
   const text = new Intl.DateTimeFormat(locale, FORMAT).format(
     date.toDate("UTC"),
   );
@@ -143,7 +121,7 @@ export function DatePicker({
       <div
         className={cn(shellClass("middle"), "ui-date-picker")}
         data-disabled={disabled ? "" : undefined}
-        // A press on the padding or the suffix opens the dialog like a press on the text.
+        // Forward clicks on shell padding or icon to the trigger button.
         onClick={openFromField}
         ref={setAnchor}
       >
@@ -206,11 +184,12 @@ function Calendar({
   onPick: (date: CalendarDate) => void;
   value: CalendarDate;
 }) {
+  // Read local today only inside the open dialog to avoid SSR hydration mismatches.
   const now = today(getLocalTimeZone());
   const [view, setView] = useState<View>("day");
   const [focused, setFocused] = useState(value);
   const focusedCell = useRef<HTMLTableCellElement>(null);
-  // Focus follows the keyboard position after every move, and lands on it when the dialog opens.
+  // Manage roving grid focus manually on open, keyboard moves, and view switches (initialFocus={false}).
   const focusPending = useRef(true);
   const labelId = useId();
 
@@ -238,7 +217,7 @@ function Calendar({
     month: "short",
     timeZone: "UTC",
   });
-  // Locales differ in whether the month or the year comes first.
+  // Match locale-specific month/year header order.
   const parts = new Intl.DateTimeFormat(locale, {
     year: "numeric",
     month: "short",
@@ -374,11 +353,6 @@ function Calendar({
   );
 }
 
-/**
- * The view's title between its step arrows: previous arrows on the leading
- * side, outermost first, and next arrows mirrored on the trailing side. The
- * outermost arrow is drawn double.
- */
 function Header({
   children,
   labelId,
@@ -460,7 +434,7 @@ function DateGrid({
   onPick: (date: CalendarDate) => void;
   value: CalendarDate;
 }) {
-  // Six weeks always, so the view keeps its height from month to month.
+  // Always render 6 weeks (42 days) so popup height stays constant across months.
   const first = startOfWeek(startOfMonth(focused), locale);
   const days = Array.from({ length: 42 }, (_, index) =>
     first.add({ days: index }),
@@ -567,7 +541,6 @@ function DateGrid({
 
 const CELL_UNIT = { month: "months", year: "years" } as const;
 
-/** Twelve months of a year, or the years of a decade with one on each side, three to a row. */
 function CoarseGrid({
   cells,
   focused,

@@ -1,4 +1,3 @@
-/** Isolated DOM harness: the change-by-change review of an AI annotation batch. */
 import assert from "node:assert/strict";
 
 import { mock } from "bun:test";
@@ -181,7 +180,6 @@ const view = {
   },
 } as unknown as BatchView;
 
-/** The button whose text starts with `text`, as one followed by its key. */
 const command = (text: string) =>
   Array.from(body.querySelectorAll("button")).find((element) =>
     element.textContent?.startsWith(text),
@@ -200,13 +198,12 @@ const key = (type: "keydown" | "keyup", value: string) =>
     );
   });
 const tap = (value: string) => key("keydown", value);
-/** Clicks a control the way a mouse does, leaving focus on it. */
+// Focus explicitly because happy-dom pointer events do not move focus.
 const click = async (element: unknown) => {
   assert.ok(element, "the control to click exists");
   await act(async () => (element as unknown as HTMLElement).focus());
   await press(element as never);
 };
-/** A decision at the foot of the stage, named by its text before its key. */
 const decision = (text: string) =>
   Array.from(body.querySelectorAll("footer button")).find((element) =>
     element.textContent?.startsWith(text),
@@ -249,7 +246,6 @@ try {
     "the change is named by what it does",
   );
 
-  // Blinking: one frame, Space shows the place before the change.
   await click(radio(m.batch_compare_blink()));
   assert.equal(images().length, 1);
   assert.ok(images()[0]!.src.endsWith("YWZ0ZXI="));
@@ -260,7 +256,6 @@ try {
   await click(radio(m.batch_compare_side()));
   assert.equal(images().length, 2);
 
-  // Keys still work after a click left focus on a button, and act once.
   await click(command(m.batch_update_class()));
   assert.ok(browser.document.activeElement?.tagName === "BUTTON");
   await tap("2");
@@ -277,7 +272,6 @@ try {
     data: { id: "s", kind: "reject", ids: ["flag"], reclassify: undefined },
   });
 
-  // A conflicted change explains itself and can only be rejected.
   await waitFor(() => says(m.batch_conflict_later()), "the conflict");
   assert.ok(says(m.batch_conflict_title()));
   assert.ok(!decision(m.batch_accept()));
@@ -304,7 +298,6 @@ try {
     "the image opens naming the batch, to lead back to its review",
   );
 
-  // Typing in a field keeps the keys.
   const field = browser.document.createElement("input");
   body.appendChild(field);
   await act(async () => field.focus());
@@ -314,7 +307,6 @@ try {
   assert.equal(updates.length, typed, "keys typed in a field stay there");
   field.remove();
 
-  // High-confidence suggestions, one image at a time or all at once.
   await click(radio(m.batch_tab_certain({ count: 1 })));
   await waitFor(() => says(m.batch_add()), "the add");
   await click(command(m.batch_accept_image({ count: 1 })));
@@ -337,7 +329,6 @@ try {
     "accept-all sent",
   );
 
-  // Decided: an accepted change is undone with Backspace.
   await click(radio(m.batch_tab_done({ count: 1 })));
   await waitFor(() => decision(m.batch_revert_one()), "decided change");
   assert.ok(says(m.batch_applied()));
@@ -346,7 +337,6 @@ try {
     data: { id: "s", kind: "revert", ids: ["done"], reclassify: undefined },
   });
 
-  // A trial run, starting from the training subset of the only dataset.
   await click(command(m.batch_trial()));
   await waitFor(() => says(m.batch_trial_description()), "trial dialog");
   assert.ok(says(m.batch_trial_train()));
@@ -367,7 +357,6 @@ try {
       },
     },
   });
-  // The batch menu starts with its own commands, not with a separator.
   await press(
     body.querySelector(
       `[aria-label="${m.item_actions({ name: "Calibration" })}"]`,

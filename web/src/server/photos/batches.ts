@@ -1,12 +1,6 @@
 /**
- * Batches of photographs an account uploaded and has yet to place in an
- * experiment. Placing a photograph takes it out of its batches, and a batch
- * lasts until its last photograph is placed or its owner deletes it.
- *
- * Writes take their locks in one order: images, then the batch, then the
- * batch's photographs. A batch's photographs change only under its lock,
- * shared by those that add or remove one and exclusive for the one that
- * may delete the batch.
+ * Lock order: images -> photo_batches -> photo_batch_photos.
+ * Add/remove take FOR SHARE on the batch; deletion paths take FOR UPDATE.
  */
 import { randomUUID } from "node:crypto";
 
@@ -44,7 +38,6 @@ function toBatch(row: typeof photoBatches.$inferSelect): PhotoBatch {
   };
 }
 
-/** The account's own batch: another account's is as absent as none. */
 function ownBatch(owner: string, batch: string) {
   return and(eq(photoBatches.id, batch), eq(photoBatches.ownerId, owner));
 }
@@ -67,10 +60,6 @@ export async function createPhotoBatch(
   });
 }
 
-/**
- * Deletes a batch with the photographs still waiting in it. Their bytes go
- * with the next collection unless something else refers to them.
- */
 export async function deletePhotoBatch(
   owner: string,
   { batch }: PhotoBatchRef,
@@ -86,10 +75,6 @@ export async function deletePhotoBatch(
   }
 }
 
-/**
- * Adds a stored photograph to a batch under the name it was uploaded with.
- * One the batch already holds keeps the name it has.
- */
 export async function addBatchPhoto(
   owner: string,
   { batch, digest, filename }: BatchPhotoAddition,
@@ -116,7 +101,6 @@ export async function addBatchPhoto(
   });
 }
 
-/** Takes a photograph out of a batch, which stays; one it does not hold is passed over. */
 export async function removeBatchPhoto(
   owner: string,
   { batch, digest }: BatchPhotoRef,
@@ -142,12 +126,8 @@ export async function removeBatchPhoto(
 }
 
 /**
- * Takes photographs just placed in an experiment out of every batch they
- * wait in, whoever placed them, and deletes each batch this leaves empty:
- * a batch is done once its last photograph is placed. The caller holds the
- * images' locks, so no batch gains one of these photographs meanwhile, and
- * a photograph being added to a batch is in it before the batch is judged
- * empty.
+ * Removes newly placed images from all waiting batches and deletes any batch left empty.
+ * Caller must hold image locks so concurrent additions cannot race with the emptiness check.
  */
 export async function releasePlacedPhotos(
   digests: string[],
@@ -183,7 +163,6 @@ export async function releasePlacedPhotos(
     );
 }
 
-/** The account's batches, the newest first, each with how many photographs wait in it. */
 export async function listPhotoBatchOverviews(
   owner: string,
 ): Promise<PhotoBatchOverview[]> {
@@ -205,14 +184,8 @@ export async function listPhotoBatchOverviews(
   }));
 }
 
-/** File names in the order a camera numbers them, whatever the reader's locale. */
 const byFilename = new Intl.Collator("en", { numeric: true });
 
-/**
- * One of the account's batches with its waiting photographs, or null. The
- * photographs come in the order of their file names, numbers compared by
- * value: the order they were taken in, which upload does not keep.
- */
 export async function photoBatchDetail(
   owner: string,
   { batch }: PhotoBatchRef,

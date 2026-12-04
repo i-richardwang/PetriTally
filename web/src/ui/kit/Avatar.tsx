@@ -1,4 +1,3 @@
-/** A person's initials: the first letter of each of their first two words. */
 export function Avatar({ name }: { name: string }) {
   return (
     <span aria-hidden className="ui-avatar">

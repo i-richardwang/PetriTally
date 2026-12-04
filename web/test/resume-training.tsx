@@ -33,7 +33,6 @@ const paused: Run = {
   recipe: YOLO26N_WHOLE_RECIPE,
   state: { status: "paused" },
 };
-/** The dialog reads the run, its training set and the Workers it can go to. */
 const detail = (run: Run, workerId = "gpu-1") => ({
   dataset: { id: "test", name: "Test", modelId: run.modelId },
   run,

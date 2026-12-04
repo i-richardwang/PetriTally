@@ -7,10 +7,6 @@ import { snapshot } from "../infra/db/client";
 import { experimentDesign } from "./experiment-design";
 import { experimentUnitPage } from "./experiment-unit-page";
 
-/**
- * A page of the experiment's sheet: its design, and the rows of the units on
- * the page. A treatment the experiment does not have is refused.
- */
 export function experimentSheetDetail(
   experimentId: string,
   request: UnitPageRequest,

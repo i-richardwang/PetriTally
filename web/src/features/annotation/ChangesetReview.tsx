@@ -46,21 +46,10 @@ import {
 import { type CompareMode, SpotReview } from "./SpotReview";
 import { TrialDialog } from "./TrialDialog";
 
-/** A group of high-confidence changes on one image this long starts folded. */
+// Minimum high-confidence changes per image before the group starts collapsed.
 const FOLDED_FROM = 8;
 const QUEUE_WIDTH = { default: 340, min: 280, max: 480 };
 
-/**
- * A batch reviewed change by change: its queue on the left, in three task
- * queues (to check, high-confidence, decided) grouped by image, and the
- * change chosen from it on the right, decided at the stage's foot or by key.
- * Deciding a pending change moves on to the next one in the same queue. The
- * top bar holds what acts on the whole batch: accepting every
- * high-confidence suggestion, a trial run (in the menu on narrow screens),
- * and in its menu reverting what was accepted and rejecting what is left.
- * The queue's head says how many of the batch's images sit in a validation
- * subset. On narrow screens the queue opens as a drawer from the footer.
- */
 export function ChangesetReview({
   view,
   title,
@@ -68,7 +57,6 @@ export function ChangesetReview({
 }: {
   view: BatchView;
   title: string;
-  /** Switches an initial scan to its whole-image review. */
   onWholeImage?: () => void;
 }) {
   const { detail, model } = view;
@@ -123,7 +111,7 @@ export function ChangesetReview({
       reclassify,
     });
     if (!result.ok) return;
-    // The last change to check decided, the high-confidence ones come up.
+    // Advance to the high-confidence queue after deciding the last pending check.
     if (
       next === null &&
       queue === "check" &&
@@ -409,7 +397,6 @@ function QueuePanel({
   );
 }
 
-/** One image's changes in a queue: its name and what they add, change and remove over the changes, folding away. */
 function ImageGroup({
   queue,
   rows,
@@ -432,8 +419,7 @@ function ImageGroup({
   onOpen: () => void;
 }) {
   const holdsSelected = rows.some((row) => row.id === selected);
-  // A reader's fold or unfold holds until a change of the group comes on
-  // view that was not on view when they made it.
+  // Keep manual collapse state until a different item in this group is selected.
   const [folding, setFolding] = useState<{
     open: boolean;
     selected: string | null;

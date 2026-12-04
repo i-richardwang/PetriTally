@@ -1,10 +1,3 @@
-/**
- * The design tokens in `src/styles/app.css` and the component styles in
- * `src/ui/kit/*.css` agree with the code that reads them: every token is used,
- * every variable read is declared, every color has its dark value, and token
- * names are written in full.
- */
-
 import { readFileSync } from "node:fs";
 
 import { describe, expect, test } from "bun:test";
@@ -12,7 +5,7 @@ import { describe, expect, test } from "bun:test";
 const WEB_DIR = `${import.meta.dir}/..`;
 const THEME = "src/styles/app.css";
 
-/** Custom properties Base UI sets on its parts at runtime. */
+// Runtime CSS custom properties injected by Base UI.
 const BASE_UI_PROPERTIES = new Set([
   "--active-tab-left",
   "--active-tab-right",
@@ -34,20 +27,12 @@ const BASE_UI_PROPERTIES = new Set([
   "--toast-swipe-movement-y",
 ]);
 
-/**
- * Colors that are the same in both schemes: the drawer mask darkens whatever
- * is under it, and selected text keeps one highlight.
- */
+// Tokens intentionally identical in light and dark themes.
 const SCHEME_INDEPENDENT = new Set([
   "--color-mask-drawer",
   "--color-selection",
 ]);
 
-/**
- * Utilities Tailwind generates from a color token, by prefix. A token
- * `--color-x` is used when any of `bg-x`, `text-x`, `border-t-x` and so on
- * appears, with or without an opacity modifier.
- */
 const COLOR_UTILITIES = [
   "bg",
   "text",
@@ -94,7 +79,6 @@ const css = read([THEME, ...glob("src/ui/kit/*.css")]);
 const scripts = read(glob("src/**/*.{ts,tsx}"));
 const theme = stripComments(css.get(THEME) ?? "");
 
-/** The top-level blocks of a stylesheet, each with its selector and body. */
 function blocks(source: string): { selector: string; body: string }[] {
   const found: { selector: string; body: string }[] = [];
   let depth = 0;
@@ -121,7 +105,7 @@ function blocks(source: string): { selector: string; body: string }[] {
   return found;
 }
 
-/** Declared custom properties and their values; wildcard resets are skipped. */
+// Skips Tailwind wildcard resets (e.g. --color-*: initial).
 function declarations(body: string): Map<string, string> {
   return new Map(
     [...body.matchAll(/(--[\w-]+)\s*:\s*([^;]*);/g)].map(
@@ -141,7 +125,6 @@ for (const { selector, body } of themeBlocks) {
   }
 }
 
-/** Every `var(--x)` read, by file, in CSS and scripts. */
 function varReads(): Map<string, Set<string>> {
   const reads = new Map<string, Set<string>>();
   for (const [path, source] of [...css, ...scripts]) {
@@ -156,14 +139,12 @@ function varReads(): Map<string, Set<string>> {
   return reads;
 }
 
-/** Custom property names a script writes or reads as string literals. */
 function scriptLiterals(source: string): Set<string> {
   return new Set(
     [...source.matchAll(/["'`](--[\w-]+)["'`]/g)].map(([, name]) => name ?? ""),
   );
 }
 
-/** Text in which utility classes and variants may appear. */
 const classText = [
   ...[...scripts.values()].map(stripComments),
   ...[...css.values()].map(
@@ -181,7 +162,6 @@ function utilityUsed(prefixes: string[], name: string): boolean {
   return pattern.test(classText);
 }
 
-/** Whether a theme token is read by a utility Tailwind generates from it. */
 function readByUtility(token: string): boolean {
   const match =
     /^--(color|text|radius|breakpoint|ease|animate|font)-(.+)$/.exec(token);

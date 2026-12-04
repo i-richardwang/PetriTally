@@ -608,7 +608,6 @@ test("a unit takes its rates against the observation it names, until it names no
   const sown = await observe(INOCULATED, ["ungerminated", "germinated"]);
   const grown = await observe("2026-08-08", ["germinated"]);
   const spare = await observe("2026-08-15", ["germinated"]);
-  // A-2 was not counted the day it was sown; a week on it still shows every seed.
   await recordManualReadings({
     experiment: experiment.id,
     observation: sown.id,
@@ -645,10 +644,8 @@ test("a unit takes its rates against the observation it names, until it names no
       ["A-2", grown.id],
     ]),
   );
-  // A-1 grew 10 of 20, A-2 4 of the 10 it shows on the day it names.
   expect(await rate()).toMatchObject({ n: 2, mean: 0.45 });
 
-  // A whole treatment is named at once, as many units as it was chosen over.
   await expect(
     setUnitBaselines({
       experiment: experiment.id,
@@ -670,7 +667,6 @@ test("a unit takes its rates against the observation it names, until it names no
   });
   expect(await rate()).toBeNull();
 
-  // Deleting the observation named returns its units to the first.
   await deleteObservation({ experiment: experiment.id, observation: spare.id });
   expect(await baselines()).toEqual(
     new Map([

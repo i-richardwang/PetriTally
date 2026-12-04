@@ -4,7 +4,7 @@ export class UserNotFoundError extends NotFoundError {
   readonly code = "user_not_found";
 }
 
-/** The directory would be left without a usable administrator, or an administrator would act on their own account. */
+// Raised when an action would leave no active admin or targets the acting admin's own account.
 export class UserAccountConflictError extends ConflictError {
   readonly code = "user_account_conflict";
 }

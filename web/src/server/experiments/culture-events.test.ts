@@ -282,7 +282,6 @@ test("an event for a treatment's units passes over those that cannot take it", a
     { unit: units.get("A-2")!, code: "A-2", reason: "recorded" },
   ]);
 
-  // A choice of every unit made over three is refused now the experiment has four.
   await expect(
     recordCultureEvents({
       experiment: experiment.id,
@@ -291,7 +290,6 @@ test("an event for a treatment's units passes over those that cannot take it", a
       observation: day14.id,
     }),
   ).rejects.toBeInstanceOf(UnitSelectionConflictError);
-  // A-2 and A-3 have events after the first day, so cannot leave on it.
   const all = await recordCultureEvents({
     experiment: experiment.id,
     units: { treatment: null, expected: 4 },

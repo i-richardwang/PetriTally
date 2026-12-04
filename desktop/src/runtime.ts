@@ -19,23 +19,17 @@ import { HOST_PROTOCOL } from "./workbench";
 
 const entryPoint = process.platform === "win32" ? "seedctl.exe" : "seedctl";
 
-/**
- * The Worker runtime this app keeps for itself: `seedctl` with its own
- * Python, installed by the `uv` the app carries into a folder of the app's,
- * apart from anything else on the computer.
- */
 export class Runtime {
   readonly #root: string;
   readonly #uv: string;
   #active: string | null = null;
 
   constructor(root: string, uv: string) {
-    // A runtime identity also includes the native platform it was resolved for.
+    // Scope runtime installs by platform and architecture.
     this.#root = path.join(root, `${process.platform}-${process.arch}`);
     this.#uv = uv;
   }
 
-  /** The `seedctl` this runtime installs. */
   get seedctl(): string {
     return path.join(this.directory, "bin", entryPoint);
   }
@@ -49,7 +43,6 @@ export class Runtime {
     return path.join(this.#root, "active-runtime");
   }
 
-  /** The complete runtime identity, not just the wheel digest. */
   async installed(): Promise<string | null> {
     const id = await readFile(this.#record, "utf8").catch(
       (error: NodeJS.ErrnoException) => {
@@ -62,9 +55,8 @@ export class Runtime {
   }
 
   /**
-   * Prepares at its final path (venvs cannot move), validates, then atomically
-   * switches the launch reference. Failure never mutates the active runtime.
-   * The caller has already drained the previous Worker before activating.
+   * Installs directly into the final path (venvs are not relocatable), validates
+   * host protocol and device, then atomically updates active-runtime.
    */
   async prepare(
     shipped: RuntimePackage,
@@ -128,7 +120,7 @@ export class Runtime {
     await writeFile(`${this.#record}.next`, `${shipped.id}\n`);
     await rename(`${this.#record}.next`, this.#record);
     this.#active = shipped.id;
-    // Retain the last good environment; discard only older owned installations.
+    // Keep the previous active runtime; remove older installations.
     for (const id of await readdir(releases)) {
       if (id !== shipped.id && id !== active)
         await rm(path.join(releases, id), { recursive: true, force: true });

@@ -1,5 +1,3 @@
-"""Wire documents consumed by a training worker."""
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -76,7 +74,6 @@ class SnapshotImage:
     width: int
     height: int
     split: str
-    #: The dish the image is framed to, as the workbench froze it; None is whole.
     coverage: ImageCoverage | None
     annotation: AnnotationDocument
 
@@ -84,7 +81,6 @@ class SnapshotImage:
 @dataclass(frozen=True)
 class TrainingSnapshot:
     classes: tuple[str, ...]
-    #: The model's area when the snapshot froze; the mode its version reads in.
     area: ModelArea
     images: tuple[SnapshotImage, ...]
 

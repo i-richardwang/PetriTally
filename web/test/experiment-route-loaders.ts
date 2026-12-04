@@ -1,9 +1,3 @@
-/**
- * Isolated harness for the experiment routes' loaders: the server answers each
- * loader as the scenario sets it, a module mock the process keeps to itself.
- * Where a loader sends the reader is read as the router builds it, through
- * the routes' search middlewares, from the address the reader is on.
- */
 import assert from "node:assert/strict";
 
 import { mock } from "bun:test";
@@ -28,11 +22,6 @@ const { Route: UnitRoute } =
 const { Route: ExperimentRoute } =
   await import("../src/routes/_workbench/experiments.$experiment.index");
 
-/**
- * The address a route's loader sends the reader to from `href`, or nothing
- * where it shows the page. The loader reads `href` as the router does: its
- * search validated by the route, and the route's dependencies drawn from it.
- */
 async function redirected(
   href: string,
   route: { options: object },
@@ -63,7 +52,6 @@ const TREATMENT_ID = "44444444-4444-4444-8444-444444444444";
 const experiment = `/experiments/${EXPERIMENT_ID}`;
 const unit = `${experiment}/${UNIT_ID}`;
 
-// A page of units the experiment cannot show gives way to the nearest.
 answer = { instead: { treatment: null, page: 2, pageSize: 20 } };
 assert.equal(
   await redirected(
@@ -74,8 +62,6 @@ assert.equal(
   `${experiment}?page=2&size=20`,
 );
 
-// A unit not of the treatment named steps through every unit instead,
-// keeping the rest of its address.
 answer = { instead: { treatment: null } };
 assert.equal(
   await redirected(
@@ -86,7 +72,6 @@ assert.equal(
   `${unit}?size=20&show=review`,
 );
 
-// The control: a unit the server shows stays where it is.
 answer = { navigation: { treatment: TREATMENT_ID } };
 assert.equal(
   await redirected(`${unit}?treatment=${TREATMENT_ID}`, UnitRoute, {

@@ -14,11 +14,6 @@ import {
   qualityWarningLabels,
 } from "./labels";
 
-/**
- * Where the image stands, one of the four states, with a note under it when
- * its boxes were saved without confirming the whole image, which the state
- * alone leaves unsaid.
- */
 export function ImageStatus({ image }: { image: StatedImage }) {
   const state = datasetImageState(image);
   return (
@@ -35,14 +30,12 @@ export function ImageStatus({ image }: { image: StatedImage }) {
   );
 }
 
-/** Whether anything is said against the image: the detector's warnings, or a person's mark. */
 export function hasQualityNotes(image: DatasetImageOverview): boolean {
   return (
     (image.quality !== null && image.quality.status !== "ok") || image.unclear
   );
 }
 
-/** What is said against the image, or nothing. */
 export function ImageQuality({ image }: { image: DatasetImageOverview }) {
   if (!hasQualityNotes(image)) return <Absent />;
   return (
@@ -55,7 +48,6 @@ export function ImageQuality({ image }: { image: DatasetImageOverview }) {
   );
 }
 
-/** A reviewer's count reads plain; an unreviewed proposal or detection reads tertiary. */
 export function BoxCount({
   detected,
   proposed,

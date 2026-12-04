@@ -1,16 +1,3 @@
-"""Compare how sharply two photographs of one dish render its seeds.
-
-Both photographs are measured at the same physical points, so content cancels
-and only focus remains. At each point, detail finer than a seed's outline is
-weighed against the outline itself: defocus erodes the first faster than the
-second, while exposure scales both alike. Labels sit on the lid, in another
-focal plane, so only points well inside the dish take part.
-
-The lid is higher than the seeds, so a change of camera height moves the seeds
-a little differently from the dish as a whole. Seeds are therefore paired by
-the motion of their own plane, which must stay close to the dish's.
-"""
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -21,6 +8,7 @@ import numpy as np
 from seedbuddy.photos.dish import DishCircle
 from seedbuddy.photos.features import features, matches
 
+# Restrict to inner dish to exclude lid labels on a different focal plane.
 SEED_REGION = 0.6
 PATCH_RADIUS = 0.02
 MIN_PATCH_RADIUS = 8
@@ -28,6 +16,7 @@ DETAIL_SIGMA = 0.8
 OUTLINE_SIGMAS = (0.001, 0.003)
 MIN_OUTLINE_VARIANCE = 1e-3
 MIN_POINTS = 5
+# Estimate seed-plane affine transform separately to absorb lid-to-seed parallax.
 SEED_TOLERANCE = 0.005
 PLANE_AGREEMENT = 0.05
 AGREEMENT_PROBES = 8
@@ -38,7 +27,6 @@ class SeedView:
     gray: np.ndarray
     dish: DishCircle
     points: np.ndarray
-    """Seed-region feature locations in full-resolution pixels."""
     descriptors: np.ndarray
 
 
@@ -48,10 +36,7 @@ def seed_view(gray: np.ndarray, dish: DishCircle) -> SeedView:
 
 
 def relative_sharpness(a: SeedView, b: SeedView, motion: np.ndarray) -> float | None:
-    """Log ratio of seed sharpness of a over b; positive when a is sharper.
-
-    ``motion`` carries the whole dish from a onto b.
-    """
+    """Return log(sharpness_a / sharpness_b) (>0 when a is sharper), validated against dish motion."""
     paired = matches(a.descriptors, b.descriptors)
     if len(paired) < MIN_POINTS:
         return None
@@ -81,7 +66,6 @@ def relative_sharpness(a: SeedView, b: SeedView, motion: np.ndarray) -> float | 
 
 
 def _divergence(first: np.ndarray, second: np.ndarray, dish: DishCircle) -> float:
-    """How far apart two motions carry the seed region of a dish."""
     angles = np.linspace(0, 2 * np.pi, AGREEMENT_PROBES, endpoint=False)
     ring = SEED_REGION * dish.radius
     probes = np.vstack(
@@ -105,6 +89,7 @@ def _point_sharpness(view: SeedView, point: np.ndarray) -> float | None:
     if patch.shape != (2 * radius, 2 * radius):
         return None
     patch = patch.astype(np.float32)
+    # Ratio of fine Laplacian variance to coarser DoG outline variance isolates focus from exposure.
     detail = np.var(
         cv2.Laplacian(cv2.GaussianBlur(patch, (0, 0), DETAIL_SIGMA), cv2.CV_32F)
     )

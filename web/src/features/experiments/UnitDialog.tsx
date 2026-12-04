@@ -15,7 +15,6 @@ import { TreatmentField } from "./TreatmentField";
 
 const FORM_ID = "edit-unit";
 
-/** Corrects a unit's code or the treatment it replicates; its records stay. */
 export function UnitDialog({
   experiment,
   unit,

@@ -22,9 +22,7 @@ import { useAsyncAction } from "../../ui/hooks/useAsyncAction";
 import { classForShortcut } from "./class-keys";
 import { isOwnedKey } from "./keys";
 
-/** The readings a draft opens from: which one is shown, and the stored review. */
 interface Opening {
-  /** Changes whenever a reading the draft could open from changes. */
   key: string;
   shown: ReviewSource | null;
   base: AnnotationInstance[] | null;
@@ -37,7 +35,6 @@ interface SessionState {
   panning: boolean;
   selectedId: string | null;
   activeClass: string;
-  /** A save found the stored review changed since the draft's base was read. */
   conflicted: boolean;
 }
 
@@ -48,7 +45,7 @@ type SessionAction =
   | { type: "panning"; panning: boolean }
   | { type: "selectedId"; selectedId: string | null }
   | { type: "activeClass"; activeClass: string }
-  /** Readings begin again only through `show`, which also clears the selection. */
+  // Restarts go through "show" so selectedId is cleared.
   | Exclude<DraftAction, { type: "restart" }>;
 
 function opened(opening: Opening, activeClass: string): SessionState {
@@ -73,8 +70,7 @@ function reduceSession(
     case "open":
       return opened(action.opening, action.activeClass);
     case "show":
-      // Showing another reading over unsaved edits begins again from it,
-      // as an edit that Undo takes back.
+      // Switching source over unsaved edits pushes a restart entry into undo history.
       return {
         ...state,
         opening: action.opening,
@@ -104,22 +100,15 @@ function reduceSession(
   }
 }
 
-/**
- * Where the boxes on view stand: edited and not yet confirmed, a person's
- * review, a Worker's reading awaiting one, or nothing read at all.
- */
 export type Standing =
   "edited" | "reviewed" | Exclude<ReviewSource, "review"> | "unread";
 
 interface ImageSession {
   instances: AnnotationInstance[];
-  /** The reading the draft descends from. */
   origin: ReviewSource | null;
   standing: Standing;
   saving: boolean;
-  /** Stores the boxes on view as the image's review, optionally confirming whole-image coverage; true once stored. */
   confirm: (complete?: true) => Promise<boolean>;
-  /** Drops the edits and shows the reading again. */
   discard: () => void;
   panning: boolean;
   selectedId: string | null;
@@ -129,14 +118,9 @@ interface ImageSession {
   undo: () => void;
   redo: () => void;
   deleteSelected: () => void;
-  /** The class the palette shows: the selected box's, or the one new boxes take. */
   boxClass: string;
   changeClass: (name: string) => void;
   activeClass: string;
-  /**
-   * Saving is refused until the edits are dropped and the readings read
-   * again, from which the draft then opens.
-   */
   conflict: { reload: () => void } | null;
 }
 
@@ -151,13 +135,6 @@ function openingOf(review: Review, shown: ReviewSource | null): Opening {
   };
 }
 
-/**
- * The image's boxes as a draft, open from the moment the page shows them. It
- * begins from the reading on view and follows that reading while nothing has
- * been edited; once edited it holds, and a save is checked against the review
- * it began from. While `locked` the editing keys rest. Leaving with edits
- * asks first.
- */
 export function useImageSession({
   review,
   shown,
@@ -198,9 +175,7 @@ export function useImageSession({
     withResolver: true,
   });
 
-  // A navigation waiting on unsaved changes asks whether to discard them:
-  // dismissing the question stays, discarding leaves, and saving stays and
-  // withdraws the question.
+  // Cancel blocked navigation without prompting while a save is in flight.
   useEffect(() => {
     if (blocker.status !== "blocked") return;
     if (saving) {
@@ -291,8 +266,7 @@ export function useImageSession({
               dispatch({ type: "conflict" });
               return;
             }
-            // The stored boxes are the review now. The readings on hand still predate
-            // it, so the draft holds until fresh ones arrive.
+            // Keep the old opening.key so stale props do not reset the saved draft before router.invalidate() finishes.
             dispatch({
               type: "open",
               opening: {

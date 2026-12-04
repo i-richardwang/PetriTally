@@ -36,7 +36,6 @@
   margin-block: calc((var(--text-2xl--line-height) - var(--text-2xl)) / 2);
 }
 
-/* An outlined `Table`: its card, columns inset 16px, rows parted by a hairline. */
 .ui-page-skeleton-table {
   --ui-page-skeleton-edge: 16px;
 

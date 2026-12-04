@@ -10,11 +10,8 @@ import { m } from "../paraglide/messages";
 import { AuthPage } from "../ui/AuthPage";
 import { documentTitle } from "../ui/documentTitle";
 
-/**
- * The consent step of an MCP client's authorization request. The signed
- * request stays in the page's query; the auth client forwards it with the
- * decision, and the authorization server answers with where to go next.
- */
+// Preserve extra signed OAuth query params via .loose() so the auth client can
+// forward them with the consent decision.
 export const Route = createFileRoute("/consent")({
   validateSearch: z
     .object({

@@ -12,12 +12,7 @@ import { Input, InputPassword } from "../../ui/kit/Input";
 import { Text } from "../../ui/kit/Text";
 import { authClient, continuation } from "./client";
 
-/**
- * Sign-in in two steps: the email, then the password under the email it is
- * for. Going back keeps the email for editing. The password step carries
- * the email in a hidden username field, so a password manager files the
- * pair together.
- */
+// Password step includes a hidden username field so password managers associate the email/password pair.
 export function SignInForm({ destination }: { destination: string }) {
   const navigateAfterWrite = useNavigateAfterWrite();
   const { busy, run } = useAsyncAction();

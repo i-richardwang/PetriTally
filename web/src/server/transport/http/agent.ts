@@ -23,7 +23,6 @@ export function agentFailureResponse(
   return Response.json({ error: { code, message } }, { status });
 }
 
-/** The account whose live experiments-scoped API key the request presents, or null. */
 async function agentKeyAccount(request: Request): Promise<string | null> {
   return (await apiKeyPrincipal(request, "experiments"))?.user ?? null;
 }
@@ -35,7 +34,6 @@ function agentKeyRefusal(): Response {
   );
 }
 
-/** The refusal a request without a live experiments-scoped API key gets, or null. */
 export async function refuseWithoutAgentKey(
   request: Request,
 ): Promise<Response | null> {

@@ -24,7 +24,7 @@ DATASET_LAYOUT = 2
 
 
 class DatasetSplitError(ValueError):
-    """An export cannot form training and validation splits."""
+    pass
 
 
 class YoloManifestImage(TypedDict):
@@ -33,7 +33,6 @@ class YoloManifestImage(TypedDict):
     image: str
     label: str
     instances: int
-    #: The pixels of the image that training reads.
     window: dict[str, int]
 
 
@@ -48,14 +47,6 @@ class YoloDatasetManifest(TypedDict):
 
 @dataclass(frozen=True)
 class DatasetImage:
-    """Image and classified boxes in the canonical pixel-coordinate domain.
-
-    ``split`` carries the stable assignment the server recorded for the image;
-    images without one are assigned locally from the seed and validation fraction.
-    ``coverage`` is the dish the workbench framed the image to; the export
-    frames the image and its boxes to it, and None exports the whole image.
-    """
-
     digest: str
     width: int
     height: int
@@ -68,8 +59,6 @@ class DatasetImage:
 def _label_rows(
     image: DatasetImage, window: PixelWindow, class_indices: dict[str, int]
 ) -> list[str]:
-    """One YOLO row per box within the exported window, normalised to it;
-    boxes are clipped to the window and dropped when wholly outside."""
     rows = []
     for instance in image.instances:
         box = window.crop(instance.bbox)
@@ -89,17 +78,14 @@ def _label_rows(
 def _link_or_copy(source: Path, destination: Path) -> None:
     try:
         os.link(source, destination)
-    except OSError:  # another volume, or a file system without hard links
+    except OSError:  # Cross-device or filesystem without hard links.
         shutil.copy2(source, destination)
 
 
 def assign_splits(
     images: Sequence[DatasetImage], validation_fraction: float, seed: int
 ) -> dict[str, str]:
-    """Split per digest: recorded splits as they are, the rest seeded by digest.
-
-    Locally assigned images fill the validation quota for the whole set.
-    """
+    """Preserve recorded splits; deterministically assign the rest to fill the validation quota."""
     splits = {image.digest: image.split for image in images if image.split}
     unassigned = sorted(
         (image for image in images if image.split is None),
@@ -126,17 +112,6 @@ def export_dataset_images(
     seed: int = DEFAULT_SEED,
     link_images: bool = False,
 ) -> YoloDatasetManifest:
-    """
-    Publish schema-sourced classes and resolved image files as a YOLO dataset.
-
-    Every image is the stored file itself. In ``dish`` mode an image with
-    coverage is framed to the square around its dish, and any other image
-    to the whole of itself: the manifest records that window, which training
-    reads the image through, and the labels are clipped to it. A caller that
-    owns immutable sources may link the images instead of copying; the
-    dataset still outlives the sources, because a hard link is the file
-    itself.
-    """
     classes = tuple(class_names)
     class_indices = {name: index for index, name in enumerate(classes)}
     if not 0.0 < validation_fraction < 1.0:
@@ -208,7 +183,6 @@ def export_dataset_images(
 
 
 def read_export(dataset: Path) -> YoloDatasetManifest:
-    """Open a published export without accepting an incomplete frozen sample set."""
     manifest: YoloDatasetManifest = json.loads(
         (dataset / "manifest.json").read_text("utf-8")
     )
@@ -238,7 +212,6 @@ def export_yolo_dataset(
     validation_fraction: float = DEFAULT_VALIDATION_FRACTION,
     seed: int = DEFAULT_SEED,
 ) -> YoloDatasetManifest:
-    """Export the annotations as a YOLO detection dataset."""
     images = [
         DatasetImage(
             digest=image.digest,
@@ -270,7 +243,6 @@ def prepare_yolo_dataset(
     mode: InferenceMode,
     seed: int,
 ) -> Path:
-    """Open a current export, or publish it once from frozen inputs."""
     current = output_dir / f"layout-{DATASET_LAYOUT}"
     for directory in (current, output_dir):
         manifest_file = directory / "manifest.json"
@@ -302,11 +274,7 @@ def _migrate_export(
     destination: Path,
     mode: InferenceMode,
 ) -> None:
-    """Convert a frozen export once; loaders never interpret historical layouts.
-
-    Canonical exports already own their image bytes. Only cropped PNG exports
-    need the original blob; their labels, split and window are retained as facts.
-    """
+    """Atomically migrate a legacy export to DATASET_LAYOUT; cropped PNGs reuse original blobs."""
     if manifest["class_names"] != list(class_names) or manifest["mode"] != mode:
         raise ValueError("Saved export classes or mode differ from the fixed inputs")
     images = {image.digest: image for image in annotated}

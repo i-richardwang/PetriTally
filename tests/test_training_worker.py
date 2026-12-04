@@ -168,7 +168,6 @@ def test_training_client_uses_its_own_control_plane_contract(tmp_path: Path) -> 
         "/api/worker/training/claim",
         "/api/worker/training/runs/train-one/snapshot",
     ]
-    # The images download concurrently, in no fixed order.
     assert sorted(paths[3:]) == sorted(
         f"/api/worker/training/runs/train-one/images/{digest}"
         for digest in (train_digest, val_digest)
@@ -211,7 +210,6 @@ def test_a_run_fetches_only_the_images_this_machine_does_not_hold(
     with earlier.holding([held], images.__getitem__) as pending:
         pending[held].result()
     earlier.close()
-    # A write a crash cut short never became an image.
     (cache_root / ".partial").mkdir(exist_ok=True)
     (cache_root / ".partial" / f"{torn}.cut").write_bytes(images[torn][:10])
     requested: list[str] = []

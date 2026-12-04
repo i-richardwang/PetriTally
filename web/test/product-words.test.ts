@@ -1,13 +1,7 @@
-/**
- * Every message a reader sees is written in product words. Identifiers from
- * the code and the data model stay out of the copy; a value that is an
- * identifier (an image's digest, a model's id) enters as a parameter.
- */
 import { expect, test } from "bun:test";
 
 const WEB_DIR = `${import.meta.dir}/..`;
 
-/** Words and shapes that only exist on the code side. */
 const INTERNAL: readonly { pattern: RegExp; why: string }[] = [
   {
     pattern: /\b[a-z0-9]+_[a-z0-9_]+\b/i,
@@ -27,7 +21,6 @@ const INTERNAL: readonly { pattern: RegExp; why: string }[] = [
   },
 ];
 
-/** The text of a message: plain strings, or the variants of a plural. */
 function texts(message: unknown): string[] {
   if (typeof message === "string") return [message];
   if (Array.isArray(message)) return message.flatMap(texts);

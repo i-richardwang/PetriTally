@@ -17,7 +17,6 @@ import {
 
 const SEED_CLASSES = ["ungerminated", "germinated"];
 
-/** What a reading looks like when nobody has reviewed the detection behind it. */
 const unreviewed = (count: number) => ({
   count,
   source: "detection" as const,

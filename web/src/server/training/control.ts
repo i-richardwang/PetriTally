@@ -20,11 +20,7 @@ import {
 import { readDatasetSnapshot } from "./snapshots";
 import { validateTrainingTarget } from "./targets";
 
-/**
- * Control and worker writes serialize on the task, making revocation
- * immediate. The user is the account that asks; a resume sends the run to a
- * worker again, with that user as its sender.
- */
+/** Serializes control transitions with worker writes on the job lock so revocation takes effect immediately. */
 export async function controlTrainingRun(
   datasetId: string,
   runId: string,

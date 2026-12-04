@@ -1,6 +1,5 @@
 import type { PixelSize } from "../../lib/image/size";
 
-/** Source files accepted at the image boundary. */
 export const SOURCE_IMAGE_EXTENSIONS = [
   ".jpg",
   ".jpeg",
@@ -9,24 +8,14 @@ export const SOURCE_IMAGE_EXTENSIONS = [
   ".tiff",
 ] as const;
 
-/** Decoder format names corresponding to the accepted source extensions. */
 export const SOURCE_IMAGE_FORMATS = ["jpeg", "png", "tiff"] as const;
 
-/** Bounds the decoded memory of one source while covering 26 MP images. */
+// Bounds decoded memory per image while allowing 26 MP sources.
 export const MAX_SOURCE_IMAGE_PIXELS = 40_000_000;
 
-/**
- * The most pixels a photograph is uploaded with; a larger one is reduced to
- * this many first. It covers the 24 MP and 26 MP cameras the experiments
- * are photographed with, so their photographs go up as taken and keep the
- * bytes, and the digest, they have always had.
- */
+// Cap uploads at 26 MP so 24-26 MP camera photos stay unresized with stable digests.
 export const MAX_UPLOADED_IMAGE_PIXELS = 26_000_000;
 
-/**
- * The size a photograph is reduced to before upload, keeping its shape, or
- * null when it is uploaded as it is.
- */
 export function reducedImageSize({
   width,
   height,
@@ -40,13 +29,11 @@ export function reducedImageSize({
   };
 }
 
-/** Bounds one uploaded source or transferred canonical image. */
 export const MAX_IMAGE_BYTES = 64 * 1024 * 1024;
 
-/** Every stored image is an opaque, oriented sRGB AVIF. */
+// Canonical stored format: opaque, EXIF-oriented sRGB AVIF.
 export const CANONICAL_IMAGE_MEDIA_TYPE = "image/avif";
 
-/** Why a browser file cannot enter the image boundary. */
 export function sourceImageFileError(file: {
   name: string;
   size: number;

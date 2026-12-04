@@ -92,7 +92,7 @@ test("removing grants keeps every review and records granted revisions as human 
         )
       ).rows,
     ).toEqual([]);
-    // A changed instruction no longer reaches for the removed grants.
+    // Verify updating model instructions no longer triggers references to the dropped grants table.
     await db.exec(
       'update models set annotation=\'{"instructions":"Box every seed"}\'',
     );

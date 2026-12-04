@@ -7,12 +7,6 @@ import { snapshot } from "../infra/db/client";
 import { experimentDesign } from "./experiment-design";
 import { listImageCells } from "./experiment-records";
 
-/**
- * One treatment's units on the bench on the observation, in the
- * experiment's order, as counts are entered for them: what each one's
- * photograph of the day reads, and the count already entered. Nothing for
- * an unknown experiment, observation or treatment.
- */
 export function manualEntryDetail(
   ref: ObservationRef & { treatment: string },
 ): Promise<ManualEntryRow[] | null> {

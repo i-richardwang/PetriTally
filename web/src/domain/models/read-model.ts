@@ -15,16 +15,11 @@ export interface ModelDetail extends ModelOverview {
   aiReview: AiReviewSummary;
 }
 
-/**
- * How the AI annotation batches submitted for the model stand: how many
- * there are, how many still wait on a person, and what waits in them.
- * `checks` counts the pending changes the AI was unsure of, flagged or that
- * conflict, which a person has to look at one by one.
- */
 export interface AiReviewSummary {
   batches: number;
   pendingBatches: number;
   pendingChanges: number;
+  /** Pending changes that are uncertain, flagged, or conflicting and require individual review. */
   checks: number;
   /** Images with a pending change or an unconfirmed scan. */
   pendingImages: number;
@@ -32,37 +27,20 @@ export interface AiReviewSummary {
 
 export interface VersionOverview {
   version: ModelVersion;
-  /**
-   * The run that trained the version, in its training set, and how many
-   * images it trained on; null when its training history is unknown.
-   */
   training: {
     runId: string;
     images: number | null;
   } | null;
-  /** Whether this is the version that reads the model's images. */
   current: boolean;
-  /**
-   * How the version counts the reviewed images it was held out from, beside
-   * the current version; null for the current version and for one that held
-   * nothing out.
-   */
+  /** Null for the current version or versions without held-out validation images. */
   comparison: VersionComparison | null;
 }
 
-/**
- * What one version read for a held-out image: its tally, `failed` when the
- * version could not read it, or null while it has not.
- */
 export type ComparedReading = Tally | "failed" | null;
 
-/**
- * One validation image of a candidate's training snapshot: what the reviewer
- * counted when the snapshot froze it, and what each version reads.
- */
 export interface ComparedImage {
   digest: string;
-  /** The dataset the snapshot froze it from, while the image is still in it. */
+  /** Null if the image was removed from its source dataset. */
   dataset: { id: string; filename: string } | null;
   reviewed: Tally;
   candidate: ComparedReading;
@@ -70,9 +48,8 @@ export interface ComparedImage {
   current: ComparedReading;
 }
 
-/** How closely one version's counts match the reviewer's over the scored images. */
 export interface CountAccuracy {
-  /** Mean absolute count error per image, for each class of the model. */
+  /** Per-class mean absolute count error per image. */
   meanError: Record<string, number>;
 }
 
@@ -81,13 +58,8 @@ interface ReadProgress {
   failed: number;
 }
 
-/**
- * A candidate set against the current version on the validation images the
- * candidate never trained on. Accuracy is scored only over the images both
- * have read, so the two numbers are always about the same images.
- */
+/** Validation comparison against the current version; `accuracy` is computed only over images both versions read. */
 export interface VersionComparison {
-  /** The current version it is compared against, or null when there is none. */
   currentVersionId: string | null;
   heldOut: number;
   candidate: ReadProgress;
@@ -99,7 +71,6 @@ export interface VersionComparison {
   } | null;
 }
 
-/** The comparison together with the images it was made on. */
 export interface VersionComparisonDetail extends VersionComparison {
   images: ComparedImage[];
 }

@@ -28,7 +28,6 @@ export const getDatasetDetail = createServerFn({ method: "GET" })
     datasetDetail(data.dataset, (await requireAccount()).id),
   );
 
-/** The datasets that train a model, which its photographs may join. */
 export const getModelDatasets = createServerFn({ method: "GET" })
   .validator(modelRefSchema)
   .handler(({ data }) => modelDatasetsDetail(data.model));
@@ -41,7 +40,6 @@ export const createDatasetMemberships = createServerFn({ method: "POST" })
   .validator(datasetImageAdditionSchema)
   .handler(({ data }) => addExperimentObservationImages(data));
 
-/** Founds a dataset for the images' model and adds them, in one step. */
 export const createDatasetFromImages = createServerFn({ method: "POST" })
   .validator(newDatasetImageAdditionSchema)
   .handler(({ data }) => addExperimentObservationImagesToNewDataset(data));

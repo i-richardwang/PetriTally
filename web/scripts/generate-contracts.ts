@@ -50,7 +50,6 @@ const contracts: ReadonlyArray<[string, ZodType]> = [
   ["training-snapshot", datasetSnapshotSchema],
 ];
 
-/** Every generated file by name: the contract schemas and the worker protocol. */
 const documents: ReadonlyArray<[string, unknown]> = [
   ...contracts.map(([name, schema]): [string, unknown] => [
     `${name}.schema.json`,

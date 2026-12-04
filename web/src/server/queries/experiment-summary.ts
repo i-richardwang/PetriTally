@@ -6,7 +6,6 @@ import { recordsSummary } from "../../domain/experiments/summary";
 import type { Executor } from "../infra/db/client";
 import { experimentRecords } from "./experiment-records";
 
-/** The experiment summarised by treatment, read from every unit's row. */
 export async function experimentSummary(
   design: ExperimentDesign,
   db: Executor,

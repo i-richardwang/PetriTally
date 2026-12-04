@@ -45,10 +45,6 @@ export const Route = createFileRoute("/_workbench/models/$model_/changesets/")({
   component: BatchesPage,
 });
 
-/**
- * The batches, led, while initial scans wait, by a way to review them one
- * after another on the image workbench, starting from the first waiting.
- */
 function BatchesPage() {
   const { model, batches } = Route.useLoaderData();
   useRouteRefresh(10_000);

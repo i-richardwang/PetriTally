@@ -3,11 +3,6 @@ import type { ReactNode } from "react";
 
 import { cn } from "./cn";
 
-/*
- * A determinate bar. It draws the ratio only; the number is written next to
- * it. `small` is the thin track that sits under a figure or in a table cell.
- */
-
 export function Progress({
   value,
   max,
@@ -35,17 +30,12 @@ export function Progress({
   );
 }
 
-/**
- * Work under way, as a side figure: its `label` and the count done at the
- * ends of a line and the thin bar under them.
- */
 export function ProgressMeter({
   count,
   label,
   max,
   value,
 }: {
-  /** The count written out, such as "3 / 50". */
   count: ReactNode;
   label: string;
   max: number;

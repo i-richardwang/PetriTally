@@ -27,11 +27,6 @@ import {
 import { findVersionComparisons } from "./find-version-comparisons";
 import { listTrainingRunOverviews } from "./list-training-run-overviews";
 
-/**
- * Everything one model's page shows: its versions with how many images
- * trained each, which one reads and how each candidate compares with it,
- * the training sets that train it, and their runs.
- */
 export async function modelDetail(
   modelId: string,
 ): Promise<ModelDetail | null> {
@@ -91,7 +86,6 @@ async function listVersionOverviews(
   }));
 }
 
-/** A comparison without its images, which the page asks for one version at a time. */
 function summary(
   detail: VersionComparisonDetail | undefined,
 ): VersionComparison | null {

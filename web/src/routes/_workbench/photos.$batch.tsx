@@ -21,7 +21,6 @@ import {
   PageSectionSkeleton,
 } from "../../ui/Page";
 
-/** `photo` names the photograph previewed beside the list. */
 const batchSearchSchema = z.object({
   photo: z.string().optional().catch(undefined),
 });

@@ -15,39 +15,25 @@ import { ChartTooltip } from "./ChartTooltip";
 import { useValueAxisWidth } from "./chartText";
 import { chartColor, Legend } from "./Legend";
 
-/*
- * A line per category over `data` against a numeric x axis keyed by `index`,
- * under a header row holding the chart's title and the legend of its
- * categories. Series take the chart colors in category order. Recharts
- * elements passed as `children` (reference lines) draw inside the chart
- * after the lines.
- */
-
 interface LineChartProps {
   categories: string[];
-  /** Recharts elements drawn inside the chart after the lines. */
+  /** Recharts elements rendered inside the plot after the lines (e.g. ReferenceLine). */
   children?: ReactNode;
-  /** One row per x value; a category without a value there leaves a gap in its line. */
   data: Partial<Record<string, number>>[];
   height: number;
   index: string;
-  /** Formats the x axis ticks; the bare number by default. */
   indexFormatter?: (value: number) => string;
-  /** The x values to mark on the axis, in place of evenly spaced ones. */
   indexTicks?: number[];
-  /** Display names by category. */
   labels: Record<string, string>;
   title: string;
-  /** Formats the hovered x value as the tooltip's title. */
   tooltipLabelFormatter: (label: number) => ReactNode;
   tooltipValueFormatter: (value: number) => string;
-  /** Formats the value axis ticks. */
   valueFormatter: (value: number) => string;
   xAxisDomain: AxisDomain;
   yAxisDomain: AxisDomain;
 }
 
-/** Room for the hovered dot (radius 5) at the top edge of the plot. */
+// Also used as top plot margin so active dots at the top edge are not clipped.
 const DOT_RADIUS = 5;
 
 export function LineChart({
@@ -92,7 +78,7 @@ export function LineChart({
               domain={xAxisDomain}
               interval="equidistantPreserveStart"
               padding={{ left: 20, right: 20 }}
-              // Tick labels render in a layer outside the axis group, so they carry the label class themselves.
+              // Recharts renders tick labels outside the axis group, so apply ui-chart-label directly.
               tick={{
                 className: "ui-chart-label",
                 transform: "translate(0, 6)",
@@ -144,7 +130,7 @@ export function LineChart({
             />
             {categories.map((category, position) => {
               const color = chartColor(position);
-              // Only isolated measurements need dots. Dense curves render as a single path.
+              // Render dots only for isolated points (missing both neighbors); contiguous segments draw as lines.
               const isolated = new Set(
                 data.flatMap((row, i) =>
                   row[category] !== undefined &&

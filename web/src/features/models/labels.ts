@@ -20,7 +20,6 @@ export function versionSourceLabel(source: ModelVersion["source"]): string {
     : VERSION_SOURCE_LABELS[source.kind]();
 }
 
-/** The color a movement is written in; none keeps the color of where it stands. */
 export function movementTone(moved: Movement): "success" | "error" | undefined {
   if (moved === "none") return undefined;
   return moved === "better" ? "success" : "error";

@@ -14,12 +14,7 @@ export const inferenceModelManifestSchema = z.strictObject({
   artifact: modelArtifactSchema,
 });
 
-/**
- * One execution of a version over an image. A `dish` version is handed the
- * dish coverage the image's analysis holds when the task is claimed, and
- * reads the frame it bounds; null reads the whole image, as a `whole_image`
- * version always does.
- */
+/** Null `coverage` runs inference on the whole image; `dish` versions use the image's dish crop. */
 export const inferenceAssignmentSchema = z.strictObject({
   manifest: inferenceModelManifestSchema,
   image: imageDigestSchema,
@@ -37,7 +32,6 @@ export const inferenceTargetSchema = z.strictObject({
 
 type InferenceModelManifest = z.infer<typeof inferenceModelManifestSchema>;
 
-/** What a Worker needs to run a version: its artifact, and the classes that artifact finds. */
 export function inferenceModelManifest(
   version: Pick<ModelVersion, "id" | "classes" | "artifact">,
 ): InferenceModelManifest {

@@ -8,7 +8,6 @@ import { useConfirmDestructive } from "../../ui/confirmDestructive";
 import { useNavigateAfterWrite } from "../../ui/hooks/useNavigateAfterWrite";
 import { toast } from "../../ui/kit/Toast";
 
-/** A batch page's secondary actions: deleting it with whatever still waits in it. */
 export function PhotoBatchMenu({
   batch,
   photoCount,

@@ -10,11 +10,8 @@ import { m } from "../paraglide/messages";
 import { readSession, redirect } from "../server/transport/http/session";
 import { documentTitle } from "../ui/documentTitle";
 
-/**
- * A signed-in visitor is sent on to their destination, unless the visit is
- * an OAuth authorization request that asked for a fresh sign-in: the query
- * on the page is what resumes that request once they sign in again.
- */
+// Redirect signed-in users unless this is an OAuth re-auth request;
+// .loose() preserves the OAuth query params needed to resume after sign-in.
 export const Route = createFileRoute("/login")({
   validateSearch: z.object({ returnTo: z.string().optional() }).loose(),
   head: () => ({

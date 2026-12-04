@@ -1,4 +1,3 @@
-/* Surfaces on the page carry no shadow; shadows belong to what floats over it. */
 .ui-card {
   --surface-gutter: 20px;
 

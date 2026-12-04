@@ -66,8 +66,6 @@ test("a unit counted by hand has a number with no photograph, and the count outr
     worker,
   );
 
-  // The day the seedlings were moved was never photographed; the counts
-  // taken at the bench stand for it.
   const readings = await recordManualReadings({
     experiment: experiment.id,
     observation: day14.id,
@@ -107,7 +105,6 @@ test("a unit counted by hand has a number with no photograph, and the count outr
     unfound: [],
   });
 
-  // A person who counted the photographed dish is believed over the detector.
   await recordManualReadings({
     experiment: experiment.id,
     observation: day0.id,
@@ -128,7 +125,6 @@ test("a unit counted by hand has a number with no photograph, and the count outr
   ).toEqual({ count: 4, source: "manual", unfound: [] });
   expect(recounted.images).toHaveLength(1);
 
-  // The unit's page carries the count on a day it has no photograph of.
   const series = (await unitSeries(
     { experiment: experiment.id, unit: units.get("A-2")! },
     { observation: day14.id },
@@ -141,7 +137,6 @@ test("a unit counted by hand has a number with no photograph, and the count outr
   ]);
   expect(series.shown).toBeNull();
 
-  // A count is replaced by entering it again, and withdrawn by entering nothing.
   await recordManualReadings({
     experiment: experiment.id,
     observation: day14.id,
@@ -179,7 +174,6 @@ test("a count answers the day's question in the model's classes", async () => {
       readings: [{ unit, tally: { ungerminated: 4, shoots: 1 } }],
     }),
   ).rejects.toThrow(ClassInvalidError);
-  // Every class the day counts must be given: a class left out is not zero.
   await expect(
     recordManualReadings({
       experiment: experiment.id,
@@ -242,7 +236,6 @@ test("a count is a record: it keeps its observation and unit, and holds a unit o
   await expect(deleteUnit({ experiment: experiment.id, unit })).rejects.toThrow(
     UnitConflictError,
   );
-  // A dish counted on day 14 was still on the bench then.
   await expect(
     recordCultureEvents({
       experiment: experiment.id,
@@ -252,7 +245,6 @@ test("a count is a record: it keeps its observation and unit, and holds a unit o
     }),
   ).rejects.toThrow(UnitConflictError);
 
-  // A dish that left the bench cannot be counted afterwards.
   await recordCultureEvents({
     experiment: experiment.id,
     units: [units.get("A-2")!],
@@ -272,7 +264,6 @@ test("a count is a record: it keeps its observation and unit, and holds a unit o
     }),
   ).rejects.toThrow(ManualReadingConflictError);
 
-  // Withdrawing the count frees the observation and the unit again.
   await recordManualReadings({
     experiment: experiment.id,
     observation: day14.id,

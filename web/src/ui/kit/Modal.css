@@ -1,8 +1,4 @@
-/*
- * Enter and exit are played by motion, so there are no transitions here.
- * Backdrop and panel share the `--z-index-popup` step; the panel comes after
- * the backdrop and covers it by document order.
- */
+/* Backdrop and popup share --z-index-popup and rely on DOM order so stacked modals interleave cleanly. */
 
 .ui-modal-backdrop {
   position: fixed;
@@ -72,7 +68,6 @@
   }
 }
 
-/* A refused backdrop click shakes the panel. */
 .ui-modal-deny-animation {
   animation: ui-modal-deny var(--duration-shake) var(--ease-shake);
 }
@@ -101,7 +96,6 @@
   color: var(--color-fg);
 }
 
-/* Pulls the close button 4px into the header's padding, 12px from the panel's edge. */
 .ui-modal-header-actions {
   display: flex;
   gap: 4px;
@@ -137,11 +131,6 @@
   @apply focus-ring;
 }
 
-/*
- * The body takes the height the panel has left and scrolls inside it; the
- * header and the footer keep theirs. A hairline appears on the side where
- * content runs on past the edge.
- */
 .ui-modal-content {
   --surface-gutter: 16px;
 

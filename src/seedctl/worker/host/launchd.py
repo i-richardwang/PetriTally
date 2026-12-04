@@ -1,5 +1,3 @@
-"""Launchd primitives; commands check platform support and load profiles once."""
-
 from __future__ import annotations
 
 import os
@@ -19,8 +17,7 @@ from seedctl.worker.host.profiles import (
 )
 
 LABEL_PREFIX = "com.seedbuddy.worker"
-# A stopping Worker leaves training at the next batch; the margin keeps it
-# from being killed while it writes an epoch checkpoint.
+# Grace window for training to finish a batch and flush its epoch checkpoint on stop.
 EXIT_TIMEOUT_SECONDS = 60
 
 
@@ -41,8 +38,7 @@ def launch_agent_document(name: str) -> dict[str, Any]:
         "Label": service_label(name),
         "ProgramArguments": [command, "worker", "run", name],
         "RunAtLoad": True,
-        # Restarted after a crash; a worker that stopped on purpose, because
-        # it was shut down or is no longer enrolled, stays down.
+        # Restart only on crash; intentional stops and server refusals exit 0.
         "KeepAlive": {"SuccessfulExit": False},
         "ThrottleInterval": 10,
         "ExitTimeOut": EXIT_TIMEOUT_SECONDS,
@@ -93,7 +89,7 @@ def start_service(name: str) -> None:
 
 
 def stop_service(name: str) -> None:
-    """Stop the Worker; `bootout` returns before launchd has let the process go."""
+    """Unload the service and wait until launchd finishes releasing the process."""
     if not service_loaded(name):
         return
     _launchctl("bootout", _service_target(name))
@@ -105,6 +101,5 @@ def stop_service(name: str) -> None:
 
 
 def restart_service(name: str) -> None:
-    """Replace the Worker with one that runs under its current definition."""
     stop_service(name)
     start_service(name)

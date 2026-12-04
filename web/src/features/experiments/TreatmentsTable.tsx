@@ -19,16 +19,11 @@ import { TreatmentDialog } from "./TreatmentDialog";
 import { TreatmentMenu } from "./TreatmentMenu";
 import { TreatmentName } from "./TreatmentName";
 
-/**
- * The experiment's design: each treatment, what sets it apart, and how many
- * units it holds, with a new treatment added from the toolbar.
- */
 export function TreatmentsTable({
   experiment,
   treatments,
 }: {
   experiment: string;
-  /** Each treatment with how many units it holds. */
   treatments: readonly TreatmentFrame[];
 }) {
   const [adding, setAdding] = useState(false);

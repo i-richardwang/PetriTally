@@ -15,36 +15,16 @@ import { formatCount } from "../../ui/numbers";
 import { datasetImageStateLabel } from "../datasets/labels";
 import { exclusionNote } from "./labels";
 
-/**
- * A unit's count on one day, or why there is none, read alike wherever the
- * day is shown. A count a person stands behind, by reviewing the photograph
- * or by entering it, is shown plain, and one nobody has reviewed yet
- * provisional; a count entered by hand carries a small mark saying so. One
- * read by a version that does not find every class of its model names the
- * classes it could not tell apart. One left out of the analysis is struck
- * through. A photograph not yet counted shows as a photograph, a day with
- * neither photograph nor count as absent, and only a failed count asks for
- * attention. A photograph found unclear is marked wherever it is shown,
- * whether or not the experiment counts it; where it does not, the count read
- * from it is struck through. A count entered by hand that no longer answers
- * what the day counts asks for attention, since only entering it again gives
- * the day a number. `link` wraps what is shown in a way to the day.
- */
 export function UnitDayCount({
   cell,
   link = (content) => content,
 }: {
-  /**
-   * The day resolved: its reading and why it stays out of the analysis, if
-   * it does, over the photograph and the entered count it came from.
-   */
   cell: Pick<SheetCell, "reading" | "exclusion" | "image" | "manual">;
   link?: (content: ReactElement) => ReactElement;
 }) {
   if (!cell.image && !cell.manual) return <Absent />;
   const { image, manual, reading, exclusion } = cell;
-  // A count entered by hand that leaves out a class the day has since come
-  // to count answers another question than the day asks, and says so.
+  // Flag manual counts that no longer match the observation's counted classes.
   const notes: string[] = [
     ...(image?.unclear ? [m.unclear_photo()] : []),
     ...(manual && reading?.source !== "manual"
@@ -133,7 +113,6 @@ export function UnitDayCount({
   );
 }
 
-/** A count's notes, one per line, in a tooltip over it. */
 function explain(notes: readonly string[], control: ReactElement) {
   if (notes.length === 0) return control;
   return (

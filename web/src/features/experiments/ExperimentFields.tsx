@@ -21,11 +21,6 @@ export function readExperimentFields(form: FormData): NotebookPage {
   };
 }
 
-/**
- * The notebook page of an experiment, read from the form by field name: its
- * name and free notes, then the culture it starts from as a section, and
- * last how its numbers are read.
- */
 export function ExperimentFields({
   disabled,
   defaults,

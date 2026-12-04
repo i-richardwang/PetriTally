@@ -8,13 +8,6 @@ import { cn } from "./cn";
 import { resolveIcon } from "./Icon";
 import { springTransition } from "./motionToken";
 
-/*
- * A link is made with `render` (a router `<Link>` or an `<a>`), not with
- * `href`, so in-app navigation goes through the router. With `render`, the
- * native `disabled` and `type` are left off and `aria-disabled` blocks clicks.
- * Pressing scales the element with a spring, whatever element `render` gives.
- */
-
 type ButtonType = "default" | "primary" | "dashed" | "text";
 type ButtonSize = "small" | "middle" | "large";
 
@@ -23,7 +16,7 @@ export interface ButtonProps extends Omit<
   "type"
 > {
   block?: boolean;
-  /** Primary only: the error color for a destructive action. */
+  /** Applies error styling; only takes effect when type="primary". */
   danger?: boolean;
   htmlType?: "button" | "submit" | "reset";
   icon?: LucideIcon | ReactNode;
@@ -136,7 +129,7 @@ export function Button({
 
   return useRender({
     defaultTagName: "button",
-    // Busy and disabled state belong to the component, so they come after the caller's props.
+    // Override caller props so loading/disabled state stays authoritative.
     props: mergeProps<"button">(defaultProps, props, {
       "aria-busy": loading || undefined,
       "aria-disabled": interactionDisabled || undefined,
@@ -146,5 +139,5 @@ export function Button({
   });
 }
 
-/** Popup triggers recognize a native `<button>` by this name (see `nativeButton.ts`). */
+// Recognized as a native <button> by popup triggers (see nativeButton.ts).
 Button.displayName = "Button";

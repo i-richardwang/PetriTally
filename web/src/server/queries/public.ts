@@ -1,5 +1,3 @@
-/** Public page queries; other files are module internals. */
-
 export { datasetDetail } from "./dataset-detail";
 export { datasetImageDetail } from "./dataset-image-detail";
 export { experimentPage } from "./experiment-page";

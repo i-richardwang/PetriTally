@@ -69,7 +69,6 @@ import { enrollWorker } from "../../workers/public";
 import { routeHandler, workerRequest, workerRoute } from "./testing";
 import { WorkerRequestError, workerErrorResponse } from "./worker";
 
-/** The account that sends this file's runs. */
 const account = (await signInAs("member")).user.id;
 
 test("worker HTTP errors answer with the status the protocol acts on", () => {
@@ -248,7 +247,6 @@ test("inference HTTP routes carry an image from upload to detection", async () =
   expect(renewed.status).toBe(200);
   expect(
     new Date((await renewed.json()).leaseExpiresAt).getTime(),
-    /** Test wall clock anchors the fixture or expiry assertion relative to the live database. */
   ).toBeGreaterThan(Date.now());
   expect(
     (

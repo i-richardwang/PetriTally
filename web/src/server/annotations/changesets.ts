@@ -148,7 +148,7 @@ async function recordOps(
       baseRevisionId,
       fullScan,
     });
-  // The batch row is locked. Replaying the same append returns the original receipts.
+  // Batch row is locked; replaying an identical append returns the original op IDs.
   const previous = existing
     ? await db
         .select({ id: changesetOps.id, op: changesetOps.op })
@@ -198,10 +198,7 @@ export async function appendChanges(
     );
   });
 }
-/**
- * A sweep freezes its base at start, compares only boxes centered in scanned tile cores,
- * and never removes a box added while it ran.
- */
+/** Diffs against the base frozen at start within scanned tile cores, preserving boxes added concurrently. */
 export async function recordSweep(
   id: string,
   modelId: string,
@@ -235,13 +232,7 @@ export async function recordSweep(
   await recordOps(id, ref, baseRevisionId, base, ops, !definition.scope, db);
 }
 
-/**
- * A person confirmed the whole image: what every whole-image scan still
- * proposed for it is settled by that confirmation. Its pending operations
- * leave the queue as rejected with `superseded`, so no batch keeps waiting on
- * an image a person has already verified, and none is ever applied over the
- * confirmed boxes. The caller holds the image lock, as decisions do.
- */
+/** Rejects pending full-scan proposals as superseded after human whole-image confirmation. Caller holds the image lock. */
 export async function settleScannedProposals(
   ref: AnnotationRef,
   actor: string,

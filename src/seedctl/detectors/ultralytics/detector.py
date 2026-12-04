@@ -35,14 +35,12 @@ from seedctl.io.image_io import read_image
 @dataclass(frozen=True)
 class YoloInferenceSettings:
     confidence: float
-    #: The resolution a frame is read at: the pixels along its longer side.
     image_size: int
-    #: What one read may find; a frame read through tiles is read once a tile.
+    # Per-tile limit when tiled.
     max_detections: int
     end_to_end: bool
-    #: The frame the version was trained on and reads; not part of its digest.
+    # Excluded from artifact digest.
     mode: InferenceMode
-    #: The side of the tiles a frame is read through; None reads it whole.
     tile_size: int | None = None
 
     def __post_init__(self) -> None:
@@ -65,8 +63,7 @@ class YoloInferenceSettings:
         return Tiling.reading(self.image_size, self.tile_size)
 
     def to_dict(self) -> dict[str, object]:
-        """The settings the artifact digest binds to the weights; a version
-        that reads its frames whole states no tile size."""
+        """Settings hashed into the artifact digest (omits mode, and omits tileSize when untiled)."""
         settings: dict[str, object] = {
             "confidence": self.confidence,
             "imageSize": self.image_size,
@@ -79,7 +76,6 @@ class YoloInferenceSettings:
 
 
 def ultralytics_runtime_descriptor() -> RuntimeDescriptor:
-    """The runtime identity this process would sign YOLO predictions with."""
     return RuntimeDescriptor(
         adapter="ultralytics",
         fingerprint=adapter_fingerprint(
@@ -96,10 +92,6 @@ def ultralytics_runtime_descriptor() -> RuntimeDescriptor:
 
 @dataclass
 class UltralyticsDetector:
-    """Run inference with the model document's calibrated settings, over the
-    whole image or the dish frame the version was trained on, read at its
-    resolution through its tiles."""
-
     weights: Path
     settings: YoloInferenceSettings
     class_names: tuple[str, ...]
@@ -150,7 +142,6 @@ class UltralyticsDetector:
         return self._model
 
     def validate_weights(self) -> None:
-        """Load weights and verify their declared class ordering before delivery."""
         self._predictor()
 
     def _window(
@@ -163,8 +154,6 @@ class UltralyticsDetector:
         return coverage_window(coverage, width, height)
 
     def _read(self, pixels: np.ndarray) -> Iterator[tuple[str, float, BoundingBox]]:
-        """The class, score and box, clipped to the pixels, of each object one
-        read finds."""
         options: dict[str, object] = {
             "source": pixels,
             "conf": self.settings.confidence,

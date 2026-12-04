@@ -24,7 +24,6 @@ export interface ImageRegionEvidence {
   key: string;
   clean: Buffer;
 }
-/** Persistent image evidence shares one bounded decode per selected region plan. */
 export function createImageEvidence(
   store: Pick<BlobStore, "read" | "putImmutable">,
 ) {
@@ -204,7 +203,6 @@ const evidence = createImageEvidence({
 export const readImageRegion = evidence.readRegion;
 export const readImageOverview = evidence.readOverview;
 
-/** Source-pixel evidence for a local inspection; bounded independently of the sweep plan. */
 export async function readImageCrop(digest: string, r: ImageRectangle) {
   return processImage(async () => {
     const source = await readBlob(imageBlobKey(digest));

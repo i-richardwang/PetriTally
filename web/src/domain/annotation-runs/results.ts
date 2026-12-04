@@ -7,30 +7,20 @@ import {
 import { type AnnotationDefinition, annotationContentSchema } from "./schema";
 import { owns, type RegionProposal, regionBoxes, tiles } from "./tasks";
 
-/** Overlap at which two regions' boxes are read as one object. */
 const SAME_OBJECT_IOU = 0.5;
 
-/**
- * How a region read an object, strongest first: a box kept from a region the
- * run did not redraw, a box whose center lies in the reading region's core,
- * a whole box in its halo, and a box its patch edge cut.
- */
+// Priority order (highest first) when deduplicating sightings across regions.
 const STANDINGS = ["retained", "owned", "context", "partial"] as const;
 type Standing = (typeof STANDINGS)[number];
 
-/** One reading of an object by one region of the image. */
 interface Sighting {
   region: string;
   bbox: ImageRectangle;
   standing: Standing;
 }
 
-/**
- * Groups the sightings that are one object: overlapping by at least
- * SAME_OBJECT_IOU, whatever class each region judged it, and at most one from
- * each region. Strongest overlaps join first; sightings within one region
- * always stay apart.
- */
+// Greedily cluster cross-region sightings with IoU >= SAME_OBJECT_IOU (class-agnostic),
+// highest IoU first, with at most one sighting per region per cluster.
 function sameObjects<T extends Sighting>(sightings: T[]): T[][] {
   const pairs: [number, number, number][] = [];
   const order = sightings
@@ -76,11 +66,8 @@ function sameObjects<T extends Sighting>(sightings: T[]): T[][] {
     .map((members) => members.map((i) => sightings[i]!));
 }
 
-/**
- * The strongest sighting of an object, the first region in grid order among
- * equals; none when a lone halo sighting went unconfirmed by the region that
- * owns its center. The object takes everything, class included, from it.
- */
+// Select the highest-standing sighting (grid order breaks ties);
+// drop unconfirmed single-region halo sightings.
 function representative<T extends Sighting>(object: T[]): T | null {
   const rank = (s: T) => STANDINGS.indexOf(s.standing);
   const best = object.reduce((a, b) => (rank(b) < rank(a) ? b : a));
@@ -91,12 +78,8 @@ function representative<T extends Sighting>(object: T[]): T | null {
   return confirmed ? best : null;
 }
 
-/**
- * The image as the run leaves it. Each region reads its core and the halo
- * around it, and the regions it did not redraw keep the boxes the run began
- * from. Neighbors that read one object near their shared edge yield one box,
- * so an object straddling a seam is neither doubled nor dropped.
- */
+// Merge redrawn region outputs with retained boxes from untouched tiles,
+// deduplicating objects that straddle region seams.
 export function collectRegions(
   definition: AnnotationDefinition,
   tasks: { taskId: string; region: ImageRegion; response: RegionProposal }[],

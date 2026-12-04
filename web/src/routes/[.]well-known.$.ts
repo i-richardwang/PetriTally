@@ -3,12 +3,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { auth } from "../server/auth/public";
 import { annotationResourceMetadata } from "../server/transport/mcp/access";
 
-/**
- * OAuth discovery lives at the site root: RFC 8414 authorization server
- * metadata and RFC 9728 protected resource metadata for each MCP server.
- * Better Auth answers from the same handler that serves /api/auth; the
- * annotation server's metadata is derived from it.
- */
+// Serves RFC 9728 MCP protected resource metadata, falling back to Better Auth
+// for RFC 8414 authorization server discovery.
 async function discover(request: Request): Promise<Response> {
   return (
     (await annotationResourceMetadata(request)) ??
