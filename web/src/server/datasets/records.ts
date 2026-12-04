@@ -12,7 +12,7 @@ import {
   markedUnclear,
   resolveDishCoverage,
 } from "../images/public";
-import { shownDetectingVersion } from "../inference/public";
+import { currentVersion } from "../inference/public";
 import {
   database,
   type Executor,
@@ -36,7 +36,8 @@ export interface ImageRecord {
   complete: boolean;
   modelId: string;
   detection: DetectionResult | null;
-  proposal: AnnotationDocument | null;
+  pendingAiCount: number;
+  hasPendingScan: boolean;
   annotation: AnnotationDocument | null;
   dish: DishCoverageResolution;
   unclear: boolean;
@@ -55,9 +56,21 @@ export function summarizeDatasetImage(
     digest: image.digest,
     filename: image.filename,
     detectionCount: detection?.instances.length ?? null,
-    proposalCount: record.proposal?.instances.length ?? null,
-    ...(annotation && !record.complete ? { partial: true } : {}),
-    reviewCount: annotation?.instances.length ?? null,
+    state: annotation
+      ? record.complete
+        ? "reviewed"
+        : "draft"
+      : detection
+        ? "detected"
+        : "unread",
+    pendingAiCount: record.pendingAiCount,
+    hasPendingScan: record.hasPendingScan,
+    hasPendingAi: record.pendingAiCount > 0 || record.hasPendingScan,
+    pendingAiInitial: !annotation && record.hasPendingScan,
+    reviewCount: record.complete
+      ? (annotation?.instances.length ?? null)
+      : null,
+    draftCount: record.complete ? null : (annotation?.instances.length ?? null),
     quality: detection?.quality ?? null,
     unclear: record.unclear,
   };
@@ -70,7 +83,7 @@ function recordQuery(db: Executor) {
   });
   const detection = imageDetection({
     imageId: datasetImages.imageId,
-    version: shownDetectingVersion(datasetImages.imageId, datasets.modelId),
+    version: currentVersion(datasets.modelId),
   });
   return detection.join(
     readings.join(
@@ -81,7 +94,8 @@ function recordQuery(db: Executor) {
           complete: readings.complete,
           modelId: datasets.modelId,
           detection: detection.detection,
-          proposal: readings.proposalDocument,
+          pendingAiCount: readings.pendingOpCount,
+          hasPendingScan: readings.hasPendingScan,
           annotation: readings.annotation,
           unclear: markedUnclear(datasetImages.imageId),
         })
@@ -98,7 +112,8 @@ function toRecord(
     complete: boolean;
     modelId: string;
     detection: DetectionResult | null;
-    proposal: AnnotationDocument | null;
+    pendingAiCount: number;
+    hasPendingScan: boolean;
     annotation: AnnotationDocument | null;
     unclear: boolean;
   },
@@ -108,7 +123,8 @@ function toRecord(
     complete: row.complete,
     modelId: row.modelId,
     detection: row.detection,
-    proposal: row.proposal,
+    pendingAiCount: row.pendingAiCount,
+    hasPendingScan: row.hasPendingScan,
     annotation: row.annotation,
     dish: resolveDishCoverage(row.image),
     unclear: row.unclear,

@@ -327,11 +327,16 @@ describe("annotation MCP authorization", () => {
     const read = JSON.parse(
       (await call("annotation-read", { ref })).content[0].text,
     );
-    expect(read.reading).toBe("proposal");
+    expect(read.reading).toBeNull();
+    expect(read.pendingScan).toMatchObject({ initial: true });
+    expect(read.pendingAi).toHaveLength(1);
+    expect(read.pendingAi).toMatchObject([
+      { changesetId: id, op: { type: "flag" } },
+    ]);
     expect(read.review).toBeNull();
     const partial = {
       ref,
-      input: "proposal",
+      input: "pending",
       scope: [{ x: 0, y: 0, width: 8, height: 8 }],
     };
     const redraw = await call("annotation-start", partial);

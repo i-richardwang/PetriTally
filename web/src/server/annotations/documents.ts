@@ -1,4 +1,12 @@
-import { diffBoxes } from "../../domain/annotation/changesets";
+import { eq } from "drizzle-orm";
+
+import {
+  conflictsWithPending,
+  diffBoxes,
+  locationFlag,
+  mayBeSameObject,
+  type SemanticOp,
+} from "../../domain/annotation/changesets";
 import { AnnotationConflictError } from "../../domain/annotation/errors";
 import {
   type AnnotationDocument,
@@ -10,49 +18,162 @@ import { assertInstanceClasses } from "../../domain/models/classes";
 import { canonicalJson } from "../../lib/json/canonical";
 import { lockImage, requireStoredImage } from "../images/public";
 import { type Executor, transaction } from "../infra/db/client";
+import {
+  pendingImageOps,
+  pendingOutcome,
+} from "../infra/db/pending-annotations";
+import { changesetOps } from "../infra/db/schema";
 import { requireModel } from "../models/public";
-import { settleScannedProposals } from "./changesets";
-import { canonical, writeRevision } from "./revisions";
+import { settleFullScans } from "./changesets";
+import { refreshImagePendingConflicts } from "./conflicts";
+import { canonical, revisionAt, writeRevision } from "./revisions";
 
-/**
- * Optimistically replaces `base` (null for initial review) under the image lock.
- * Preserves existing `complete` status unless `complete: true` promotes it and settles pending full-scan proposals.
- */
+export async function annotationDocument(
+  ref: AnnotationRef,
+  instances: AnnotationInstance[],
+  db: Executor,
+) {
+  const image = await requireStoredImage(ref.digest, db);
+  const model = await requireModel(ref.modelId, db);
+  const document = annotationSchema.parse({
+    schemaVersion: 1,
+    image: { digest: ref.digest, width: image.width, height: image.height },
+    instances,
+  });
+  assertInstanceClasses(model.classes, document.instances, "Annotation");
+  return document;
+}
+
+export function assertAnnotationBase(
+  current: Awaited<ReturnType<typeof canonical>>,
+  base: AnnotationInstance[] | null,
+  revisionId?: string | null,
+) {
+  if (
+    (revisionId !== undefined &&
+      revisionId !== (current?.revisionId ?? null)) ||
+    canonicalJson(current?.document.instances ?? null) !== canonicalJson(base)
+  )
+    throw new AnnotationConflictError();
+}
+
+/** Edits under the image lock; explicit confirmation promotes a draft. */
 export async function storeAnnotation(
   ref: AnnotationRef,
   instances: AnnotationInstance[],
   base: AnnotationInstance[] | null,
   actor = "workbench",
   complete?: true,
-): Promise<AnnotationDocument> {
+  options?: {
+    settleScanId?: string;
+    revisionId?: string | null;
+  },
+) {
   return transaction(async (db) => {
     await lockImage(ref.digest, db);
     const current = await canonical(ref, db);
-    if (
-      canonicalJson(current?.document.instances ?? null) !== canonicalJson(base)
-    ) {
-      throw new AnnotationConflictError();
-    }
-    const image = await requireStoredImage(ref.digest, db);
-    const model = await requireModel(ref.modelId, db);
-    const document = annotationSchema.parse({
-      schemaVersion: 1,
-      image: { digest: ref.digest, width: image.width, height: image.height },
-      instances,
-    });
-    assertInstanceClasses(model.classes, document.instances, "Annotation");
-    const nextComplete = Boolean(complete || current?.complete);
-    await writeRevision(
+    assertAnnotationBase(current, base, options?.revisionId);
+    const document = await annotationDocument(ref, instances, db);
+    const diff = diffBoxes(
+      current?.document.instances ?? [],
+      document.instances,
+    );
+    const revision = await writeRevision(
       db,
       ref,
       current,
       document,
-      diffBoxes(base ?? [], document.instances),
+      diff,
       { actor, source: "human" },
-      nextComplete,
+      Boolean(complete || current?.complete),
     );
-    if (complete) await settleScannedProposals(ref, actor, db);
-    return document;
+    if (complete) await settleFullScans(ref, actor, db);
+    else if (options?.settleScanId)
+      await settleFullScans(ref, actor, db, { only: options.settleScanId });
+    await settleEditedSuggestions(ref, diff, actor, db);
+    await refreshImagePendingConflicts(ref, db);
+    const { remaining, hasPendingScan } = await pendingOutcome(ref, db);
+    return {
+      status: "saved" as const,
+      revisionId: revision.revisionId,
+      remaining,
+      hasPendingScan,
+    };
+  });
+}
+
+/** Canvas changes supersede the patch proposals they resolve. */
+export async function settleEditedSuggestions(
+  ref: AnnotationRef,
+  diff: SemanticOp[],
+  actor: string,
+  db: Executor,
+) {
+  const additions = diff.filter((op) => op.type === "add").map((op) => op.box);
+  const touched = new Set(
+    diff.flatMap((op) =>
+      op.type === "add" ? [op.box.id] : "boxId" in op ? [op.boxId] : [],
+    ),
+  );
+  if (!touched.size) return;
+  for (const row of await pendingImageOps(ref, db)) {
+    if (row.fullScan) continue;
+    const suggestion = row.op;
+    const matchesAddition = additions.some((box) =>
+      suggestion.type === "add"
+        ? mayBeSameObject(box, suggestion.box)
+        : locationFlag(suggestion) &&
+          conflictsWithPending({ before: [], after: [box] }, row),
+    );
+    if (
+      row.delta.before.some((box) => touched.has(box.id)) ||
+      (suggestion.type === "add" && touched.has(suggestion.box.id)) ||
+      matchesAddition
+    ) {
+      await db
+        .update(changesetOps)
+        .set({ status: "rejected", decidedBy: actor, conflict: "superseded" })
+        .where(eq(changesetOps.id, row.id));
+    }
+  }
+}
+
+export function assertAnnotationRevision(
+  current: Awaited<ReturnType<typeof canonical>>,
+  expectedRevisionId: string | null,
+) {
+  if ((current?.revisionId ?? null) !== expectedRevisionId)
+    throw new AnnotationConflictError();
+}
+
+export async function restoreAnnotationRevision(
+  ref: AnnotationRef,
+  revisionId: string,
+  expectedRevisionId: string | null,
+  actor: string,
+) {
+  return transaction(async (db) => {
+    await lockImage(ref.digest, db);
+    const current = await canonical(ref, db);
+    assertAnnotationRevision(current, expectedRevisionId);
+    const past = await revisionAt(ref, revisionId, db);
+    if (!past)
+      throw new AnnotationConflictError(
+        "Unknown revision for this image and model",
+      );
+    const document = await annotationDocument(ref, past.instances, db);
+    const restored = await writeRevision(
+      db,
+      ref,
+      current,
+      document,
+      diffBoxes(current?.document.instances ?? [], document.instances),
+      { actor, source: "revert" },
+      past.complete,
+    );
+    if (past.complete) await settleFullScans(ref, actor, db);
+    await refreshImagePendingConflicts(ref, db);
+    return restored.revisionId;
   });
 }
 
@@ -64,9 +185,10 @@ export async function insertImportedAnnotations(
   db: Executor,
 ): Promise<void> {
   for (const document of documents) {
+    const ref = { modelId, digest: document.image.digest };
     await writeRevision(
       db,
-      { modelId, digest: document.image.digest },
+      ref,
       null,
       document,
       diffBoxes([], document.instances),
@@ -74,5 +196,7 @@ export async function insertImportedAnnotations(
       true,
       at,
     );
+    await settleFullScans(ref, "dataset-import", db);
+    await refreshImagePendingConflicts(ref, db);
   }
 }

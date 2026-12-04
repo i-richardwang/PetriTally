@@ -23,7 +23,7 @@ function awaiting(readings: JoinedReadings) {
     and(
       sql`${models.annotation}->>'instructions' <> ''`,
       not(readings.complete),
-      not(readings.proposed),
+      not(readings.hasPendingAi),
     ),
   );
 }

@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 
 import {
   datasetImageAdditionSchema,
@@ -33,8 +34,12 @@ export const getModelDatasets = createServerFn({ method: "GET" })
   .handler(({ data }) => modelDatasetsDetail(data.model));
 
 export const getDatasetImageDetail = createServerFn({ method: "GET" })
-  .validator(datasetImageRefSchema)
-  .handler(({ data }) => datasetImageDetail(data));
+  .validator(
+    datasetImageRefSchema.extend({ pendingAi: z.boolean().optional() }),
+  )
+  .handler(({ data: { pendingAi, ...ref } }) =>
+    datasetImageDetail(ref, pendingAi),
+  );
 
 export const createDatasetMemberships = createServerFn({ method: "POST" })
   .validator(datasetImageAdditionSchema)

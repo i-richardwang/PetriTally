@@ -1,14 +1,15 @@
 import { desc, eq, sql } from "drizzle-orm";
 
-import { batchState } from "../../domain/annotation/changesets";
 import type {
-  AiReviewSummary,
   ModelDetail,
   VersionComparison,
   VersionComparisonDetail,
   VersionOverview,
 } from "../../domain/models/read-model";
-import { changesetSummaries } from "../annotations/public";
+import {
+  countFrozenChangesets,
+  pendingImageDigests,
+} from "../annotations/public";
 import { listDatasetOverviews } from "../datasets/public";
 import { type Executor, snapshot } from "../infra/db/client";
 import {
@@ -37,18 +38,23 @@ export async function modelDetail(
       .where(eq(models.id, modelId));
     if (!row) return null;
     const entry = { model: toModel(row.model), records: toModelRecords(row) };
-    const [versions, datasets, runs, batches] = await Promise.all([
+    const [versions, datasets, runs, batches, queue] = await Promise.all([
       listVersionOverviews(modelId, db),
       listDatasetOverviews(modelId, db),
       listTrainingRunOverviews({ modelId }, db),
-      changesetSummaries(modelId, db),
+      countFrozenChangesets(modelId, db),
+      pendingImageDigests(modelId, db),
     ]);
     return {
       ...entry,
       versions,
       datasets,
       runs,
-      aiReview: aiReviewSummary(batches),
+      aiReview: {
+        batches,
+        pendingImages: queue.length,
+        firstPendingImage: queue[0] ?? null,
+      },
     };
   });
 }
@@ -92,19 +98,4 @@ function summary(
   if (!detail) return null;
   const { images: _images, ...comparison } = detail;
   return comparison;
-}
-
-function aiReviewSummary(
-  batches: Awaited<ReturnType<typeof changesetSummaries>>,
-): AiReviewSummary {
-  const sum = (pick: (batch: (typeof batches)[number]) => number) =>
-    batches.reduce((total, batch) => total + pick(batch), 0);
-  return {
-    batches: batches.length,
-    pendingBatches: batches.filter((batch) => batchState(batch) !== "done")
-      .length,
-    pendingChanges: sum((batch) => batch.pending),
-    checks: sum((batch) => batch.pendingCheck),
-    pendingImages: sum((batch) => batch.waitingImages),
-  };
 }

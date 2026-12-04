@@ -22,16 +22,16 @@ Check each target image with `annotation-find` (never ask for a digest or model 
    - Keep at most 4 active workers. Workers inspect via `annotation-inspect` and call `changeset-append` idempotently; workers never call `changeset-create` or `changeset-submit`.
    - After all workers finish and their append receipts are verified, call `changeset-submit` **once** from the coordinator, then inspect the final state with `changeset-read`.
 3. **Explicit whole-image or scoped redraw on existing canonical boxes (rare)**:
-   - Use `annotation-start` with an existing `input` (`"review"`, `"proposal"`, or `"detection"`) only when the user explicitly requests redrawing an already-annotated image. Save a before snapshot first; cancel or restart only on explicit user request and never automatically replace completed work.
+   - Use `annotation-start` with an existing `input` (`"review"`, `"pending"`, or `"detection"`) only when the user explicitly requests redrawing an already-annotated image. Save a before snapshot first; cancel or restart only on explicit user request and never automatically replace completed work.
    - Every completed sweep submits a changeset anchored to the canonical revision observed when the run started.
 
 ## Discipline, conflicts, and reporting
 
 - Verify receipts and live progress. Stop dispatch immediately when the user stops the task or a blocking failure needs attention. Preserve checkpoints and avoid blind retries.
 - Never retry to force-overwrite conflicts (`source-changed`, `pending-overlap`, `site-occupied`, `id-occupied`, `class-unavailable`). Leave conflicted operations for human review.
-- Do not infer current counts from a prior published proposal while a run is active. Report whole-image completion only after the service confirms `status: "succeeded"`.
+- Use `annotation-read` for the active photographic reading and pending AI suggestions. Report whole-image completion only after the service confirms `status: "succeeded"`.
 - For all completed sweeps, report the returned `changesetId`, box and uncertainty counts, any coverage limitations (including excluded halo owners), and that its operations await human review.
 - For submitted calibration changesets, summarize `changeset-read` receipts grouped by:
   1. **Pending human review vs conflicted** (with exact conflict reasons), and
   2. **Dataset and Train vs Validation split impact**.
-- Direct the user to **AI annotation review** on the model's page: an initial scan is confirmed image by image on the whole image, and a calibration is decided change by change. When evaluating model-training impact, remind them they can run **Trial training** on the batch's training subset first without changing the reviewed annotations or the validation subset baseline.
+- Direct the user to the image workbench or the model's **AI suggestions** queue. Initial scans can be edited and confirmed on the canvas. Calibrations can be compared and decided in place. Confirmed annotations can change experiment readings and enter training snapshots.

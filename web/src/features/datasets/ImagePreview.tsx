@@ -29,11 +29,7 @@ export function ImagePreview({
           <ImageStatus image={image} />
         </DescriptionsItem>
         <DescriptionsItem label={m.boxes_label()}>
-          <BoxCount
-            detected={image.detectionCount}
-            proposed={image.proposalCount}
-            boxes={image.reviewCount}
-          />
+          <BoxCount image={image} />
         </DescriptionsItem>
         {hasQualityNotes(image) ? (
           <DescriptionsItem label={m.dataset_preview_quality()}>

@@ -13,15 +13,22 @@ codex mcp add seedbuddy-annotation --url 'https://<workbench>/api/annotation/mcp
 
 ## Workflows
 
-AI output never mutates canonical human annotations directly—every completed sweep or calibration produces a **changeset** reviewed in **AI annotation review** (`/models/$model/changesets`). See [Readings](readings.md#precedence) for how proposals enter counts.
+The image workbench has three annotation layers.
+
+- **Model detection** is a read-only reference from the current model version. Compare it on the canvas or explicitly load its boxes into an editable draft.
+- **Canonical annotation** contains the user's draft or confirmed boxes. Each commit adds one revision per image, including a scan or a group of calibration changes. Revision history restores an earlier draft or confirmation by appending a revision.
+- **AI suggestions** are pending changes from completed sweeps and calibrations. Review them on the image or start with the deduplicated model queue at `/models/$model/changesets`. An empty pending scan still appears in the queue with zero suggestions. The task tab groups suggestions by their original batch and supports reverting applied changes.
+
+[Experiment readings](readings.md#precedence) use manual tallies, confirmed annotations, and current-version detections in that order. New training snapshots include confirmed annotations.
 
 1. **Tiled sweep** (initial full-area coverage or explicit redraws): `annotation-start` → loop `annotation-next` / `annotation-context` / `annotation-view` / `annotation-preview` / `annotation-submit`.
    - At most one active run per `(digest, modelId)`; settings and coverage freeze at run start. Accepted regions persist durably across conversations; completing the final region submits a changeset anchored to the starting revision.
    - Coordinates in `annotation-preview` are `[ymin, xmin, ymax, xmax]` normalized `0–1000` relative to `CLEAN`.
 2. **Local calibration** (targeted fixes): `annotation-inspect` + `changeset-create` / `changeset-append` / `changeset-submit`.
    - Uses native-resolution crops and original-image pixel coordinates `{ x, y, width, height }`.
-   - `changeset-submit` freezes the batch and flags conflicts (`pending-overlap`, `source-changed`, `site-occupied`, `id-occupied`, `class-unavailable`) without writing revisions.
-3. **Human review & trial training**: Initial scans confirm whole-image (settling pending whole-image proposals as `superseded`); calibrations review change by change; trial training overlays a batch onto a frozen dataset snapshot without altering canonical reviews.
+   - `changeset-submit` freezes the batch and evaluates conflicts across pending suggestions. Later edits, decisions, and restores update those conflicts.
+3. **Human review**: Edit and confirm a scan as a whole, or reject that scan from the image queue. Confirming a scan makes the image eligible for training and experiment readings. Calibration decisions preserve whether the image was already confirmed. Direct canvas edits settle affected calibration suggestions.
+4. **Accept clear and revert**: Accept clear confirms a pending scan only if the whole scan is clear and the image has no existing boxes or confirmation. It applies clear calibration suggestions together per image. Batch revert restores an as-is scan only while its confirmation remains the current revision. For calibrations it reverts eligible operations together and skips boxes touched by later revisions.
 
 Built-in MCP prompts (`annotate-initial`, `calibrate-annotations`) and live tool schemas are served by the MCP endpoint. Multi-agent prompt templates live in [`docs/ai-annotation-prompts/`](ai-annotation-prompts/coordinator.md).
 

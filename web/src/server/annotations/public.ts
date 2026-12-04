@@ -1,10 +1,25 @@
-export { decideChanges, submitChangeset } from "./adoption";
+export { pendingImageStats } from "../infra/db/pending-annotations";
+export { revertChangeset, submitChangeset } from "./adoption";
 export {
+  annotationImageName,
   changesetDetail,
-  changesetItems,
   changesetSummaries,
+  changesetTask,
+  countFrozenChangesets,
   listChangesets,
-  readChangesetOp,
+  pendingImageDigests,
+  pendingImageQueue,
 } from "./changeset-queries";
 export { appendChanges, createChangeset, recordSweep } from "./changesets";
-export { insertImportedAnnotations, storeAnnotation } from "./documents";
+export {
+  insertImportedAnnotations,
+  restoreAnnotationRevision,
+  storeAnnotation,
+} from "./documents";
+export {
+  adoptClearImageSuggestions,
+  confirmImageScan,
+  decideImageSuggestions,
+  rejectImageScan,
+} from "./image-decisions";
+export { listAnnotationRevisions } from "./revisions";

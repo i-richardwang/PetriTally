@@ -1,4 +1,4 @@
-import { EyeOff, ImageIcon, PencilLine } from "lucide-react";
+import { EyeOff, ImageIcon, PencilLine, Sparkles } from "lucide-react";
 import type { ReactElement } from "react";
 
 import type { SheetCell } from "../../domain/experiments/read-model";
@@ -26,6 +26,7 @@ export function UnitDayCount({
   const { image, manual, reading, exclusion } = cell;
   // Flag manual counts that no longer match the observation's counted classes.
   const notes: string[] = [
+    ...(image?.hasPendingAi ? [m.ai_pending_tooltip()] : []),
     ...(image?.unclear ? [m.unclear_photo()] : []),
     ...(manual && reading?.source !== "manual"
       ? [m.experiment_cell_manual_unanswered()]
@@ -66,6 +67,7 @@ export function UnitDayCount({
               aria-label={m.experiment_cell_manual()}
             />
           ) : null}
+          {image?.hasPendingAi ? <PendingIndicator /> : null}
           {image?.unclear ? (
             <Icon icon={EyeOff} size={12} aria-label={m.unclear_label()} />
           ) : null}
@@ -91,7 +93,12 @@ export function UnitDayCount({
   if (image.state === "failed") {
     return explain(
       [...notes, ...(image.error ? [image.error] : [])],
-      link(<Status tone="error">{m.failed_label()}</Status>),
+      link(
+        <Status tone="error">
+          {m.failed_label()}
+          {image.hasPendingAi ? <PendingIndicator /> : null}
+        </Status>,
+      ),
     );
   }
   const waiting =
@@ -108,8 +115,17 @@ export function UnitDayCount({
           aria-label={waiting}
           className="align-middle"
         />
+        {image.hasPendingAi ? <PendingIndicator /> : null}
       </Text>,
     ),
+  );
+}
+
+function PendingIndicator() {
+  return (
+    <Text as="span" type="warning">
+      <Icon icon={Sparkles} size={12} aria-label={m.ai_pending_tooltip()} />
+    </Text>
   );
 }
 

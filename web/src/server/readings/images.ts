@@ -1,13 +1,4 @@
-import {
-  and,
-  desc,
-  eq,
-  exists,
-  isNotNull,
-  or,
-  type SQLWrapper,
-  sql,
-} from "drizzle-orm";
+import { and, eq, exists, type SQLWrapper, sql } from "drizzle-orm";
 import { alias, type PgSelect } from "drizzle-orm/pg-core";
 
 import {
@@ -19,38 +10,34 @@ import type {
   AnnotationDocument,
   AnnotationRef,
 } from "../../domain/annotation/schema";
-import type {
-  AnnotationProgress,
-  AnnotationProposal,
-} from "../../domain/annotation-runs/schema";
+import type { AnnotationProgress } from "../../domain/annotation-runs/schema";
 import type { DetectionResult } from "../../domain/detection/schema";
 import { ImageNotFoundError } from "../../domain/images/errors";
 import type { Tally } from "../../domain/models/classes";
-import { shownDetectingVersion } from "../inference/public";
-import { database, type Executor } from "../infra/db/client";
+import { currentVersion } from "../inference/public";
+import { type Executor, snapshot } from "../infra/db/client";
 import {
-  annotationChangesets,
+  pendingImageOps,
+  pendingImageScans,
+  pendingImageStats,
+  validationImage,
+} from "../infra/db/pending-annotations";
+import {
   annotationRuns,
   annotations,
-  changesetImages,
-  changesetOps,
   images,
   inferenceOutcomes,
 } from "../infra/db/schema";
 
 // Subqueries alias their tables so outer-query columns from the same table are never shadowed.
 
-function proposalRunId(imageId: SQLWrapper, modelId: SQLWrapper | string) {
-  const run = alias(annotationRuns, "proposal_run");
-  return sql<
-    string | null
-  >`(select ${run.id} from ${annotationRuns} as ${run} where ${run.imageId} = ${imageId} and ${run.modelId} = ${modelId} and ${run.status} = 'succeeded' order by ${run.createdAt} desc, ${run.id} desc limit 1)`;
-}
-
-export function hasProposal(imageId: SQLWrapper, modelId: SQLWrapper) {
-  const run = alias(annotationRuns, "proposal_run");
+export function hasConfirmedAnnotation(
+  imageId: SQLWrapper,
+  modelId: SQLWrapper,
+) {
+  const annotation = alias(annotations, "confirmed_annotation");
   return exists(
-    sql`(select 1 from ${annotationRuns} as ${run} where ${run.imageId} = ${imageId} and ${run.modelId} = ${modelId} and ${run.status} = 'succeeded')`,
+    sql`(select 1 from ${annotations} as ${annotation} where ${annotation.imageId} = ${imageId} and ${annotation.modelId} = ${modelId} and ${annotation.complete})`,
   );
 }
 
@@ -70,16 +57,12 @@ export function imageReadings({
   modelId: SQLWrapper | string;
 }) {
   const annotation = alias(annotations, "reading_annotations");
-  const proposal = alias(annotationRuns, "reading_proposals");
   const active = alias(annotationRuns, "reading_runs");
   return {
     revisionId: annotation.revisionId,
     complete: sql<boolean>`coalesce(${annotation.complete},false)`,
     annotation: sql<AnnotationDocument | null>`${annotation.document}`,
-    proposed: sql<boolean>`${proposal.id} is not null`,
-    proposal: sql<AnnotationProposal | null>`case when ${proposal.result} is null then null else ${proposal.result} || jsonb_build_object('createdAt', to_char(${proposal.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')) end`,
-    proposalDocument: sql<AnnotationDocument | null>`${proposal.result}->'document'`,
-    proposalTally: sql<Tally | null>`${proposal.tally}`,
+    ...pendingImageStats(imageId, modelId),
     annotationTally: sql<Tally | null>`case when ${annotation.complete} then ${annotation.tally} else null end`,
     progress: sql<AnnotationProgress | null>`case when ${active.id} is null then null else jsonb_build_object('completed', ${active.completed}, 'total', ${active.total}) end`,
     join<Query extends PgSelect>(query: Query) {
@@ -88,7 +71,6 @@ export function imageReadings({
           annotation,
           and(eq(annotation.imageId, imageId), eq(annotation.modelId, modelId)),
         )
-        .leftJoin(proposal, eq(proposal.id, proposalRunId(imageId, modelId)))
         .leftJoin(
           active,
           and(
@@ -129,7 +111,7 @@ export function imageDetection({
 }
 
 export async function readAnnotationReading(ref: AnnotationRef) {
-  const readings = await readReadings(ref, await database());
+  const readings = await snapshot((db) => readReadings(ref, db));
   if (!readings) throw new ImageNotFoundError("Image not found");
   return annotationReading(readings);
 }
@@ -141,41 +123,8 @@ export async function readReadings(
   const readings = imageReadings({ imageId: images.id, modelId: ref.modelId });
   const detection = imageDetection({
     imageId: images.id,
-    version: shownDetectingVersion(images.id, ref.modelId),
+    version: currentVersion(ref.modelId),
   });
-  const [calibration] = await db
-    .select({ id: annotationChangesets.id })
-    .from(changesetImages)
-    .innerJoin(
-      annotationChangesets,
-      eq(annotationChangesets.id, changesetImages.changesetId),
-    )
-    .where(
-      and(
-        eq(changesetImages.imageId, ref.digest),
-        // Calibrations are partial edits or full redraws of already-reviewed images; initial full scans are excluded.
-        or(
-          eq(changesetImages.fullScan, false),
-          isNotNull(changesetImages.baseRevisionId),
-        ),
-        eq(annotationChangesets.modelId, ref.modelId),
-        eq(annotationChangesets.frozen, true),
-        exists(
-          db
-            .select({ one: sql`1` })
-            .from(changesetOps)
-            .where(
-              and(
-                eq(changesetOps.changesetId, changesetImages.changesetId),
-                eq(changesetOps.imageId, changesetImages.imageId),
-                eq(changesetOps.status, "pending"),
-              ),
-            ),
-        ),
-      ),
-    )
-    .orderBy(desc(annotationChangesets.createdAt))
-    .limit(1);
   const [row] = await detection
     .join(
       readings.join(
@@ -187,7 +136,7 @@ export async function readReadings(
             height: images.height,
             detection: detection.detection,
             annotation: readings.annotation,
-            proposal: readings.proposal,
+            validation: validationImage(images.id, ref.modelId),
             progress: readings.progress,
           })
           .from(images)
@@ -195,7 +144,24 @@ export async function readReadings(
       ),
     )
     .where(eq(images.id, ref.digest));
-  return row ? { ref, ...row, calibration: calibration ?? null } : null;
+  if (!row) return null;
+  const [ops, scans] = await Promise.all([
+    pendingImageOps(ref, db),
+    pendingImageScans(ref, db),
+  ]);
+  const pendingAi = ops.map((item) => ({
+    ...item,
+    createdAt: item.createdAt.toISOString(),
+  }));
+  const [scan] = scans;
+  return {
+    ref,
+    ...row,
+    pendingAi,
+    pendingScan: scan
+      ? { changesetId: scan.changesetId, initial: !row.annotation }
+      : null,
+  };
 }
 
 export async function readReview(

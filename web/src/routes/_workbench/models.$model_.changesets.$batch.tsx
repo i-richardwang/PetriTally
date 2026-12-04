@@ -1,43 +1,35 @@
-import { createFileRoute, linkOptions, notFound } from "@tanstack/react-router";
-import { z } from "zod";
+import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { ListChecks, RotateCcw } from "lucide-react";
 
-import { ChangesetReview } from "../../features/annotation/ChangesetReview";
-import { ImageWorkbenchSkeleton } from "../../features/annotation/ImageWorkbench";
 import {
   type BatchView,
   batchTitle,
 } from "../../features/annotation/review-queue";
-import { SweepReview } from "../../features/annotation/SweepReview";
 import { modelCrumbs } from "../../features/models/crumbs";
-import { getChangeset } from "../../functions/changesets";
+import { getChangeset, revertChangeset } from "../../functions/changesets";
 import { m } from "../../paraglide/messages";
+import { useConfirmDestructive } from "../../ui/confirmDestructive";
 import { documentTitle } from "../../ui/documentTitle";
-import { useStep } from "../../ui/hooks/useStep";
-
-const batchSearchSchema = z.object({
-  view: z.enum(["image", "changes"]).optional().catch(undefined),
-  image: z.string().optional().catch(undefined),
-  checks: z.boolean().optional().catch(undefined),
-});
-
-const shownPictures = (loaderData: unknown) => {
-  const view = loaderData as BatchView | undefined;
-  return view?.image ? [view.image.review.ref.digest] : [];
-};
+import { Button } from "../../ui/kit/Button";
+import { PageHeaderSkeleton, TableSkeleton } from "../../ui/kit/PageSkeleton";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "../../ui/kit/Table";
+import { TextLink } from "../../ui/kit/TextLink";
+import { toast } from "../../ui/kit/Toast";
+import { Page, PageColumnSkeleton } from "../../ui/Page";
 
 export const Route = createFileRoute(
   "/_workbench/models/$model_/changesets/$batch",
 )({
-  validateSearch: batchSearchSchema,
-  loaderDeps: ({ search }) => ({ view: search.view, image: search.image }),
-  loader: async ({ params, deps }) => {
+  loader: async ({ params }) => {
     const view = await getChangeset({
-      data: {
-        modelId: params.model,
-        id: params.batch,
-        view: deps.view,
-        image: deps.image,
-      },
+      data: { modelId: params.model, id: params.batch },
     });
     if (!view) throw notFound();
     return view;
@@ -48,82 +40,120 @@ export const Route = createFileRoute(
       return [
         ...modelCrumbs(view.model),
         {
-          label: m.batch_review(),
-          href: `/models/${view.model.id}/changesets`,
+          label: m.ai_suggestions_label(),
+          href: `/models/${view.model.id}/changesets?tab=tasks`,
         },
         { label: batchTitle(view.summary) },
-        ...(view.image && (view.summary.images > 1 || view.summary.title)
-          ? [{ label: view.image.review.filename }]
-          : []),
       ];
     },
   },
   head: ({ loaderData }) => ({
     meta: [
-      {
-        title: documentTitle(
-          loaderData &&
-            m.batch_review_title({ batch: batchTitle(loaderData.summary) }),
-        ),
-      },
+      { title: documentTitle(loaderData && batchTitle(loaderData.summary)) },
     ],
   }),
-  pendingComponent: ImageWorkbenchSkeleton,
+  pendingComponent: () => (
+    <PageColumnSkeleton>
+      <PageHeaderSkeleton icon />
+      <TableSkeleton rows={4} />
+    </PageColumnSkeleton>
+  ),
   component: BatchPage,
 });
 
 function BatchPage() {
-  const view = Route.useLoaderData();
-  const search = Route.useSearch();
-  const navigate = Route.useNavigate();
-  const { pending, step } = useStep(shownPictures);
-  const title = batchTitle(view.summary);
-  const target = (image: string, checks = search.checks) =>
-    linkOptions({
-      to: "/models/$model/changesets/$batch",
-      params: { model: view.model.id, batch: view.summary.id },
-      search: { view: "image" as const, image, checks },
+  const { model, summary, detail } = Route.useLoaderData();
+  const confirm = useConfirmDestructive();
+  const counts = new Map<string, number>();
+  const appliedImages = new Set<string>();
+  for (const row of detail.ops) {
+    if (row.status === "pending")
+      counts.set(row.imageId, (counts.get(row.imageId) ?? 0) + 1);
+    if (row.status === "applied" && row.conflict !== "later-edit")
+      appliedImages.add(row.imageId);
+  }
+  const canRevert = detail.images.some((row) =>
+    row.fullScan
+      ? row.scanStatus === "confirmed" &&
+        row.confirmedRevisionId !== null &&
+        row.confirmedRevisionId === row.revisionId
+      : appliedImages.has(row.imageId),
+  );
+  const revert = () =>
+    confirm({
+      title: m.ai_revert_task(),
+      content: m.ai_revert_task_description(),
+      confirmLabel: m.ai_revert_task(),
+      failure: m.ai_decision_failed(),
+      onConfirm: async () => {
+        const outcome = await revertChangeset({
+          data: { id: summary.id },
+        });
+        if (
+          outcome.revertedImages > 0 &&
+          (outcome.skippedImages > 0 || outcome.skippedOps > 0)
+        ) {
+          toast.success(
+            m.ai_revert_partial({
+              reverted: outcome.revertedImages,
+              skippedImages: outcome.skippedImages,
+              skippedOps: outcome.skippedOps,
+            }),
+          );
+        } else if (outcome.revertedImages > 0) {
+          toast.success(m.ai_revert_done({ reverted: outcome.revertedImages }));
+        } else {
+          toast.error(m.ai_revert_skipped_all());
+        }
+      },
     });
-  // Intentionally unkeyed by batch so stepping between initial scans preserves viewport state.
-  if (view.view === "image")
-    return (
-      <SweepReview
-        view={view}
-        title={title}
-        onlyChecks={!!search.checks}
-        onOnlyChecksChange={(checks) =>
-          void navigate({
-            search: (previous) => ({
-              ...previous,
-              checks: checks || undefined,
-            }),
-            replace: true,
-          })
-        }
-        stepTo={(image) => step(target(image))}
-        stepToBatch={(batch) =>
-          step(
-            linkOptions({
-              to: "/models/$model/changesets/$batch",
-              params: { model: view.model.id, batch },
-              search: { view: "image" as const, checks: search.checks },
-            }),
-          )
-        }
-        stepping={pending}
-        onChanges={() => void navigate({ search: { view: "changes" } })}
-      />
-    );
   return (
-    <ChangesetReview
-      key={view.summary.id}
-      view={view}
-      title={title}
-      onWholeImage={
-        view.summary.initial
-          ? () => void navigate({ search: { view: "image" } })
-          : undefined
+    <Page
+      title={batchTitle(summary)}
+      icon={ListChecks}
+      actions={
+        canRevert ? (
+          <Button icon={RotateCcw} onClick={revert}>
+            {m.ai_revert_task()}
+          </Button>
+        ) : undefined
       }
-    />
+    >
+      <Table aria-label={m.dataset_images()} narrow="cards">
+        <TableHeader>
+          <tr>
+            <TableHead>{m.image_label()}</TableHead>
+            <TableHead numeric>{m.ai_suggestions_label()}</TableHead>
+          </tr>
+        </TableHeader>
+        <TableBody>
+          {detail.images.map(({ imageId, filename, scanStatus }) => {
+            const pendingCount = counts.get(imageId) ?? 0;
+            return (
+              <TableRow key={imageId} clickable>
+                <TableCell cellSlot="title">
+                  <TextLink
+                    render={
+                      <Link
+                        to="/models/$model/images/$digest"
+                        params={{ model: model.id, digest: imageId }}
+                        search={{ fromBatch: summary.id }}
+                      />
+                    }
+                  >
+                    {filename}
+                  </TextLink>
+                </TableCell>
+                <TableCell numeric>
+                  {pendingCount === 0 && scanStatus === "pending"
+                    ? m.batch_progress_scan()
+                    : pendingCount}
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+    </Page>
   );
 }

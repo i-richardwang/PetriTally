@@ -5,10 +5,8 @@ import {
   conflictsWithPending,
   deltaFor,
   diffSweep,
-  isCoverageComplete,
   reclassifyOperation,
   type SemanticOp,
-  scanCoverageAction,
   semanticOpSchema,
 } from "./changesets";
 
@@ -54,45 +52,6 @@ describe("semantic operations", () => {
   });
 });
 
-test("coverage requires resolution of every operation on an incomplete image", () => {
-  for (const base of [false, true])
-    for (const fullScan of [false, true]) {
-      expect(isCoverageComplete(base, fullScan, [])).toBe(base || fullScan);
-      for (const type of [
-        "add",
-        "update",
-        "merge",
-        "remove",
-        "split",
-        "flag",
-      ] as const) {
-        for (const selected of [false, true]) {
-          const ids = new Set(selected ? ["target"] : []);
-          const resolved = {
-            id: "other",
-            op: { type },
-            status: "rejected" as const,
-          };
-          for (const [status, eligible] of [
-            ["applied", true],
-            ["rejected", true],
-            ["reverted", false],
-            ["pending", selected && type !== "flag"],
-          ] as const) {
-            expect(
-              isCoverageComplete(
-                base,
-                fullScan,
-                [resolved, { id: "target", op: { type }, status }],
-                ids,
-              ),
-            ).toBe(base || (fullScan && eligible));
-          }
-        }
-      }
-    }
-});
-
 test("a spot reclassification changes the class while retaining the original edit", () => {
   expect(reclassifyOperation({ type: "flag", boxId: a.id }, "live")).toEqual({
     type: "update",
@@ -121,32 +80,6 @@ test("a spot reclassification changes the class while retaining the original edi
   expect(() =>
     reclassifyOperation({ type: "flag", point: { x: 1, y: 1 } }, "live"),
   ).toThrow();
-});
-
-test("coverage-only decisions require an unchanged empty scan or completion owned by the batch", () => {
-  const empty = {
-    fullScan: true,
-    complete: false,
-    revisionId: null,
-    baseRevisionId: null,
-    coverageFromThisBatch: false,
-  };
-  const owned = { ...empty, complete: true, coverageFromThisBatch: true };
-  const rejected = {
-    id: "false-positive",
-    op: { type: "add" },
-    status: "rejected",
-  } as const;
-  expect(scanCoverageAction(empty, [])).toBe("apply");
-  expect(scanCoverageAction({ ...empty, revisionId: "newer" }, [])).toBeNull();
-  expect(scanCoverageAction({ ...empty, fullScan: false }, [])).toBeNull();
-  expect(scanCoverageAction(owned, [rejected])).toBe("revert");
-  expect(
-    scanCoverageAction({ ...owned, coverageFromThisBatch: false }, [rejected]),
-  ).toBeNull();
-  expect(
-    scanCoverageAction(owned, [{ ...rejected, status: "applied" }]),
-  ).toBeNull();
 });
 
 test("a pending omission flag blocks automatic changes at its point or ROI", () => {

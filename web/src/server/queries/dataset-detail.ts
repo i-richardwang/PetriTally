@@ -25,10 +25,12 @@ export async function datasetDetail(
     if (!dataset) return null;
     const model = await requireModel(dataset.modelId, db);
     const records = await listImageRecords(datasetId, db);
+    const images = records.map(summarizeDatasetImage);
     return {
       dataset,
       model,
-      images: records.map(summarizeDatasetImage),
+      images,
+      pendingAiImages: images.filter((image) => image.hasPendingAi).length,
       reviewedCount: countReviewedDatasetImages(records),
       training: await datasetTrainingReadiness(dataset, records, user, at, db),
       trainingPresets: TRAINING_PRESETS,

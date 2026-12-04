@@ -15,6 +15,7 @@ import { TrainingRunsTable } from "../../features/training/TrainingRunsTable";
 import { getDatasetDetail } from "../../functions/datasets";
 import { m } from "../../paraglide/messages";
 import { documentTitle } from "../../ui/documentTitle";
+import { Alert } from "../../ui/kit/Alert";
 import { Button } from "../../ui/kit/Button";
 import { Empty } from "../../ui/kit/Empty";
 import { PageHeaderSkeleton, TableSkeleton } from "../../ui/kit/PageSkeleton";
@@ -83,6 +84,7 @@ function DatasetPage() {
     dataset: detail,
     images,
     reviewedCount,
+    pendingAiImages,
     training,
     trainingPresets,
     defaultTrainingPresetId,
@@ -90,6 +92,7 @@ function DatasetPage() {
   } = Route.useLoaderData();
   const [starting, setStarting] = useState(false);
 
+  const firstPending = images.find((candidate) => candidate.hasPendingAi);
   const preview = images.find((candidate) => candidate.digest === image);
   const closePreview = () =>
     void navigate({
@@ -122,6 +125,27 @@ function DatasetPage() {
           : null
       }
     >
+      {pendingAiImages > 0 && firstPending ? (
+        <Alert
+          type="warning"
+          title={m.dataset_pending_ai({ count: pendingAiImages })}
+          action={
+            <Button
+              size="small"
+              type="primary"
+              render={
+                <Link
+                  to="/datasets/$dataset/$digest"
+                  params={{ dataset, digest: firstPending.digest }}
+                  search={{ pendingAi: true }}
+                />
+              }
+            >
+              {m.ai_continuous()}
+            </Button>
+          }
+        />
+      ) : null}
       <StatisticHero
         value={formatCount(reviewedCount)}
         title={m.dataset_hero_reviewed()}
@@ -170,7 +194,7 @@ function DatasetPage() {
                     training={training}
                     onClick={() => setStarting(true)}
                   />
-                ) : images.some((image) => image.reviewCount === null) ? (
+                ) : images.some((image) => image.state !== "reviewed") ? (
                   <Button
                     render={
                       <Link
@@ -178,7 +202,7 @@ function DatasetPage() {
                         params={{
                           dataset,
                           digest: images.find(
-                            (image) => image.reviewCount === null,
+                            (image) => image.state !== "reviewed",
                           )!.digest,
                         }}
                       />

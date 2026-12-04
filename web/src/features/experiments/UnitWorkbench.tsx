@@ -2,7 +2,6 @@ import { Link, linkOptions } from "@tanstack/react-router";
 import { Columns2, ImageOff } from "lucide-react";
 import { useCallback, useEffect, useEffectEvent } from "react";
 
-import type { ReviewSource } from "../../domain/annotation/schema";
 import type { NamedDataset } from "../../domain/datasets/schema";
 import {
   analysisFrame,
@@ -54,7 +53,6 @@ import {
   ImageWorkbenchSkeleton,
 } from "../annotation/ImageWorkbench";
 import { useWorkbenchKeys } from "../annotation/keys";
-import { returnToReview } from "../annotation/return-to-review";
 import { CultureMenu } from "./CultureMenu";
 import {
   DayComparison,
@@ -71,20 +69,16 @@ export function UnitWorkbench({
   series,
   datasets,
   table,
-  show,
-  onShowChange,
   compare,
+  compareDetection,
   onCompareChange,
-  fromBatch,
 }: {
   series: UnitDetail;
   datasets: NamedDataset[];
   table: UnitPageRequest;
-  show?: ReviewSource;
-  onShowChange: (source: ReviewSource | undefined) => void;
   compare?: string;
+  compareDetection?: boolean;
   onCompareChange: (observation: string | undefined) => void;
-  fromBatch?: string;
 }) {
   const { experiment, unit, treatments, navigation, shown } = series;
 
@@ -349,13 +343,11 @@ export function UnitWorkbench({
         model={shown.model}
         review={shown.review}
         unclear={shown.unclear}
-        show={show}
-        onShowChange={onShowChange}
+        compareDetection={compareDetection}
         onNext={toUnit(navigation.nextToReview)}
         stepping={pending}
         context={{
           menu,
-          ...returnToReview(shown.model.id, fromBatch),
           counted: shown.observation.countedClasses,
           alert: shown.failure ? (
             <Alert

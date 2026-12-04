@@ -13,6 +13,7 @@ import { addExperimentObservationImagesToNewDataset } from "../datasets/datasets
 import { retryObservationImageAnalysis } from "../experiments/observation-images";
 import { database } from "../infra/db/client";
 import { inferenceTasks } from "../infra/db/schema";
+import { setCurrentVersion } from "../models/public";
 import { observeTextsIntoDataset } from "../testing/datasets";
 import {
   listObservationImageRefs,
@@ -200,7 +201,7 @@ describe("detections", () => {
     expect(await storedDetection(target)).toBeNull();
   });
 
-  test("a dataset shows the newest detection whether or not a review exists", async () => {
+  test("a dataset shows only the current model version detection alongside canonical annotations", async () => {
     const baseline = await outcomeVersion(
       "shown-v1",
       "2026-08-26T01:00:00.000Z",
@@ -216,6 +217,7 @@ describe("detections", () => {
     );
     const digest = digests[0]!;
     const ref = { dataset: dataset.id, digest };
+    await setCurrentVersion({ model: baseline.modelId, version: baseline.id });
     expect(await isReviewed(ref)).toBe(false);
     expect((await readImageRecord(ref))?.detection).toBeNull();
 
@@ -229,6 +231,8 @@ describe("detections", () => {
 
     const newer = await resultFor(next, "shown");
     await seedDetectionResult({ versionId: next.id, digest }, newer, worker);
+    expect((await readImageRecord(ref))?.detection).toEqual(original);
+    await setCurrentVersion({ model: baseline.modelId, version: next.id });
     expect((await readImageRecord(ref))?.detection).toEqual(newer);
 
     const failedVersion = await outcomeVersion(
@@ -239,7 +243,11 @@ describe("detections", () => {
       { versionId: failedVersion.id, digest },
       "runtime failed",
     );
-    expect((await readImageRecord(ref))?.detection).toEqual(newer);
+    await setCurrentVersion({
+      model: baseline.modelId,
+      version: failedVersion.id,
+    });
+    expect((await readImageRecord(ref))?.detection).toBeNull();
 
     await storeAnnotation(
       { digest, modelId: baseline.modelId },
@@ -248,6 +256,8 @@ describe("detections", () => {
       "reviewer",
       true,
     );
+    expect((await readImageRecord(ref))?.detection).toBeNull();
+    await setCurrentVersion({ model: baseline.modelId, version: next.id });
     expect((await readImageRecord(ref))?.detection).toEqual(newer);
     expect(await isReviewed(ref)).toBe(true);
   });

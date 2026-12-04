@@ -70,14 +70,14 @@ test("restarting from a reading changes the lineage; edits keep it; undo restore
   const restarted = reduceDraft(initial, {
     type: "restart",
     instances: [other],
-    origin: "proposal",
+    origin: "pending",
   });
-  expect(restarted.origin).toBe("proposal");
+  expect(restarted.origin).toBe("pending");
   const edited = reduceDraft(restarted, { type: "replace", instances: [] });
-  expect(edited.origin).toBe("proposal");
+  expect(edited.origin).toBe("pending");
   const undone = reduceDraft(reduceDraft(edited, { type: "undo" }), {
     type: "undo",
   });
   expect(undone).toMatchObject({ instances: [box], origin: "review" });
-  expect(reduceDraft(undone, { type: "redo" }).origin).toBe("proposal");
+  expect(reduceDraft(undone, { type: "redo" }).origin).toBe("pending");
 });

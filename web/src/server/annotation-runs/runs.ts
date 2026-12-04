@@ -5,11 +5,11 @@ import { and, eq } from "drizzle-orm";
 import {
   type ImageReadings,
   sourceInstances,
+  suggestedDraft,
 } from "../../domain/annotation/readings";
 import {
   type AnnotationRef,
   annotationSchema,
-  type ReviewSource,
 } from "../../domain/annotation/schema";
 import { AnnotationRunConflictError } from "../../domain/annotation-runs/errors";
 import {
@@ -92,19 +92,20 @@ export async function createAnnotationRun(
   });
 }
 
-function readingInput(readings: ImageReadings | null, source: ReviewSource) {
-  const instances = readings && sourceInstances(readings, source);
-  if (!instances)
+function readingInput(
+  readings: ImageReadings | null,
+  source: Extract<StartAnnotationRun["input"], string>,
+) {
+  const seed =
+    readings &&
+    (source === "pending"
+      ? suggestedDraft(readings)
+      : { instances: sourceInstances(readings, source), uncertainIds: [] });
+  if (!seed?.instances)
     throw new AnnotationRunConflictError(
       `The image has no ${source} to begin from`,
     );
-  return {
-    input: instances,
-    inputUncertainIds:
-      source === "proposal" && readings?.proposal
-        ? readings.proposal.uncertainIds
-        : [],
-  };
+  return { input: seed.instances, inputUncertainIds: seed.uncertainIds };
 }
 
 async function freezeDefinition(request: StartAnnotationRun, db: Executor) {

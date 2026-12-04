@@ -2,7 +2,10 @@ import { Link } from "@tanstack/react-router";
 import { Search, SearchX } from "lucide-react";
 import type { ReactNode } from "react";
 
-import type { DatasetImageOverview } from "../../domain/datasets/read-model";
+import type {
+  DatasetImageOverview,
+  DatasetImageState,
+} from "../../domain/datasets/read-model";
 import type { NamedDataset } from "../../domain/datasets/schema";
 import { m } from "../../paraglide/messages";
 import { usePagedSearch } from "../../ui/hooks/usePagedSearch";
@@ -22,15 +25,11 @@ import {
 import { TextLink } from "../../ui/kit/TextLink";
 import { ToggleGroup } from "../../ui/kit/ToggleGroup";
 import { BoxCount, ImageQuality, ImageStatus } from "./image-facts";
-import {
-  DATASET_IMAGE_STATES,
-  type DatasetImageState,
-  datasetImageState,
-} from "./image-state";
+import { DATASET_IMAGE_STATES } from "./image-state";
 import { datasetImageStateLabel } from "./labels";
 import { RemoveImageButton } from "./RemoveImageButton";
 
-type Filter = DatasetImageState | "all";
+type Filter = DatasetImageState | "pendingAi" | "all";
 
 export function DatasetImagesTable({
   dataset,
@@ -44,15 +43,14 @@ export function DatasetImagesTable({
   image?: string;
 }) {
   useRouteRefresh(10_000);
-  const states = new Map(
-    images.map((image) => [image.digest, datasetImageState(image)]),
-  );
+  const hasPendingAi = images.some((image) => image.hasPendingAi);
   const { query, setQuery, filter, setFilter, matches, shown, pagination } =
     usePagedSearch<DatasetImageOverview, Filter>(images, {
       text: (image) => image.filename,
       initialFilter: "all",
       accepts: (image, filter) =>
-        filter === "all" || states.get(image.digest) === filter,
+        filter === "all" ||
+        (filter === "pendingAi" ? image.hasPendingAi : image.state === filter),
     });
   return (
     <Table
@@ -80,6 +78,14 @@ export function DatasetImagesTable({
               value={filter}
               options={[
                 { value: "all", label: m.dataset_state_all() },
+                ...(hasPendingAi
+                  ? [
+                      {
+                        value: "pendingAi" as const,
+                        label: m.ai_suggestions_label(),
+                      },
+                    ]
+                  : []),
                 ...DATASET_IMAGE_STATES.map((state) => ({
                   value: state,
                   label: datasetImageStateLabel(state),
@@ -106,7 +112,7 @@ export function DatasetImagesTable({
       <TableHeader>
         <tr>
           <TableHead>{m.image_label()}</TableHead>
-          <TableHead className="w-28">{m.status_label()}</TableHead>
+          <TableHead className="w-44">{m.status_label()}</TableHead>
           <TableHead className="w-1/4">{m.dataset_column_quality()}</TableHead>
           <TableHead className="w-20" numeric>
             {m.boxes_label()}
@@ -147,11 +153,7 @@ export function DatasetImagesTable({
                 <ImageQuality image={image} />
               </TableCell>
               <TableCell cellLabel={m.boxes_label()} numeric>
-                <BoxCount
-                  detected={image.detectionCount}
-                  proposed={image.proposalCount}
-                  boxes={image.reviewCount}
-                />
+                <BoxCount image={image} />
               </TableCell>
               <TableCell cellSlot="actions" className="text-end">
                 <RemoveImageButton dataset={dataset} image={image} />

@@ -30,10 +30,11 @@ test("a dataset image page steps through the dataset in its order", async () => 
     width: middle!.review.width,
     height: middle!.review.height,
     detection: result,
-    proposal: null,
+    pendingAi: [],
+    pendingScan: null,
+    validation: false,
     annotation: null,
     progress: null,
-    calibration: null,
   });
   expect(middle?.previous).toEqual({ digest: a!, filename: "di-a.jpg" });
   expect(middle?.next).toEqual({ digest: c!, filename: "di-c.jpg" });

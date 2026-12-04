@@ -12,6 +12,7 @@ for (const key of [
   "document",
   "navigator",
   "HTMLElement",
+  "SVGElement",
   "HTMLInputElement",
   "Image",
   "Element",

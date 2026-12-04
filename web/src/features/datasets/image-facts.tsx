@@ -4,29 +4,33 @@ import { Absent } from "../../ui/Absent";
 import { QualityTags } from "../../ui/detection-quality";
 import { Flexbox } from "../../ui/kit/Flex";
 import { Status } from "../../ui/kit/Status";
+import { Tag } from "../../ui/kit/Tag";
 import { Text } from "../../ui/kit/Text";
 import { formatCount } from "../../ui/numbers";
 import { UnclearTag } from "../images/unclear";
-import { datasetImageState, type StatedImage } from "./image-state";
 import {
   datasetImageStateLabel,
   datasetImageStateTone,
   qualityWarningLabels,
 } from "./labels";
 
-export function ImageStatus({ image }: { image: StatedImage }) {
-  const state = datasetImageState(image);
+export function ImageStatus({ image }: { image: DatasetImageOverview }) {
+  const { state } = image;
   return (
-    <>
+    <Flexbox horizontal align="center" gap={6} wrap="wrap">
       <Status tone={datasetImageStateTone(state)}>
         {datasetImageStateLabel(state)}
       </Status>
-      {image.partial ? (
-        <Text size="sm" type="tertiary">
-          {m.batch_partial()}
-        </Text>
+      {image.hasPendingAi ? (
+        <Tag size="small" color="warning">
+          {image.pendingAiInitial
+            ? m.ai_initial_tag()
+            : image.pendingAiCount > 0
+              ? m.ai_pending_tag_count({ count: image.pendingAiCount })
+              : m.ai_suggestions_label()}
+        </Tag>
       ) : null}
-    </>
+    </Flexbox>
   );
 }
 
@@ -48,17 +52,10 @@ export function ImageQuality({ image }: { image: DatasetImageOverview }) {
   );
 }
 
-export function BoxCount({
-  detected,
-  proposed,
-  boxes,
-}: {
-  detected: number | null;
-  proposed: number | null;
-  boxes: number | null;
-}) {
-  if (boxes !== null) return <>{formatCount(boxes)}</>;
-  const unreviewed = proposed ?? detected;
+export function BoxCount({ image }: { image: DatasetImageOverview }) {
+  if (image.state === "reviewed" && image.reviewCount !== null)
+    return <>{formatCount(image.reviewCount)}</>;
+  const unreviewed = image.draftCount ?? image.detectionCount;
   return unreviewed === null ? (
     <Absent />
   ) : (

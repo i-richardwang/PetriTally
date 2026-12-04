@@ -48,7 +48,7 @@ const observationImageCellSchema = z.strictObject({
   detectionTally: tallySchema.nullable(),
   // Model classes unsupported by the detecting version; empty when none or no detection.
   detectionUnfound: z.array(classNameSchema),
-  proposalTally: tallySchema.nullable(),
+  hasPendingAi: z.boolean(),
   annotationTally: tallySchema.nullable(),
   error: z.string().nullable(),
   unclear: z.boolean(),

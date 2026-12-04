@@ -122,7 +122,7 @@ function image(
     state: "analyzed",
     detectionTally: tally,
     detectionUnfound: [],
-    proposalTally: null,
+    hasPendingAi: false,
     annotationTally: null,
     error: null,
     unclear,

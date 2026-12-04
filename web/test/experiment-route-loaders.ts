@@ -65,11 +65,11 @@ assert.equal(
 answer = { instead: { treatment: null } };
 assert.equal(
   await redirected(
-    `${unit}?treatment=${TREATMENT_ID}&size=20&show=review`,
+    `${unit}?treatment=${TREATMENT_ID}&size=20&show=detection`,
     UnitRoute,
     { experiment: EXPERIMENT_ID, unit: UNIT_ID },
   ),
-  `${unit}?size=20&show=review`,
+  `${unit}?size=20&show=detection`,
 );
 
 answer = { navigation: { treatment: TREATMENT_ID } };

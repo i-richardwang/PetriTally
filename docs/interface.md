@@ -15,7 +15,7 @@ UI primitives live in `web/src/ui/kit/` (built on Base UI). Component `.css` fil
 - **Page frames**: `Page` (documents/lists), `Workbench` (edge-to-edge inspection/editing; `useStep` keeps the frame mounted while preloading adjacent subjects), and `SettingsPage` (`max-width: 1024px`).
 - **Data & mutations**: Pending routes render shape-matched skeletons after 200 ms. Polling skips ticks during navigation and refreshes tabs hidden ≥5 min. Mutations go through `useAsyncAction` / `useConfirmDestructive` (auto-invalidating the active route unless `invalidate: false`); writes that navigate use `useNavigateAfterWrite`.
 - **Viewport**: `ImageViewport` preserves one transform across edits, resolves effective scale before wheel anchoring, and shares relative coordinates across linked viewports.
-- **AI annotation review**: UI speaks in images and changes (never internal operations, scopes, or digests); confirming an image never locks behind a batch.
+- **Annotation workbench**: Show canonical boxes or initial AI suggestions on one canvas. Use an independent detection overlay, an in-place diff for calibration, and a history drawer for restore. The default review queue lists each pending image once.
 
 ## Composition
 
@@ -29,6 +29,6 @@ Conventions:
 - **Feedback**: Use success toasts only when the result is not visible in place. Persistent states use `Alert` (raw errors folded in `detail`). Irreversible actions require `useConfirmDestructive` (toggling an image's unclear flag applies immediately).
 - **Dialogs**: Input dialogs use `FormDialog` (undismissible while `busy`, fresh mount on open); one-time secrets use `RevealOnceDialog` and invalidate on close.
 - **i18n**: All copy goes through Paraglide (`web/messages/`, parameterized messages only; `web/test/product-words.test.ts` blocks code identifiers). Format values with `formatList`, `numbers.ts`, `Day` (timezone-invariant), `Timestamp` (UTC until hydration), and `formatAge`.
-  - Chinese copy: 姓名 (person) vs 名称 (resource), 训练划分 (training split) vs 训练子集 (training subset), 培养状态 (culture status), 已复核 (reviewed), AI 建议 (proposal).
+  - Chinese copy: 姓名 (person) vs 名称 (resource), 训练划分 (training split) vs 训练子集 (training subset), 培养状态 (culture status), 已确认 (confirmed), 草稿 (draft), AI 建议 (pending suggestions).
 
 Verify UI changes with `make check-web`, light/dark themes, mobile width, and pending/empty/error states (SSR markup must match the first client frame; reduced motion preserves spinners).

@@ -40,12 +40,12 @@ function initialAnnotationPrompt(args: {
       "1. Discover and inspect the target:",
       "   - If an image filename or workbench URL was given, locate it with `annotation-find`; never ask for a digest or model ID, and if several places match, ask which experiment/unit/day or dataset is meant.",
       "   - Otherwise call `annotation-pending` (narrowing by `modelId` if given) and continue any run already in progress before starting new images.",
-      "   - Call `annotation-read` before starting to inspect `revisionId`, `complete`, `review`, `proposal`, and active run progress.",
+      "   - Call `annotation-read` before starting to inspect `revisionId`, `complete`, `review`, `pendingAi`, and active run progress.",
     ].join("\n"),
     [
       "2. Start the run cleanly:",
       "   - For initial coverage on an unannotated or incomplete image, call `annotation-start({ ref, input: null, scope: null })`. Never set a partial `scope` for initial coverage.",
-      '   - Pass an existing `input` (`"review"`, `"proposal"`, or `"detection"`) only when a person explicitly requests a whole-image or scoped redraw of an already-annotated image. Every completed sweep submits a changeset anchored to the canonical revision observed when the run started.',
+      '   - Pass an existing `input` (`"review"`, `"pending"`, or `"detection"`) only when a person explicitly requests a whole-image or scoped redraw of an already-annotated image. Every completed sweep submits a changeset anchored to the canonical revision observed when the run started.',
       "   - Cancel or replace a run only on explicit user request.",
     ].join("\n"),
     [
@@ -56,15 +56,15 @@ function initialAnnotationPrompt(args: {
     [
       "4. Work region by region (`annotation-next` -> `annotation-view` -> `annotation-preview` -> `annotation-submit`):",
       "   - Inspect the entire native `CLEAN` panel, including unboxed areas and halo seams.",
-      "   - `annotation-preview` uses `[ymin, xmin, ymax, xmax]` normalized to `0-1000` relative to native `CLEAN` (`y / H * 1000`, `x / W * 1000`). Never double-normalize or use memorized divisors.",
+      "   - `annotation-preview` uses `[ymin, xmin, ymax, xmax]` normalized to `0-1000` relative to native `CLEAN` (`y / H * 1000`, `x / W * 1000`). Preview empty regions with `instances: []`. Never double-normalize or use memorized divisors.",
       "   - Visually compare `PROPOSED` against `CLEAN`; fix clear defects and preview once more before submitting.",
       "   - When pixels leave a body's class, outline, or count genuinely undecided, draw the most likely concrete box and set `uncertain: true`. Omit objects more likely absent. Never mark everything uncertain.",
-      "   - Submit the exact checked `proposalId`, including `instances: []` for empty regions. On an ambiguous transport error, read progress before retrying.",
+      "   - Submit the `taskId` and exact checked `proposalId`. On an ambiguous transport error, read progress before retrying.",
     ].join("\n"),
     [
       "5. Report completion:",
       '   - Report whole-image completion only after `annotation-submit` confirms `status: "succeeded"`.',
-      "   - After each completed sweep returns its `changesetId`, inspect `changeset-read` and summarize box counts, uncertain items, any coverage limitations (such as excluded halo owners), and that its operations await the user's AI annotation review on the model's page.",
+      "   - After each completed sweep returns its `changesetId`, inspect `changeset-read` and summarize box counts, uncertain items, any coverage limitations (such as excluded halo owners), and that its AI suggestions await review in the image workbench. Pending suggestions do not change experiment readings or snapshots.",
     ].join("\n"),
   ]);
 }
@@ -126,7 +126,7 @@ function calibratePrompt(args: {
       "6. Handle conflicts and reporting:",
       "   - After `changeset-submit`, inspect the batch with `changeset-read`. Never retry to force-overwrite conflicts.",
       "   - Summarize operations grouped by (a) pending human review vs conflicted (naming exact reasons such as `source-changed`, `pending-overlap`, `site-occupied`, `id-occupied`, `class-unavailable`), and (b) dataset and Train vs Validation split impact.",
-      "   - Direct the user to AI annotation review on the model's page, where a calibration is decided change by change; when evaluating training impact, remind them to run Trial training on the batch's training subset first without changing the reviewed annotations or the validation subset baseline.",
+      "   - Direct the user to AI suggestions in the image workbench or to the model's AI suggestions queue. Confirmed annotations supply photographic readings and new training snapshots.",
     ].join("\n"),
   ]);
 }

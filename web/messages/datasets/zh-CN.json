@@ -102,6 +102,7 @@
   "dataset_not_renamed": "训练集未重命名",
   "dataset_open_experiments": "打开实验",
   "dataset_page_title": "{model}的{dataset}",
+  "dataset_pending_ai": "本数据集有 {count} 张图含待审 AI 建议",
   "dataset_preview_open": "打开标注",
   "dataset_preview_quality": "检测质量",
   "dataset_remove_title": "从 {dataset} 移除 {file}？",
@@ -116,7 +117,7 @@
       }
     }
   ],
-  "dataset_runs_empty_description": "使用此数据集已复核的图片训练版本。",
+  "dataset_runs_empty_description": "使用此数据集已确认的图片训练版本。",
   "dataset_search": "搜索文件名",
   "dataset_state_all": "全部",
   "dataset_state_filter": "按状态筛选",

@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 
 import {
   deltaFor,
@@ -26,21 +26,20 @@ import {
   transaction,
 } from "../infra/db/client";
 import {
-  annotationRevisions,
   annotationChangesets as batches,
   changesetImages,
   changesetOps,
 } from "../infra/db/schema";
 import { documentDigest } from "../infra/digest";
 import { requireModel } from "../models/public";
-import { canonical } from "./revisions";
+import { canonical, revisionAt } from "./revisions";
 
 export function refuse(message: string): never {
   throw new AnnotationRunConflictError(message);
 }
 export async function requireBatch(id: string, db: Executor, lock = false) {
   const query = db.select().from(batches).where(eq(batches.id, id));
-  const [batch] = await (lock ? query.for("update") : query);
+  const [batch] = await (lock ? query.for("no key update") : query);
   return batch ?? refuse("Unknown changeset");
 }
 export async function createChangeset(
@@ -66,7 +65,7 @@ export async function createChangeset(
     );
   });
 }
-async function observedBoxes(
+export async function observedBoxes(
   ref: AnnotationRef,
   baseRevisionId: string | null,
   db: Executor,
@@ -74,23 +73,11 @@ async function observedBoxes(
   if (!baseRevisionId) return [];
   const current = await canonical(ref, db);
   if (current?.revisionId === baseRevisionId) return current.document.instances;
-  const history = await db
-    .select()
-    .from(annotationRevisions)
-    .where(
-      and(
-        eq(annotationRevisions.imageId, ref.digest),
-        eq(annotationRevisions.modelId, ref.modelId),
-      ),
-    )
-    .orderBy(asc(annotationRevisions.sequence));
-  const boxes = new Map<string, AnnotationInstance>();
-  for (const revision of history) {
-    for (const b of revision.delta.before) boxes.delete(b.id);
-    for (const b of revision.delta.after) boxes.set(b.id, b);
-    if (revision.id === baseRevisionId) return [...boxes.values()];
-  }
-  return refuse("Unknown base revision for this image and model");
+  const revision = await revisionAt(ref, baseRevisionId, db);
+  return (
+    revision?.instances ??
+    refuse("Unknown base revision for this image and model")
+  );
 }
 async function recordOps(
   id: string,
@@ -141,12 +128,15 @@ async function recordOps(
     );
   if (existing && existing.baseRevisionId !== baseRevisionId)
     refuse("Use the same observed base for this image");
+  if (existing && existing.fullScan !== fullScan)
+    refuse("Use the same scan scope for this image");
   if (!existing)
     await db.insert(changesetImages).values({
       changesetId: id,
       imageId: ref.digest,
       baseRevisionId,
       fullScan,
+      scanStatus: fullScan ? "pending" : null,
     });
   // Batch row is locked; replaying an identical append returns the original op IDs.
   const previous = existing
@@ -232,24 +222,29 @@ export async function recordSweep(
   await recordOps(id, ref, baseRevisionId, base, ops, !definition.scope, db);
 }
 
-/** Rejects pending full-scan proposals as superseded after human whole-image confirmation. Caller holds the image lock. */
-export async function settleScannedProposals(
+/** Caller holds the image lock. Supersede frozen pending scans (all, except `exclude`, or just `only`). */
+export async function settleFullScans(
   ref: AnnotationRef,
   actor: string,
   db: Executor,
+  { exclude, only }: { exclude?: string; only?: string } = {},
 ) {
-  const scanned = db
+  const scanned = await db
     .select({ id: changesetImages.changesetId })
     .from(changesetImages)
     .innerJoin(batches, eq(batches.id, changesetImages.changesetId))
     .where(
       and(
         eq(changesetImages.imageId, ref.digest),
-        eq(changesetImages.fullScan, true),
+        eq(changesetImages.scanStatus, "pending"),
         eq(batches.modelId, ref.modelId),
         eq(batches.frozen, true),
+        exclude ? ne(batches.id, exclude) : undefined,
+        only ? eq(batches.id, only) : undefined,
       ),
     );
+  if (!scanned.length) return;
+  const ids = scanned.map(({ id }) => id);
   await db
     .update(changesetOps)
     .set({ status: "rejected", decidedBy: actor, conflict: "superseded" })
@@ -257,7 +252,16 @@ export async function settleScannedProposals(
       and(
         eq(changesetOps.imageId, ref.digest),
         eq(changesetOps.status, "pending"),
-        inArray(changesetOps.changesetId, scanned),
+        inArray(changesetOps.changesetId, ids),
+      ),
+    );
+  await db
+    .update(changesetImages)
+    .set({ scanStatus: "rejected" })
+    .where(
+      and(
+        eq(changesetImages.imageId, ref.digest),
+        inArray(changesetImages.changesetId, ids),
       ),
     );
 }

@@ -38,7 +38,7 @@
   "version_dialog_column_candidate": "本版本",
   "version_dialog_column_current": "当前 {version}",
   "version_dialog_confirm": "设为当前版本",
-  "version_dialog_effect": "设为当前版本后，使用这个模型的观测日照片会按它重新计数；已复核和 AI 建议的计数保持不变。随时可以换回其他版本，换回后立即恢复该版本的计数，不需要重新读取。",
+  "version_dialog_effect": "设为当前版本后，使用这个模型的观测日照片会按它重新计数；已确认和 AI 建议的计数保持不变。随时可以换回其他版本，换回后立即恢复该版本的计数，不需要重新读取。",
   "version_dialog_failed": [
     {
       "declarations": [
@@ -63,8 +63,8 @@
       ],
       "selectors": ["hasCurrent", "countPlural"],
       "match": {
-        "hasCurrent=no, countPlural=other": "在 {formattedCount} 张没有参与训练的已复核图片上，与人工计数比较。误差越低越好。这个模型还没有当前版本，下面只有本版本的结果。",
-        "hasCurrent=*, countPlural=other": "在 {formattedCount} 张没有参与训练的已复核图片上，与人工计数比较。误差越低越好。"
+        "hasCurrent=no, countPlural=other": "在 {formattedCount} 张没有参与训练的已确认图片上，与人工计数比较。误差越低越好。这个模型还没有当前版本，下面只有本版本的结果。",
+        "hasCurrent=*, countPlural=other": "在 {formattedCount} 张没有参与训练的已确认图片上，与人工计数比较。误差越低越好。"
       }
     }
   ],

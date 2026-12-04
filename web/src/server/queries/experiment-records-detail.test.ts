@@ -7,7 +7,7 @@ import {
 import {
   appendChanges,
   createChangeset,
-  decideChanges,
+  decideImageSuggestions,
   submitChangeset,
 } from "../annotations/public";
 import { assignObservationImages } from "../experiments/observation-images";
@@ -127,7 +127,7 @@ test("a photograph read by a version that finds fewer classes than its model nam
     class: "ungerminated",
     bbox: { x: 3, y: 3, width: 6, height: 6 },
   };
-  await appendChanges(
+  const ids = await appendChanges(
     batch.id,
     ref.digest,
     null,
@@ -135,7 +135,17 @@ test("a photograph read by a version that finds fewer classes than its model nam
     "agent",
   );
   await submitChangeset(batch.id, "agent");
-  await decideChanges(batch.id, "reviewer", { kind: "apply" });
+  const pending = await photograph();
+  expect(pending.hasPendingAi).toBe(true);
+  expect(
+    cellReadingFromImage(pending, { countedClasses: ["ungerminated"] }),
+  ).toMatchObject({ count: 6, source: "detection" });
+  await decideImageSuggestions(ref, "reviewer", {
+    scope: "bulk",
+    kind: "apply",
+    ids,
+    expectedRevisionId: null,
+  });
   expect(await readReadings(ref, await database())).toMatchObject({
     complete: false,
     annotation: { instances: [box] },
@@ -146,12 +156,6 @@ test("a photograph read by a version that finds fewer classes than its model nam
   expect(
     cellReadingFromImage(partial, { countedClasses: ["ungerminated"] }),
   ).toMatchObject({ count: 6, source: "detection" });
-  expect(
-    cellReadingFromImage(
-      { ...partial, proposalTally: { ungerminated: 8 } },
-      { countedClasses: ["ungerminated"] },
-    ),
-  ).toMatchObject({ count: 8, source: "proposal" });
 
   const trained = await registerTrainedVersion(baseline.modelId);
   await setCurrentVersion({ model: baseline.modelId, version: trained.id });

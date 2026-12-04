@@ -66,18 +66,63 @@ mock.module("../src/ui/shell/Shell", () => ({
     createElement("div", null, status),
   useInspectorFold: () => ({ collapsed: false, onCollapsedChange: () => {} }),
 }));
-let saved:
-  { data: { base: unknown; instances: unknown; complete?: true } } | undefined;
-let saves = 0;
-let saveStatus: "saved" | "conflict" = "saved";
-let releaseSave: (() => void) | undefined;
+type Save = {
+  data: {
+    base: unknown;
+    instances: unknown[];
+    complete?: true;
+    settleScanId?: string;
+    scanOpIds?: string[];
+    revisionId: string | null;
+  };
+};
+let saved: Save | undefined;
+const savedRevisionId = crypto.randomUUID();
+let releaseSave:
+  ((status: "saved" | "conflict", remaining?: number) => void) | undefined;
+let scan: Save | undefined;
+let decision: unknown;
 mock.module("../src/functions/review", () => ({
-  updateAnnotation: (request: typeof saved) => {
-    saves++;
+  getAnnotationHistory: async () => [],
+  restoreAnnotation: async () => {},
+  updateAnnotation: (request: Save) => {
     saved = request;
     return new Promise((resolve) => {
-      releaseSave = () => resolve({ status: saveStatus });
+      releaseSave = (status, remaining = 0) =>
+        resolve({
+          status,
+          remaining,
+          hasPendingScan: false,
+          revisionId: savedRevisionId,
+        });
     });
+  },
+}));
+mock.module("../src/functions/changesets", () => ({
+  rejectScan: async () => ({
+    remaining: 0,
+    pendingIds: [],
+    hasPendingScan: false,
+  }),
+  confirmScan: async (request: Save) => {
+    scan = request;
+    return {
+      status: "saved" as const,
+      revisionId: savedRevisionId,
+      remaining: 0,
+      pendingIds: [],
+      hasPendingScan: false,
+    };
+  },
+  updateImageSuggestions: async (request: unknown) => {
+    decision = request;
+    return {
+      appliedCount: 1,
+      skippedCount: 0,
+      remaining: 0,
+      pendingIds: [],
+      hasPendingScan: false,
+    };
   },
 }));
 mock.module("../src/functions/images", () => ({
@@ -86,102 +131,83 @@ mock.module("../src/functions/images", () => ({
 }));
 const { ImageWorkbench } =
   await import("../src/features/annotation/ImageWorkbench");
-const { returnToReview } =
-  await import("../src/features/annotation/return-to-review");
 const { SEED_DETECTOR } = await import("../src/domain/models/builtins");
 const { m } = await import("../src/paraglide/messages");
-const { classLabel } = await import("../src/ui/model-names");
 const imageSize = { digest: "a".repeat(64), width: 1000, height: 800 };
+const existing = {
+  id: "box-1",
+  class: "ungerminated",
+  bbox: { x: 100, y: 100, width: 50, height: 50 },
+};
 const annotation = {
   schemaVersion: 1 as const,
   image: imageSize,
-  instances: [
-    {
-      id: "box-1",
-      class: "ungerminated",
-      bbox: { x: 100, y: 100, width: 50, height: 50 },
-    },
-  ],
+  instances: [existing],
 };
-const proposal = {
-  changesetId: undefined as string | undefined,
-  createdAt: "2026-09-14T00:00:00Z",
-  document: {
-    ...annotation,
-    instances: [1, 2, 3].map((index) => ({
-      ...annotation.instances[0]!,
-      id: `ai-${index}`,
-      bbox: { x: 100 * index, y: 100, width: 40, height: 40 },
-    })),
-  },
-  uncertainIds: ["ai-2"],
+const proposed = {
+  ...existing,
+  id: "ai-1",
+  bbox: { ...existing.bbox, x: 220 },
 };
-const review = {
+const review: Review = {
   revisionId: crypto.randomUUID(),
   complete: true,
   ref: { digest: imageSize.digest, modelId: SEED_DETECTOR.id },
   filename: "seed.avif",
   width: imageSize.width,
   height: imageSize.height,
-  detection: null,
-  proposal,
+  detection: {
+    ...annotation,
+    producer: {
+      modelVersionId: "seed-v1",
+      artifactDigest: "c".repeat(64),
+      runtime: { adapter: "traditional", fingerprint: "d".repeat(64) },
+    },
+    instances: [{ ...existing, id: "detected", score: 0.8 }],
+    quality: { status: "ok", warnings: [] },
+  },
+  pendingAi: [],
+  pendingScan: null,
+  validation: false,
   annotation,
   progress: null,
-  calibration: null as { id: string } | null,
 };
-let source: "review" | "proposal" | "detection" | undefined;
-let sourceChanges = 0;
-let nexts = 0;
-const render = ({
-  onNext,
-  counted,
-  reading = review,
-  fromBatch,
-}: {
-  onNext?: () => void;
-  counted?: string[];
-  reading?: Review;
-  fromBatch?: string;
-} = {}) =>
+const render = (reading = review, onNext?: () => void) =>
   renderNode(
     createElement(ImageWorkbench, {
       title: "Seed",
       model: SEED_DETECTOR,
       review: reading,
       unclear: false,
-      show: source,
-      onShowChange(next) {
-        sourceChanges++;
-        source = next;
-      },
+      context: { queue: !!onNext },
       onNext,
-      context: { counted, ...returnToReview(SEED_DETECTOR.id, fromBatch) },
     }),
   );
-const pending = (
-  element: { getAttribute(name: string): string | null } | undefined,
-) => element?.getAttribute("aria-busy") === "true";
-const refuses = async (element: { click(): void } | undefined) => {
-  const before = saves;
-  await act(async () => element!.click());
-  return saves === before;
-};
+const click = (label: string) =>
+  act(async () => {
+    const element = button(label);
+    assert.ok(element, label);
+    element.click();
+  });
+const key = (init: Record<string, unknown>, type = "keydown") =>
+  act(async () => {
+    browser.window.dispatchEvent(
+      new browser.KeyboardEvent(type, { bubbles: true, ...init }),
+    );
+  });
 const says = (text: string) => body.textContent?.includes(text) ?? false;
+
 await render();
 const image = body.querySelector("img")!;
 const surface = image.parentElement! as import("happy-dom").HTMLElement;
 const frame = surface.parentElement!;
 browser.Element.prototype.setPointerCapture = () => {};
 browser.Element.prototype.releasePointerCapture = () => {};
-const boxes = () =>
-  surface.querySelectorAll(
-    "rect[vector-effect]:not([stroke-dasharray]):not([data-handle])",
-  ).length;
-const checks = () => surface.querySelectorAll("rect[stroke-dasharray]").length;
-const observed = () => observations.filter((target) => target === frame).length;
-const disconnected = () =>
-  disconnections.filter((target) => target === frame).length;
-const pointer = async (
+const boxes = () => body.querySelectorAll("[data-instance-id]").length;
+const frameObservations = () =>
+  observations.filter((target) => target === frame).length;
+
+const pointer = (
   target: { dispatchEvent(event: unknown): unknown },
   type: string,
   x: number,
@@ -205,116 +231,23 @@ const tapEmpty = async () => {
   await pointer(empty, "pointerdown", 450, 350);
   await pointer(empty, "pointerup", 450, 350);
 };
-const key = (init: Record<string, unknown>) =>
-  act(async () => {
-    browser.window.dispatchEvent(
-      new browser.KeyboardEvent("keydown", { bubbles: true, ...init }),
-    );
-  });
 
-assert.equal(boxes(), 1, "the reviewer's boxes outrank the agent's");
+assert.equal(boxes(), 1);
 await tapEmpty();
 assert.equal(boxes(), 1, "locked boxes take no edits");
-const named = (label: string) =>
-  browser.document.querySelector(`button[aria-label="${label}"]`);
-await act(async () =>
-  (named(m.annotation_unlock()) as unknown as { click(): void }).click(),
-);
-assert.ok(named(m.annotation_lock()), "the lock opens for editing");
-assert.ok(says(m.reviewed_label()), "a review reads as reviewed");
-assert.equal(
-  button(m.annotation_confirm()),
-  undefined,
-  "a review untouched has nothing to confirm",
-);
-await act(async () =>
-  button(
-    m.annotation_named_count({
-      name: m.ai_proposal_label(),
-      count: 3,
-    }),
-  )!.click(),
-);
-await render();
-assert.equal(boxes(), 3, "the page can show the agent's reading instead");
-assert.equal(
-  checks(),
-  1,
-  "the agent's reading rings the box it asks to confirm",
-);
-assert.ok(says(m.annotation_standing_proposal()));
-assert.ok(
-  button(m.annotation_confirm()),
-  "a legacy proposal without a batch can be confirmed on the image",
-);
-proposal.changesetId = "ac2e5012-0579-488b-bdb4-86385b431153";
-await render();
-assert.ok(
-  button(m.annotation_confirm()),
-  "a scan's proposal is confirmed on the image like any reading",
-);
-assert.ok(!button(m.batch_review()), "nothing sends the image away to a batch");
-assert.ok(
-  !says(m.batch_calibration_title()),
-  "no calibration waits on the image",
-);
-await tapEmpty();
-assert.equal(boxes(), 4, "the scan's boxes take edits once unlocked");
-await key({ key: "z", ctrlKey: true });
-assert.equal(boxes(), 3);
-await key({ key: "Escape" });
-review.calibration = { id: "c0ffee00-0000-4000-8000-000000000002" };
-await render();
-assert.ok(
-  says(m.batch_calibration_title()),
-  "a waiting calibration batch is named in a notice",
-);
-assert.ok(!says(m.batch_return_review()), "no review opened this image");
-await render({ fromBatch: review.calibration.id });
-assert.ok(
-  !says(m.batch_calibration_title()),
-  "the batch whose review opened the image is not announced again",
-);
-const back = Array.from(body.querySelectorAll("a")).find((link) =>
-  link.textContent?.includes(m.batch_return_review()),
-);
-assert.ok(back, "an image opened from a batch's review leads back to it");
-assert.equal(back.getAttribute("data-to"), "/models/$model/changesets/$batch");
-assert.deepEqual(JSON.parse(back.getAttribute("data-params")!), {
-  model: SEED_DETECTOR.id,
-  batch: review.calibration.id,
-});
-assert.deepEqual(JSON.parse(back.getAttribute("data-search")!), {
-  view: "changes",
-});
-await render();
-await tapEmpty();
-assert.equal(boxes(), 4, "the notice never locks the editor");
-await key({ key: "z", ctrlKey: true });
-await key({ key: "Escape" });
-review.calibration = null;
-proposal.changesetId = undefined;
-source = undefined;
-await render();
-assert.equal(boxes(), 1);
-assert.equal(checks(), 0, "the review outranks the agent's proposal");
-
-const countedOnly = m.annotation_counted_classes({
-  classes: classLabel("germinated"),
-});
-assert.ok(!says(countedOnly), "an image counting every class names none");
-await render({ counted: ["germinated"] });
-assert.ok(says(countedOnly), "an image counting fewer classes names them");
-assert.ok(
-  button(
-    m.annotation_named_count({
-      name: m.ai_proposal_label(),
-      count: 0,
-    }),
-  ),
-  "each reading offers the sum over the classes its subject counts",
-);
-await render();
+const unlock = body.querySelector(
+  `button[aria-label="${m.annotation_unlock()}"]`,
+)!;
+await act(async () => (unlock as unknown as { click(): void }).click());
+assert.ok(says(m.reviewed_label()));
+assert.equal(button(m.save_action()), undefined);
+const compareSwitch = body.querySelector('[role="switch"]');
+assert.ok(compareSwitch, m.annotation_compare_detection());
+await act(async () => (compareSwitch as unknown as { click(): void }).click());
+assert.equal(boxes(), 1, "detection appears outside the editable layer");
+assert.equal(surface.querySelectorAll("rect[stroke-dasharray]").length, 1);
+await key({ key: "Enter" });
+assert.equal(saved, undefined, "viewing detection cannot save it");
 
 const initial = surface.style.transform;
 await act(async () => {
@@ -329,159 +262,232 @@ await act(async () => {
     ),
   );
 });
-const zoomed = surface.style.transform;
-assert.notEqual(zoomed, initial, "the wheel must establish a manual view");
-frame.setPointerCapture = () => {};
-frame.releasePointerCapture = () => {};
+assert.notEqual(surface.style.transform, initial);
 await pointer(frame, "pointerdown", 200, 120);
 await pointer(frame, "pointermove", 140, 80);
 await pointer(frame, "pointerup", 140, 80);
 const held = surface.style.transform;
-assert.notEqual(held, zoomed, "the pointer must establish a manual pan");
-
 await tapEmpty();
-assert.equal(boxes(), 2, "pressing empty image adds a box");
-assert.ok(says(m.annotation_standing_edited()), "an edit is unsaved");
-assert.ok(button(m.annotation_discard_edits()));
-assert.strictEqual(body.querySelector("img"), image);
-assert.equal(surface.style.transform, held, "editing must hold the view");
-await tapEmpty();
-assert.equal(boxes(), 2, "pressing empty image first clears the selection");
-await key({ key: "z", ctrlKey: true });
-assert.equal(boxes(), 1, "Undo takes the box back");
-assert.ok(says(m.reviewed_label()), "undone edits leave none");
-
-await tapEmpty();
-source = "proposal";
-await render();
-assert.equal(boxes(), 3, "showing a reading over edits begins again from it");
-assert.equal(checks(), 1, "a draft from the proposal keeps its checks");
-await key({ key: "z", ctrlKey: true });
-assert.equal(boxes(), 2, "Undo restores the edits before the reading");
-assert.equal(checks(), 0, "Undo restores the draft's lineage with its boxes");
-
-saveStatus = "conflict";
-await act(async () => button(m.save_action())!.click());
-assert.ok(pending(button(m.save_action())), "saving pends");
-assert.ok(
-  await refuses(button(m.save_action())),
-  "a pending save refuses presses",
-);
-await act(async () => releaseSave?.());
-const conflict = () =>
-  Array.from(body.querySelectorAll('[role="status"]')).find((alert) =>
-    alert.textContent?.includes(m.annotation_conflict()),
-  );
-assert.ok(conflict(), "a save conflict stays on the page");
-assert.equal(
-  button(m.save_action())?.getAttribute("aria-disabled"),
-  "true",
-  "a conflicted draft cannot be saved again",
-);
-assert.equal(boxes(), 2, "the draft survives the conflict");
-await render();
-assert.equal(boxes(), 2, "an edited draft holds while the page refreshes");
-source = undefined;
-await render();
-await act(async () => button(m.annotation_reload())!.click());
-assert.equal(conflict(), undefined, "reloading clears the conflict");
-assert.equal(boxes(), 1, "the reloaded draft starts from the stored review");
-
-saveStatus = "saved";
-await tapEmpty();
-const before = sourceChanges;
-await act(async () => button(m.save_action())!.click());
-await act(async () => releaseSave?.());
-assert.deepEqual(saved?.data.base, annotation.instances);
-assert.equal(
-  Object.hasOwn(saved!.data, "complete"),
-  false,
-  "Save omits coverage",
-);
-assert.equal(
-  (saved!.data.instances as unknown[]).length,
-  2,
-  "saving stores the boxes on view",
-);
-assert.equal(sourceChanges, before + 1, "saving returns to the best reading");
-assert.equal(source, undefined);
-assert.equal(boxes(), 2, "the saved boxes stay until fresh readings arrive");
-assert.ok(says(m.reviewed_label()));
-
-await render({ onNext: () => nexts++ });
-assert.ok(
-  button(m.annotation_next_unreviewed()),
-  "a reviewed image leads on to the next to review",
-);
-await key({ key: "Enter" });
-assert.equal(nexts, 1, "Enter moves on");
-await tapEmpty();
-await key({ key: "s", ctrlKey: true });
-assert.ok(pending(button(m.save_action())), "Mod+S saves");
-await act(async () => releaseSave?.());
-assert.equal(nexts, 1, "saving stays on the image");
-assert.ok(
-  button(m.annotation_next_unreviewed()),
-  "a saved image leads on to the next to review",
-);
-
-assert.strictEqual(body.querySelector("img"), image);
+assert.equal(boxes(), 2);
 assert.equal(surface.style.transform, held);
-assert.equal(observed(), 1, "editing must not remount the viewport");
-assert.equal(disconnected(), 0);
-review.complete = false;
-await render();
-assert.ok(button(m.annotation_confirm_complete()));
+await key({ key: "z", ctrlKey: true });
+assert.equal(boxes(), 1);
 await tapEmpty();
-assert.ok(
-  button(m.annotation_save_confirm()),
-  "edits on an unverified image are saved and confirmed by one primary command",
-);
-assert.ok(button(m.annotation_save_draft()), "a draft can be saved alone");
-assert.ok(!button(m.save_action()), "no second competing save");
 await key({ key: "s", ctrlKey: true });
-assert.equal(saved?.data.complete, undefined);
-await act(async () => releaseSave?.());
-assert.ok(says(m.batch_partial()));
-await act(async () => button(m.annotation_confirm_complete())!.click());
-assert.equal(saved?.data.complete, true);
-await act(async () => releaseSave?.());
-await tapEmpty();
-assert.ok(button(m.annotation_save_draft()));
-await key({ key: "Enter" });
-assert.equal(saved?.data.complete, true, "Enter saves and confirms");
-await act(async () => releaseSave?.());
-const blank = {
-  ...review,
-  ref: { ...review.ref, digest: "b".repeat(64) },
-  revisionId: null,
-  complete: false,
-  annotation: null,
-  proposal: null,
+assert.equal(button(m.save_action())?.getAttribute("aria-busy"), "true");
+assert.deepEqual(saved!.data.base, annotation.instances);
+assert.equal(saved!.data.complete, undefined);
+await act(async () => releaseSave?.("conflict"));
+assert.ok(says(m.annotation_conflict()));
+assert.equal(boxes(), 2, "conflicting edits survive until reload");
+await click(m.annotation_reload());
+assert.equal(boxes(), 1);
+assert.equal(surface.style.transform, held);
+assert.equal(frameObservations(), 1);
+assert.equal(disconnections.filter((target) => target === frame).length, 0);
+
+const changesetId = crypto.randomUUID();
+const suggestion = {
+  id: crypto.randomUUID(),
+  changesetId,
+  changesetTitle: "Check boxes",
+  fullScan: false,
+  conflict: null,
+  createdAt: "2026-12-01T00:00:00Z",
+  op: {
+    type: "add" as const,
+    box: proposed,
+    uncertain: true,
+    reason: "Faint outline",
+  },
+  delta: { before: [], after: [proposed] },
 };
-await render({ reading: blank });
-const savesBeforeBlank = saves;
-await key({ key: "s", ctrlKey: true });
-assert.equal(saves, savesBeforeBlank, "Mod+S leaves a blank image untouched");
-assert.ok(
-  button(m.annotation_confirm_complete()),
-  "an empty dish can be explicitly verified",
+const updateSuggestion = {
+  id: crypto.randomUUID(),
+  changesetId,
+  changesetTitle: "Check boxes",
+  fullScan: false,
+  conflict: null,
+  createdAt: "2026-12-01T00:00:00Z",
+  op: {
+    type: "update" as const,
+    boxId: existing.id,
+    class: SEED_DETECTOR.classes[0],
+  },
+  delta: {
+    before: [existing],
+    after: [{ ...existing, class: SEED_DETECTOR.classes[0] }],
+  },
+};
+await render({
+  ...review,
+  pendingAi: [updateSuggestion],
+});
+await click(m.batch_update_class());
+const hiddenBox = surface.querySelector(`[data-instance-id="${existing.id}"]`);
+assert.equal(
+  hiddenBox?.getAttribute("opacity"),
+  "0",
+  "focused calibration hides prior box visually while keeping its hit target",
 );
+const hitTarget = hiddenBox?.querySelector("rect");
+assert.ok(hitTarget);
+await act(async () => {
+  hitTarget.dispatchEvent(
+    new browser.PointerEvent("pointerdown", {
+      bubbles: true,
+      button: 0,
+      pointerId: 1,
+      clientX: 110,
+      clientY: 110,
+    }),
+  );
+});
+await act(async () => {
+  hitTarget.dispatchEvent(
+    new browser.PointerEvent("pointerup", {
+      bubbles: true,
+      button: 0,
+      pointerId: 1,
+      clientX: 110,
+      clientY: 110,
+    }),
+  );
+});
+assert.equal(
+  boxes(),
+  1,
+  "clicking a focused calibration box selects it instead of adding a duplicate box",
+);
+assert.equal(says(m.ai_hold_before()), false);
+
+await render({ ...review, pendingAi: [suggestion] });
+assert.equal(
+  body.querySelector("img"),
+  image,
+  "review stays on the same viewport",
+);
+assert.ok(says(suggestion.op.reason));
+await click(m.batch_add());
+assert.ok(surface.querySelector('rect[stroke="var(--color-success)"]'));
+await key({ key: "v" });
+assert.equal(
+  surface.querySelector('rect[stroke="var(--color-success)"]'),
+  null,
+);
+await key({ key: "v" }, "keyup");
+assert.ok(surface.querySelector('rect[stroke="var(--color-success)"]'));
+await key({ key: "Escape" });
+assert.equal(says(m.ai_hold_before()), false, "Escape closes suggestion focus");
+await click(m.batch_add());
+await key({ key: "1" });
+assert.deepEqual(decision, {
+  data: {
+    ref: review.ref,
+    kind: "apply",
+    scope: "focused",
+    ids: [suggestion.id],
+    expectedRevisionId: review.revisionId,
+    reclassify: SEED_DETECTOR.classes[0],
+  },
+});
+
+await render({
+  ...review,
+  revisionId: null,
+  annotation: null,
+  complete: false,
+  pendingScan: { changesetId: changesetId, initial: true },
+  pendingAi: [{ ...suggestion, fullScan: true }],
+});
+assert.equal(boxes(), 1, "initial AI scan boxes are directly editable");
+assert.ok(says(m.annotation_ai_checks()));
 await tapEmpty();
-assert.ok(button(m.annotation_save_draft()));
-assert.ok(button(m.annotation_save_confirm()));
+assert.equal(boxes(), 2);
+await click(m.annotation_save_draft());
+assert.equal(
+  saved!.data.settleScanId,
+  changesetId,
+  "saving a scan as draft settles that scan",
+);
+await act(async () => releaseSave?.("saved"));
+
+const redrawId = crypto.randomUUID();
+const redrawOp = {
+  ...suggestion,
+  id: crypto.randomUUID(),
+  changesetId: redrawId,
+  fullScan: true,
+};
+await render({
+  ...review,
+  pendingScan: { changesetId: redrawId, initial: false },
+  pendingAi: [redrawOp, suggestion],
+});
+assert.ok(button(m.ai_confirm_scan()));
+assert.ok(button(m.ai_reject_scan()));
+assert.equal(button(m.ai_accept_image()), undefined);
+await click(m.ai_confirm_scan());
+assert.deepEqual(scan?.data.scanOpIds, [redrawOp.id]);
+
+const secondScanId = crypto.randomUUID();
+await render({
+  ...review,
+  revisionId: null,
+  annotation: null,
+  complete: false,
+  pendingScan: { changesetId: secondScanId, initial: true },
+  pendingAi: [{ ...suggestion, changesetId: secondScanId, fullScan: true }],
+});
+await tapEmpty();
+assert.equal(boxes(), 2);
+await key({ key: "Enter" });
+assert.equal(
+  scan!.data.instances.length,
+  2,
+  "confirmation sends the final canvas",
+);
+assert.equal(scan!.data.base, null);
+
+const draft: Review = {
+  ...review,
+  revisionId: crypto.randomUUID(),
+  complete: false,
+  annotation: { ...annotation, instances: [] },
+};
+let advances = 0;
+await render({ ...draft, pendingAi: [suggestion] }, () => {
+  advances++;
+});
+assert.equal(boxes(), 0);
 await key({ key: "s", ctrlKey: true });
-assert.equal(saves, savesBeforeBlank + 1);
-assert.equal(saved?.data.base, null);
-assert.equal((saved!.data.instances as unknown[]).length, 1);
-assert.equal(saved?.data.complete, undefined);
-await act(async () => releaseSave?.());
-assert.ok(says(m.batch_partial()));
+assert.equal(saved!.data.complete, true, "Mod+S confirms a draft");
+await act(async () => releaseSave?.("saved", 1));
+assert.equal(
+  advances,
+  0,
+  "confirmation keeps the unresolved calibration on screen",
+);
 await key({ key: "s", ctrlKey: true });
-assert.equal(saves, savesBeforeBlank + 1, "Mod+S leaves a clean draft partial");
-await act(async () => button(m.annotation_confirm_complete())!.click());
-assert.equal(saved?.data.complete, true);
-await act(async () => releaseSave?.());
+assert.equal(
+  saved!.data.revisionId,
+  savedRevisionId,
+  "a subsequent save uses the committed revision",
+);
+await act(async () => releaseSave?.("saved"));
+assert.equal(
+  advances,
+  1,
+  "confirmation advances after the last suggestion is settled",
+);
+
+await render({ ...draft, revisionId: null, annotation: null });
+await click(m.annotation_load_detection());
+assert.equal(boxes(), 1);
+await key({ key: "Enter" });
+assert.equal(saved!.data.complete, true);
+assert.deepEqual(saved!.data.instances, [{ ...existing, id: "detected" }]);
+await act(async () => releaseSave?.("saved"));
+
 await unmount();
-assert.equal(disconnected(), 1);
 console.log("The image page retains one viewport");

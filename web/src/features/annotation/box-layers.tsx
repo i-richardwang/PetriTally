@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { flagRegion } from "../../domain/annotation/changesets";
 import {
   initialBoxSide,
   instanceFromBox,
@@ -14,6 +15,7 @@ import {
   resizeBox,
   sameBox,
 } from "../../domain/annotation/geometry";
+import type { PendingSuggestion } from "../../domain/annotation/readings";
 import type {
   AnnotationInstance,
   ImageSize,
@@ -228,6 +230,9 @@ export function EditableBoxLayer({
   instances,
   layers,
   panning,
+  muted = false,
+  hiddenIds,
+  highlightedIds,
   activeClass,
   selectedId,
   onSelect,
@@ -239,6 +244,9 @@ export function EditableBoxLayer({
   instances: AnnotationInstance[];
   layers: ReadonlySet<LayerKey>;
   panning: boolean;
+  muted?: boolean;
+  hiddenIds?: ReadonlySet<string>;
+  highlightedIds?: ReadonlySet<string>;
   activeClass: string;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
@@ -367,16 +375,24 @@ export function EditableBoxLayer({
       <rect width={image.width} height={image.height} fill="transparent" />
       {shown
         ? instances.map((instance, index) => {
+            const hidden = hiddenIds?.has(instance.id) ?? false;
             const box =
               gesture?.id === instance.id ? gesture.box : instance.bbox;
             const selected = instance.id === selectedId;
+            const highlighted = highlightedIds?.has(instance.id) ?? false;
             return (
-              <g key={instance.id} data-instance-id={instance.id}>
+              <g
+                key={instance.id}
+                data-instance-id={instance.id}
+                opacity={
+                  hidden ? 0 : muted && !selected && !highlighted ? 0.42 : 1
+                }
+              >
                 <Box
                   box={box}
                   color={classColor(classes, instance.class).hex}
                   ordinal={layers.has("ids") ? index + 1 : undefined}
-                  selected={selected}
+                  selected={selected || highlighted}
                   grips={selected && editable}
                   cursor={editable ? "move" : undefined}
                 />
@@ -384,6 +400,170 @@ export function EditableBoxLayer({
             );
           })
         : null}
+    </Layer>
+  );
+}
+
+export function DetectionLayer({
+  image,
+  classes,
+  instances,
+}: {
+  image: ImageSize;
+  classes: readonly string[];
+  instances: AnnotationInstance[];
+}) {
+  return (
+    <Layer image={image} pointerEvents="none" opacity={0.78}>
+      {instances.map(({ id, class: name, bbox }) => (
+        <rect
+          key={id}
+          {...bbox}
+          fill="none"
+          stroke={classColor(classes, name).hex}
+          strokeWidth={2}
+          strokeDasharray="6 4"
+          vectorEffect="non-scaling-stroke"
+        />
+      ))}
+    </Layer>
+  );
+}
+
+const DIFF_COLORS = {
+  add: "var(--color-success)",
+  update: "var(--color-warning)",
+  split: "var(--color-warning)",
+  merge: "var(--color-warning)",
+  remove: "var(--color-error)",
+  flag: "var(--color-warning)",
+} as const;
+
+export function SuggestionLayer({
+  image,
+  classes,
+  rows,
+  focused,
+  hideFocused = false,
+}: {
+  image: ImageSize;
+  classes: readonly string[];
+  rows: PendingSuggestion[];
+  focused?: string;
+  hideFocused?: boolean;
+}) {
+  const { scale } = useViewport();
+  const halo = 3 / scale;
+  return (
+    <Layer image={image} pointerEvents="none">
+      {rows.map((row) => {
+        const selected = row.id === focused;
+        if (selected && hideFocused) return null;
+        const { op, delta } = row;
+        const diffColor = DIFF_COLORS[op.type];
+        const region = flagRegion(op);
+        const flagBox = region
+          ? {
+              id: row.id,
+              bbox: region.width
+                ? region
+                : {
+                    x: region.x - 6 / scale,
+                    y: region.y - 6 / scale,
+                    width: 12 / scale,
+                    height: 12 / scale,
+                  },
+            }
+          : null;
+        const moved =
+          selected &&
+          op.type !== "remove" &&
+          op.type !== "flag" &&
+          delta.before.some(
+            (before) =>
+              !delta.after.some(
+                (after) =>
+                  after.id === before.id && sameBox(before.bbox, after.bbox),
+              ),
+          );
+        return (
+          <g key={row.id} opacity={focused && !selected ? 0.45 : 1}>
+            {moved
+              ? delta.before.map(({ id, bbox }) => (
+                  <rect
+                    key={`before-${id}`}
+                    {...bbox}
+                    fill="none"
+                    stroke={diffColor}
+                    opacity={0.5}
+                    strokeWidth={LINE_WIDTH}
+                    strokeDasharray="3 3"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                ))
+              : null}
+            {op.type === "remove"
+              ? delta.before.map(({ id, bbox }) => (
+                  <rect
+                    key={id}
+                    {...bbox}
+                    fill={diffColor}
+                    fillOpacity={0.14}
+                    stroke={diffColor}
+                    strokeWidth={selected ? 2.5 : 2}
+                    strokeDasharray="5 3"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                ))
+              : op.type === "flag"
+                ? [
+                    ...delta.before.map(({ id, bbox }) => ({ id, bbox })),
+                    ...(flagBox ? [flagBox] : []),
+                  ].map(({ id, bbox }) => (
+                    <rect
+                      key={id}
+                      x={bbox.x - halo}
+                      y={bbox.y - halo}
+                      width={bbox.width + 2 * halo}
+                      height={bbox.height + 2 * halo}
+                      fill={diffColor}
+                      fillOpacity={0.1}
+                      stroke={diffColor}
+                      strokeWidth={selected ? 2.5 : 2}
+                      strokeDasharray="5 3"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                  ))
+                : delta.after.map(({ id, bbox, class: name }) => {
+                    const boxColor = classColor(classes, name).hex;
+                    return (
+                      <g key={id}>
+                        <rect
+                          x={bbox.x - halo}
+                          y={bbox.y - halo}
+                          width={bbox.width + 2 * halo}
+                          height={bbox.height + 2 * halo}
+                          fill="none"
+                          stroke={diffColor}
+                          opacity={selected ? 0.95 : 0.72}
+                          strokeWidth={selected ? 2 : 1.5}
+                          strokeDasharray="5 3"
+                          vectorEffect="non-scaling-stroke"
+                        />
+                        <rect
+                          {...bbox}
+                          fill={boxColor}
+                          fillOpacity={selected ? 0.14 : 0.08}
+                          stroke={boxColor}
+                          strokeWidth={selected ? 2.5 : 2}
+                          vectorEffect="non-scaling-stroke"
+                        />
+                      </g>
+                    );
+                  })}
+          </g>
+        );
+      })}
     </Layer>
   );
 }

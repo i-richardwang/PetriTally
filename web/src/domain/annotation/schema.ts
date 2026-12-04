@@ -12,8 +12,8 @@ export const annotationRefSchema = z.strictObject({
 
 export type AnnotationRef = z.infer<typeof annotationRefSchema>;
 
-// Precedence order (highest first) when choosing an image's active source.
-export const REVIEW_SOURCES = ["review", "proposal", "detection"] as const;
+// Active photographic readings use confirmed annotations before detections.
+export const REVIEW_SOURCES = ["review", "detection"] as const;
 
 export type ReviewSource = (typeof REVIEW_SOURCES)[number];
 

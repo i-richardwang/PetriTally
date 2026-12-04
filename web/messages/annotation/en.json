@@ -1,12 +1,73 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
+  "ai_accept_as": "Accept as {name}",
+  "ai_accept_change": "Accept change",
+  "ai_accept_clear": "Accept all clear suggestions",
+  "ai_accept_clear_description": "Flagged, uncertain, and conflicting changes remain in the queue.",
+  "ai_accept_image": "Accept all on this image",
+  "ai_accept_none_toast": "No suggestions could be accepted automatically; review the remaining items",
+  "ai_accept_partial_toast": "Accepted {applied} suggestions; skipped {skipped} needing attention",
+  "ai_adopt_confirm": "Accept and confirm image",
+  "ai_close_focus": "Close focus",
+  "ai_confirm_next": "Confirm image and continue",
+  "ai_confirm_scan": "Confirm scan",
+  "ai_continuous": "Review in sequence",
+  "ai_continuous_count": "Review in sequence ({count})",
+  "ai_decision_failed": "AI suggestion decision couldn't be saved",
+  "ai_dismiss_flag": "Dismiss flag",
+  "ai_empty_description": "Images awaiting review appear here after an AI scan or calibration finishes.",
+  "ai_hold_before": "Hold to see before",
+  "ai_initial_tag": "AI scan",
+  "ai_merge_count": "Merge {count} boxes",
+  "ai_next_change": "Next suggestion",
+  "ai_pending_images_tab": "Images to review",
+  "ai_pending_images_tab_count": "Images to review ({count})",
+  "ai_pending_images_title": "Images with AI suggestions to review: {count}",
+  "ai_pending_summary_clear": [
+    {
+      "declarations": [
+        "input count",
+        "local formattedCount = count: number",
+        "local countPlural = count: plural"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{formattedCount} suggestion",
+        "countPlural=other": "{formattedCount} suggestions"
+      }
+    }
+  ],
+  "ai_pending_tag_count": "AI · {count}",
+  "ai_pending_tooltip": "AI suggestions await confirmation",
+  "ai_previous_change": "Previous suggestion",
+  "ai_proposed_boxes": "Suggested box count: {count}",
+  "ai_reject_change": "Reject change",
+  "ai_reject_description": "Reject the pending AI suggestions for this image?",
+  "ai_reject_image": "Reject AI suggestions for this image",
+  "ai_reject_scan": "Reject scan suggestions",
+  "ai_reject_scan_description": "Reject the suggestions from this scan?",
+  "ai_revert_done": "Reverted AI suggestions on {reverted} images",
+  "ai_revert_partial": "Reverted changes on {reverted} images. Skipped {skippedImages} entire images and {skippedOps} individual changes.",
+  "ai_revert_skipped_all": "No images were reverted because their annotations changed after acceptance",
+  "ai_revert_task": "Revert accepted suggestions",
+  "ai_revert_task_description": "Revert this task's accepted suggestions where the affected boxes have not changed since acceptance.",
+  "ai_save_edits_first": "Save or discard your canvas edits to continue.",
+  "ai_split_count": "Split into {count} boxes",
+  "ai_start_review": "Start reviewing",
+  "ai_suggestions_count": "AI suggestions ({count})",
+  "ai_suggestions_label": "AI suggestions",
+  "ai_tasks_tab": "By AI task",
+  "ai_tasks_tab_count": "By AI task ({count})",
+  "ai_uncertain_tag": "AI uncertain",
+  "ai_validation_warning": "This includes validation images. Accepted changes can affect model comparisons.",
+  "ai_view_queue": "View queue",
   "annotation_ai_checks": "To check",
   "annotation_ai_running": "Annotating",
   "annotation_box_class": "Mark class",
   "annotation_check_next": "Next check",
   "annotation_check_previous": "Previous check",
-  "annotation_confirm": "Confirm",
-  "annotation_confirm_complete": "Confirm whole image",
+  "annotation_compare_detection": "Compare with model detection",
+  "annotation_compare_detection_count": "Overlay {count} detected boxes as read-only dashed outlines",
   "annotation_conflict": "This review changed in another page",
   "annotation_conflict_description": "Saving is blocked. Reloading discards your changes and reads the latest review.",
   "annotation_counted_classes": "Only {classes}",
@@ -15,10 +76,27 @@
   "annotation_discard_confirm": "Discard unsaved changes?",
   "annotation_discard_description": "Changes to this image that were not confirmed are lost.",
   "annotation_discard_edits": "Discard changes",
+  "annotation_draft_label": "Annotation draft",
   "annotation_file": "Filename",
+  "annotation_history": "Revision history",
+  "annotation_history_ai": "Accepted AI suggestion",
+  "annotation_history_conflict": "This image changed since history loaded. Reload and try restoring again.",
+  "annotation_history_current": "Current revision",
+  "annotation_history_delta": "{boxes} boxes total · +{added} · ~{updated} · −{removed}",
+  "annotation_history_empty": "No annotation revisions yet",
+  "annotation_history_human": "Human edit",
+  "annotation_history_import": "Dataset import",
+  "annotation_history_legacy": "Original annotation",
+  "annotation_history_load_failed": "Revision history couldn't be loaded",
+  "annotation_history_restore": "Restore this revision",
+  "annotation_history_restore_description": "Restore this revision as a new entry in the image's history?",
+  "annotation_history_restore_failed": "Revision couldn't be restored",
+  "annotation_history_revert": "Restored revision",
   "annotation_layer_boxes": "Marks",
   "annotation_layer_boxes_peek": "Marks · hold to hide",
   "annotation_layer_ids": "Numbers",
+  "annotation_load_detection": "Load model detection into draft",
+  "annotation_load_detection_description": "Replace the boxes on the canvas with model detections as an unsaved draft.",
   "annotation_lock": "Lock editing",
   "annotation_named_count": [
     {
@@ -32,234 +110,31 @@
   "annotation_not_discarded": "Edits not discarded",
   "annotation_not_reloaded": "Review not reloaded",
   "annotation_not_saved": "Review not saved",
-  "annotation_readings": "Readings",
   "annotation_redo": "Redo",
   "annotation_reload": "Reload",
   "annotation_save_confirm": "Save and confirm image",
   "annotation_save_draft": "Save draft only",
-  "annotation_source_detected": "Model count",
-  "annotation_source_review": "Review",
   "annotation_standing_detection": "Model count · to review",
   "annotation_standing_edited": "Unsaved",
-  "annotation_standing_proposal": "AI proposal · to review",
   "annotation_tools": "Annotation tools",
   "annotation_undo": "Undo",
   "annotation_unlock": "Unlock editing",
-  "batch_accept": "Accept",
-  "batch_accept_certain": [
-    {
-      "declarations": ["input count", "local formattedCount = count: number"],
-      "match": {
-        "count=*": "Accept certain ({formattedCount})"
-      }
-    }
-  ],
-  "batch_accept_certain_content": [
-    {
-      "declarations": [
-        "input images",
-        "local formattedImages = images: number",
-        "local imagesPlural = images: plural"
-      ],
-      "selectors": ["imagesPlural"],
-      "match": {
-        "imagesPlural=one": "The changes go into the reviewed annotation of {formattedImages} image. You can revert them from this batch.",
-        "imagesPlural=other": "The changes go into the reviewed annotations of {formattedImages} images. You can revert them from this batch."
-      }
-    }
-  ],
-  "batch_accept_certain_title": [
-    {
-      "declarations": [
-        "input count",
-        "local formattedCount = count: number",
-        "local countPlural = count: plural"
-      ],
-      "selectors": ["countPlural"],
-      "match": {
-        "countPlural=one": "Accept {formattedCount} high-confidence suggestion?",
-        "countPlural=other": "Accept {formattedCount} high-confidence suggestions?"
-      }
-    }
-  ],
-  "batch_accept_certain_val": [
-    {
-      "declarations": [
-        "input count",
-        "local formattedCount = count: number",
-        "local countPlural = count: plural"
-      ],
-      "selectors": ["countPlural"],
-      "match": {
-        "countPlural=one": "{formattedCount} of these images is in a validation subset, so versions will be compared against the changed annotation.",
-        "countPlural=other": "{formattedCount} of these images are in a validation subset, so versions will be compared against the changed annotations."
-      }
-    }
-  ],
-  "batch_accept_image": [
-    {
-      "declarations": ["input count", "local formattedCount = count: number"],
-      "match": {
-        "count=*": "Accept {formattedCount} on this image"
-      }
-    }
-  ],
   "batch_add": "Add box",
-  "batch_added_count": [
-    {
-      "declarations": ["input count", "local formattedCount = count: number"],
-      "match": {
-        "count=*": "+{formattedCount}"
-      }
-    }
-  ],
-  "batch_after": "After",
-  "batch_all_done": "Everything in this batch is decided",
-  "batch_all_done_description": "Go back to the batches, or look over and undo decisions under Decided.",
-  "batch_applied": "Accepted",
-  "batch_back_to_list": "Back to batches",
-  "batch_before": "Before",
-  "batch_calibration_open": "Open batch",
-  "batch_calibration_title": "The AI has calibration suggestions for this image",
-  "batch_changed_count": [
-    {
-      "declarations": ["input count", "local formattedCount = count: number"],
-      "match": {
-        "count=*": "~{formattedCount}"
-      }
-    }
-  ],
-  "batch_column_batch": "Annotation batch",
+  "batch_column_batch": "AI task",
   "batch_column_created": "Submitted",
   "batch_column_progress": "Review progress",
-  "batch_compare": "Comparison",
-  "batch_compare_blink": "Blink",
-  "batch_compare_side": "Side by side",
-  "batch_confirm_clean": [
-    {
-      "declarations": ["input count", "local formattedCount = count: number"],
-      "match": {
-        "count=*": "Confirm images without checks ({formattedCount})…"
-      }
-    }
-  ],
-  "batch_confirm_clean_content": "Every box the AI drew on these images goes into the reviewed annotations, and each image is confirmed as complete.",
-  "batch_confirm_clean_title": [
-    {
-      "declarations": [
-        "input count",
-        "local formattedCount = count: number",
-        "local countPlural = count: plural"
-      ],
-      "selectors": ["countPlural"],
-      "match": {
-        "countPlural=one": "Confirm {formattedCount} image without checks?",
-        "countPlural=other": "Confirm {formattedCount} images without checks?"
-      }
-    }
-  ],
-  "batch_confirm_last": "Confirm image",
-  "batch_confirm_next": "Confirm and next",
   "batch_conflict_class": "The class it uses is no longer part of the model.",
-  "batch_conflict_later": "The boxes here were edited after the AI checked them. Reject this change, or fine-tune in the full image.",
+  "batch_conflict_later": "The boxes here were edited after the AI checked them. Reject this change, or adjust directly on the canvas.",
   "batch_conflict_occupied": "A box already stands where it would go.",
   "batch_conflict_other": "The image's annotation no longer matches what the AI checked.",
-  "batch_conflict_overlap": "It overlaps another pending change at the same place. Decide that one first, or fine-tune in the full image.",
-  "batch_conflict_title": "This change can't be accepted as is",
-  "batch_crop_failed": "Crop not loaded",
-  "batch_dismiss_flag": "Dismiss",
-  "batch_empty": "No AI annotation batches yet",
-  "batch_empty_description": "A batch appears here once the AI finishes an initial scan or a calibration.",
-  "batch_failed": "Decision not saved",
+  "batch_conflict_overlap": "It overlaps another pending change at the same place. Decide that one first, or adjust directly on the canvas.",
+  "batch_empty": "No items to review",
   "batch_flag": "Flag",
-  "batch_history": "AI annotation batches",
-  "batch_images": "Images in this batch",
+  "batch_history": "View AI suggestions",
   "batch_kind_calibration": "Calibration",
   "batch_kind_initial": "Initial scan",
-  "batch_loading": "Loading crop…",
+  "batch_kind_redraw": "Full-image redraw",
   "batch_merge": "Merge boxes",
-  "batch_merge_count": [
-    {
-      "declarations": ["input count", "local formattedCount = count: number"],
-      "match": {
-        "count=*": "Merge {formattedCount} boxes"
-      }
-    }
-  ],
-  "batch_next": "Next",
-  "batch_notice_description": [
-    {
-      "declarations": [
-        "input changes",
-        "input images",
-        "input checks",
-        "local formattedChanges = changes: number",
-        "local formattedImages = images: number",
-        "local formattedChecks = checks: number",
-        "local changesPlural = changes: plural",
-        "local imagesPlural = images: plural",
-        "local checksPlural = checks: plural"
-      ],
-      "selectors": ["changesPlural", "imagesPlural", "checksPlural"],
-      "match": {
-        "changesPlural=one, imagesPlural=one, checksPlural=one": "{formattedChanges} change across {formattedImages} image; {formattedChecks} needs a closer look.",
-        "changesPlural=one, imagesPlural=one, checksPlural=other": "{formattedChanges} change across {formattedImages} image; {formattedChecks} need a closer look.",
-        "changesPlural=one, imagesPlural=other, checksPlural=one": "{formattedChanges} change across {formattedImages} images; {formattedChecks} needs a closer look.",
-        "changesPlural=one, imagesPlural=other, checksPlural=other": "{formattedChanges} change across {formattedImages} images; {formattedChecks} need a closer look.",
-        "changesPlural=other, imagesPlural=one, checksPlural=one": "{formattedChanges} changes across {formattedImages} image; {formattedChecks} needs a closer look.",
-        "changesPlural=other, imagesPlural=one, checksPlural=other": "{formattedChanges} changes across {formattedImages} image; {formattedChecks} need a closer look.",
-        "changesPlural=other, imagesPlural=other, checksPlural=one": "{formattedChanges} changes across {formattedImages} images; {formattedChecks} needs a closer look.",
-        "changesPlural=other, imagesPlural=other, checksPlural=other": "{formattedChanges} changes across {formattedImages} images; {formattedChecks} need a closer look."
-      }
-    }
-  ],
-  "batch_notice_open": "Start review",
-  "batch_notice_scans": [
-    {
-      "declarations": [
-        "input images",
-        "local formattedImages = images: number",
-        "local imagesPlural = images: plural"
-      ],
-      "selectors": ["imagesPlural"],
-      "match": {
-        "imagesPlural=one": "{formattedImages} initially scanned image awaits whole-image confirmation.",
-        "imagesPlural=other": "{formattedImages} initially scanned images await whole-image confirmation."
-      }
-    }
-  ],
-  "batch_notice_title": [
-    {
-      "declarations": [
-        "input count",
-        "local formattedCount = count: number",
-        "local countPlural = count: plural"
-      ],
-      "selectors": ["countPlural"],
-      "match": {
-        "countPlural=one": "{formattedCount} AI annotation batch awaits review",
-        "countPlural=other": "{formattedCount} AI annotation batches await review"
-      }
-    }
-  ],
-  "batch_only_checks": "Only images with checks",
-  "batch_open": "Fine-tune in full image",
-  "batch_partial": "Partly annotated",
-  "batch_pending": "Pending",
-  "batch_previous": "Previous",
-  "batch_progress": [
-    {
-      "declarations": [
-        "input done",
-        "input total",
-        "local formattedDone = done: number",
-        "local formattedTotal = total: number"
-      ],
-      "match": {
-        "done=*": "{formattedDone} of {formattedTotal} decided"
-      }
-    }
-  ],
   "batch_progress_done": [
     {
       "declarations": [
@@ -288,106 +163,12 @@
     }
   ],
   "batch_progress_scan": "Whole image awaits confirmation",
-  "batch_queue": "Review queue",
-  "batch_reclassify": "Accept as class",
-  "batch_reject": "Reject",
-  "batch_reject_rest": "Reject remaining suggestions…",
-  "batch_reject_rest_content": "Rejected suggestions never reach the reviewed annotations.",
-  "batch_reject_rest_title": [
-    {
-      "declarations": [
-        "input count",
-        "local formattedCount = count: number",
-        "local countPlural = count: plural"
-      ],
-      "selectors": ["countPlural"],
-      "match": {
-        "countPlural=one": "Reject the remaining {formattedCount} suggestion?",
-        "countPlural=other": "Reject the remaining {formattedCount} suggestions?"
-      }
-    }
-  ],
-  "batch_rejected": "Rejected",
   "batch_remove": "Delete box",
-  "batch_removed_count": [
-    {
-      "declarations": ["input count", "local formattedCount = count: number"],
-      "match": {
-        "count=*": "−{formattedCount}"
-      }
-    }
-  ],
   "batch_return_review": "Back to review",
-  "batch_revert_action": "Revert",
-  "batch_revert_all": "Revert accepted changes…",
-  "batch_revert_all_content": "The reviewed annotations return to how they were before. Boxes edited since then are kept.",
-  "batch_revert_all_title": "Revert this batch's accepted changes?",
-  "batch_revert_one": "Undo this change",
-  "batch_reverted": "Reverted",
-  "batch_review": "AI annotation review",
-  "batch_review_description": "Annotation changes the AI proposes, batch by batch. Nothing reaches the reviewed annotations until you confirm it.",
-  "batch_review_initial": [
-    {
-      "declarations": ["input count", "local formattedCount = count: number"],
-      "match": {
-        "count=*": "Review initial scans ({formattedCount})"
-      }
-    }
-  ],
-  "batch_review_title": "{batch} · AI annotation review",
-  "batch_select_item": "Choose a change from the queue",
-  "batch_select_item_description": "Its place before and after the change shows here side by side.",
   "batch_split": "Split box",
-  "batch_split_count": [
-    {
-      "declarations": ["input count", "local formattedCount = count: number"],
-      "match": {
-        "count=*": "Split into {formattedCount} boxes"
-      }
-    }
-  ],
   "batch_state_done": "Completed",
   "batch_state_partial": "Partly reviewed",
   "batch_state_pending": "Not started",
-  "batch_superseded": "Settled in whole-image review",
-  "batch_tab_certain": [
-    {
-      "declarations": ["input count", "local formattedCount = count: number"],
-      "match": {
-        "count=*": "Certain ({formattedCount})"
-      }
-    }
-  ],
-  "batch_tab_certain_empty": "No high-confidence suggestions left",
-  "batch_tab_check": [
-    {
-      "declarations": ["input count", "local formattedCount = count: number"],
-      "match": {
-        "count=*": "Check ({formattedCount})"
-      }
-    }
-  ],
-  "batch_tab_check_empty": "Nothing needs a closer look",
-  "batch_tab_done": [
-    {
-      "declarations": ["input count", "local formattedCount = count: number"],
-      "match": {
-        "count=*": "Decided ({formattedCount})"
-      }
-    }
-  ],
-  "batch_tab_done_empty": "Nothing decided yet",
-  "batch_trial": "Trial training",
-  "batch_trial_all": "All subsets",
-  "batch_trial_description": "A trial lays this batch's changes over the reviewed annotations and trains on a frozen snapshot of the result. The reviewed annotations themselves stay as they are.",
-  "batch_trial_menu": "Trial training…",
-  "batch_trial_not_started": "Trial not started",
-  "batch_trial_scope": "Changes in",
-  "batch_trial_start": "Start trial",
-  "batch_trial_title": "Trial training with this batch",
-  "batch_trial_train": "Training subset only (recommended)",
-  "batch_trial_unavailable": "None of this batch's images belong to a dataset, so it can't be trial-trained.",
-  "batch_uncertain": "AI unsure",
   "batch_untitled_file": "{kind} · {file}",
   "batch_untitled_images": [
     {
@@ -414,7 +195,5 @@
         "count=*": "{formattedCount} in validation"
       }
     }
-  ],
-  "batch_view_changes": "View change list",
-  "batch_view_image": "Whole-image review"
+  ]
 }

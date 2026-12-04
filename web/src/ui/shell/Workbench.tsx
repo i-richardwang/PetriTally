@@ -3,6 +3,7 @@ import {
   createContext,
   type ReactNode,
   use,
+  useCallback,
   useLayoutEffect,
   useState,
 } from "react";
@@ -28,6 +29,7 @@ import {
 const FloatSlots = createContext<{
   toolbar: HTMLElement | null;
   alert: HTMLElement | null;
+  reviewBar: HTMLElement | null;
   footer: HTMLElement | null;
 } | null>(null);
 
@@ -36,6 +38,7 @@ const StatusSlot = createContext<HTMLElement | null>(null);
 const InspectorSlot = createContext<{
   node: HTMLElement | null;
   mount: () => () => void;
+  revealImage: () => void;
 } | null>(null);
 
 export function Workbench({
@@ -49,6 +52,9 @@ export function Workbench({
   const fold = useInspectorFold();
   const [toolbarSlot, setToolbarSlot] = useState<HTMLDivElement | null>(null);
   const [alertSlot, setAlertSlot] = useState<HTMLDivElement | null>(null);
+  const [reviewBarSlot, setReviewBarSlot] = useState<HTMLDivElement | null>(
+    null,
+  );
   const [footerSlot, setFooterSlot] = useState<HTMLDivElement | null>(null);
   const [statusSlot, setStatusSlot] = useState<HTMLSpanElement | null>(null);
   const [inspectorNode, setInspectorNode] = useState<HTMLDivElement | null>(
@@ -62,13 +68,21 @@ export function Workbench({
       return () => setInspectors((count) => count - 1);
     },
   }));
+  const revealImage = useCallback(() => setDrawerOpen(false), []);
   const hasInspector = inspectors > 0;
 
   return (
     <FloatSlots
-      value={{ toolbar: toolbarSlot, alert: alertSlot, footer: footerSlot }}
+      value={{
+        toolbar: toolbarSlot,
+        alert: alertSlot,
+        reviewBar: reviewBarSlot,
+        footer: footerSlot,
+      }}
     >
-      <InspectorSlot value={{ node: inspectorNode, mount: inspector.mount }}>
+      <InspectorSlot
+        value={{ node: inspectorNode, mount: inspector.mount, revealImage }}
+      >
         <StatusSlot value={statusSlot}>
           <h1 className="sr-only">{title}</h1>
           <ShellTrail
@@ -87,6 +101,10 @@ export function Workbench({
                 />
               </div>
               {children}
+              <div
+                ref={setReviewBarSlot}
+                className="flex flex-none flex-wrap items-center gap-2 border-t bg-container px-3 py-2 empty:hidden"
+              />
               <div
                 ref={setFooterSlot}
                 className="flex h-11 flex-none items-center gap-3 overflow-x-auto border-t bg-container px-3 empty:hidden"
@@ -144,6 +162,12 @@ export function WorkbenchInspector({ children }: { children: ReactNode }) {
 
 const SECTION = "flex flex-col gap-2 border-b pb-4";
 
+export function useRevealWorkbenchImage() {
+  const slot = use(InspectorSlot);
+  if (!slot) throw new Error("Image tools require Workbench");
+  return slot.revealImage;
+}
+
 export function WorkbenchSection({
   title,
   children,
@@ -174,6 +198,23 @@ export function WorkbenchToolbar({
     <Toolbar aria-label={label} inert={inert || undefined}>
       {children}
     </Toolbar>,
+    slot,
+  );
+}
+
+export function WorkbenchReviewBar({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
+  const slot = use(FloatSlots)?.reviewBar;
+  if (!slot) return null;
+  return createPortal(
+    <section aria-label={label} className="contents">
+      {children}
+    </section>,
     slot,
   );
 }
