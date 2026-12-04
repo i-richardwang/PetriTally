@@ -1,5 +1,4 @@
 import { Link } from "@tanstack/react-router";
-import { Images } from "lucide-react";
 import type { ReactNode } from "react";
 
 import {
@@ -8,7 +7,6 @@ import {
   sortBatches,
 } from "../../domain/annotation/changesets";
 import { m } from "../../paraglide/messages";
-import { Button } from "../../ui/kit/Button";
 import { Flexbox } from "../../ui/kit/Flex";
 import { Status, type StatusTone } from "../../ui/kit/Status";
 import {
@@ -46,7 +44,7 @@ export function BatchList({
 }) {
   return (
     <Table
-      aria-label={m.batch_review()}
+      aria-label={m.ai_suggestions_label()}
       narrow="cards"
       empty={batches.length === 0 ? empty : undefined}
     >
@@ -104,34 +102,6 @@ export function BatchList({
         })}
       </TableBody>
     </Table>
-  );
-}
-
-export function ReviewInitialScans({
-  modelId,
-  scans,
-}: {
-  modelId: string;
-  scans: readonly BatchSummary[];
-}) {
-  const first = scans[0];
-  if (!first) return null;
-  return (
-    <Button
-      type="primary"
-      icon={Images}
-      render={
-        <Link
-          to="/models/$model/changesets/$batch"
-          params={{ model: modelId, batch: first.id }}
-          search={{ view: "image" }}
-        />
-      }
-    >
-      {m.batch_review_initial({
-        count: scans.reduce((total, batch) => total + batch.waitingImages, 0),
-      })}
-    </Button>
   );
 }
 

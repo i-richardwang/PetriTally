@@ -61,6 +61,12 @@
     border-color: var(--color-primary-border);
     color: var(--color-primary);
   }
+
+  &[aria-pressed="true"] {
+    border-color: var(--color-primary-border);
+    background: var(--color-primary-bg);
+    color: var(--color-fg);
+  }
 }
 
 .ui-button-variant-primary {
@@ -102,6 +108,12 @@
   &:hover:not(:disabled, [aria-disabled="true"]) {
     border-color: var(--color-primary-border);
     color: var(--color-primary);
+  }
+
+  &[aria-pressed="true"] {
+    border-color: var(--color-primary-border);
+    background: var(--color-primary-bg);
+    color: var(--color-fg);
   }
 }
 

@@ -1,32 +1,46 @@
 import { z } from "zod";
 
-import {
-  annotationProgressSchema,
-  annotationProposalSchema,
-} from "../annotation-runs/schema";
+import { annotationProgressSchema } from "../annotation-runs/schema";
 import { detectionResultSchema } from "../detection/schema";
+import { applyDelta, semanticOpSchema } from "./changesets";
 import { instancesFromDetection } from "./detection";
 import {
   type AnnotationInstance,
+  annotationInstanceSchema,
   annotationRefSchema,
   annotationSchema,
-  REVIEW_SOURCES,
   type ReviewSource,
 } from "./schema";
 
+const pendingSuggestionSchema = z.strictObject({
+  id: z.uuid(),
+  changesetId: z.uuid(),
+  changesetTitle: z.string(),
+  fullScan: z.boolean(),
+  op: semanticOpSchema,
+  delta: z.strictObject({
+    before: z.array(annotationInstanceSchema),
+    after: z.array(annotationInstanceSchema),
+  }),
+  conflict: z.string().nullable(),
+  createdAt: z.string(),
+});
+export type PendingSuggestion = z.infer<typeof pendingSuggestionSchema>;
+
 const imageReadingsSchema = z.strictObject({
   revisionId: z.uuid().nullable(),
-  // Experiment counts use the canonical annotation only when complete is true.
   complete: z.boolean(),
   ref: annotationRefSchema,
   width: z.number().int().min(1),
   height: z.number().int().min(1),
   detection: detectionResultSchema.nullable(),
-  proposal: annotationProposalSchema.nullable(),
   annotation: annotationSchema.nullable(),
   progress: annotationProgressSchema.nullable(),
-  // Newest submitted calibration batch still pending review on this image.
-  calibration: z.strictObject({ id: z.uuid() }).nullable(),
+  pendingAi: z.array(pendingSuggestionSchema),
+  pendingScan: z
+    .strictObject({ changesetId: z.uuid(), initial: z.boolean() })
+    .nullable(),
+  validation: z.boolean(),
 });
 
 export type ImageReadings = z.infer<typeof imageReadingsSchema>;
@@ -34,46 +48,58 @@ export type ImageReadings = z.infer<typeof imageReadingsSchema>;
 export const reviewSchema = imageReadingsSchema.extend({
   filename: z.string(),
 });
-
 export type Review = z.infer<typeof reviewSchema>;
 
 export function sourceInstances(
   readings: ImageReadings,
   source: ReviewSource,
 ): AnnotationInstance[] | null {
-  switch (source) {
-    case "review":
-      return readings.annotation?.instances ?? null;
-    case "proposal":
-      return readings.proposal?.document.instances ?? null;
-    case "detection":
-      return readings.detection
-        ? instancesFromDetection(readings.detection)
-        : null;
-  }
+  if (source === "review") return readings.annotation?.instances ?? null;
+  return readings.detection ? instancesFromDetection(readings.detection) : null;
 }
 
-export function availableSources(readings: ImageReadings): ReviewSource[] {
-  return REVIEW_SOURCES.filter(
-    (source) => sourceInstances(readings, source) !== null,
+/** Project pending changes for draft seeding. A full scan replaces older scans. */
+export function suggestedDraft(readings: ImageReadings) {
+  const { pendingAi, pendingScan } = readings;
+  if (!pendingAi.length && !pendingScan) return null;
+  const rows = pendingAi.filter(
+    (row) => !row.fullScan || row.changesetId === pendingScan?.changesetId,
   );
-}
-
-function readingSource(readings: ImageReadings): ReviewSource | null {
-  return availableSources(readings)[0] ?? null;
+  let instances = readings.annotation?.instances ?? [];
+  const uncertain = new Set<string>();
+  for (const { op, delta } of rows) {
+    const applied = applyDelta(instances, delta, "human");
+    if ("conflict" in applied) continue;
+    instances = applied.instances;
+    if (op.uncertain || op.type === "flag")
+      for (const box of delta.after) uncertain.add(box.id);
+  }
+  return {
+    instances,
+    uncertainIds: instances
+      .filter((box) => uncertain.has(box.id))
+      .map((box) => box.id),
+  };
 }
 
 export function annotationReading(readings: ImageReadings) {
+  const review = sourceInstances(readings, "review");
+  const detection = sourceInstances(readings, "detection");
   return {
     ref: readings.ref,
     revisionId: readings.revisionId,
     complete: readings.complete,
     width: readings.width,
     height: readings.height,
-    reading: readingSource(readings),
-    review: sourceInstances(readings, "review"),
-    proposal: readings.proposal,
-    detection: sourceInstances(readings, "detection"),
+    reading: readings.complete
+      ? ("review" as const)
+      : detection
+        ? ("detection" as const)
+        : null,
+    review,
+    detection,
+    pendingAi: readings.pendingAi,
+    pendingScan: readings.pendingScan,
     progress: readings.progress,
   };
 }

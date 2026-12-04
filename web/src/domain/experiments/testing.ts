@@ -39,7 +39,7 @@ export function photograph(
     state: "analyzed",
     detectionTally: null,
     detectionUnfound: [],
-    proposalTally: null,
+    hasPendingAi: false,
     annotationTally: null,
     error: null,
     unclear: false,

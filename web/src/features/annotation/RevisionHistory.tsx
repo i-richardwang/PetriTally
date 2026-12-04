@@ -1,0 +1,214 @@
+import { History, RotateCcw, Sparkles, Upload, User } from "lucide-react";
+import { useEffect, useEffectEvent, useState } from "react";
+
+import type { AnnotationRef } from "../../domain/annotation/schema";
+import { businessFailureSchema } from "../../domain/errors";
+import {
+  getAnnotationHistory,
+  restoreAnnotation,
+} from "../../functions/review";
+import { m } from "../../paraglide/messages";
+import { useConfirmDestructive } from "../../ui/confirmDestructive";
+import { useAsyncAction } from "../../ui/hooks/useAsyncAction";
+import { Alert } from "../../ui/kit/Alert";
+import { Block } from "../../ui/kit/Block";
+import { Button } from "../../ui/kit/Button";
+import { Drawer } from "../../ui/kit/Drawer";
+import { Empty } from "../../ui/kit/Empty";
+import { Flexbox } from "../../ui/kit/Flex";
+import { Icon } from "../../ui/kit/Icon";
+import { Skeleton } from "../../ui/kit/Skeleton";
+import { Status } from "../../ui/kit/Status";
+import { Tag } from "../../ui/kit/Tag";
+import { Text } from "../../ui/kit/Text";
+import { toast } from "../../ui/kit/Toast";
+import { Timestamp } from "../../ui/Timestamp";
+
+const SOURCE = {
+  human: { label: m.annotation_history_human, icon: User },
+  import: { label: m.annotation_history_import, icon: Upload },
+  legacy: { label: m.annotation_history_legacy, icon: History },
+  revert: { label: m.annotation_history_revert, icon: RotateCcw },
+};
+
+export function RevisionHistory({
+  reference,
+  head,
+  dirty,
+  onClose,
+  onRestore,
+}: {
+  reference: AnnotationRef;
+  head: string | null;
+  dirty: boolean;
+  onClose: () => void;
+  onRestore: () => void;
+}) {
+  const [rows, setRows] =
+    useState<Awaited<ReturnType<typeof getAnnotationHistory>>>();
+  const [attempt, setAttempt] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const action = useAsyncAction();
+  const confirm = useConfirmDestructive();
+  const load = useEffectEvent(async () => {
+    const result = await action.run(
+      () => getAnnotationHistory({ data: reference }),
+      m.annotation_history_load_failed(),
+      { invalidate: false },
+    );
+    if (result.ok) setRows(result.value);
+    setFailed(!result.ok);
+  });
+  useEffect(() => {
+    void load();
+  }, [attempt]);
+
+  return (
+    <Drawer open width={420} title={m.annotation_history()} onClose={onClose}>
+      <Flexbox gap={12}>
+        {dirty ? (
+          <Alert type="warning" title={m.ai_save_edits_first()} />
+        ) : null}
+        {failed ? (
+          <Alert
+            type="error"
+            title={m.annotation_history_load_failed()}
+            action={
+              <Button
+                size="small"
+                onClick={() => setAttempt((count) => count + 1)}
+              >
+                {m.retry_action()}
+              </Button>
+            }
+          />
+        ) : !rows ? (
+          <Flexbox gap={8}>
+            {[0, 1, 2].map((item) => (
+              <Block key={item} variant="filled" padding={12} gap={8}>
+                <Flexbox horizontal align="center" justify="space-between">
+                  <Skeleton.Text width="7em" />
+                  <Skeleton.Text size="xs" width="5em" />
+                </Flexbox>
+                <Skeleton.Text size="sm" width="12em" />
+                <Skeleton.Text size="sm" width="16em" />
+              </Block>
+            ))}
+          </Flexbox>
+        ) : rows.length === 0 ? (
+          <Empty icon={History} title={m.annotation_history_empty()} />
+        ) : (
+          <ol className="flex flex-col gap-2">
+            {rows.map((row) => {
+              const current = row.id === head;
+              const fromAi = row.source === "human" && !!row.changesetId;
+              const meta = fromAi
+                ? { label: m.annotation_history_ai, icon: Sparkles }
+                : SOURCE[row.source];
+              return (
+                <li key={row.id}>
+                  <Block
+                    variant={current ? "outlined" : "filled"}
+                    padding={12}
+                    gap={8}
+                    className={current ? "border-primary-border" : undefined}
+                  >
+                    <Flexbox
+                      horizontal
+                      align="center"
+                      justify="space-between"
+                      gap={8}
+                    >
+                      <Flexbox horizontal align="center" gap={6} wrap="wrap">
+                        <Text
+                          as="span"
+                          type={fromAi ? "warning" : "secondary"}
+                          className="inline-flex items-center"
+                        >
+                          <Icon icon={meta.icon} size={14} />
+                        </Text>
+                        <Text weight="medium">{meta.label()}</Text>
+                        {current ? (
+                          <Status tone="success">
+                            {m.annotation_history_current()}
+                          </Status>
+                        ) : (
+                          <Tag size="small">
+                            {row.complete
+                              ? m.reviewed_label()
+                              : m.annotation_draft_label()}
+                          </Tag>
+                        )}
+                      </Flexbox>
+                      <Text as="span" size="sm" type="tertiary">
+                        <Timestamp value={row.createdAt} />
+                      </Text>
+                    </Flexbox>
+                    <Text size="sm" type="secondary">
+                      {row.actorName}
+                      {row.changesetTitle ? ` · ${row.changesetTitle}` : ""}
+                    </Text>
+                    <Text size="sm">
+                      {m.annotation_history_delta({
+                        added: row.addedCount,
+                        updated: row.updatedCount,
+                        removed: row.removedCount,
+                        boxes: row.boxCount,
+                      })}
+                    </Text>
+                    {!current ? (
+                      <div>
+                        <Button
+                          size="small"
+                          icon={RotateCcw}
+                          disabled={dirty}
+                          onClick={() =>
+                            confirm({
+                              title: m.annotation_history_restore(),
+                              content:
+                                m.annotation_history_restore_description(),
+                              confirmLabel: m.annotation_history_restore(),
+                              failure: m.annotation_history_restore_failed(),
+                              onConfirm: async () => {
+                                try {
+                                  await restoreAnnotation({
+                                    data: {
+                                      ...reference,
+                                      revisionId: row.id,
+                                      expectedRevisionId: head,
+                                    },
+                                  });
+                                  onRestore();
+                                } catch (error: unknown) {
+                                  const failure =
+                                    businessFailureSchema.safeParse(error);
+                                  if (
+                                    failure.success &&
+                                    failure.data.code === "annotation_conflict"
+                                  ) {
+                                    toast.error(
+                                      m.annotation_history_conflict(),
+                                    );
+                                    setAttempt((count) => count + 1);
+                                    return;
+                                  }
+                                  throw error;
+                                }
+                              },
+                            })
+                          }
+                        >
+                          {m.annotation_history_restore()}
+                        </Button>
+                      </div>
+                    ) : null}
+                  </Block>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </Flexbox>
+    </Drawer>
+  );
+}

@@ -23,15 +23,18 @@ test("a photograph waits exactly while its state is pending", async () => {
     Object.fromEntries(cells.map((cell) => [cell.digest, cell.state])),
   ).toMatchObject({
     [failed]: "failed",
-    [proposed]: "proposed",
+    [proposed]: "pending",
   });
+  expect(cells.find((cell) => cell.digest === proposed)?.hasPendingAi).toBe(
+    true,
+  );
   expect(await experimentProgressDetail(experiment.id)).toEqual({
     photographs: cells.length,
     waiting: cells.filter((cell) => cell.state === "pending").length,
   });
   expect(await experimentProgressDetail(experiment.id)).toEqual({
     photographs: 3,
-    waiting: 0,
+    waiting: 1,
   });
   expect(await experimentProgressDetail(crypto.randomUUID())).toBeNull();
 });

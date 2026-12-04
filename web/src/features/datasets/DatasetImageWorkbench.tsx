@@ -1,7 +1,6 @@
 import { linkOptions } from "@tanstack/react-router";
 import { useEffect, useEffectEvent } from "react";
 
-import type { ReviewSource } from "../../domain/annotation/schema";
 import type {
   DatasetImageDetail,
   DatasetImageStep,
@@ -16,7 +15,6 @@ import { Stepper } from "../../ui/Stepper";
 import { WorkbenchFooter } from "../../ui/shell/Workbench";
 import { ImageWorkbench } from "../annotation/ImageWorkbench";
 import { useWorkbenchKeys } from "../annotation/keys";
-import { returnToReview } from "../annotation/return-to-review";
 import { splitLabel } from "./labels";
 
 const shownPictures = (loaderData: unknown) => {
@@ -26,14 +24,12 @@ const shownPictures = (loaderData: unknown) => {
 
 export function DatasetImageWorkbench({
   view,
-  show,
-  onShowChange,
-  fromBatch,
+  pendingAi,
+  compareDetection,
 }: {
   view: DatasetImageDetail;
-  show: ReviewSource | undefined;
-  onShowChange: (show: ReviewSource | undefined) => void;
-  fromBatch?: string;
+  pendingAi?: boolean;
+  compareDetection?: boolean;
 }) {
   const {
     dataset,
@@ -60,6 +56,10 @@ export function DatasetImageWorkbench({
     linkOptions({
       to: "/datasets/$dataset/$digest",
       params: { dataset: dataset.id, digest: image.digest },
+      search: {
+        pendingAi,
+        show: compareDetection ? ("detection" as const) : undefined,
+      },
     });
   const neighbors = [targetOf(previous), targetOf(next)];
   const warmNeighbors = useEffectEvent(() => {
@@ -83,12 +83,11 @@ export function DatasetImageWorkbench({
       model={model}
       review={review}
       unclear={unclear}
-      show={show}
-      onShowChange={onShowChange}
+      compareDetection={compareDetection}
       onNext={stepTo(nextUnreviewed)}
       stepping={pending}
       context={{
-        ...returnToReview(model.id, fromBatch),
+        queue: pendingAi,
         steps: (
           <WorkbenchFooter label={m.dataset_images()}>
             <Stepper

@@ -8,7 +8,7 @@ import type { ImageWorkbenchContext } from "./types";
 export function returnToReview(
   model: string,
   batch: string | undefined,
-): Pick<ImageWorkbenchContext, "actions" | "batchId"> {
+): Pick<ImageWorkbenchContext, "actions"> {
   if (!batch) return {};
   return {
     actions: (
@@ -19,13 +19,11 @@ export function returnToReview(
           <Link
             to="/models/$model/changesets/$batch"
             params={{ model, batch }}
-            search={{ view: "changes" }}
           />
         }
       >
         {m.batch_return_review()}
       </Button>
     ),
-    batchId: batch,
   };
 }

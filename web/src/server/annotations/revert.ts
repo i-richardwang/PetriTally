@@ -1,35 +1,59 @@
-import { and, eq, gt, ne } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
+import type { BoxDelta } from "../../domain/annotation/changesets";
 import type { AnnotationRef } from "../../domain/annotation/schema";
 import type { Executor } from "../infra/db/client";
-import { annotationRevisions as history } from "../infra/db/schema";
+import {
+  type changesetOps,
+  annotationRevisions as history,
+} from "../infra/db/schema";
 
-/** Any later revision touching the affected boxes blocks revert, even if a subsequent edit restored them. */
+type AppliedOp = Pick<
+  typeof changesetOps.$inferSelect,
+  "appliedRevisionId" | "appliedDelta"
+>;
+
+/** Any later revision touching these box IDs blocks undo, even if it undid its own edits. */
 export async function inverseFor(
-  opId: string,
+  op: AppliedOp,
   ref: AnnotationRef,
   db: Executor,
 ) {
+  if (!op.appliedRevisionId || !op.appliedDelta) return null;
   const [revision] = await db
-    .select()
-    .from(history)
-    .where(and(eq(history.opId, opId), ne(history.source, "revert")));
-  if (!revision) return null;
-  const delta = { before: revision.delta.after, after: revision.delta.before };
-  const ids = new Set([...delta.before, ...delta.after].map((b) => b.id));
-  if (!ids.size) return { delta, changed: false };
-  const later = await db
-    .select({ delta: history.delta })
+    .select({ sequence: history.sequence })
     .from(history)
     .where(
       and(
         eq(history.modelId, ref.modelId),
         eq(history.imageId, ref.digest),
-        gt(history.sequence, revision.sequence),
+        eq(history.id, op.appliedRevisionId),
       ),
     );
-  const changed = later.some((r) =>
-    [...r.delta.before, ...r.delta.after].some((b) => ids.has(b.id)),
-  );
-  return { delta, changed };
+  if (!revision) return null;
+  const applied = op.appliedDelta;
+  const delta: BoxDelta = { before: applied.after, after: applied.before };
+  const ids = [
+    ...new Set([...delta.before, ...delta.after].map((box) => box.id)),
+  ];
+  if (!ids.length) return { delta, changed: false };
+  const [later] = await db
+    .select({ one: sql`1` })
+    .from(history)
+    .where(
+      and(
+        eq(history.modelId, ref.modelId),
+        eq(history.imageId, ref.digest),
+        sql`${history.sequence} > ${revision.sequence}`,
+        sql`exists (
+        select 1 from jsonb_array_elements((${history.delta}->'before') || (${history.delta}->'after')) as changed(box)
+        where changed.box->>'id' in (${sql.join(
+          ids.map((id) => sql`${id}`),
+          sql`, `,
+        )})
+      )`,
+      ),
+    )
+    .limit(1);
+  return { delta, changed: !!later };
 }

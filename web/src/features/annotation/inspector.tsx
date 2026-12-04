@@ -2,16 +2,10 @@ import type { ReactNode } from "react";
 
 import type { Review } from "../../domain/annotation/readings";
 import {
-  availableSources,
-  sourceInstances,
-} from "../../domain/annotation/readings";
-import type { ReviewSource } from "../../domain/annotation/schema";
-import {
   classCount,
   countClasses,
   countsEveryClass,
   type Tally,
-  tally,
 } from "../../domain/models/classes";
 import { m } from "../../paraglide/messages";
 import { QualityAlert } from "../../ui/detection-quality";
@@ -20,31 +14,24 @@ import { Descriptions, DescriptionsItem } from "../../ui/kit/Descriptions";
 import { ProgressMeter } from "../../ui/kit/Progress";
 import { StatisticHero } from "../../ui/kit/Statistic";
 import { Text } from "../../ui/kit/Text";
-import { ToggleGroup } from "../../ui/kit/ToggleGroup";
 import { countedClassesLabel } from "../../ui/model-names";
 import { formatCount, formatNumber } from "../../ui/numbers";
 import { Stepper } from "../../ui/Stepper";
 import { WorkbenchSection } from "../../ui/shell/Workbench";
 import { qualityWarningLabels } from "../datasets/labels";
 import { ClassLabel } from "./ClassLabel";
-import { sourceLabel } from "./labels";
 
 export function CountsSection({
   classes,
   counted,
   counts,
-  review,
-  shown,
-  onShowChange,
+  children,
 }: {
   classes: string[];
   counted: readonly string[];
   counts: Tally;
-  review: Review;
-  shown: ReviewSource | null;
-  onShowChange: (source: ReviewSource) => void;
+  children?: ReactNode;
 }) {
-  const sources = availableSources(review);
   return (
     <WorkbenchSection>
       <StatisticHero
@@ -79,26 +66,7 @@ export function CountsSection({
           ))}
         </Descriptions>
       ) : null}
-      {sources.length > 1 ? (
-        <div className="pt-2">
-          <ToggleGroup
-            aria-label={m.annotation_readings()}
-            variant="outlined"
-            value={shown ?? undefined}
-            options={sources.map((source) => ({
-              value: source,
-              label: m.annotation_named_count({
-                name: sourceLabel(source),
-                count: countClasses(
-                  tally(sourceInstances(review, source) ?? []),
-                  counted,
-                ),
-              }),
-            }))}
-            onChange={onShowChange}
-          />
-        </div>
-      ) : null}
+      {children}
     </WorkbenchSection>
   );
 }
@@ -106,18 +74,23 @@ export function CountsSection({
 export function ChecksSection({
   review,
   checks,
+  proposed,
   at,
   onStep,
 }: {
   review: Review;
   checks: number;
+  proposed?: number;
   at: number | null;
   onStep: (index: number) => void;
 }) {
   const { progress } = review;
-  if (!progress && checks === 0) return null;
+  if (!progress && checks === 0 && proposed === undefined) return null;
   return (
-    <WorkbenchSection title={m.ai_proposal_label()}>
+    <WorkbenchSection title={m.ai_suggestions_label()}>
+      {proposed === undefined ? null : (
+        <Text size="sm">{m.ai_proposed_boxes({ count: proposed })}</Text>
+      )}
       {progress ? (
         <ProgressMeter
           label={m.annotation_ai_running()}

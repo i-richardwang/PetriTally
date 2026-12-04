@@ -1,26 +1,32 @@
-import { Link } from "@tanstack/react-router";
-import { Lock, LockOpen } from "lucide-react";
+import { Download, History, Lock, LockOpen } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
-import { openChecks } from "../../domain/annotation/checks";
 import {
-  availableSources,
+  type PendingSuggestion,
   type Review,
+  sourceInstances,
 } from "../../domain/annotation/readings";
-import type { ReviewSource } from "../../domain/annotation/schema";
 import { tally } from "../../domain/models/classes";
 import type { Model } from "../../domain/models/schema";
+import { rejectScan } from "../../functions/changesets";
+import { canonicalJson } from "../../lib/json/canonical";
 import { m } from "../../paraglide/messages";
+import { useConfirmDestructive } from "../../ui/confirmDestructive";
+import { useAsyncAction } from "../../ui/hooks/useAsyncAction";
 import { ActionIcon } from "../../ui/kit/ActionIcon";
 import { Alert } from "../../ui/kit/Alert";
 import { Button } from "../../ui/kit/Button";
 import { DescriptionsSkeleton } from "../../ui/kit/Descriptions";
+import { Flexbox } from "../../ui/kit/Flex";
+import { Form } from "../../ui/kit/Form";
 import { StatisticHeroSkeleton } from "../../ui/kit/Statistic";
 import { Status } from "../../ui/kit/Status";
+import { Switch } from "../../ui/kit/Switch";
 import { ToolbarButton, ToolbarSeparator } from "../../ui/kit/Toolbar";
 import { Tooltip } from "../../ui/kit/Tooltip";
 import { ShellActions } from "../../ui/shell/Shell";
 import {
+  useRevealWorkbenchImage,
   Workbench,
   WorkbenchAlert,
   WorkbenchInspector,
@@ -35,12 +41,19 @@ import {
   type ViewportFocus,
 } from "../../ui/viewport/ImageViewport";
 import { UnclearAlert, UnclearSection } from "../images/unclear";
-import { ChecksLayer, EditableBoxLayer } from "./box-layers";
+import {
+  ChecksLayer,
+  DetectionLayer,
+  EditableBoxLayer,
+  SuggestionLayer,
+} from "./box-layers";
 import { ChecksSection, CountsSection, DetailsSection } from "./inspector";
 import { usePeekKey, useSaveKey, useWorkbenchKeys } from "./keys";
 import { standingStatus } from "./labels";
 import type { LayerKey } from "./layers";
 import { setEditLocked, useEditLocked } from "./lock";
+import { RevisionHistory } from "./RevisionHistory";
+import { SuggestionReview, suggestionRegion } from "./SuggestionReview";
 import { useImageSession } from "./session";
 import { EditTools, LayerControls } from "./tools";
 import type { ImageWorkbenchContext } from "./types";
@@ -49,10 +62,10 @@ interface ImageSubjectProps {
   model: Model;
   review: Review;
   unclear: boolean;
-  show?: ReviewSource;
-  onShowChange: (source: ReviewSource | undefined) => void;
+
   onNext?: () => unknown;
   stepping?: boolean;
+  compareDetection?: boolean;
   context?: ImageWorkbenchContext;
 }
 
@@ -100,71 +113,164 @@ export function ImageSubject({
   model,
   review,
   unclear,
-  show,
-  onShowChange,
   onNext,
   stepping = false,
+  compareDetection = false,
   context = {},
 }: ImageSubjectProps) {
   const [layers, setLayers] = useState<ReadonlySet<LayerKey>>(
     () => new Set(["boxes", "checks"]),
   );
-  const peeking = usePeekKey();
-  const drawn = peeking ? NOTHING_DRAWN : layers;
-  const sources = availableSources(review);
-  const shown = show && sources.includes(show) ? show : (sources[0] ?? null);
-  const locked = useEditLocked();
-  const session = useImageSession({ review, shown, model, locked });
-  const { standing, saving, instances } = session;
-  const checks =
-    review.proposal && session.origin === "proposal"
-      ? openChecks(review.proposal, instances)
-      : [];
-  // Increment count so stepping re-focuses the viewport even if the same check index is revisited.
-  const [visit, setVisit] = useState<{ at: number; count: number } | null>(
+  const [detecting, setDetecting] = useState(compareDetection);
+  const [history, setHistory] = useState(false);
+  const [before, setBefore] = useState(false);
+  const [visit, setVisit] = useState<{ id: string; count: number } | null>(
     null,
   );
-  const checkAt = visit && visit.at < checks.length ? visit.at : null;
+  const confirmDestructive = useConfirmDestructive();
+  const decision = useAsyncAction();
+  const peeking = usePeekKey();
+  const drawn = peeking ? NOTHING_DRAWN : layers;
+  const initial = review.pendingScan?.initial ?? false;
+  const extraPatches = review.pendingAi.filter((row) => !row.fullScan);
+  const pending = review.pendingAi.length > 0 || review.pendingScan !== null;
+  const locked = useEditLocked(!pending && review.annotation !== null);
+  const focused = !initial
+    ? review.pendingAi.find((row) => row.id === visit?.id)
+    : undefined;
+  const focusedBeforeIds =
+    !initial && focused && focused.delta.before.length > 0
+      ? new Set(focused.delta.before.map((box) => box.id))
+      : undefined;
+  const session = useImageSession({
+    review,
+    model,
+    locked,
+    reviewing: !!focused,
+  });
+  const { standing, saving, instances } = session;
+  const busy = saving || decision.busy;
+  const initialDraft = initial && session.origin === "pending";
+  const showingBefore = before && !!focused;
+  const revealImage = useRevealWorkbenchImage();
+  const flagged = new Map(
+    review.pendingAi
+      .filter(
+        (row) =>
+          row.changesetId === review.pendingScan?.changesetId &&
+          (row.op.type === "flag" || row.op.uncertain),
+      )
+      .flatMap((row) =>
+        row.delta.after.map((box) => [box.id, canonicalJson(box)] as const),
+      ),
+  );
+  const checks = initialDraft
+    ? instances.filter(
+        (box) =>
+          flagged.has(box.id) && flagged.get(box.id) === canonicalJson(box),
+      )
+    : [];
+  const checkAt = checks.findIndex((box) => box.id === visit?.id);
+  const region = focused ? suggestionRegion(focused) : checks[checkAt]?.bbox;
   const focus: ViewportFocus | null =
-    checkAt === null
-      ? null
-      : { key: String(visit!.count), region: checks[checkAt]!.bbox };
-  const stepCheck = (index: number) =>
-    setVisit((previous) => ({
-      at: (index + checks.length) % checks.length,
-      count: (previous?.count ?? 0) + 1,
-    }));
-
-  const unverified = !review.complete;
-  const status = standingStatus(standing, review);
-  const confirm = async (complete?: true) => {
-    if (!(await session.confirm(complete))) return;
-    onShowChange(undefined);
-    if (complete) await context.onConfirmed?.();
+    region && visit ? { key: String(visit.count), region } : null;
+  const visitBox = (id?: string) => {
+    setBefore(false);
+    setVisit((previous) =>
+      id ? { id, count: (previous?.count ?? 0) + 1 } : null,
+    );
   };
-  const ready = !saving && !session.conflict;
+  const focusOp = (item?: PendingSuggestion) => {
+    session.setSelectedId(null);
+    visitBox(item?.id);
+    if (item) revealImage();
+  };
+  const stepCheck = (index: number) => {
+    visitBox(checks[(index + checks.length) % checks.length]?.id);
+    revealImage();
+  };
+
   const dirty = standing === "edited";
+  const ready = !busy && !session.conflict;
+  const unverified = !review.complete;
+  const status = standingStatus(standing);
+  const detections = sourceInstances(review, "detection");
+  const confirm = async (complete?: true) => {
+    const result = await session.confirm(complete);
+    if (result.status !== "saved") return;
+    if (
+      complete &&
+      context.queue &&
+      !result.remaining &&
+      !result.hasPendingScan
+    )
+      await onNext?.();
+  };
   const save = () => confirm();
   const confirmWhole = () => confirm(true);
-  const primary = dirty
-    ? unverified
-      ? {
-          label: context.confirmLabel ?? m.annotation_save_confirm(),
-          run: confirmWhole,
-        }
-      : { label: m.save_action(), run: save }
-    : standing !== "reviewed" || unverified
-      ? {
-          label:
-            context.confirmLabel ??
-            (unverified
-              ? m.annotation_confirm_complete()
-              : m.annotation_confirm()),
-          run: confirmWhole,
-        }
-      : onNext && { label: m.annotation_next_unreviewed(), run: onNext };
-  useWorkbenchKeys({ Enter: primary && ready ? primary.run : undefined });
-  useSaveKey(dirty && ready ? save : undefined);
+  const rejectInitial = () =>
+    confirmDestructive({
+      title: m.ai_reject_scan(),
+      content: dirty
+        ? m.annotation_discard_description()
+        : m.ai_reject_scan_description(),
+      confirmLabel: m.ai_reject_scan(),
+      failure: m.ai_decision_failed(),
+      onConfirm: async () => {
+        if (!review.pendingScan) return;
+        const result = await rejectScan({
+          data: {
+            ref: review.ref,
+            changesetId: review.pendingScan.changesetId,
+            expectedRevisionId: review.revisionId,
+          },
+        });
+        session.discard();
+        visitBox();
+        if (!result.remaining && !result.hasPendingScan && context.queue)
+          await onNext?.();
+      },
+    });
+  const loadDetections = () => {
+    if (!detections) return;
+    if (!review.annotation && !initial && !dirty) {
+      session.loadDetection(detections);
+      return;
+    }
+    confirmDestructive({
+      title: m.annotation_load_detection(),
+      content: m.annotation_load_detection_description(),
+      confirmLabel: m.annotation_load_detection(),
+      failure: m.annotation_not_saved(),
+      onConfirm: () => {
+        session.loadDetection(detections);
+      },
+      invalidate: false,
+    });
+  };
+  const primary = unverified
+    ? {
+        label: initialDraft
+          ? context.queue && onNext && extraPatches.length === 0
+            ? m.ai_confirm_next()
+            : m.ai_adopt_confirm()
+          : m.annotation_save_confirm(),
+        run: confirmWhole,
+      }
+    : dirty
+      ? { label: m.save_action(), run: save }
+      : onNext && !pending
+        ? { label: m.annotation_next_unreviewed(), run: onNext }
+        : undefined;
+  useWorkbenchKeys({
+    Enter:
+      primary && ready && !focused && (unverified || !dirty)
+        ? primary.run
+        : undefined,
+  });
+  useSaveKey(
+    ready ? (unverified ? confirmWhole : dirty ? save : undefined) : undefined,
+  );
 
   return (
     <>
@@ -173,18 +279,21 @@ export function ImageSubject({
       </WorkbenchStatus>
       <ShellActions>
         {standing === "edited" ? (
-          <Button type="text" disabled={saving} onClick={session.discard}>
+          <Button type="text" disabled={busy} onClick={session.discard}>
             {m.annotation_discard_edits()}
           </Button>
         ) : null}
+        {dirty && unverified ? (
+          <Button type="text" disabled={!ready} onClick={save}>
+            {m.annotation_save_draft()}
+          </Button>
+        ) : null}
         {context.actions}
-        {dirty && unverified && (
-          <Tooltip hotkey="mod+s" placement="bottom">
-            <Button type="text" disabled={!ready} onClick={save}>
-              {m.annotation_save_draft()}
-            </Button>
-          </Tooltip>
-        )}
+        {initial ? (
+          <Button type="text" disabled={!ready} onClick={rejectInitial}>
+            {m.ai_reject_scan()}
+          </Button>
+        ) : null}
         {primary ? (
           <Tooltip
             hotkey={dirty && !unverified ? "mod+s" : "enter"}
@@ -193,17 +302,36 @@ export function ImageSubject({
             <Button
               type="primary"
               loading={saving}
-              disabled={session.conflict !== null}
+              disabled={!ready}
               onClick={primary.run}
             >
               {primary.label}
             </Button>
           </Tooltip>
         ) : null}
-        <div inert={saving || undefined} className="contents">
+        <div inert={busy || undefined} className="contents">
+          <ActionIcon
+            icon={History}
+            size="header"
+            title={m.annotation_history()}
+            tooltipProps={{ placement: "bottom" }}
+            onClick={() => setHistory(true)}
+          />
           {context.menu}
         </div>
       </ShellActions>
+      {history ? (
+        <RevisionHistory
+          reference={review.ref}
+          head={review.revisionId}
+          dirty={dirty}
+          onClose={() => setHistory(false)}
+          onRestore={() => {
+            setHistory(false);
+            visitBox();
+          }}
+        />
+      ) : null}
       {session.conflict ? (
         <WorkbenchAlert>
           <Alert
@@ -219,33 +347,12 @@ export function ImageSubject({
         </WorkbenchAlert>
       ) : null}
       {context.alert ? <WorkbenchAlert>{context.alert}</WorkbenchAlert> : null}
-      {review.calibration && review.calibration.id !== context.batchId ? (
-        <WorkbenchAlert>
-          <Alert
-            type="warning"
-            title={m.batch_calibration_title()}
-            action={
-              <Button
-                size="small"
-                render={
-                  <Link
-                    to="/models/$model/changesets/$batch"
-                    params={{ model: model.id, batch: review.calibration.id }}
-                  />
-                }
-              >
-                {m.batch_calibration_open()}
-              </Button>
-            }
-          />
-        </WorkbenchAlert>
-      ) : null}
       {unclear ? (
         <WorkbenchAlert>
           <UnclearAlert />
         </WorkbenchAlert>
       ) : null}
-      <WorkbenchToolbar label={m.annotation_tools()} inert={saving}>
+      <WorkbenchToolbar label={m.annotation_tools()} inert={busy}>
         <ToolbarButton
           render={
             <ActionIcon
@@ -282,16 +389,62 @@ export function ImageSubject({
           classes={model.classes}
           counted={context.counted ?? model.classes}
           counts={tally(instances)}
-          review={review}
-          shown={shown}
-          onShowChange={onShowChange}
-        />
+        >
+          {detections ? (
+            <Flexbox gap={10} className="border-t pt-3">
+              <Form.Field
+                layout="horizontal"
+                label={m.annotation_compare_detection()}
+                desc={m.annotation_compare_detection_count({
+                  count: detections.length,
+                })}
+              >
+                <Switch
+                  size="small"
+                  checked={detecting}
+                  onChange={setDetecting}
+                />
+              </Form.Field>
+              <Button
+                block
+                size="small"
+                icon={Download}
+                type={review.annotation || initial ? "dashed" : "default"}
+                disabled={busy}
+                onClick={loadDetections}
+              >
+                {m.annotation_load_detection()}
+              </Button>
+            </Flexbox>
+          ) : null}
+        </CountsSection>
+        {initial && review.validation ? (
+          <WorkbenchSection>
+            <Alert type="warning" title={m.ai_validation_warning()} />
+          </WorkbenchSection>
+        ) : null}
         <ChecksSection
           review={review}
           checks={checks.length}
-          at={checkAt}
+          proposed={initialDraft ? instances.length : undefined}
+          at={checkAt < 0 ? null : checkAt}
           onStep={stepCheck}
         />
+        {!initial && pending ? (
+          <SuggestionReview
+            review={review}
+            classes={model.classes}
+            focused={focused}
+            onFocus={focusOp}
+            onSettled={
+              context.queue && onNext && !unverified ? onNext : undefined
+            }
+            before={showingBefore}
+            onBefore={setBefore}
+            disabled={dirty || saving || !!session.conflict}
+            action={decision}
+          />
+        ) : null}
         {context.sections}
         <UnclearSection digest={review.ref.digest} unclear={unclear} />
         <DetailsSection review={review} facts={context.facts} />
@@ -308,7 +461,7 @@ export function ImageSubject({
         controls={
           <LayerControls
             available={
-              review.proposal ? ["boxes", "ids", "checks"] : ["boxes", "ids"]
+              initialDraft ? ["boxes", "ids", "checks"] : ["boxes", "ids"]
             }
             layers={layers}
             onLayersChange={setLayers}
@@ -320,13 +473,39 @@ export function ImageSubject({
           classes={model.classes}
           instances={instances}
           layers={drawn}
-          panning={session.panning || saving || locked}
+          panning={session.panning || busy || locked || showingBefore}
+          muted={pending && !initial}
+          hiddenIds={
+            !showingBefore && focused?.op.type !== "flag"
+              ? focusedBeforeIds
+              : undefined
+          }
+          highlightedIds={showingBefore ? focusedBeforeIds : undefined}
           activeClass={session.activeClass}
           selectedId={session.selectedId}
-          onSelect={session.setSelectedId}
+          onSelect={(id) => {
+            if (id) visitBox();
+            session.setSelectedId(id);
+          }}
           onClassChange={session.changeClass}
           onInstancesChange={session.replaceInstances}
         />
+        {!peeking && detecting && detections ? (
+          <DetectionLayer
+            image={review}
+            classes={model.classes}
+            instances={detections}
+          />
+        ) : null}
+        {!peeking && !initial && drawn.has("boxes") ? (
+          <SuggestionLayer
+            image={review}
+            classes={model.classes}
+            rows={review.pendingAi}
+            focused={focused?.id}
+            hideFocused={showingBefore}
+          />
+        ) : null}
         <ChecksLayer image={review} checks={checks} layers={drawn} />
       </ImageViewport>
     </>

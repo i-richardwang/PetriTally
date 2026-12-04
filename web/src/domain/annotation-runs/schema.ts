@@ -10,7 +10,6 @@ import { imageCoverageSchema } from "../images/coverage";
 import { imageRectangleSchema } from "../images/geometry";
 import { imageFrameSchema } from "../images/schema";
 import { annotationConfigSchema } from "../models/annotation";
-import { timestampSchema } from "../time";
 
 export const ANNOTATION_RUN_STATUSES = [
   "running",
@@ -19,7 +18,7 @@ export const ANNOTATION_RUN_STATUSES = [
 ] as const;
 const annotationInputSchema = z.union([
   z.array(annotationInstanceSchema).max(10000),
-  z.enum(REVIEW_SOURCES),
+  z.enum([...REVIEW_SOURCES, "pending"]),
   z.null(),
 ]);
 
@@ -62,9 +61,3 @@ export const annotationContentSchema = z.strictObject({
   uncertainIds: uncertainIdsSchema,
 });
 export type AnnotationContent = z.infer<typeof annotationContentSchema>;
-
-export const annotationProposalSchema = annotationContentSchema.extend({
-  changesetId: z.uuid().optional(),
-  createdAt: timestampSchema,
-});
-export type AnnotationProposal = z.infer<typeof annotationProposalSchema>;

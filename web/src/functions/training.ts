@@ -1,7 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import { overlaySchema } from "../domain/annotation/changesets";
 import { datasetRefSchema } from "../domain/datasets/schema";
 import { resourceIdSchema } from "../domain/identifiers/schema";
 import { trainingOverridesSchema } from "../domain/training/parameters";
@@ -28,7 +27,6 @@ export const getTrainingRecord = createServerFn({ method: "GET" })
 export const createTrainingRun = createServerFn({ method: "POST" })
   .validator(
     datasetRefSchema.extend({
-      overlay: overlaySchema.optional(),
       presetId: trainingPresetIdSchema,
       overrides: trainingOverridesSchema,
       targetWorkerId: resourceIdSchema.nullable(),
@@ -40,7 +38,6 @@ export const createTrainingRun = createServerFn({ method: "POST" })
       resolveTrainingRecipe(data.presetId, data.overrides),
       data.targetWorkerId,
       (await requireAccount()).id,
-      data.overlay,
     ),
   );
 

@@ -9,6 +9,7 @@ import type {
   ExperimentObservation,
   UnitRef,
 } from "../../domain/experiments/schema";
+import { pendingImageStats } from "../annotations/public";
 import {
   atUnitTreatment,
   listManualReadings,
@@ -189,6 +190,10 @@ async function readReviewQueue(
                 eq(experimentObservationImages.unitId, ranked.id),
                 eq(experimentObservationImages.observationId, observation.id),
                 or(
+                  pendingImageStats(
+                    experimentObservationImages.imageId,
+                    observation.modelId,
+                  ).hasPendingAi,
                   isNull(annotations.imageId),
                   eq(annotations.complete, false),
                 ),

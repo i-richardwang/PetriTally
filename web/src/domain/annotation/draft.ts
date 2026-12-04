@@ -1,9 +1,11 @@
 import { canonicalJson } from "../../lib/json/canonical";
 import type { AnnotationInstance, ReviewSource } from "./schema";
 
+export type DraftOrigin = ReviewSource | "pending";
+
 interface DraftState {
   instances: AnnotationInstance[];
-  origin: ReviewSource | null;
+  origin: DraftOrigin | null;
 }
 
 export interface AnnotationDraft extends DraftState {
@@ -15,7 +17,7 @@ export interface AnnotationDraft extends DraftState {
 
 export type DraftAction =
   | { type: "replace"; instances: AnnotationInstance[] }
-  | { type: "restart"; instances: AnnotationInstance[]; origin: ReviewSource }
+  | { type: "restart"; instances: AnnotationInstance[]; origin: DraftOrigin }
   | { type: "undo" }
   | { type: "redo" }
   | { type: "submit" }

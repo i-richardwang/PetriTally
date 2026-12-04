@@ -1,12 +1,60 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
+  "ai_accept_as": "按 {name} 通过",
+  "ai_accept_change": "通过",
+  "ai_accept_clear": "采纳全部无疑点建议",
+  "ai_accept_clear_description": "有疑点、标记或冲突的建议仍会留在待审列表。",
+  "ai_accept_image": "采纳本图全部建议",
+  "ai_accept_none_toast": "暂无可直接采纳的建议，请逐项处理冲突或疑点",
+  "ai_accept_partial_toast": "已采纳 {applied} 项建议，跳过 {skipped} 项冲突或待确认项",
+  "ai_adopt_confirm": "采纳并确认整图",
+  "ai_close_focus": "退出聚焦",
+  "ai_confirm_next": "确认本图并下一张",
+  "ai_confirm_scan": "确认全图扫描",
+  "ai_continuous": "连续审阅",
+  "ai_continuous_count": "连续审阅（{count} 张）",
+  "ai_decision_failed": "未能保存 AI 建议的处理结果",
+  "ai_dismiss_flag": "忽略疑点",
+  "ai_empty_description": "AI 完成初标或局部校准后，待审图片会出现在这里。",
+  "ai_hold_before": "按住看改前",
+  "ai_initial_tag": "AI 初标",
+  "ai_merge_count": "合并 {count} 个框",
+  "ai_next_change": "下一处建议",
+  "ai_pending_images_tab": "待审图片",
+  "ai_pending_images_tab_count": "待审图片（{count}）",
+  "ai_pending_images_title": "{count} 张图含待审 AI 建议",
+  "ai_pending_summary_clear": "{count} 项建议",
+  "ai_pending_tag_count": "AI 建议 · {count}",
+  "ai_pending_tooltip": "有 AI 建议待确认",
+  "ai_previous_change": "上一处建议",
+  "ai_proposed_boxes": "建议框数 {count}",
+  "ai_reject_change": "拒绝",
+  "ai_reject_description": "拒绝这张图上所有待审的 AI 建议？",
+  "ai_reject_image": "拒绝本图全部建议",
+  "ai_reject_scan": "拒绝 AI 建议",
+  "ai_reject_scan_description": "拒绝本次全图扫描的建议？",
+  "ai_revert_done": "已撤回 {reverted} 张图像上的 AI 建议",
+  "ai_revert_partial": "已撤回 {reverted} 张图像上的改动。另有 {skippedImages} 张图像整图跳过，{skippedOps} 项改动单独跳过。",
+  "ai_revert_skipped_all": "未撤回任何图像（采纳后均已人工修改）",
+  "ai_revert_task": "撤回已采纳的建议",
+  "ai_revert_task_description": "撤回此任务已采纳的建议，并保留采纳后修改过的框。",
+  "ai_save_edits_first": "请先保存或放弃画布上的修改。",
+  "ai_split_count": "拆分为 {count} 个框",
+  "ai_start_review": "开始审阅",
+  "ai_suggestions_count": "AI 建议（{count} 处）",
+  "ai_suggestions_label": "AI 建议",
+  "ai_tasks_tab": "按任务查看",
+  "ai_tasks_tab_count": "按任务查看（{count}）",
+  "ai_uncertain_tag": "AI 不确定",
+  "ai_validation_warning": "涉及验证集图片。采纳建议可能影响模型版本对比。",
+  "ai_view_queue": "查看列表",
   "annotation_ai_checks": "待确认",
   "annotation_ai_running": "标注中",
   "annotation_box_class": "标记类别",
   "annotation_check_next": "下一处待确认",
   "annotation_check_previous": "上一处待确认",
-  "annotation_confirm": "确认",
-  "annotation_confirm_complete": "确认整张图像",
+  "annotation_compare_detection": "对照模型检测",
+  "annotation_compare_detection_count": "虚线叠层显示模型检测到的 {count} 个框，不影响当前标注",
   "annotation_conflict": "这份复核已在其他页面修改",
   "annotation_conflict_description": "当前无法保存。重新载入会放弃你的修改并读取最新复核。",
   "annotation_counted_classes": "只计{classes}",
@@ -15,10 +63,27 @@
   "annotation_discard_confirm": "放弃未保存的修改？",
   "annotation_discard_description": "这张图片上尚未确认的修改将会丢失。",
   "annotation_discard_edits": "放弃修改",
+  "annotation_draft_label": "草稿",
   "annotation_file": "文件名",
+  "annotation_history": "修改历史",
+  "annotation_history_ai": "采纳 AI 建议",
+  "annotation_history_conflict": "当前标注已被更新，请刷新后再恢复",
+  "annotation_history_current": "当前版本",
+  "annotation_history_delta": "共 {boxes} 个框 · 新增 {added} · 修改 {updated} · 删除 {removed}",
+  "annotation_history_empty": "暂无标注修改记录",
+  "annotation_history_human": "人工修改",
+  "annotation_history_import": "数据集导入",
+  "annotation_history_legacy": "原始标注",
+  "annotation_history_load_failed": "未能加载修改历史",
+  "annotation_history_restore": "恢复到此版本",
+  "annotation_history_restore_description": "将此版本恢复为这张图的一条新修订？",
+  "annotation_history_restore_failed": "未能恢复此版本",
+  "annotation_history_revert": "恢复版本",
   "annotation_layer_boxes": "标记",
   "annotation_layer_boxes_peek": "标记 · 按住临时隐藏",
   "annotation_layer_ids": "序号",
+  "annotation_load_detection": "载入模型检测为草稿",
+  "annotation_load_detection_description": "将用模型检测框替换当前画布上的标注草稿（保存前可撤销）。",
   "annotation_lock": "锁定编辑",
   "annotation_named_count": [
     {
@@ -32,193 +97,31 @@
   "annotation_not_discarded": "修改未放弃",
   "annotation_not_reloaded": "复核未重新加载",
   "annotation_not_saved": "复核未保存",
-  "annotation_readings": "读数",
   "annotation_redo": "重做",
   "annotation_reload": "重新载入",
   "annotation_save_confirm": "保存并确认整图",
-  "annotation_save_draft": "仅保存草稿",
-  "annotation_source_detected": "模型计数",
-  "annotation_source_review": "复核",
-  "annotation_standing_detection": "模型计数 · 待复核",
+  "annotation_save_draft": "暂存草稿",
+  "annotation_standing_detection": "模型检测 · 待标注",
   "annotation_standing_edited": "未保存",
-  "annotation_standing_proposal": "AI 建议 · 待复核",
   "annotation_tools": "标注工具",
   "annotation_undo": "撤销",
   "annotation_unlock": "解锁编辑",
-  "batch_accept": "通过",
-  "batch_accept_certain": [
-    {
-      "declarations": ["input count", "local formattedCount = count: number"],
-      "match": {
-        "count=*": "采纳高把握（{formattedCount}）"
-      }
-    }
-  ],
-  "batch_accept_certain_content": [
-    {
-      "declarations": [
-        "input images",
-        "local formattedImages = images: number"
-      ],
-      "match": {
-        "images=*": "这些改动会写入 {formattedImages} 张图像的复核标注，之后可以在本批中撤回。"
-      }
-    }
-  ],
-  "batch_accept_certain_title": [
-    {
-      "declarations": ["input count", "local formattedCount = count: number"],
-      "match": {
-        "count=*": "采纳 {formattedCount} 项高把握建议？"
-      }
-    }
-  ],
-  "batch_accept_certain_val": [
-    {
-      "declarations": ["input count", "local formattedCount = count: number"],
-      "match": {
-        "count=*": "其中 {formattedCount} 张图像在验证子集中，会改变比较版本时的基准。"
-      }
-    }
-  ],
-  "batch_accept_image": [
-    {
-      "declarations": ["input count", "local formattedCount = count: number"],
-      "match": {
-        "count=*": "采纳本图 {formattedCount} 项"
-      }
-    }
-  ],
   "batch_add": "新增标注框",
-  "batch_added_count": [
-    {
-      "declarations": ["input count", "local formattedCount = count: number"],
-      "match": {
-        "count=*": "+{formattedCount}"
-      }
-    }
-  ],
-  "batch_after": "改动后",
-  "batch_all_done": "本批已全部处理",
-  "batch_all_done_description": "可以回到批次列表，或在已处理中查看和撤销。",
-  "batch_applied": "已采纳",
-  "batch_back_to_list": "返回批次列表",
-  "batch_before": "改动前",
-  "batch_calibration_open": "去审阅",
-  "batch_calibration_title": "AI 对这张图像还有待审阅的校准建议",
-  "batch_changed_count": [
-    {
-      "declarations": ["input count", "local formattedCount = count: number"],
-      "match": {
-        "count=*": "~{formattedCount}"
-      }
-    }
-  ],
-  "batch_column_batch": "批次",
+  "batch_column_batch": "任务",
   "batch_column_created": "提交时间",
   "batch_column_progress": "审阅进度",
-  "batch_compare": "对比方式",
-  "batch_compare_blink": "叠图闪烁",
-  "batch_compare_side": "并排对比",
-  "batch_confirm_clean": [
-    {
-      "declarations": ["input count", "local formattedCount = count: number"],
-      "match": {
-        "count=*": "确认无疑点图像（{formattedCount}）…"
-      }
-    }
-  ],
-  "batch_confirm_clean_content": "这些图像上 AI 的全部初标会写入复核标注，并确认为整图完整。",
-  "batch_confirm_clean_title": [
-    {
-      "declarations": ["input count", "local formattedCount = count: number"],
-      "match": {
-        "count=*": "确认 {formattedCount} 张无疑点图像？"
-      }
-    }
-  ],
-  "batch_confirm_last": "确认本图",
-  "batch_confirm_next": "确认本图并下一张",
   "batch_conflict_class": "改动用到的类别已不在模型中。",
-  "batch_conflict_later": "AI 检查之后，这里的标注又被修改过。拒绝这项改动，或在整图中微调。",
+  "batch_conflict_later": "AI 检查之后，这里的标注又被修改过。拒绝这项改动，或直接在画布上调整。",
   "batch_conflict_occupied": "目标位置已经有标注框。",
   "batch_conflict_other": "这张图像的标注已与 AI 检查时不同。",
-  "batch_conflict_overlap": "它与同一位置的另一项待处理改动重叠。先处理另一项，或在整图中微调。",
-  "batch_conflict_title": "这项改动不能直接采纳",
-  "batch_crop_failed": "局部图像未读取",
-  "batch_dismiss_flag": "忽略疑点",
-  "batch_empty": "还没有 AI 标注批次",
-  "batch_empty_description": "AI 完成全图初标或局部校准后，批次会出现在这里。",
-  "batch_failed": "审阅决定未保存",
+  "batch_conflict_overlap": "它与同一位置的另一项待处理改动重叠。先处理另一项，或直接在画布上调整。",
+  "batch_empty": "暂无待审项目",
   "batch_flag": "疑点提醒",
-  "batch_history": "查看 AI 标注批次",
-  "batch_images": "本批图像",
+  "batch_history": "查看 AI 建议",
   "batch_kind_calibration": "局部校准",
   "batch_kind_initial": "全图初标",
-  "batch_loading": "正在读取局部图像…",
+  "batch_kind_redraw": "全图重标",
   "batch_merge": "合并标注框",
-  "batch_merge_count": [
-    {
-      "declarations": ["input count", "local formattedCount = count: number"],
-      "match": {
-        "count=*": "合并 {formattedCount} 个框"
-      }
-    }
-  ],
-  "batch_next": "下一项",
-  "batch_notice_description": [
-    {
-      "declarations": [
-        "input changes",
-        "input images",
-        "input checks",
-        "local formattedChanges = changes: number",
-        "local formattedImages = images: number",
-        "local formattedChecks = checks: number"
-      ],
-      "match": {
-        "changes=*": "共 {formattedChanges} 项改动，涉及 {formattedImages} 张图像，其中 {formattedChecks} 项需要逐一确认。"
-      }
-    }
-  ],
-  "batch_notice_open": "开始审阅",
-  "batch_notice_scans": [
-    {
-      "declarations": [
-        "input images",
-        "local formattedImages = images: number"
-      ],
-      "match": {
-        "images=*": "{formattedImages} 张全图初标等待确认。"
-      }
-    }
-  ],
-  "batch_notice_title": [
-    {
-      "declarations": ["input count", "local formattedCount = count: number"],
-      "match": {
-        "count=*": "{formattedCount} 批 AI 标注等待审阅"
-      }
-    }
-  ],
-  "batch_only_checks": "只看有疑点的图像",
-  "batch_open": "在整图中微调",
-  "batch_partial": "部分标注",
-  "batch_pending": "待处理",
-  "batch_previous": "上一项",
-  "batch_progress": [
-    {
-      "declarations": [
-        "input done",
-        "input total",
-        "local formattedDone = done: number",
-        "local formattedTotal = total: number"
-      ],
-      "match": {
-        "done=*": "已处理 {formattedDone} / {formattedTotal}"
-      }
-    }
-  ],
   "batch_progress_done": [
     {
       "declarations": ["input count", "local formattedCount = count: number"],
@@ -241,100 +144,12 @@
     }
   ],
   "batch_progress_scan": "整图待确认",
-  "batch_queue": "审阅队列",
-  "batch_reclassify": "按类别通过",
-  "batch_reject": "拒绝",
-  "batch_reject_rest": "拒绝剩余待处理建议…",
-  "batch_reject_rest_content": "被拒绝的建议不会写入复核标注。",
-  "batch_reject_rest_title": [
-    {
-      "declarations": ["input count", "local formattedCount = count: number"],
-      "match": {
-        "count=*": "拒绝剩余的 {formattedCount} 项建议？"
-      }
-    }
-  ],
-  "batch_rejected": "已拒绝",
   "batch_remove": "删除标注框",
-  "batch_removed_count": [
-    {
-      "declarations": ["input count", "local formattedCount = count: number"],
-      "match": {
-        "count=*": "−{formattedCount}"
-      }
-    }
-  ],
   "batch_return_review": "返回审阅",
-  "batch_revert_action": "撤回",
-  "batch_revert_all": "撤回本批已采纳改动…",
-  "batch_revert_all_content": "复核标注会恢复到采纳之前；之后又被修改过的标注框会保留。",
-  "batch_revert_all_title": "撤回本批已采纳的改动？",
-  "batch_revert_one": "撤销此项改动",
-  "batch_reverted": "已撤回",
-  "batch_review": "AI 标注审阅",
-  "batch_review_description": "AI 提出的标注改动按批次列出，确认后才会写入复核标注。",
-  "batch_review_initial": [
-    {
-      "declarations": ["input count", "local formattedCount = count: number"],
-      "match": {
-        "count=*": "连续审阅初标（{formattedCount} 张）"
-      }
-    }
-  ],
-  "batch_review_title": "{batch} · AI 标注审阅",
-  "batch_select_item": "选择队列中的一项改动",
-  "batch_select_item_description": "改动前后的局部会并排显示在这里。",
   "batch_split": "拆分标注框",
-  "batch_split_count": [
-    {
-      "declarations": ["input count", "local formattedCount = count: number"],
-      "match": {
-        "count=*": "拆分为 {formattedCount} 个框"
-      }
-    }
-  ],
   "batch_state_done": "已完成",
   "batch_state_partial": "部分处理",
   "batch_state_pending": "待审阅",
-  "batch_superseded": "已在整图中确认",
-  "batch_tab_certain": [
-    {
-      "declarations": ["input count", "local formattedCount = count: number"],
-      "match": {
-        "count=*": "高把握 {formattedCount}"
-      }
-    }
-  ],
-  "batch_tab_certain_empty": "没有待采纳的高把握建议",
-  "batch_tab_check": [
-    {
-      "declarations": ["input count", "local formattedCount = count: number"],
-      "match": {
-        "count=*": "待确认 {formattedCount}"
-      }
-    }
-  ],
-  "batch_tab_check_empty": "没有需要逐一确认的改动",
-  "batch_tab_done": [
-    {
-      "declarations": ["input count", "local formattedCount = count: number"],
-      "match": {
-        "count=*": "已处理 {formattedCount}"
-      }
-    }
-  ],
-  "batch_tab_done_empty": "还没有处理过的改动",
-  "batch_trial": "试训验证",
-  "batch_trial_all": "全部子集",
-  "batch_trial_description": "试训把本批改动叠加到复核标注上，冻结成一份独立快照来训练；复核标注本身不会改变。",
-  "batch_trial_menu": "试训验证…",
-  "batch_trial_not_started": "试训未开始",
-  "batch_trial_scope": "改动范围",
-  "batch_trial_start": "开始试训",
-  "batch_trial_title": "用本批改动试训",
-  "batch_trial_train": "仅训练子集（推荐）",
-  "batch_trial_unavailable": "本批图像不在任何训练集中，无法试训。",
-  "batch_uncertain": "AI 不确定",
   "batch_untitled_file": "{kind} · {file}",
   "batch_untitled_images": [
     {
@@ -358,7 +173,5 @@
         "count=*": "{formattedCount} 张在验证子集"
       }
     }
-  ],
-  "batch_view_changes": "查看改动明细",
-  "batch_view_image": "整图审阅"
+  ]
 }

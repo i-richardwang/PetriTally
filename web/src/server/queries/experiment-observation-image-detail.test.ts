@@ -56,8 +56,8 @@ test("a trained version reads only once it is made current, and the one left beh
   await setCurrentVersion({ model: "exp-retrained", version: next.id });
   expect((await imageOf()).state).toBe("pending");
   expect(
-    (await experimentObservationImageDetail(ref))!.review.detection?.instances,
-  ).toHaveLength(3);
+    (await experimentObservationImageDetail(ref))!.review.detection,
+  ).toBeNull();
 
   await setCurrentVersion({ model: "exp-retrained", version: first.id });
   expect((await imageOf()).state).toBe("analyzed");

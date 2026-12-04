@@ -103,6 +103,7 @@
   "dataset_not_renamed": "Dataset not renamed",
   "dataset_open_experiments": "Open experiments",
   "dataset_page_title": "{dataset} of {model}",
+  "dataset_pending_ai": "Images in this dataset with AI suggestions to review: {count}",
   "dataset_preview_open": "Open to annotate",
   "dataset_preview_quality": "Detection quality",
   "dataset_remove_title": "Remove {file} from {dataset}?",

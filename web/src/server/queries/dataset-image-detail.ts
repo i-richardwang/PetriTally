@@ -5,6 +5,7 @@ import type {
   DatasetImageStep,
 } from "../../domain/datasets/read-model";
 import type { DatasetImageRef } from "../../domain/datasets/schema";
+import { pendingImageStats } from "../annotations/public";
 import { datasetMembershipOrder, readDataset } from "../datasets/public";
 import { readUnclearImages } from "../images/public";
 import { snapshot } from "../infra/db/client";
@@ -14,6 +15,7 @@ import { readReview } from "../readings/public";
 
 export async function datasetImageDetail(
   ref: DatasetImageRef,
+  pendingAi = false,
 ): Promise<DatasetImageDetail | null> {
   return snapshot(async (db) => {
     const dataset = await readDataset(ref.dataset, db);
@@ -24,6 +26,8 @@ export async function datasetImageDetail(
         digest: datasetImages.imageId,
         filename: datasetImages.filename,
         split: datasetImages.split,
+        pending: pendingImageStats(datasetImages.imageId, dataset.modelId)
+          .hasPendingAi,
         reviewed: sql<boolean>`coalesce(${annotations.complete}, false)`,
       })
       .from(datasetImages)
@@ -52,17 +56,23 @@ export async function datasetImageDetail(
       neighbour
         ? { digest: neighbour.digest, filename: neighbour.filename }
         : null;
-    const following = [...members.slice(index + 1), ...members.slice(0, index)];
+    const queue = pendingAi
+      ? members.filter((item) => item.pending || item.digest === ref.digest)
+      : members;
+    const current = queue.findIndex((item) => item.digest === ref.digest);
+    const following = [...queue.slice(current + 1), ...queue.slice(0, current)];
     return {
       dataset,
       model,
       review,
       unclear: unclear.has(ref.digest),
       split: member.split,
-      position: { index: index + 1, total: members.length },
-      previous: toStep(members[index - 1]),
-      next: toStep(members[index + 1]),
-      nextUnreviewed: toStep(following.find((item) => item.reviewed === false)),
+      position: { index: current + 1, total: queue.length },
+      previous: toStep(queue[current - 1]),
+      next: toStep(queue[current + 1]),
+      nextUnreviewed: toStep(
+        following.find((item) => (pendingAi ? item.pending : !item.reviewed)),
+      ),
     };
   });
 }

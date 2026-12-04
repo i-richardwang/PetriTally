@@ -1,8 +1,8 @@
+import type { DatasetImageState } from "../../domain/datasets/read-model";
 import type { DetectionQuality } from "../../domain/detection/schema";
 import type { ImageSplit } from "../../domain/training/schema";
 import { m } from "../../paraglide/messages";
 import type { StatusTone } from "../../ui/kit/Status";
-import type { DatasetImageState } from "./image-state";
 
 const SPLIT_LABELS = {
   train: m.image_split_train,
@@ -15,7 +15,7 @@ export function splitLabel(split: ImageSplit): string {
 
 const STATE_LABELS = {
   reviewed: m.reviewed_label,
-  proposed: m.ai_proposal_label,
+  draft: m.annotation_draft_label,
   detected: m.to_review_label,
   unread: m.not_counted_label,
 } as const satisfies Record<DatasetImageState, () => string>;
@@ -26,7 +26,7 @@ export function datasetImageStateLabel(state: DatasetImageState): string {
 
 const DATASET_IMAGE_STATE_TONE = {
   reviewed: "success",
-  proposed: "info",
+  draft: "warning",
   detected: "warning",
   unread: "neutral",
 } as const satisfies Record<DatasetImageState, StatusTone>;

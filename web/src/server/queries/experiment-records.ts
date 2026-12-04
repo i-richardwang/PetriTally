@@ -29,8 +29,8 @@ import {
   modelVersions,
 } from "../infra/db/schema";
 import {
+  hasConfirmedAnnotation,
   hasDetection,
-  hasProposal,
   imageDetection,
   imageReadings,
 } from "../readings/public";
@@ -75,20 +75,20 @@ function atReadingTask() {
 const taskFailed = sql<boolean>`${inferenceTasks.status} = 'failed'`;
 
 interface ReadingFacts {
-  proposed: SQL;
+  reviewed: SQL;
   detected: SQL;
 }
 
 function factsOf({ model, detection }: DayReadings): ReadingFacts {
   return {
-    proposed: model.proposed,
+    reviewed: model.complete,
     detected: detection.detected,
   };
 }
 
-function imageState({ proposed, detected }: ReadingFacts) {
+function imageState({ reviewed, detected }: ReadingFacts) {
   return sql<ImageAnalysisState>`case
-    when ${proposed} then 'proposed'
+    when ${reviewed} then 'reviewed'
     when ${models.currentVersionId} is null then 'unread'
     when ${taskFailed} then 'failed'
     when ${detected} then 'analyzed'
@@ -96,9 +96,9 @@ function imageState({ proposed, detected }: ReadingFacts) {
 }
 
 // Expressed as WHERE predicates rather than CASE branches so Postgres can plan anti-joins.
-function pending({ proposed, detected }: ReadingFacts) {
+function pending({ reviewed, detected }: ReadingFacts) {
   return and(
-    not(proposed),
+    not(reviewed),
     isNotNull(models.currentVersionId),
     sql`${inferenceTasks.status} is distinct from 'failed'`,
     not(detected),
@@ -137,7 +137,7 @@ export async function listImageCells(
           state: imageState(factsOf(readings)),
           detectionTally: sql<Tally | null>`case when ${taskFailed} then null else ${readings.detection.detectionTally} end`,
           detectionUnfound: detectionUnfound(readings),
-          proposalTally: readings.model.proposalTally,
+          hasPendingAi: readings.model.hasPendingAi,
           annotationTally: readings.model.annotationTally,
           error: sql<
             string | null
@@ -180,7 +180,7 @@ export async function countPhotographs(
         and(
           inExperiment,
           pending({
-            proposed: hasProposal(
+            reviewed: hasConfirmedAnnotation(
               experimentObservationImages.imageId,
               experimentObservations.modelId,
             ),

@@ -12,12 +12,10 @@ Rules for per-unit counts, exclusions, germination rates, treatment summaries, a
 
 Each `(unit, observation)` cell holds at most one photo and one manual tally:
 1. **Manual tally** (highest precedence when complete): must supply every class in `countedClasses`. Unlike photo tallies (omitted = `0`), an omitted manual class is unanswered—if `countedClasses` later expands beyond the manual tally, the cell falls back to its photo or becomes empty.
-2. **Photo reading**:
-   1. Complete canonical human review (`review`; partial annotations stay unreviewed).
-   2. Latest completed whole-image AI sweep proposal (`proposal`).
-   3. Detection from the model's current version (`detection`).
+2. **Confirmed canonical annotation** (`review`), including a confirmed image with zero boxes.
+3. **Current-version model detection** (`detection`).
 
-While current-version detection is pending, the image workbench may display the newest available detection for inspection, whereas the units table, resolved sheet, and summary strictly use the current version.
+Draft annotations and pending AI suggestions are visible in the workbench. Only confirmed annotations enter training snapshots. Experiment counts follow the precedence above.
 
 ## Baselines and rates
 

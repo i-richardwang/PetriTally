@@ -23,7 +23,6 @@ import {
 
 import {
   type BoxDelta,
-  type Overlay,
   operationStatuses,
   type SemanticOp,
 } from "../../../domain/annotation/changesets";
@@ -709,8 +708,20 @@ export const changesetImages = pgTable(
       () => annotationRevisions.id,
     ),
     fullScan: boolean("full_scan").notNull().default(false),
+    scanStatus: text("scan_status", {
+      enum: ["pending", "confirmed", "rejected", "reverted"],
+    }),
+    confirmedRevisionId: uuid("confirmed_revision_id").references(
+      () => annotationRevisions.id,
+    ),
   },
-  (t) => [primaryKey({ columns: [t.changesetId, t.imageId] })],
+  (t) => [
+    primaryKey({ columns: [t.changesetId, t.imageId] }),
+    check(
+      "changeset_image_scan_status",
+      sql`(not ${t.fullScan} and ${t.scanStatus} is null) or (${t.fullScan} and ${t.scanStatus} is not null and ${t.scanStatus} in ('pending','confirmed','rejected','reverted'))`,
+    ),
+  ],
 );
 export const changesetOps = pgTable(
   "annotation_changeset_ops",
@@ -721,6 +732,10 @@ export const changesetOps = pgTable(
     imageId: text("image_id").notNull(),
     op: jsonb("op").$type<SemanticOp>().notNull(),
     delta: jsonb("delta").$type<BoxDelta>().notNull(),
+    appliedRevisionId: uuid("applied_revision_id").references(
+      () => annotationRevisions.id,
+    ),
+    appliedDelta: jsonb("applied_delta").$type<BoxDelta>(),
     status: text("status", {
       enum: operationStatuses,
     })
@@ -1315,8 +1330,9 @@ export const trainingJobs = pgTable(
   {
     id: text("id").primaryKey(),
     modelId: text("model_id").notNull(),
-    overlay: jsonb("overlay").$type<Overlay>(),
     datasetSnapshotId: text("dataset_snapshot_id").notNull(),
+    // Retains provenance for training jobs created before trial training was removed.
+    legacyTrialConfig: jsonb("legacy_trial_config"),
     attempt: integer("attempt").notNull(),
     targetWorkerId: text("target_worker_id"),
     // User who started or last resumed the run; personal workers only accept runs from their owner.

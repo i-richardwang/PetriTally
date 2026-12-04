@@ -4,11 +4,13 @@ import type { z } from "zod";
 import { Route as DatasetImageRoute } from "../../src/routes/_workbench/datasets.$dataset.$digest";
 import { expectNotFound, type RouteLoader } from "./loader";
 
-test("an image link names which reading to show", () => {
+test("an existing detection link and a pending review queue link still parse", () => {
   const search = DatasetImageRoute.options.validateSearch as z.ZodType<{
     show?: "review" | "detection";
+    pendingAi?: boolean;
   }>;
   expect(search.parse({ show: "detection" })).toEqual({ show: "detection" });
+  expect(search.parse({ pendingAi: true })).toEqual({ pendingAi: true });
   expect(search.parse({ show: "original" })).toEqual({ show: undefined });
   expect(search.parse({})).toEqual({ show: undefined });
 });

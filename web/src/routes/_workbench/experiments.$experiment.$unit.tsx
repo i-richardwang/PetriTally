@@ -8,7 +8,6 @@ import {
 } from "@tanstack/react-router";
 import { z } from "zod";
 
-import { REVIEW_SOURCES } from "../../domain/annotation/schema";
 import { unitPageHolding } from "../../domain/experiments/paging";
 import type { UnitDetail } from "../../domain/experiments/read-model";
 import {
@@ -32,10 +31,9 @@ import { documentTitle } from "../../ui/documentTitle";
 const unitSearchSchema = z.object({
   observation: observationIdSchema.optional().catch(undefined),
   compare: observationIdSchema.optional().catch(undefined),
-  show: z.enum(REVIEW_SOURCES).optional().catch(undefined),
   treatment: treatmentIdSchema.optional().catch(undefined),
   size: unitTableSizeSchema,
-  fromBatch: z.uuid().optional().catch(undefined),
+  show: z.literal("detection").optional().catch(undefined),
 });
 
 export const Route = createFileRoute(
@@ -115,7 +113,7 @@ export const Route = createFileRoute(
 
 function UnitPage() {
   const { datasets, ...series } = Route.useLoaderData();
-  const { show, compare, size, fromBatch } = Route.useSearch();
+  const { compare, size, show } = Route.useSearch();
   const navigate = Route.useNavigate();
 
   return (
@@ -123,12 +121,8 @@ function UnitPage() {
       series={series}
       datasets={datasets}
       table={unitPageHolding(series.navigation, size)}
-      show={show}
-      onShowChange={(show) =>
-        void navigate({ search: (previous) => ({ ...previous, show }) })
-      }
       compare={compare}
-      fromBatch={fromBatch}
+      compareDetection={show === "detection"}
       onCompareChange={(compare) =>
         void navigate({ search: (previous) => ({ ...previous, compare }) })
       }

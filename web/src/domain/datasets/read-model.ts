@@ -32,6 +32,7 @@ export interface DatasetDetail {
   model: Model;
   images: DatasetImageOverview[];
   reviewedCount: number;
+  pendingAiImages: number;
   training: DatasetTrainingReadiness;
   trainingPresets: readonly TrainingPreset[];
   defaultTrainingPresetId: TrainingPresetId;
@@ -53,12 +54,18 @@ export interface DatasetTrainingReadiness {
   workers: TrainingWorkerOverview[];
 }
 
+export type DatasetImageState = "reviewed" | "draft" | "detected" | "unread";
+
 export interface DatasetImageOverview extends DatasetImageRef {
   filename: string;
   detectionCount: number | null;
-  proposalCount: number | null;
-  partial?: boolean;
+  state: DatasetImageState;
+  pendingAiCount: number;
+  hasPendingScan: boolean;
+  hasPendingAi: boolean;
+  pendingAiInitial: boolean;
   reviewCount: number | null;
+  draftCount: number | null;
   quality: DetectionQuality | null;
   // Unclear images are still included in training.
   unclear: boolean;

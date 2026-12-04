@@ -60,7 +60,7 @@ describe("what a cell reads", () => {
       [
         cell("dish", day0.id, {
           detectionTally: { ungerminated: 19 },
-          proposalTally: { ungerminated: 21 },
+          hasPendingAi: true,
           annotationTally: { ungerminated: 20 },
         }),
       ],
@@ -73,19 +73,19 @@ describe("what a cell reads", () => {
     });
   });
 
-  test("an AI suggestion reads before the detection", () => {
+  test("pending AI suggestions leave detection counts in effect", () => {
     const cells = observationCells(
       [
         cell("dish", day0.id, {
           detectionTally: { ungerminated: 19 },
-          proposalTally: { ungerminated: 21 },
+          hasPendingAi: true,
         }),
       ],
       [],
     );
     expect(unitReading(cells, "dish", day0)).toEqual({
-      count: 21,
-      source: "proposal",
+      count: 19,
+      source: "detection",
       unfound: [],
     });
   });
@@ -118,7 +118,7 @@ describe("what a count entered by hand reads", () => {
       [
         cell("dish", day0.id, {
           detectionTally: { ungerminated: 19 },
-          proposalTally: { ungerminated: 21 },
+          hasPendingAi: true,
           annotationTally: { ungerminated: 20 },
         }),
       ],
@@ -171,11 +171,11 @@ describe("what a day's photograph reads", () => {
     const day7 = observation(2, ["germinated"]);
     const image = cell("dish", day7.id, {
       detectionTally: { ungerminated: 4, germinated: 9 },
-      proposalTally: { ungerminated: 3, germinated: 11 },
+      hasPendingAi: true,
     });
     expect(cellReadingFromImage(image, day7)).toEqual({
-      count: 11,
-      source: "proposal",
+      count: 9,
+      source: "detection",
       unfound: [],
     });
   });
@@ -305,19 +305,19 @@ describe("what a number could not tell apart", () => {
     ).toEqual({ count: 12, source: "detection", unfound: ["empty", "dead"] });
   });
 
-  test("a number a person or an agent stands behind was made knowing every class", () => {
-    const proposed = cell("dish", day0.id, {
+  test("only confirmed annotations and manual counts override detector class limits", () => {
+    const pending = cell("dish", day0.id, {
       ...detection,
-      proposalTally: { ungerminated: 11, empty: 1 },
+      hasPendingAi: true,
     });
     const reviewed = cell("dish", day0.id, {
       ...detection,
       annotationTally: { ungerminated: 10, empty: 1 },
     });
-    expect(cellReadingFromImage(proposed, day0)).toEqual({
-      count: 11,
-      source: "proposal",
-      unfound: [],
+    expect(cellReadingFromImage(pending, day0)).toEqual({
+      count: 12,
+      source: "detection",
+      unfound: ["empty", "dead"],
     });
     expect(cellReadingFromImage(reviewed, day0)).toEqual({
       count: 10,

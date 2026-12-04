@@ -1,20 +1,13 @@
-import type { Review } from "../../domain/annotation/readings";
-import type { ReviewSource } from "../../domain/annotation/schema";
 import { m } from "../../paraglide/messages";
 import type { StatusTone } from "../../ui/kit/Status";
 import type { LayerKey } from "./layers";
 import type { Standing } from "./session";
 
-const SOURCE_LABELS = {
-  review: m.annotation_source_review,
-  proposal: m.ai_proposal_label,
-  detection: m.annotation_source_detected,
-} as const satisfies Record<ReviewSource, () => string>;
-
 const STANDING_LABELS = {
   edited: { tone: "warning", label: m.annotation_standing_edited },
   reviewed: { tone: "success", label: m.reviewed_label },
-  proposal: { tone: "info", label: m.annotation_standing_proposal },
+  pending: { tone: "info", label: m.ai_suggestions_label },
+  draft: { tone: "warning", label: m.annotation_draft_label },
   detection: { tone: "info", label: m.annotation_standing_detection },
   unread: { tone: "neutral", label: m.not_counted_label },
 } as const satisfies Record<
@@ -22,16 +15,7 @@ const STANDING_LABELS = {
   { tone: StatusTone; label: () => string }
 >;
 
-export function sourceLabel(value: ReviewSource): string {
-  return SOURCE_LABELS[value]();
-}
-
-export function standingStatus(
-  standing: Standing,
-  review: Review,
-): { tone: StatusTone; label: () => string } {
-  if (standing === "reviewed" && !review.complete)
-    return { tone: "warning", label: m.batch_partial };
+export function standingStatus(standing: Standing) {
   return STANDING_LABELS[standing];
 }
 

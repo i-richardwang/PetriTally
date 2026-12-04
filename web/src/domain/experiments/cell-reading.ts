@@ -28,11 +28,7 @@ function cellKey(unit: string, observation: string): string {
 
 type PhotographEvidence = Pick<
   ObservationImageCell,
-  | "annotationTally"
-  | "proposalTally"
-  | "detectionTally"
-  | "detectionUnfound"
-  | "unclear"
+  "annotationTally" | "detectionTally" | "detectionUnfound" | "unclear"
 >;
 
 export interface DayEvidence {
@@ -72,7 +68,7 @@ export function imageReview(image: ObservationImageCell): ReviewState {
   return image.annotationTally ? "reviewed" : "unreviewed";
 }
 
-// Precedence: review > proposal > detection. Only detections carry unfound classes.
+// Precedence: review > detection. Only detections carry unfound classes.
 function imageTally(image: PhotographEvidence | null | undefined): {
   tally: Tally;
   source: ReviewSource;
@@ -81,9 +77,6 @@ function imageTally(image: PhotographEvidence | null | undefined): {
   if (!image) return null;
   if (image.annotationTally) {
     return { tally: image.annotationTally, source: "review", unfound: [] };
-  }
-  if (image.proposalTally) {
-    return { tally: image.proposalTally, source: "proposal", unfound: [] };
   }
   if (image.detectionTally) {
     return {

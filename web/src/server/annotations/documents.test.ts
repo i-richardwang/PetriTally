@@ -41,17 +41,23 @@ describe("annotations", () => {
     );
     expect(await readAnnotation(ref)).toBeNull();
 
-    const stored = await storeAnnotation(ref, [...opening, box], null);
+    const instances = [...opening, box];
+    const stored = await storeAnnotation(ref, instances, null);
     expect(stored).toEqual({
+      status: "saved",
+      revisionId: (await canonical(ref, await database()))!.revisionId,
+      remaining: 0,
+      hasPendingScan: false,
+    });
+    expect(await readAnnotation(ref)).toEqual({
       schemaVersion: 1,
       image: result.image,
-      instances: [...opening, box],
+      instances,
     });
-    expect(await readAnnotation(ref)).toEqual(stored);
 
-    const emptied = await storeAnnotation(ref, [], stored.instances);
-    expect(emptied.instances).toEqual([]);
-    expect(await readAnnotation(ref)).toEqual(emptied);
+    const emptied = await storeAnnotation(ref, [], instances);
+    expect(emptied.revisionId).not.toBe(stored.revisionId);
+    expect((await readAnnotation(ref))?.instances).toEqual([]);
   });
 
   test("refuses a box outside the image", async () => {
@@ -122,11 +128,11 @@ test("reviewing an absent canonical image uses the shared image refusal", async 
 test("an edit from a partial draft preserves another reviewer's whole-image confirmation", async () => {
   const { ref } = await detected("first-save", "first-save-worker");
   const db = await database();
-  const draft = await storeAnnotation(ref, [box], null);
+  await storeAnnotation(ref, [box], null);
   expect((await canonical(ref, db))?.complete).toBe(false);
   await storeAnnotation(ref, [box], [box], "reviewer", true);
   const edited = [{ ...box, class: "germinated" }];
-  await storeAnnotation(ref, edited, draft.instances);
+  await storeAnnotation(ref, edited, [box]);
   expect(await canonical(ref, db)).toMatchObject({
     complete: true,
     document: { instances: edited },

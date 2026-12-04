@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 
-// Module-level edit lock: starts locked on page load and persists across image navigations.
-let locked = true;
+// Keep an explicit user choice across image navigations.
+let locked: boolean | null = null;
 const listeners = new Set<() => void>();
 
 const subscribe = (listener: () => void) => {
@@ -17,10 +17,10 @@ export function setEditLocked(next: boolean) {
   for (const listener of listeners) listener();
 }
 
-export function useEditLocked(): boolean {
+export function useEditLocked(defaultLocked: boolean): boolean {
   return useSyncExternalStore(
     subscribe,
-    () => locked,
-    () => true,
+    () => locked ?? defaultLocked,
+    () => defaultLocked,
   );
 }

@@ -8,7 +8,7 @@ import { storeAnnotation } from "../annotations/documents";
 import {
   appendChanges,
   createChangeset,
-  decideChanges,
+  decideImageSuggestions,
   submitChangeset,
 } from "../annotations/public";
 import { addExperimentObservationImagesToNewDataset } from "../datasets/datasets";
@@ -50,7 +50,7 @@ test("an image waits once per model until someone reads it or while a run on it 
     class: "seed",
     bbox: { x: 2, y: 2, width: 4, height: 4 },
   };
-  await appendChanges(
+  const ids = await appendChanges(
     partial.id,
     observed.digests[0]!,
     null,
@@ -58,7 +58,11 @@ test("an image waits once per model until someone reads it or while a run on it 
     "agent",
   );
   await submitChangeset(partial.id, "agent");
-  await decideChanges(partial.id, "reviewer", { kind: "apply" });
+  await decideImageSuggestions(
+    { digest: observed.digests[0]!, modelId: model.id },
+    "reviewer",
+    { kind: "apply", scope: "bulk", ids, expectedRevisionId: null },
+  );
   expect((await listed()).sort()).toEqual([...observed.digests].sort());
 
   await storeAnnotation(

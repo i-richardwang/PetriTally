@@ -17,12 +17,8 @@ export interface ModelDetail extends ModelOverview {
 
 export interface AiReviewSummary {
   batches: number;
-  pendingBatches: number;
-  pendingChanges: number;
-  /** Pending changes that are uncertain, flagged, or conflicting and require individual review. */
-  checks: number;
-  /** Images with a pending change or an unconfirmed scan. */
   pendingImages: number;
+  firstPendingImage: string | null;
 }
 
 export interface VersionOverview {

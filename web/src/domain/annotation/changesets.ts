@@ -78,75 +78,6 @@ export const operationStatuses = [
   "rejected",
   "reverted",
 ] as const;
-type CoverageOp = {
-  id: string;
-  op: Pick<SemanticOp, "type">;
-  status: (typeof operationStatuses)[number];
-};
-
-export function isCoverageComplete(
-  baseComplete: boolean,
-  fullScan: boolean,
-  ops: readonly CoverageOp[],
-  assumedAppliedIds?: ReadonlySet<string>,
-): boolean {
-  return (
-    baseComplete ||
-    (fullScan &&
-      ops.every(
-        (row) =>
-          row.status === "applied" ||
-          row.status === "rejected" ||
-          (row.status === "pending" &&
-            row.op.type !== "flag" &&
-            assumedAppliedIds?.has(row.id)),
-      ))
-  );
-}
-
-// Coverage-only action for full-scan images with no box changes.
-export function scanCoverageAction(
-  image: {
-    fullScan: boolean;
-    complete: boolean;
-    revisionId: string | null;
-    baseRevisionId: string | null;
-    coverageFromThisBatch: boolean;
-  },
-  ops: readonly CoverageOp[],
-): "apply" | "revert" | null {
-  if (!image.fullScan) return null;
-  if (
-    !ops.length &&
-    !image.complete &&
-    image.revisionId === image.baseRevisionId
-  )
-    return "apply";
-  if (
-    image.coverageFromThisBatch &&
-    ops.every((row) => row.status === "rejected")
-  )
-    return "revert";
-  return null;
-}
-
-export function imageProgress<
-  I extends Parameters<typeof scanCoverageAction>[0] & { imageId: string },
-  O extends CoverageOp & { imageId: string },
->(images: readonly I[], ops: readonly O[]) {
-  return images.map((image) => {
-    const own = ops.filter((row) => row.imageId === image.imageId);
-    const pending = own.filter((row) => row.status === "pending");
-    const coverage = scanCoverageAction(image, own);
-    return {
-      imageId: image.imageId,
-      pending,
-      coverage,
-      waiting: pending.length > 0 || coverage === "apply",
-    };
-  });
-}
-
 export interface BoxDelta {
   before: Box[];
   after: Box[];
@@ -232,7 +163,7 @@ function overlapMetrics(a: Box, b: Box) {
     plausible: iou >= PLAUSIBLE_IOU || ioMin >= PLAUSIBLE_IO_MIN,
   };
 }
-function mayBeSameObject(a: Box, b: Box) {
+export function mayBeSameObject(a: Box, b: Box) {
   return overlapMetrics(a, b).plausible;
 }
 export function conflictsWithPending(
@@ -378,12 +309,6 @@ export function diffSweep(
   ];
 }
 
-export const overlaySchema = z.strictObject({
-  changesetId: z.uuid(),
-  opIds: z.array(z.uuid()).optional(),
-  split: z.enum(["train", "val"]).optional(),
-});
-export type Overlay = z.infer<typeof overlaySchema>;
 export const inspectionTargetSchema = z
   .strictObject({
     roi: imageRectangleSchema.optional(),
@@ -398,7 +323,6 @@ export type InspectionTarget = z.infer<typeof inspectionTargetSchema>;
 
 export interface BatchProgress {
   id: string;
-  initial: boolean;
   createdAt: string;
   pending: number;
   unconfirmedScans: number;
@@ -427,15 +351,17 @@ export function sortBatches<T extends BatchProgress>(
   return [...batches].sort((a, b) => rank(a) - rank(b) || newestFirst(a, b));
 }
 
-// Pending initial scans newest-first; retains `keep` in place even once completed.
-export function initialScanQueue<T extends BatchProgress>(
-  batches: readonly T[],
-  keep?: string,
-): T[] {
-  return batches
-    .filter(
-      (batch) =>
-        batch.initial && (batchState(batch) !== "done" || batch.id === keep),
-    )
-    .sort(newestFirst);
+/** Project operations recorded against the same observed image. */
+export function projectScan(
+  base: Box[],
+  deltas: readonly BoxDelta[],
+  mode: "protected" | "human",
+) {
+  let instances = base;
+  for (const delta of deltas) {
+    const result = applyDelta(instances, delta, mode);
+    if ("conflict" in result) return null;
+    instances = result.instances;
+  }
+  return instances;
 }

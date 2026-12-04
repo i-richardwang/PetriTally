@@ -4,16 +4,15 @@ import { useCallback, useEffect, useMemo, useReducer } from "react";
 import {
   type AnnotationDraft,
   type DraftAction,
+  type DraftOrigin,
   openDraft,
   reduceDraft,
 } from "../../domain/annotation/draft";
-import { type Review, sourceInstances } from "../../domain/annotation/readings";
-import type {
-  AnnotationInstance,
-  ReviewSource,
-} from "../../domain/annotation/schema";
+import type { Review } from "../../domain/annotation/readings";
+import type { AnnotationInstance } from "../../domain/annotation/schema";
 import { businessFailureSchema } from "../../domain/errors";
 import type { Model } from "../../domain/models/schema";
+import { confirmScan } from "../../functions/changesets";
 import { updateAnnotation } from "../../functions/review";
 import { canonicalJson } from "../../lib/json/canonical";
 import { m } from "../../paraglide/messages";
@@ -24,7 +23,9 @@ import { isOwnedKey } from "./keys";
 
 interface Opening {
   key: string;
-  shown: ReviewSource | null;
+  origin: DraftOrigin | null;
+  revisionId: string | null;
+  scan: { changesetId: string; scanOpIds: string[] } | null;
   base: AnnotationInstance[] | null;
   instances: AnnotationInstance[];
 }
@@ -40,20 +41,18 @@ interface SessionState {
 
 type SessionAction =
   | { type: "open"; opening: Opening; activeClass: string }
-  | { type: "show"; opening: Opening }
   | { type: "conflict" }
   | { type: "panning"; panning: boolean }
   | { type: "selectedId"; selectedId: string | null }
   | { type: "activeClass"; activeClass: string }
-  // Restarts go through "show" so selectedId is cleared.
-  | Exclude<DraftAction, { type: "restart" }>;
+  | DraftAction;
 
 function opened(opening: Opening, activeClass: string): SessionState {
   return {
     opening,
     draft: openDraft(opening.base, {
       instances: opening.instances,
-      origin: opening.shown,
+      origin: opening.origin,
     }),
     panning: false,
     selectedId: null,
@@ -69,19 +68,11 @@ function reduceSession(
   switch (action.type) {
     case "open":
       return opened(action.opening, action.activeClass);
-    case "show":
-      // Switching source over unsaved edits pushes a restart entry into undo history.
+    case "restart":
       return {
         ...state,
-        opening: action.opening,
         selectedId: null,
-        draft: action.opening.shown
-          ? reduceDraft(state.draft, {
-              type: "restart",
-              instances: action.opening.instances,
-              origin: action.opening.shown,
-            })
-          : state.draft,
+        draft: reduceDraft(state.draft, action),
       };
     case "conflict":
       return {
@@ -101,14 +92,19 @@ function reduceSession(
 }
 
 export type Standing =
-  "edited" | "reviewed" | Exclude<ReviewSource, "review"> | "unread";
+  "edited" | "reviewed" | "draft" | "pending" | "detection" | "unread";
+
+type SaveOutcome =
+  | Awaited<ReturnType<typeof updateAnnotation>>
+  | { status: "conflict" | "failed" };
 
 interface ImageSession {
   instances: AnnotationInstance[];
-  origin: ReviewSource | null;
+  origin: DraftOrigin | null;
+  loadDetection: (boxes: AnnotationInstance[]) => void;
   standing: Standing;
   saving: boolean;
-  confirm: (complete?: true) => Promise<boolean>;
+  confirm: (complete?: true) => Promise<SaveOutcome>;
   discard: () => void;
   panning: boolean;
   selectedId: string | null;
@@ -124,30 +120,46 @@ interface ImageSession {
   conflict: { reload: () => void } | null;
 }
 
-function openingOf(review: Review, shown: ReviewSource | null): Opening {
-  const base = sourceInstances(review, "review");
-  const instances = (shown && sourceInstances(review, shown)) ?? [];
-  return {
-    key: canonicalJson({ shown, base, instances }),
-    shown,
+function openingOf(review: Review): Opening {
+  const base = review.annotation?.instances ?? null;
+  const { pendingScan } = review;
+  const scanRows = pendingScan?.initial
+    ? review.pendingAi.filter(
+        (row) => row.changesetId === pendingScan.changesetId,
+      )
+    : [];
+  const scan = pendingScan?.initial
+    ? {
+        changesetId: pendingScan.changesetId,
+        scanOpIds: scanRows.map(({ id }) => id),
+      }
+    : null;
+  const instances = scan
+    ? scanRows.flatMap(({ delta }) => delta.after)
+    : (base ?? []);
+  const opening = {
+    origin: scan ? ("pending" as const) : base ? ("review" as const) : null,
     base,
     instances,
+    revisionId: review.revisionId,
+    scan,
   };
+  return { key: canonicalJson(opening), ...opening };
 }
 
 export function useImageSession({
   review,
-  shown,
   model,
   locked,
+  reviewing,
 }: {
   review: Review;
-  shown: ReviewSource | null;
   model: Model;
   locked: boolean;
+  reviewing: boolean;
 }): ImageSession {
   const confirmDestructive = useConfirmDestructive();
-  const opening = useMemo(() => openingOf(review, shown), [review, shown]);
+  const opening = useMemo(() => openingOf(review), [review]);
   const [session, dispatch] = useReducer(reduceSession, null, () =>
     opened(opening, model.classes[0]!),
   );
@@ -160,8 +172,6 @@ export function useImageSession({
         opening,
         activeClass: session.activeClass,
       });
-    } else if (opening.shown !== session.opening.shown) {
-      dispatch({ type: "show", opening });
     }
   }
 
@@ -240,24 +250,37 @@ export function useImageSession({
 
   const { run: runSave } = useAsyncAction();
   const confirm = useCallback(
-    async (complete?: true) => {
-      if (draft.saving) return false;
+    async (complete?: true): Promise<SaveOutcome> => {
+      if (draft.saving) return { status: "failed" };
       dispatch({ type: "submit" });
       const result = await runSave(
-        () =>
-          updateAnnotation({
-            data: {
-              ref: review.ref,
-              base: draft.base,
-              instances: draft.instances,
-              ...(complete && { complete }),
-            },
-          }).catch((error: unknown) => {
+        () => {
+          const data = {
+            ref: review.ref,
+            base: draft.base,
+            instances: draft.instances,
+            revisionId: session.opening.revisionId,
+          };
+          const scan = draft.origin === "pending" ? session.opening.scan : null;
+          return (
+            complete && scan
+              ? confirmScan({ data: { ...data, ...scan } })
+              : updateAnnotation({
+                  data: {
+                    ...data,
+                    ...(complete && { complete }),
+                    ...(scan && {
+                      settleScanId: scan.changesetId,
+                    }),
+                  },
+                })
+          ).catch((error: unknown) => {
             const failure = businessFailureSchema.safeParse(error);
             if (failure.success && failure.data.code === "annotation_conflict")
               return { status: "conflict" } as const;
             throw error;
-          }),
+          });
+        },
         m.annotation_not_saved(),
         {
           invalidate: false,
@@ -270,8 +293,10 @@ export function useImageSession({
             dispatch({
               type: "open",
               opening: {
-                key: opening.key,
-                shown: "review",
+                ...opening,
+                revisionId: value.revisionId,
+                origin: "review",
+                scan: null,
                 base: draft.instances,
                 instances: draft.instances,
               },
@@ -283,11 +308,19 @@ export function useImageSession({
       );
       if (!result.ok) {
         dispatch({ type: "failed" });
-        return false;
+        return { status: "failed" };
       }
-      return result.value.status !== "conflict";
+      return result.value;
     },
-    [draft, review.ref, router, runSave, opening.key, session.activeClass],
+    [
+      draft,
+      review.ref,
+      router,
+      runSave,
+      opening,
+      session.opening,
+      session.activeClass,
+    ],
   );
 
   const discard = useCallback(
@@ -305,6 +338,7 @@ export function useImageSession({
 
   useShortcuts({
     enabled: !saving && !locked,
+    reviewing: reviewing && selected === null,
     onPanChange: setPanning,
     onEscape: clearSelection,
     onDelete: deleteSelected,
@@ -318,12 +352,20 @@ export function useImageSession({
   return {
     instances,
     origin,
-    standing: dirty ? "edited" : standingOf(origin),
+    loadDetection: (boxes) =>
+      dispatch({ type: "restart", origin: "detection", instances: boxes }),
+    standing: dirty
+      ? "edited"
+      : origin === "review"
+        ? review.complete
+          ? "reviewed"
+          : "draft"
+        : (origin ?? (review.detection ? "detection" : "unread")),
     saving,
     confirm,
     discard,
     panning: session.panning,
-    selectedId: session.selectedId,
+    selectedId: selected?.id ?? null,
     setSelectedId,
     replaceInstances,
     history: {
@@ -340,13 +382,9 @@ export function useImageSession({
   };
 }
 
-function standingOf(origin: ReviewSource | null): Standing {
-  if (origin === null) return "unread";
-  return origin === "review" ? "reviewed" : origin;
-}
-
 function useShortcuts({
   enabled,
+  reviewing,
   onPanChange,
   onEscape,
   onDelete,
@@ -356,6 +394,7 @@ function useShortcuts({
   onClassChange,
 }: {
   enabled: boolean;
+  reviewing: boolean;
   onPanChange: (panning: boolean) => void;
   onEscape: () => void;
   onDelete: () => void;
@@ -379,10 +418,18 @@ function useShortcuts({
         return;
       }
       if (event.key === " ") {
+        if (
+          event.target instanceof HTMLElement &&
+          event.target.closest(
+            "button, a[href], input, select, textarea, [role]",
+          )
+        )
+          return;
         event.preventDefault();
         onPanChange(true);
         return;
       }
+      if (reviewing) return;
       if (event.key === "Escape") {
         onEscape();
         return;
@@ -398,14 +445,23 @@ function useShortcuts({
     const onKeyUp = (event: KeyboardEvent) => {
       if (event.key === " ") onPanChange(false);
     };
+    const release = () => onPanChange(false);
+    const onVisibility = () => {
+      if (document.hidden) onPanChange(false);
+    };
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", release);
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", release);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [
     enabled,
+    reviewing,
     onPanChange,
     onEscape,
     onDelete,

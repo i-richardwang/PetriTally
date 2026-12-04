@@ -1,7 +1,6 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { z } from "zod";
 
-import { REVIEW_SOURCES } from "../../domain/annotation/schema";
 import type { DatasetImageDetail } from "../../domain/datasets/read-model";
 import { datasetImageRefSchema } from "../../domain/datasets/schema";
 import { ImageWorkbenchSkeleton } from "../../features/annotation/ImageWorkbench";
@@ -12,16 +11,19 @@ import { m } from "../../paraglide/messages";
 import { documentTitle } from "../../ui/documentTitle";
 
 const datasetImageSearchSchema = z.object({
-  show: z.enum(REVIEW_SOURCES).optional().catch(undefined),
-  fromBatch: z.uuid().optional().catch(undefined),
+  pendingAi: z.boolean().optional().catch(undefined),
+  show: z.literal("detection").optional().catch(undefined),
 });
 
 export const Route = createFileRoute("/_workbench/datasets/$dataset/$digest")({
   validateSearch: datasetImageSearchSchema,
-  loader: async ({ params }) => {
+  loaderDeps: ({ search }) => ({ pendingAi: search.pendingAi }),
+  loader: async ({ params, deps }) => {
     const ref = datasetImageRefSchema.safeParse(params);
     if (!ref.success) throw notFound();
-    const view = await getDatasetImageDetail({ data: ref.data });
+    const view = await getDatasetImageDetail({
+      data: { ...ref.data, pendingAi: deps.pendingAi },
+    });
     if (!view) throw notFound();
     return view;
   },
@@ -50,16 +52,12 @@ export const Route = createFileRoute("/_workbench/datasets/$dataset/$digest")({
 
 function DatasetImagePage() {
   const view = Route.useLoaderData();
-  const { show, fromBatch } = Route.useSearch();
-  const navigate = Route.useNavigate();
+  const { pendingAi, show } = Route.useSearch();
   return (
     <DatasetImageWorkbench
       view={view}
-      show={show}
-      fromBatch={fromBatch}
-      onShowChange={(show) =>
-        void navigate({ search: (previous) => ({ ...previous, show }) })
-      }
+      pendingAi={pendingAi}
+      compareDetection={show === "detection"}
     />
   );
 }

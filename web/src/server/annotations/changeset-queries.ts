@@ -1,12 +1,12 @@
 import {
   and,
   asc,
+  count,
   desc,
   eq,
   exists,
   getTableColumns,
   isNull,
-  ne,
   or,
   type SQLWrapper,
   sql,
@@ -14,6 +14,10 @@ import {
 
 import { identifierLabel } from "../../domain/identifiers/schema";
 import { database, type Executor } from "../infra/db/client";
+import {
+  pendingImageStats,
+  validationImage,
+} from "../infra/db/pending-annotations";
 import {
   annotationRevisions,
   annotations,
@@ -24,8 +28,11 @@ import {
   datasets,
   experimentObservationImages,
   experimentObservations,
+  images,
+  inferenceOutcomes,
+  models,
 } from "../infra/db/schema";
-import { refuse, requireBatch } from "./changesets";
+import { requireBatch } from "./changesets";
 
 // `imageId` must come from a joined query so Drizzle qualifies the column for correlated subqueries.
 function imageFilename(imageId: SQLWrapper, modelId: string) {
@@ -42,6 +49,19 @@ function imageFilename(imageId: SQLWrapper, modelId: string) {
       order by ${cell.filename} limit 1))`;
 }
 
+export async function annotationImageName(
+  modelId: string,
+  digest: string,
+  db: Executor,
+) {
+  const [row] = await db
+    .select({ filename: imageFilename(images.id, modelId) })
+    .from(images)
+    .innerJoin(models, eq(models.id, modelId))
+    .where(eq(images.id, digest));
+  return row?.filename ?? identifierLabel(digest);
+}
+
 export async function listChangesets(modelId: string, executor?: Executor) {
   return (executor ?? (await database()))
     .select()
@@ -49,7 +69,24 @@ export async function listChangesets(modelId: string, executor?: Executor) {
     .where(eq(batches.modelId, modelId))
     .orderBy(desc(batches.createdAt));
 }
+export async function countFrozenChangesets(modelId: string, db: Executor) {
+  const [row] = await db
+    .select({ total: count() })
+    .from(batches)
+    .where(and(eq(batches.modelId, modelId), eq(batches.frozen, true)));
+  return row?.total ?? 0;
+}
+
 export async function changesetSummaries(modelId: string, db: Executor) {
+  return summarizeChangesets(modelId, db);
+}
+
+async function summarizeChangesets(modelId: string, db: Executor, id?: string) {
+  const batchFilter = and(
+    eq(batches.modelId, modelId),
+    eq(batches.frozen, true),
+    id ? eq(batches.id, id) : undefined,
+  );
   const valMember = db
     .select({ one: sql`1` })
     .from(datasetImages)
@@ -59,15 +96,6 @@ export async function changesetSummaries(modelId: string, db: Executor) {
         eq(datasetImages.imageId, changesetImages.imageId),
         eq(datasets.modelId, modelId),
         eq(datasetImages.split, "val"),
-      ),
-    );
-  const opsOfImage = db
-    .select({ one: sql`1` })
-    .from(changesetOps)
-    .where(
-      and(
-        eq(changesetOps.changesetId, changesetImages.changesetId),
-        eq(changesetOps.imageId, changesetImages.imageId),
       ),
     );
   const pendingOfImage = db
@@ -80,8 +108,7 @@ export async function changesetSummaries(modelId: string, db: Executor) {
         eq(changesetOps.status, "pending"),
       ),
     );
-  // Matches scanCoverageAction "apply": full scan with no ops on an unmodified image.
-  const unconfirmedScan = sql`(${changesetImages.fullScan} and not coalesce(${annotations.complete}, false) and ${annotations.revisionId} is not distinct from ${changesetImages.baseRevisionId} and not ${exists(opsOfImage)})`;
+  const unconfirmedScan = eq(changesetImages.scanStatus, "pending");
   const imageStats = db
     .select({
       changesetId: changesetImages.changesetId,
@@ -90,10 +117,10 @@ export async function changesetSummaries(modelId: string, db: Executor) {
         sql<number>`(count(*) filter (where ${exists(valMember)}))::int`.as(
           "val_images",
         ),
-      initial:
-        sql<boolean>`bool_and(${changesetImages.fullScan} and ${changesetImages.baseRevisionId} is null)`.as(
-          "initial",
-        ),
+      kind: sql<"initial" | "redraw" | "calibration">`case
+        when bool_and(${changesetImages.fullScan} and ${changesetImages.baseRevisionId} is null) then 'initial'
+        when bool_and(${changesetImages.fullScan}) then 'redraw'
+        else 'calibration' end`.as("kind"),
       unconfirmedScans:
         sql<number>`(count(*) filter (where ${unconfirmedScan}))::int`.as(
           "unconfirmed_scans",
@@ -107,12 +134,9 @@ export async function changesetSummaries(modelId: string, db: Executor) {
       >`min(${imageFilename(changesetImages.imageId, modelId)})`.as("filename"),
     })
     .from(changesetImages)
-    .leftJoin(
-      annotations,
-      and(
-        eq(annotations.imageId, changesetImages.imageId),
-        eq(annotations.modelId, modelId),
-      ),
+    .innerJoin(
+      batches,
+      and(eq(batches.id, changesetImages.changesetId), batchFilter),
     )
     .groupBy(changesetImages.changesetId)
     .as("image_stats");
@@ -130,6 +154,10 @@ export async function changesetSummaries(modelId: string, db: Executor) {
       reverted: counted("reverted").as("reverted"),
     })
     .from(changesetOps)
+    .innerJoin(
+      batches,
+      and(eq(batches.id, changesetOps.changesetId), batchFilter),
+    )
     .groupBy(changesetOps.changesetId)
     .as("op_stats");
   const rows = await db
@@ -137,7 +165,9 @@ export async function changesetSummaries(modelId: string, db: Executor) {
       batch: batches,
       images: sql<number>`coalesce(${imageStats.images}, 0)`,
       valImages: sql<number>`coalesce(${imageStats.valImages}, 0)`,
-      initial: sql<boolean>`coalesce(${imageStats.initial}, false)`,
+      kind: sql<
+        "initial" | "redraw" | "calibration"
+      >`coalesce(${imageStats.kind}, 'calibration')`,
       unconfirmedScans: sql<number>`coalesce(${imageStats.unconfirmedScans}, 0)`,
       waitingImages: sql<number>`coalesce(${imageStats.waitingImages}, 0)`,
       filename: imageStats.filename,
@@ -151,7 +181,7 @@ export async function changesetSummaries(modelId: string, db: Executor) {
     .from(batches)
     .leftJoin(imageStats, eq(imageStats.changesetId, batches.id))
     .leftJoin(opStats, eq(opStats.changesetId, batches.id))
-    .where(and(eq(batches.modelId, modelId), eq(batches.frozen, true)))
+    .where(batchFilter)
     .orderBy(desc(batches.createdAt), desc(batches.id));
   return rows.map(({ batch, ...stats }) => ({
     ...batch,
@@ -169,53 +199,42 @@ export async function changesetSummaries(modelId: string, db: Executor) {
     reverted: Number(stats.reverted),
   }));
 }
-export async function changesetItems(
-  batch: typeof batches.$inferSelect,
-  db: Executor,
-) {
-  const { id } = batch;
-  // Latest transition to complete (or full verification) owns coverage.
-  const owner = db
-    .select({ batchId: annotationRevisions.changesetId })
-    .from(annotationRevisions)
-    .where(
-      and(
-        eq(annotationRevisions.imageId, changesetImages.imageId),
-        eq(annotationRevisions.modelId, batch.modelId),
-        eq(annotationRevisions.complete, true),
-        or(
-          eq(annotationRevisions.beforeComplete, false),
-          isNull(annotationRevisions.changesetId),
-        ),
-      ),
-    )
-    .orderBy(desc(annotationRevisions.sequence))
-    .limit(1)
-    .as("coverage_owner");
+async function changesetItems(id: string, modelId: string, db: Executor) {
   const images = await db
     .select({
       ...getTableColumns(changesetImages),
       revisionId: annotations.revisionId,
       complete: sql<boolean>`coalesce(${annotations.complete}, false)`,
-      coverageFromThisBatch: sql<boolean>`coalesce(${annotations.complete} and ${owner.batchId} = ${id}, false)`,
-      filename: imageFilename(changesetImages.imageId, batch.modelId),
+      filename: imageFilename(changesetImages.imageId, modelId),
     })
     .from(changesetImages)
     .leftJoin(
       annotations,
       and(
         eq(annotations.imageId, changesetImages.imageId),
-        eq(annotations.modelId, batch.modelId),
+        eq(annotations.modelId, modelId),
       ),
     )
-    .leftJoinLateral(owner, sql`true`)
-    .where(eq(changesetImages.changesetId, id));
+    .where(eq(changesetImages.changesetId, id))
+    .orderBy(asc(changesetImages.imageId));
   const ops = await db
     .select()
     .from(changesetOps)
     .where(eq(changesetOps.changesetId, id))
     .orderBy(asc(changesetOps.position));
-  return { images, ops };
+  return {
+    images: images.map((image) => ({
+      ...image,
+      filename: image.filename ?? identifierLabel(image.imageId),
+    })),
+    ops,
+  };
+}
+
+export async function changesetTask(modelId: string, id: string, db: Executor) {
+  const [summary] = await summarizeChangesets(modelId, db, id);
+  if (!summary) return null;
+  return { summary, detail: await changesetItems(id, modelId, db) };
 }
 async function changesetMemberships(
   batch: typeof batches.$inferSelect,
@@ -245,12 +264,7 @@ async function changesetMemberships(
 }
 export async function changesetDetail(id: string, db: Executor) {
   const batch = await requireBatch(id, db);
-  const items = await changesetItems(batch, db);
-  const images = items.images.map((image) => ({
-    ...image,
-    filename: image.filename ?? identifierLabel(image.imageId),
-  }));
-  const { ops } = items;
+  const { images, ops } = await changesetItems(id, batch.modelId, db);
   const memberships = await changesetMemberships(batch, db);
   const cell = experimentObservationImages,
     obs = experimentObservations;
@@ -276,47 +290,97 @@ export async function changesetDetail(id: string, db: Executor) {
     );
   const receipts = await db
     .select({
-      opId: annotationRevisions.opId,
+      opId: sql<
+        string | null
+      >`coalesce(${changesetOps.id}, ${annotationRevisions.opId})`,
       actor: annotationRevisions.actor,
       source: annotationRevisions.source,
       revisionId: annotationRevisions.id,
       at: annotationRevisions.createdAt,
     })
     .from(annotationRevisions)
-    .where(eq(annotationRevisions.changesetId, id))
-    .orderBy(asc(annotationRevisions.sequence));
+    .leftJoin(
+      changesetOps,
+      and(
+        eq(changesetOps.changesetId, id),
+        eq(changesetOps.appliedRevisionId, annotationRevisions.id),
+      ),
+    )
+    .where(
+      or(
+        and(eq(annotationRevisions.changesetId, id), isNull(changesetOps.id)),
+        eq(changesetOps.changesetId, id),
+      ),
+    )
+    .orderBy(asc(annotationRevisions.sequence), asc(changesetOps.position));
   return { batch, images, ops, memberships, cells, receipts };
 }
 
-export async function readChangesetOp(id: string, opId: string) {
-  const db = await database();
-  const [row] = await db
-    .select({
-      op: changesetOps.op,
-      appliedDelta: annotationRevisions.delta,
-      delta: changesetOps.delta,
-      modelId: batches.modelId,
-      imageId: changesetOps.imageId,
-    })
+function queueMembers(modelId: string, db: Executor) {
+  const pendingOps = db
+    .select({ one: sql`1` })
     .from(changesetOps)
-    .innerJoin(batches, eq(batches.id, changesetOps.changesetId))
-    .leftJoin(
-      annotationRevisions,
+    .where(
       and(
-        eq(annotationRevisions.opId, changesetOps.id),
-        ne(annotationRevisions.source, "revert"),
+        eq(changesetOps.changesetId, changesetImages.changesetId),
+        eq(changesetOps.imageId, changesetImages.imageId),
+        eq(changesetOps.status, "pending"),
+      ),
+    );
+  return db
+    .selectDistinct({ digest: changesetImages.imageId })
+    .from(changesetImages)
+    .innerJoin(batches, eq(batches.id, changesetImages.changesetId))
+    .where(
+      and(
+        eq(batches.modelId, modelId),
+        eq(batches.frozen, true),
+        or(eq(changesetImages.scanStatus, "pending"), exists(pendingOps)),
+      ),
+    );
+}
+
+export async function pendingImageDigests(modelId: string, db: Executor) {
+  const rows = await queueMembers(modelId, db).orderBy(changesetImages.imageId);
+  return rows.map(({ digest }) => digest);
+}
+
+export async function pendingImageQueue(modelId: string, db: Executor) {
+  const members = queueMembers(modelId, db).as("queue_members");
+  const stats = pendingImageStats(images.id, modelId);
+  const filename = imageFilename(images.id, modelId);
+  const rows = await db
+    .select({
+      digest: images.id,
+      filename,
+      state: sql<"reviewed" | "draft" | "detected" | "unread">`case
+      when ${annotations.complete} then 'reviewed'
+      when ${annotations.revisionId} is not null then 'draft'
+      when ${inferenceOutcomes.imageId} is not null then 'detected'
+      else 'unread' end`,
+      pendingAiCount: stats.pendingOpCount,
+      hasPendingScan: stats.hasPendingScan,
+      hasPendingAi: stats.hasPendingAi,
+      needsCheck: stats.needsCheck,
+      validation: validationImage(images.id, modelId),
+    })
+    .from(members)
+    .innerJoin(images, eq(images.id, members.digest))
+    .innerJoin(models, eq(models.id, modelId))
+    .leftJoin(
+      annotations,
+      and(eq(annotations.imageId, images.id), eq(annotations.modelId, modelId)),
+    )
+    .leftJoin(
+      inferenceOutcomes,
+      and(
+        eq(inferenceOutcomes.imageId, images.id),
+        eq(inferenceOutcomes.modelVersionId, models.currentVersionId),
       ),
     )
-    .where(and(eq(changesetOps.id, opId), eq(batches.id, id)));
-  if (!row) return refuse("Unknown changeset operation");
-  const { appliedDelta, ...proposal } = row;
-  // Flag acknowledgments record a decision with an empty box delta; crops fall back to the observed anchor.
-  return {
-    ...proposal,
-    delta:
-      appliedDelta && (appliedDelta.before.length || appliedDelta.after.length)
-        ? appliedDelta
-        : proposal.delta,
-    recorded: appliedDelta !== null,
-  };
+    .orderBy(images.id);
+  return rows.map((row) => ({
+    ...row,
+    filename: row.filename ?? identifierLabel(row.digest),
+  }));
 }

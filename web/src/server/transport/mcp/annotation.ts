@@ -186,7 +186,7 @@ function registerAnnotationTools(server: McpServer, actor: string) {
   );
   register(
     "annotation-read",
-    "Read current annotation layers for `(digest, modelId)`: canonical review (`revisionId`, `complete`), AI proposal, detection (all in original image pixels), active layer, and any active run progress.",
+    "Read current annotation layers for `(digest, modelId)`: canonical annotation (`revisionId`, `complete`), current model detection, per-image pending AI changes and active run progress. Only confirmed annotations and detection contribute photographic experiment readings.",
     z.strictObject({ ref: annotationRefSchema }),
     { readOnlyHint: true },
     async (args) => ({
@@ -195,7 +195,7 @@ function registerAnnotationTools(server: McpServer, actor: string) {
   );
   register(
     "annotation-start",
-    "Start a tiled annotation run for `(digest, modelId)`. Optional `input` seeds boxes (explicit list or layer name: `review`, `proposal`, `detection`); optional `scope` (source-pixel boxes, requires `input`) redraws only intersecting regions. Fails if a run is already active (resume with `annotation-next`); completing the run submits a changeset.",
+    "Start a tiled annotation run for `(digest, modelId)`. Optional `input` seeds boxes (explicit list or source: `review`, `pending`, `detection`); optional `scope` (source-pixel boxes, requires `input`) redraws only intersecting regions. Fails if a run is already active (resume with `annotation-next`); completing the run submits pending AI suggestions for in-place human review.",
     annotationRunRequestSchema,
     { readOnlyHint: false },
     async (args) => {
