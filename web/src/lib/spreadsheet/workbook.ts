@@ -1,10 +1,3 @@
-/**
- * A spreadsheet as data: what each cell holds and the weight it carries, with
- * no opinion about the file format that writes it out. Quantities stay
- * quantities and days stay days, so whatever reads the file can sort, chart
- * and compute on them.
- */
-
 export interface CalendarDate {
   readonly year: number;
   readonly month: number;
@@ -37,11 +30,7 @@ export function textCell(text: string, style: CellStyle = {}): WorkbookCell {
   return { kind: "text", text, ...style };
 }
 
-/**
- * A day, held as the day itself rather than the text of it. A spreadsheet
- * counts days from an epoch and keeps no hour to lose one to, so midnight UTC
- * names the same day wherever the file is opened.
- */
+/** Encodes as midnight UTC so spreadsheet serial dates stay timezone-independent. */
 export function dateCell(
   { year, month, day }: CalendarDate,
   style: CellStyle = {},
@@ -57,7 +46,6 @@ export function countCell(count: number, style: CellStyle = {}): WorkbookCell {
   return { kind: "count", count, ...style };
 }
 
-/** A measured value shown to `digits` decimals, such as a mean. */
 export function decimalCell(
   value: number,
   digits: number,
@@ -66,7 +54,7 @@ export function decimalCell(
   return { kind: "decimal", value, digits, ...style };
 }
 
-/** A ratio where 1 is whole, shown as a percentage to one decimal. */
+/** Fractional ratio (1 = 100%), formatted as a percentage to one decimal place. */
 export function ratioCell(ratio: number, style: CellStyle = {}): WorkbookCell {
   return { kind: "ratio", ratio, ...style };
 }
@@ -83,7 +71,6 @@ export interface WorkbookSheet {
   stickyColumns: number;
 }
 
-/** A file of one or more sheets, the first on show when it opens. */
 export interface Workbook {
   sheets: WorkbookSheet[];
 }
@@ -96,11 +83,7 @@ const RESERVED = /[\\/?*[\]:]/g;
 const QUOTED_ENDS = /^'+|'+$/g;
 const MAX_SHEET_NAME = 31;
 
-/**
- * A sheet is named in at most 31 characters, without the punctuation a range
- * reference is written with, and not opening or closing on the quote that
- * would make the name one.
- */
+/** Sanitizes to Excel sheet-name rules (<=31 chars, no range punctuation or outer apostrophes). */
 export function sheetName(name: string, fallback: string): string {
   const spelled = tidy(name.replace(RESERVED, " ")).slice(0, MAX_SHEET_NAME);
   const written = tidy(spelled.replace(QUOTED_ENDS, ""));

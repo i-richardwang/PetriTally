@@ -4,10 +4,8 @@ import { m } from "../../paraglide/messages";
 import type { StorePhoto } from "./photos-on-hand";
 import { reducedForUpload } from "./reduce";
 
-/** Sends one source image to the store, which answers with its digest. */
 function send(
   source: Blob,
-  /** The share of the source sent so far, 0 to 1. */
   onProgress: (ratio: number) => void,
   signal: AbortSignal,
 ): Promise<{ digest: string }> {
@@ -43,11 +41,6 @@ function send(
   });
 }
 
-/**
- * Stores a photograph as the workbench takes it: one larger than it keeps is
- * reduced first, so what is sent, and what the progress measures, is the
- * reduced photograph.
- */
 export const storePhoto: StorePhoto = async (file, onProgress, signal) => {
   const source = await reducedForUpload(file);
   signal.throwIfAborted();

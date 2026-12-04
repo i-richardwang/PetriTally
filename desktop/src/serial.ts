@@ -1,7 +1,4 @@
-/**
- * Runs tasks one at a time, in the order they were asked for. One that fails
- * rejects for whoever asked and does not hold up those behind it.
- */
+/** Runs async tasks sequentially without letting a failure stall queued tasks. */
 export class Serial {
   #last: Promise<unknown> = Promise.resolve();
 

@@ -13,7 +13,6 @@ import { Input } from "../../ui/kit/Input";
 
 const FORM_ID = "photo-batch";
 
-/** Names a new batch and opens it, ready for its photographs. */
 export function NewPhotoBatchDialog({
   open,
   onClose,

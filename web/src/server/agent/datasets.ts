@@ -24,12 +24,11 @@ import {
 } from "../datasets/public";
 import { command, query } from "./definition";
 
-/** A dataset gathers the photographs that train one recognition task. */
 export const datasetOperations = [
   query({
     name: "list-datasets",
     description:
-      "List the datasets that train each recognition task, optionally for one model, with each one's id and name, how many images it holds, and how many of those are reviewed; training uses only reviewed images",
+      "List datasets (optionally filtered by model) with total and reviewed image counts; only reviewed images enter training.",
     input: datasetListRequestSchema,
     output: z.array(datasetOverviewSchema),
     handler: ({ modelId }) => listDatasetOverviews(modelId),
@@ -37,7 +36,7 @@ export const datasetOperations = [
   query({
     name: "get-dataset",
     description:
-      "Read one dataset's images by digest, each with whether it is reviewed, whether a person marked it unclear, and the training split a snapshot gave it; match digests against the photographs in get-experiment's cells to see where an image was observed",
+      "List a dataset's images by digest with review status, unclear flag, and assigned training split.",
     input: datasetRefSchema,
     output: datasetContentsSchema,
     handler: async ({ dataset }) => {
@@ -52,7 +51,7 @@ export const datasetOperations = [
     transaction: "operation",
     name: "create-dataset",
     description:
-      "Create an empty dataset that trains one recognition task; its name is unique whatever its case and stays filename-safe, because transfer and data roots know a dataset by name",
+      "Create an empty dataset for a model. Name must be case-insensitively unique and filename-safe.",
     destructive: false,
     input: datasetRequestSchema,
     output: datasetSchema,
@@ -62,7 +61,7 @@ export const datasetOperations = [
     transaction: "operation",
     name: "update-dataset",
     description:
-      "Rename a dataset; its images, training splits, snapshots, and runs stay with it",
+      "Rename a dataset without affecting its images, splits, snapshots, or runs.",
     destructive: true,
     input: datasetUpdateSchema,
     output: datasetSchema,
@@ -72,7 +71,7 @@ export const datasetOperations = [
     transaction: "operation",
     name: "add-images-to-dataset",
     description:
-      "Add experiment photographs to a dataset that trains their observation's model: named by the observation image id each cell carries, or every photograph of one observation given as `{experiment, observation}`. All images must be observed for that model; images already in the dataset are counted as existing, so repeating a call is safe. Training splits are assigned when a snapshot is taken",
+      "Add observation images (by observation image IDs or `{experiment, observation}`) to a dataset for the same model. Idempotent (already-present images are counted as `existing`); splits are assigned at snapshot time.",
     destructive: false,
     input: datasetImageAdditionSchema,
     output: datasetImageAdditionResultSchema,
@@ -82,7 +81,7 @@ export const datasetOperations = [
     transaction: "operation",
     name: "remove-images-from-dataset",
     description:
-      "Take images out of a dataset by digest so later training leaves them out. The images, their reviews, and snapshots already taken remain; digests not in the dataset are counted as absent, so repeating a call is safe",
+      "Remove images from a dataset by digest without deleting reviews or altering frozen snapshots. Idempotent (missing digests are counted as `absent`).",
     destructive: true,
     input: datasetImageRemovalSchema,
     output: datasetImageRemovalResultSchema,

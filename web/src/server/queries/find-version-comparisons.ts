@@ -20,16 +20,10 @@ import {
 } from "../infra/db/schema";
 import { documentTally } from "../readings/public";
 
-/** What a version read of an image: its failure, its count, or nothing yet. */
 function reading(failed: boolean, counted: Tally | null): ComparedReading {
   return failed ? "failed" : counted;
 }
 
-/**
- * The validation images of the model's trained versions that are not
- * current, or of the one version asked for, with what the reviewer and each
- * version counted.
- */
 function heldOutImages(
   db: Executor,
   modelId: string,
@@ -114,12 +108,6 @@ function heldOutImages(
     .orderBy(asc(modelVersions.id), asc(datasetSnapshotImages.imageId));
 }
 
-/**
- * Each candidate of the model compared with its current version on the
- * reviewed images the candidate was held out from, or only the version
- * asked for. The current version, and a version that held nothing out,
- * have no comparison.
- */
 export async function findVersionComparisons(
   modelId: string,
   version: string | undefined,

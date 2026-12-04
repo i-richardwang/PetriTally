@@ -1,5 +1,3 @@
-"""Owned execution trees and their pipe readers."""
-
 import multiprocessing
 import os
 import queue
@@ -43,7 +41,7 @@ def read_events(
 
 
 def _owned_entry(started: Connection, target: Callable, args: tuple) -> None:
-    """No task or descendant starts before the parent has taken ownership."""
+    """Create a new POSIX session and wait for parent ownership handshake before running target."""
     if sys.platform != "win32":
         os.setsid()
     try:
@@ -57,8 +55,6 @@ def _owned_entry(started: Connection, target: Callable, args: tuple) -> None:
 
 
 class ExecutionProcess:
-    """One root and its descendants, closed exactly once by its scope."""
-
     def __init__(self, process: BaseProcess) -> None:
         self._process = process
         self._lock = threading.Lock()
@@ -128,12 +124,10 @@ class ExecutionProcess:
 
 
 class ExecutionCleanupError(Exception):
-    """Execution ownership is unresolved; serving must return to its owner."""
+    """Raised when a child process tree cannot be cleanly terminated, blocking further work."""
 
 
 class ProcessScope:
-    """Owns all execution until it ends, including during blocked network calls."""
-
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._accepting = True
@@ -207,11 +201,7 @@ class ProcessScope:
 if sys.platform != "win32":
 
     def _group_running(group: int) -> bool:
-        """Observe the owned group, excluding zombies whose resources are released.
-
-        Group membership, not ancestry or a command-line match, defines ownership.
-        The root may have exited before its descendants.
-        """
+        """Return True if any non-zombie process remains in the process group (even after the root exits)."""
         for process in psutil.process_iter():
             try:
                 if (
@@ -225,5 +215,4 @@ if sys.platform != "win32":
 
 
 def process_exists(pid: int) -> bool:
-    """Whether this PID exists, including one we lack permission to signal."""
     return psutil.pid_exists(pid)

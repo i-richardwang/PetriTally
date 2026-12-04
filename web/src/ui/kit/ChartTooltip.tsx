@@ -3,11 +3,6 @@ import type { ReactNode } from "react";
 
 import { Icon } from "./Icon";
 
-/*
- * The tooltip of the charts: a frame, a header with the hovered label, and
- * one row per series (marker, name, value) in series order.
- */
-
 export interface ChartTooltipRow {
   color: string;
   label: string;

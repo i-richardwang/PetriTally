@@ -64,7 +64,6 @@ import {
   unitRowsIn,
 } from "./records";
 
-/** An experiment starts with its design: every treatment laid out in replicates. */
 export async function createExperiment(
   value: ExperimentRequest,
   db?: Executor,
@@ -88,7 +87,6 @@ export async function createExperiment(
   });
 }
 
-/** Two experiments cannot read the same name, whatever its case. */
 async function refuseTakenName<T>(
   name: string,
   write: () => Promise<T>,
@@ -182,7 +180,6 @@ async function insertTreatment(
   return treatment;
 }
 
-/** Lays out `T1-1` through `T1-n`, continuing any series the experiment has. */
 async function insertReplicates(
   experimentId: string,
   treatment: Treatment,
@@ -262,10 +259,6 @@ export async function updateTreatment(
   });
 }
 
-/**
- * A treatment leaves with its units, which is why recorded ones stay. The
- * last treatment stays too: an experiment keeps a design.
- */
 export async function deleteTreatment(
   value: TreatmentRef,
   db?: Executor,
@@ -341,7 +334,6 @@ export async function updateUnit(
   });
 }
 
-/** Moves named units to one treatment in one transaction; each keeps its code. */
 export async function moveUnits(
   value: UnitsTreatmentUpdate,
   db?: Executor,
@@ -365,10 +357,6 @@ export async function moveUnits(
   });
 }
 
-/**
- * Names the observation the selected units' rates are taken against, or
- * none, in one transaction. It reads nothing again; only the rates change.
- */
 export async function setUnitBaselines(
   value: UnitBaselinesUpdate,
   db?: Executor,
@@ -388,7 +376,6 @@ export async function setUnitBaselines(
   });
 }
 
-/** A recorded unit stays, and so does the last replicate of its treatment. */
 export async function deleteUnit(value: UnitRef, db?: Executor): Promise<void> {
   const { experiment: experimentId, unit: unitId } = value;
   await inTransaction(db, async (db) => {
@@ -400,10 +387,6 @@ export async function deleteUnit(value: UnitRef, db?: Executor): Promise<void> {
   });
 }
 
-/**
- * Why the unit cannot be deleted, or null where it can: its treatment keeps
- * a replicate, and nothing is recorded of it.
- */
 export async function unitDeletionRefusal(
   experimentId: string,
   unit: Unit,
@@ -418,11 +401,6 @@ export async function unitDeletionRefusal(
   return null;
 }
 
-/**
- * Every treatment keeps a replicate: refuses moving `leaving` to the
- * treatment `to` where that would leave a treatment they come from without
- * units.
- */
 async function keepEveryTreatment(
   experimentId: string,
   leaving: readonly Unit[],

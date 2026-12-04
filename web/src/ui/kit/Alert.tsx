@@ -11,21 +11,11 @@ import { cn } from "./cn";
 import { Icon } from "./Icon";
 import { Snippet } from "./Snippet";
 
-/*
- * An inline notice of a lasting state: a title that states the conclusion, an
- * optional description line under it, and an optional action such as Retry.
- * `detail` holds the raw text behind it, an error message for instance,
- * folded away under a disclosure and copyable when opened. It is a polite
- * live region, so a notice that appears is announced without interrupting.
- */
-
 type AlertType = "warning" | "error";
 
 interface AlertProps {
-  /** Placed after the text. */
   action?: ReactNode;
   description?: ReactNode;
-  /** Raw text behind the notice, shown on request. */
   detail?: string;
   title: ReactNode;
   type: AlertType;

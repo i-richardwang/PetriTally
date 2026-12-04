@@ -15,15 +15,11 @@
     min-inline-size: 0;
   }
 
-  /*
-   * When the bar runs out of room, ancestors and their separators give up
-   * their width, clipped, before the page does.
-   */
+  /* High flex-shrink collapses ancestor crumbs before truncating the current page. */
   > span:not(:last-child) {
     overflow: hidden;
     flex-shrink: 1000;
 
-    /* A phone names only the page; the way back is the navigation. */
     @variant max-mobile {
       display: none;
     }
@@ -38,7 +34,7 @@
   text-decoration: none;
   white-space: nowrap;
 
-  /* Drawn inside the link, which its clipped item would otherwise cut off. */
+  /* Inset focus ring so parent overflow: hidden does not clip it. */
   --focus-ring-offset: calc(var(--focus-ring-width) * -1);
 
   @apply focus-ring;

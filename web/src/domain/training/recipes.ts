@@ -32,7 +32,6 @@ export const trainingPresetIdSchema = z.enum(
   TRAINING_PRESETS.map((preset) => preset.id),
 );
 
-/** Resolve on the server; clients may only override the documented numeric fields. */
 export function resolveTrainingRecipe(
   presetId: TrainingPresetId,
   overrides: TrainingOverrides,
@@ -40,7 +39,7 @@ export function resolveTrainingRecipe(
   const preset = TRAINING_PRESETS.find(
     (candidate) => candidate.id === presetId,
   )!;
-  // Treat an explicit undefined like an omitted field, never erase a preset default.
+  // Strip explicit undefined values so they do not overwrite preset defaults.
   const defined = Object.fromEntries(
     Object.entries(overrides).filter(([, value]) => value !== undefined),
   );

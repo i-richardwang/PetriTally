@@ -8,35 +8,21 @@ import type { Settings } from "./settings";
 import { type Enrollment, IncompatibleRuntime } from "./workbench";
 import type { WorkerStatus } from "./worker";
 
-/** What this computer is doing as a Worker, as the app shows it. */
 export type Phase =
-  /** Serving is turned off. */
   | { kind: "off" }
-  /** Nobody is signed in to the workbench to enroll the computer for. */
   | { kind: "signed-out" }
-  /** The workbench ships no Worker package. */
   | { kind: "unavailable" }
   | { kind: "installing"; cuda: boolean }
-  /** Being brought up, from asking the workbench to the process reporting. */
   | { kind: "starting" }
-  /** Serving, and not training. */
   | { kind: "running"; device: WindowsTrainingDevice | null }
   | { kind: "training"; device: WindowsTrainingDevice | null }
-  /** The account the Worker belongs to is suspended. */
   | { kind: "suspended" }
-  /** The Worker was removed in the workbench, which turned serving off. */
   | { kind: "removed" }
   | { kind: "failed"; detail: string; gpu?: boolean };
 
-/** The settings the supervisor serves by, and changes as it goes. */
 export type ServingSettings = Omit<Settings, "server">;
 
-/**
- * Everything the supervisor does to the world, so its decisions stand alone.
- * A step that takes a signal rejects once the signal has aborted.
- */
 export interface Ports {
-  /** The package the workbench ships, or null when it ships none. */
   describe(signal: AbortSignal): Promise<RuntimePackage | null>;
   prepareRuntime(
     shipped: RuntimePackage,
@@ -49,7 +35,6 @@ export interface Ports {
     signal: AbortSignal,
   ): Promise<void>;
   enroll(workerName: string, signal: AbortSignal): Promise<Enrollment>;
-  /** Saves the profile the Worker runs from, holding its token. */
   configure(
     workerName: string,
     token: string,
@@ -61,25 +46,18 @@ export interface Ports {
     onStatus: (status: WorkerStatus) => void,
     onExit: (status: WorkerStatus | null) => void,
   ): void;
-  /** Resolves once the Worker process, if any, has ended and `onExit` was told. */
+  /** Resolves only after the Worker exits and onExit has been invoked. */
   stop(): Promise<void>;
-  /** End admission, finish the current task, then report exit normally. */
+  /** Stop admitting new work, finish any active task, then exit normally. */
   drain(): void;
-  /** A name for this computer, new each time. */
   newWorkerName(): string;
   save(settings: ServingSettings): Promise<void>;
-  /** Runs `task` after `ms`; the function returned calls it off. */
   later(ms: number, task: () => void): () => void;
 }
 
 const RETRY_MS = 30_000;
 const SLOW_RETRY_MS = 5 * 60_000;
 
-/**
- * Keeps this computer serving as the signed-in account's personal Worker:
- * installs the package the workbench ships, enrolls the computer, runs the
- * Worker process, and answers each way that process can end.
- */
 export class Supervisor {
   readonly #ports: Ports;
   readonly #onPhase: (phase: Phase) => void;
@@ -87,14 +65,12 @@ export class Supervisor {
   #phase: Phase;
   #running: { runtimeId: string; draining: boolean; stopping: boolean } | null =
     null;
-  /** Identity of the credentials, independent of the user's serving intent. */
+  // Token identifying the active enrollment so a retired process cannot revoke newer credentials.
   #enrollment = {};
-  /** Invalidates queued process events when control intent changes. */
+  // Fencing counter that invalidates queued exit handlers when control intent changes.
   #revision = 0;
   #closed = false;
-  /** Passes and update checks, one at a time. */
   readonly #passes = new Serial();
-  /** Drops the pass or check under way. */
   #abort = new AbortController();
   #cancelRetry: (() => void) | null = null;
 
@@ -113,12 +89,10 @@ export class Supervisor {
     return this.#phase;
   }
 
-  /** Brings the Worker to what the settings ask for. */
   reconcile(): Promise<void> {
     return this.#passes.run(() => this.#reconcile());
   }
 
-  /** A pass under way answers what was asked before, so it is dropped. */
   async setServing(serving: boolean): Promise<void> {
     if (this.#closed) return;
     this.#revision++;
@@ -126,24 +100,17 @@ export class Supervisor {
     await Promise.all([this.#save({ serving }), this.reconcile()]);
   }
 
-  /** The window went somewhere: someone may have signed in to enroll for. */
+  /** Re-attempts enrollment after window navigation in case the user signed in. */
   navigated(): void {
     if (this.#settings.serving && !this.#settings.enrolled)
       void this.reconcile();
   }
 
-  /**
-   * Requests a handover when a new runtime is available. Draining never
-   * occupies the serial queue, so turning serving off or quitting can stop it.
-   */
+  /** Drains the running Worker if a newer runtime is available without blocking #passes. */
   update(): Promise<void> {
     return this.#passes.run(() => this.#update());
   }
 
-  /**
-   * Ends the Worker process and whatever pass is under way, as the app quits
-   * or changes workbench. Nothing is done or shown after it resolves.
-   */
   async close(): Promise<void> {
     this.#closed = true;
     this.#revision++;
@@ -153,7 +120,6 @@ export class Supervisor {
     await this.#passes.run(async () => {});
   }
 
-  /** The signal the pass or check now beginning is dropped by. */
   #begin(): AbortSignal {
     this.#abort = new AbortController();
     return this.#abort.signal;
@@ -164,7 +130,6 @@ export class Supervisor {
     await this.#ports.save(this.#settings);
   }
 
-  /** A closed supervisor has nothing more to show. */
   #show(phase: Phase): void {
     if (this.#closed) return;
     this.#phase = phase;
@@ -192,8 +157,7 @@ export class Supervisor {
     try {
       if (!this.#settings.serving) {
         await this.#stop();
-        // Serving turned on again while the process ended is shown by the
-        // pass behind this one.
+        // Skip showing "off" if setServing(true) queued a new pass while stopping.
         signal.throwIfAborted();
         this.#show({ kind: "off" });
         return;
@@ -260,8 +224,7 @@ export class Supervisor {
         throw error;
       }
     } catch (error) {
-      // Dropped for what was asked since, which the pass behind this one
-      // answers.
+      // Pass was superseded by a newer control action.
       if (signal.aborted) return;
       this.#show({
         kind: "failed",
@@ -274,7 +237,6 @@ export class Supervisor {
     }
   }
 
-  /** Whether the computer is enrolled; false leaves it waiting for a sign-in. */
   async #enroll(
     device: WindowsTrainingDevice | null,
     signal: AbortSignal,
@@ -336,8 +298,7 @@ export class Supervisor {
       return;
     }
     switch (status?.state) {
-      // Someone removed this Worker in the workbench: it stays out until
-      // serving is turned on again here.
+      // Stay disabled until the user explicitly re-enables serving.
       case "unenrolled":
         await this.#save({ serving: false });
         this.#show({ kind: "removed" });
@@ -346,8 +307,7 @@ export class Supervisor {
         this.#show({ kind: "suspended" });
         this.#retry(SLOW_RETRY_MS);
         return;
-      // A workbench of another protocol revision ships another package,
-      // which the next pass installs; anything else is tried again as it is.
+      // Covers "incompatible" (next reconcile installs the new package) and unexpected exits.
       default:
         this.#show({
           kind: "failed",

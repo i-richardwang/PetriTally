@@ -22,7 +22,6 @@ import { useIsCompact } from "./mediaQuery";
 import { TooltipGroup } from "./Tooltip";
 
 interface AppShellState {
-  /** Closes the compact navigation drawer. */
   closeNavigation: () => void;
 }
 
@@ -39,14 +38,9 @@ export interface AppShellLinkProps {
   children: ReactNode;
   className: string;
   href: string;
-  /** Closes the compact navigation drawer. */
   onClick: () => void;
 }
 
-/**
- * The sidebar's top row inside a section that replaces the navigation, such
- * as settings: a home link, then the section's name.
- */
 export function AppShellTrail({
   home,
   renderLink,
@@ -79,17 +73,12 @@ export function AppShellTrail({
   );
 }
 
-/**
- * The signed-in person on the sidebar's top row, opening their menu: their
- * avatar, their name and a chevron.
- */
 export function AppShellAccount({
   items,
   label,
   name,
 }: {
   items: DropdownItem[];
-  /** Names the menu button. */
   label: string;
   name: string;
 }) {
@@ -110,19 +99,14 @@ export function AppShellAccount({
 
 interface AppShellProps {
   className?: string;
-  /** Location shown in the top bar, usually a `Breadcrumb`. */
   breadcrumb: ReactNode;
   children: ReactNode;
-  /** Hide the sidebar. Ignored while compact. */
+  /** Ignored in compact (drawer) mode. */
   collapsed: boolean;
-  /** Pinned to the bottom of the sidebar, a row of `ActionIcon`s. */
   footer: ReactNode;
-  /** The sidebar's top row: an `AppShellAccount` or an `AppShellTrail`. */
   header: ReactNode;
-  /** Navigation, usually an `AppNav`. */
   navigation: ReactNode;
   onCollapsedChange: (collapsed: boolean) => void;
-  /** Actions at the end of the top bar. */
   tools: ReactNode;
 }
 
@@ -137,31 +121,17 @@ function isTypingTarget(target: EventTarget | null) {
   );
 }
 
-/**
- * The workspace card's content edge to edge: it cancels the card's padding
- * and fills its height, for a page that lays out its own panes and scrolling.
- */
 export function AppShellFlush({ children }: { children: ReactNode }) {
   return <div className="ui-app-shell-flush">{children}</div>;
 }
 
-/** A column inside `AppShellFlush` that scrolls and pads its content as the card pads a page. */
 export function AppShellPane({ children }: { children: ReactNode }) {
   return <div className="ui-app-shell-pane">{children}</div>;
 }
 
-/** The sidebar opens 240px wide and is dragged at its seam up to 400px. */
 const SIDEBAR_WIDTH = { default: 240, min: 240, max: 400 };
 const TOGGLE_HOTKEY = "mod+b";
 
-/**
- * App frame: a sidebar on the canvas and the page in a bordered card with a
- * 44px top bar. The sidebar is resized at its seam and folds away entirely
- * when collapsed, its toggle moving from the sidebar's top row to the start
- * of the top bar; below the laptop breakpoint it is a drawer. Mod+B toggles
- * it while focus is inside the shell. The toggle and the account's chevron
- * show while the pointer or focus is in the sidebar.
- */
 export function AppShell({
   breadcrumb,
   children,
@@ -177,7 +147,7 @@ export function AppShell({
   const shellRef = useRef<HTMLDivElement>(null);
   const isCompact = useIsCompact();
   const [drawerOpen, setDrawerOpen] = useState(false);
-  // The workspace shows a focus ring only when the skip link moved focus there.
+  // Restrict the main focus ring to skip-link activations.
   const [skippedToMain, setSkippedToMain] = useState(false);
   const hidden = collapsed && !isCompact;
 

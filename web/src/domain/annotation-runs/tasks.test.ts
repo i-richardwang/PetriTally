@@ -65,7 +65,6 @@ test("internal clipping is rejected for owned objects; context and source bounda
   ).toThrow();
 });
 
-/** The patch edges of a source box, as a region's proposal states them. */
 function drawn(
   region: ImageRegion,
   id: string,
@@ -108,19 +107,19 @@ test("neighbors that read one seam object yield one box, whichever side they pla
         },
       },
     ]).document.instances.map((item) => item.id);
-  // Both centers on their own side: each region owns a copy.
+  // Both centers on their own side: each region owns its box.
   expect(collect([56], [59])).toEqual(["run/left/l0"]);
-  // Both centers on the other side: neither region owns it.
+  // Both centers on the opposite side: neither region owns it.
   expect(collect([58], [55])).toEqual(["run/left/l0"]);
-  // One owner and one halo reading agree.
+  // Owned box confirmed by neighbor's halo sighting.
   expect(collect([59], [59])).toEqual(["run/right/r0"]);
-  // Touching neighbors and overlaps within one region stay apart.
+  // Adjacent boxes and same-region overlaps stay separate.
   expect(collect([44, 52], [64])).toEqual([
     "run/left/l0",
     "run/left/l1",
     "run/right/r0",
   ]);
-  // A halo reading its owner did not confirm is dropped.
+  // Unconfirmed halo sighting is dropped.
   expect(collect([66], [])).toEqual([]);
 });
 

@@ -8,9 +8,7 @@ let at = 0;
 let viewed = 0;
 let filter = "all";
 let query = "";
-// The view is held in the pixels of the dish's first photograph. Each
-// photograph is drawn through its own alignment onto that one, so a seed
-// stays where it is when another photograph of the dish is brought up.
+// Viewport transform is in shot 0 pixel coordinates; each shot applies its alignment matrix onto shot 0.
 let scale = 1;
 let tx = 0;
 let ty = 0;

@@ -29,16 +29,6 @@ import { getUnitDetail } from "../../functions/experiments";
 import { m } from "../../paraglide/messages";
 import { documentTitle } from "../../ui/documentTitle";
 
-/**
- * An observation the link cannot name is no observation: the newest with a
- * photograph shows. `show` names the reading on view; the best shows otherwise.
- * `compare` names the day shown beside the one in view. `treatment` names the
- * treatment whose units the workbench steps through, as the experiment's
- * table was narrowed to it; every unit otherwise. `size` is how many units a
- * page of that table holds, so the way back lands on the page holding the
- * unit. `fromBatch` names the AI annotation batch whose review opened the
- * unit's photograph, to lead back.
- */
 const unitSearchSchema = z.object({
   observation: observationIdSchema.optional().catch(undefined),
   compare: observationIdSchema.optional().catch(undefined),
@@ -53,9 +43,8 @@ export const Route = createFileRoute(
 )({
   validateSearch: unitSearchSchema,
   search: {
-    // Stepping from unit to unit keeps the treatment and the page size. The
-    // middleware would carry them over from whatever page a link is on, so
-    // a link into the workbench from elsewhere names both.
+    // Preserve treatment filter and page size across unit-to-unit navigation;
+    // external links must set both explicitly to avoid inheriting stale params.
     middlewares: [
       retainSearchParams(["treatment", "size"]),
       stripSearchParams({ size: DEFAULT_UNIT_PAGE_SIZE }),
@@ -75,9 +64,8 @@ export const Route = createFileRoute(
       data: { ...ref.data, ...deps },
     });
     if (!series) throw notFound();
-    // A treatment the unit is not of gives way to the stepping it can show.
-    // An absent treatment is named as such, so the middleware does not
-    // carry the old one over.
+    // Redirect when the unit is outside the requested treatment filter;
+    // explicitly clear `treatment` so retainSearchParams does not carry it over.
     if ("instead" in series) {
       throw redirect({
         to: "/experiments/$experiment/$unit",
@@ -95,7 +83,6 @@ export const Route = createFileRoute(
     crumbs: ({ loaderData, search }) => {
       const { experiment, unit, navigation } = loaderData as UnitDetail;
       const { size } = search as z.infer<typeof unitSearchSchema>;
-      // Back to the page of the experiment's table that holds the unit.
       const table = defaultStringifySearch(
         unitTableSearch(unitPageHolding(navigation, size)),
       );

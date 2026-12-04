@@ -7,32 +7,16 @@ import { Button } from "./Button";
 import { Icon, type IconProps } from "./Icon";
 import { Progress } from "./Progress";
 
-/*
- * A drop area with a button that opens the file chooser, and the list of
- * files taken so far. The caller validates and keeps the files: `onFiles`
- * receives what was dropped or chosen, and each `DropZoneFile` shows one
- * entry with its status.
- *
- * The area marks itself `data-dragging` while files are held over it; the
- * enter/leave pairs of nested children are counted so it does not flicker.
- */
-
 interface DropZoneProps {
-  /** File types the chooser offers, as for `<input accept>`. Drops are not filtered. */
+  /** Passed to <input accept>; drag-and-drop files are not filtered. */
   accept: string;
-  /** The file list, usually a `DropZoneFileList`. */
   children?: ReactNode;
-  /** Limits or hints under the title. */
   description: ReactNode;
   disabled?: boolean;
   icon: IconProps["icon"];
-  /**
-   * Whether the chooser takes several files. A drop always passes every file
-   * to `onFiles`, and the caller picks among them.
-   */
+  /** Enables multi-select in the file chooser; drops always pass all dropped files. */
   multiple: boolean;
   onFiles: (files: File[]) => void;
-  /** Label of the button that opens the chooser. */
   selectText: string;
   title: ReactNode;
 }
@@ -49,6 +33,7 @@ export function DropZone({
   title,
 }: DropZoneProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  // Track nested dragenter/dragleave depth to prevent flicker over child elements.
   const depth = useRef(0);
   const [dragging, setDragging] = useState(false);
   const titleId = useId();
@@ -115,7 +100,7 @@ export function DropZone({
           multiple={multiple}
           onChange={(event) => {
             take(event.currentTarget.files);
-            // Choosing the same file again must fire `change` again.
+            // Reset value so re-selecting the same file still fires onChange.
             event.currentTarget.value = "";
           }}
           ref={inputRef}
@@ -128,7 +113,6 @@ export function DropZone({
   );
 }
 
-/** A file size in the largest binary unit that keeps it at one or more, as the upload limits are stated. */
 function fileSize(bytes: number): string {
   if (bytes < 1024) return m.ui_file_size_bytes({ bytes });
   if (bytes < 1024 ** 2) return m.ui_file_size_kib({ kibibytes: bytes / 1024 });
@@ -142,16 +126,14 @@ export function DropZoneFileList({ children }: { children: ReactNode }) {
 export type DropZoneFileStatus = "uploading" | "done" | "error";
 
 interface DropZoneFileProps {
-  /** Extra controls before the remove button. */
   actions?: ReactNode;
   name: string;
   onRemove?: () => void;
-  /** 0 to 1; the bar shows while the status is `uploading`. */
+  /** Normalized 0..1 progress; rendered only while status is "uploading". */
   progress?: number;
-  /** Bytes. */
+  /** Size in bytes. */
   size: number;
   status?: DropZoneFileStatus;
-  /** Written after the size, colored by the status. */
   statusText?: ReactNode;
 }
 

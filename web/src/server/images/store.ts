@@ -24,7 +24,6 @@ import { imageBlobKey } from "./keys";
 import { lockImage } from "./lock";
 import { prepareImagePreview } from "./preview";
 
-/** A canonical image held independently of every dataset. */
 interface StoredImage {
   digest: string;
   width: number;
@@ -42,11 +41,7 @@ function assertStorable(bytes: Uint8Array): void {
   }
 }
 
-/**
- * Records a canonical image without assigning it to a dataset. The digest
- * lock is also used by Blob collection: after the immutable object is
- * visible, a committed Image row either roots it or a later sweep removes it.
- */
+// Coordinated with GC via lockImage: immutable blobs must be written before the DB row roots them.
 async function recordImage(
   image: CanonicalImage,
   analysis: DishAnalysis | null,
@@ -80,7 +75,6 @@ async function recordImage(
   return { digest, width, height, bytes: bytes.byteLength };
 }
 
-/** Stores the canonical image a source encodes. */
 export async function storeImage(source: Uint8Array): Promise<StoredImage> {
   assertStorable(source);
   const image = await canonicalize(source);
@@ -88,12 +82,7 @@ export async function storeImage(source: Uint8Array): Promise<StoredImage> {
   return store(image);
 }
 
-/**
- * Stores bytes that are already a canonical image, as another workbench
- * exported them. They enter untouched, so the digest they were addressed by
- * there, and every annotation addressed by it, holds here too. Bytes that do
- * not hash to `digest` or are not the canonical encoding are refused.
- */
+/** Stores pre-canonicalized bytes untouched to preserve digest identity across workbenches. */
 export async function storeCanonicalImage(
   digest: string,
   bytes: Uint8Array,
@@ -108,7 +97,7 @@ export async function storeCanonicalImage(
 
 const storing = createSingleFlight<StoredImage>();
 
-/** Repeated uploads reuse completed analysis, including a successful no-candidate result. */
+// Reuse completed dish analysis on duplicate uploads, including negative (no-candidate) results.
 function store(image: CanonicalImage): Promise<StoredImage> {
   return storing(image.digest, async () => {
     const [existing] = await (

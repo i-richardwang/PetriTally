@@ -131,7 +131,6 @@ function calibratePrompt(args: {
   ]);
 }
 
-/** Workflow prompts advertised on `/api/annotation/mcp` for any connected client. */
 export function registerAnnotationPrompts(server: McpServer) {
   server.registerPrompt(
     "annotate-initial",

@@ -17,7 +17,6 @@ export async function readImageRecord(ref: {
   );
 }
 
-/** The succeeded outcome stored for one image-version pair, if any. */
 export async function storedDetection(target: {
   versionId: string;
   digest: string;
@@ -35,7 +34,6 @@ export async function storedDetection(target: {
   return row?.document ?? null;
 }
 
-/** Read reviews through the production readings query. */
 export async function readAnnotation(ref: AnnotationRef) {
   return (await readReadings(ref, await database()))?.annotation ?? null;
 }

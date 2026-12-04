@@ -14,7 +14,6 @@ import { executeAgentOperation } from "./execution";
 import { agentOperations } from "./operations";
 import { failure } from "./testing";
 
-/** The account these calls act for. */
 const account = (await signInAs("member")).user.id;
 
 async function executeWithRegistry(

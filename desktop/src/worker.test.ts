@@ -14,14 +14,6 @@ import { expect, test } from "bun:test";
 
 import { HostedWorker, type WorkerStatus, workerNameFor } from "./worker";
 
-/**
- * A stand-in for `seedctl`: `setup` keeps the token and arguments it was
- * given, and `run` names its process and serves until its standard input is
- * closed. A profile marked removed ends at once the way a refused Worker
- * does, one marked crashing ends without a word, one marked garbled leaves a
- * status that is none, and one marked stalling leaves a status that cannot be
- * read until something is written to it.
- */
 const SEEDCTL = `#!/bin/sh
 profile="$SEEDBUDDY_HOME/profiles/$3"
 mkdir -p "$profile"
@@ -84,7 +76,6 @@ async function hosted() {
   return { seedctl, home, worker: new HostedWorker(() => seedctl, home) };
 }
 
-/** What a Worker process reported, and whether and how it was told it ended. */
 function listener() {
   const exit = Promise.withResolvers<WorkerStatus | null>();
   const serving = Promise.withResolvers<void>();
@@ -105,7 +96,6 @@ function listener() {
   return heard;
 }
 
-/** Marks the profile for the stand-in to end `how` when it is run. */
 async function marked(
   home: string,
   how:
@@ -123,7 +113,6 @@ async function marked(
   return profile;
 }
 
-/** How the stand-in was run for the profile, and as which process. */
 async function ran(home: string): Promise<{ command: string; pid: number }> {
   const file = path.join(home, "profiles", "lab-mac", "run");
   while (!(await Bun.file(file).exists())) await wait(5);
@@ -253,7 +242,7 @@ test("stopping a process that ended on its own waits until its end is told", asy
   await worker.start("lab-mac", heard.onStatus, heard.onExit);
   const { pid } = await ran(home);
   while (alive(pid)) await wait(5);
-  // The end is being told, held up reading the status the process left.
+  // Wait for exit handling to block on the status.json FIFO.
   await wait(50);
 
   const stopped = worker.stop().then(() => heard.told);

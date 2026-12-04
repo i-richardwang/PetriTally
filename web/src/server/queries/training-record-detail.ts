@@ -14,7 +14,6 @@ import {
 import { listTrainingWorkerOverviews } from "./list-training-worker-overviews";
 import { readTrainingHistory } from "./training-history";
 
-/** Read one model's training record, with scheduler details when it has a job. */
 export async function trainingRecordDetail(
   modelId: string,
   runId: string,

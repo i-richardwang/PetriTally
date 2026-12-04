@@ -8,38 +8,17 @@ import { ImageSourceInvalidError } from "../../domain/images/errors";
 import { contentDigest } from "../infra/digest";
 import { processImage } from "./processing";
 
-/**
- * Images enter the system here, once. An uploaded file is a source, not
- * an image: it is decoded, re-encoded into the one form the system stores, and
- * only then does it have an identity. The digest, the blob, the pixel
- * coordinates annotations are drawn in, and the pixels every model trains and
- * predicts on all describe these bytes.
- *
- * Orientation and colour are baked into the pixels because the decoders
- * downstream read neither: an image whose rotation lived in its metadata
- * would be served upright and trained on sideways, and one carrying an ICC
- * profile would be shown in one set of colours and learned in another.
- *
- * The encoding is a property of the system rather than a setting. It decides
- * both the identity of every image and the compression artefacts a model
- * learns as part of its subject, so changing it means re-ingesting every image
- * under new digests and retraining every model. At this quality a 26 MP dish
- * image distorts less than two grey levels of invisible noise while
- * storing in a quarter of the space, and encoder effort beyond zero spends
- * seconds per image to shave a tenth off that without touching fidelity.
- */
+// Canonical AVIF encoding parameters. Orientation and ICC profiles are baked into
+// pixels because downstream decoders ignore metadata. Changing these alters image
+// digests and model inputs; effort=0 avoids multi-second encoding overhead.
 const QUALITY = 90;
 const EFFORT = 0;
-/** The longest edge AVIF can represent. */
+// AVIF maximum dimension.
 const MAX_EDGE_PIXELS = 16384;
 
 const SOURCE_FORMAT_SET = new Set<string>(SOURCE_IMAGE_FORMATS);
 
-/**
- * The pixel size of bytes that are already a canonical image, as another
- * workbench exported them. Any other encoding is refused: bytes that entered
- * the boundary elsewhere keep their digest only if they are stored untouched.
- */
+// Reject non-canonical encodings so imported images preserve their exact digest.
 export async function canonicalImageSize(
   bytes: Uint8Array,
 ): Promise<{ width: number; height: number }> {
@@ -69,7 +48,6 @@ export async function canonicalImageSize(
   return { width: metadata.width, height: metadata.height };
 }
 
-/** An image as the system stores it. */
 export interface CanonicalImage {
   digest: string;
   bytes: Uint8Array;
@@ -77,10 +55,6 @@ export interface CanonicalImage {
   height: number;
 }
 
-/**
- * The canonical image a source encodes. Sources that do not decode, or
- * whose pixels no encoding can hold, are refused rather than approximated.
- */
 export async function canonicalize(
   source: Uint8Array,
 ): Promise<CanonicalImage> {
@@ -92,8 +66,7 @@ async function canonicalizeSource(source: Uint8Array): Promise<CanonicalImage> {
     new ImageSourceInvalidError(
       "The file must contain a JPEG, PNG, or TIFF image",
     );
-  // The header is read without the pixel limit, which would otherwise turn
-  // an image that is only too large away as one that is not an image.
+  // Disable Sharp's pixel limit for header reads so oversized images fail with a size error, not a decode error.
   const metadata = await sharp(source, {
     failOn: "error",
     limitInputPixels: false,

@@ -5,7 +5,6 @@ import { snapshot } from "../infra/db/client";
 import { experimentDesign } from "./experiment-design";
 import { experimentRecords } from "./experiment-records";
 
-/** One unit's row of the sheet, read from its own records. */
 export function unitRowOverview(ref: UnitRef): Promise<UnitRowOverview | null> {
   return snapshot(async (db) => {
     const design = await experimentDesign(ref.experiment, db);

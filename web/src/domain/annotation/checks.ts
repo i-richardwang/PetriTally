@@ -13,11 +13,6 @@ function unchanged(
   );
 }
 
-/**
- * The boxes a proposal still asks a person to confirm, given the boxes in
- * view. Each stays open until it is moved, resized, reclassified or removed;
- * saving a review retires them all, since the review outranks the proposal.
- */
 export function openChecks(
   proposal: AnnotationProposal,
   instances: AnnotationInstance[],

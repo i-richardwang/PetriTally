@@ -6,7 +6,6 @@ import { recordTestHeartbeat, trainingHeartbeat } from "./workers";
 
 export const CONTENTS = ["first-image", "second-image"];
 
-/** Publishing trains new versions, so these runs keep a model of their own. */
 export async function trainingDataset(name: string) {
   const { dataset } = await reviewed(
     name,

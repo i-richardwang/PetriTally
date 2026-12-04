@@ -21,11 +21,6 @@ import { requireModel } from "../models/public";
 import { insertDataset, readDatasetByName } from "./datasets";
 import { listImageRecords } from "./records";
 
-/**
- * The manifest of the dataset of this name: its images with their detection
- * and annotation documents. Workbenches know a dataset by name; its id stays
- * with the workbench that holds it.
- */
 export async function readDatasetManifest(
   name: string,
 ): Promise<DatasetManifest | null> {
@@ -35,7 +30,6 @@ export async function readDatasetManifest(
   });
 }
 
-/** The manifest of a dataset already read. */
 export async function datasetManifest(
   dataset: Dataset,
   db?: Executor,
@@ -70,17 +64,8 @@ function listed(digests: string[]): string {
 }
 
 /**
- * Creates the dataset a manifest describes. The workbench must know the
- * manifest's model and declare every class the manifest annotates with, in
- * the manifest's order: a dataset annotated before its model came to tell
- * more states apart holds none of them. It must hold every image it names as
- * the bytes it describes, and must have no dataset of that name and no review
- * of those images for that model: a manifest adds to a workbench, never
- * changes what a reviewer decided here. For the same reason the manifest
- * only adds marks of unclear photographs and never clears one made here.
- * Detections and coverage in the manifest are what another workbench's
- * versions and analysis found and are not recorded; this workbench reads its
- * own, and the model's area here is its own setting.
+ * Additive-only import: rejects existing annotations, only adds `unclear` flags,
+ * and ignores manifest detections, coverage, and model area in favor of local state.
  */
 export async function importDataset(
   manifest: DatasetManifest,

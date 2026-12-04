@@ -4,7 +4,6 @@ import { Form } from "../../ui/kit/Form";
 import { Select } from "../../ui/kit/Select";
 import { modelName } from "../../ui/model-names";
 
-/** What an observation asks of its photographs: one recognition task. */
 export function ModelField({
   disabled,
   models,

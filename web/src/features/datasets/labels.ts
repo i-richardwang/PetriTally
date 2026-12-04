@@ -41,7 +41,6 @@ const WARNING_LABELS: ReadonlyMap<string, () => string> = new Map([
   ["low_focus", m.quality_low_focus],
 ]);
 
-/** Each warning's label, once: warnings this version cannot name share one. */
 export function qualityWarningLabels(quality: DetectionQuality): string[] {
   return [
     ...new Set(

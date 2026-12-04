@@ -14,8 +14,6 @@ DETECTION_SCHEMA_VERSION = 1
 
 @dataclass(frozen=True)
 class RuntimeDescriptor:
-    """Identity of the code/runtime executing an immutable model artifact."""
-
     adapter: str
     fingerprint: str
 
@@ -28,8 +26,6 @@ class RuntimeDescriptor:
 
 @dataclass(frozen=True)
 class DetectionProducer:
-    """Business model identity plus the exact runtime used for one detection."""
-
     model_version_id: str
     artifact_digest: str
     runtime: RuntimeDescriptor
@@ -160,12 +156,7 @@ class DetectionResult:
 
 
 class Detector(Protocol):
-    """An executable model version that emits the canonical detection contract.
-
-    ``coverage`` is the dish the workbench framed the image to for a version
-    that reads in ``dish`` mode; every box in the result is in image pixels
-    whatever frame was read.
-    """
+    """Detector contract; returned boxes are always in full-image pixel coordinates."""
 
     @property
     def runtime(self) -> RuntimeDescriptor: ...

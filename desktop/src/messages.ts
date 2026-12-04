@@ -1,33 +1,26 @@
 import type { WindowsTrainingDevice } from "./accelerator";
 import type { Phase } from "./supervisor";
 
-/** The words the app itself says, outside the workbench it opens. */
 interface Messages {
-  /** The language these words are in, as a page declares it. */
   lang: string;
   phase(phase: Phase): string;
   device(device: WindowsTrainingDevice): string;
-  /** What the menu says while the app is connected to no workbench. */
   noWorkbench: string;
   serve: string;
   open: string;
   changeWorkbench: string;
-  /** Offers the later version of the app that has been published. */
   download(version: string): string;
   quit: string;
-  /** The page that asks which workbench to open. */
   connectHeading: string;
   connectHint: string;
   connect: string;
   refused(address: string): string;
-  /** The question a page with unsaved work has the app ask before it goes. */
   leaveHeading: string;
   leaveDetail: string;
   leave: string;
   stay: string;
 }
 
-/** A reason's last line, where a command says what failed, cut to fit a menu. */
 function brief(detail: string): string {
   const line = detail.trimEnd().split("\n").at(-1) ?? "";
   return line.length > 90 ? `${line.slice(0, 89)}…` : line;
@@ -137,7 +130,6 @@ const zh: Messages = {
   stay: "留下",
 };
 
-/** The app's words in the language the system is set to. */
 export function messages(locale: string): Messages {
   return locale.toLowerCase().startsWith("zh") ? zh : en;
 }

@@ -1,5 +1,3 @@
-"""One algorithm recipe shared by the server and native image tools."""
-
 import json
 import math
 from importlib.resources import files
@@ -13,7 +11,7 @@ validate_wire_contract("dish-recipe", DISH_RECIPE, "dish recipe")
 
 
 def thumbnail_geometry(width: int, height: int) -> tuple[float, int, int]:
-    """Positive dimensions use the same half-up rounding in both runtimes."""
+    """Use half-up rounding to match the server's thumbnail dimensions."""
     scale = min(1, DISH_RECIPE["thumbnailLongEdge"] / max(width, height))
     return (
         scale,

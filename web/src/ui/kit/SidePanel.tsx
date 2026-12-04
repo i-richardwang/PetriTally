@@ -7,20 +7,8 @@ import { DraggablePanel } from "./DraggablePanel";
 import { Drawer } from "./Drawer";
 import { useIsCompact } from "./mediaQuery";
 
-/** 360px wide by default, resizable from 300 to 600. */
 const WIDTH = { default: 360, min: 300, max: 600 };
 
-/*
- * The one panel that stands beside a page's main content, at the end of the
- * shell's card: a workbench's inspector, a document page's preview of a row.
- * It is resized at its seam (`DraggablePanel`) and folds away while not
- * `open`, and its content is stacked 16px apart in a padded column that
- * scrolls on its own. A `dismissible` panel, which shows something the
- * reader chose, carries its `title` and a close button over the content; one
- * that stays is named by its `title` for assistive technology only, and is
- * folded and brought back by its page. Below the laptop breakpoint the panel
- * is a drawer, titled, shown while `open`.
- */
 export function SidePanel({
   children,
   dismissible,

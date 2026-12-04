@@ -14,7 +14,6 @@ import { TreatmentField } from "./TreatmentField";
 
 const FORM_ID = "move-units";
 
-/** Moves the units ticked to one treatment; each keeps its code. */
 export function MoveUnitsDialog({
   experiment,
   units,
@@ -28,7 +27,6 @@ export function MoveUnitsDialog({
   treatments: Treatment[];
   open: boolean;
   onClose: () => void;
-  /** After the units moved. */
   onDone: () => void;
 }) {
   const action = useAsyncAction();
@@ -52,7 +50,6 @@ export function MoveUnitsDialog({
   );
 }
 
-/** Proposes a treatment the units are not all in already. */
 function MoveForm({
   experiment,
   units,

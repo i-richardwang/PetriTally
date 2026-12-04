@@ -21,7 +21,6 @@ import { requireModel } from "../server/models/public";
 import { readReview } from "../server/readings/public";
 import { requireAccount } from "./access";
 
-/** A model's submitted AI annotation batches, each with how its review stands. */
 export const getChangesetList = createServerFn({ method: "GET" })
   .validator(z.strictObject({ modelId: resourceIdSchema }))
   .handler(async ({ data }) => {
@@ -32,16 +31,6 @@ export const getChangesetList = createServerFn({ method: "GET" })
     }));
   });
 
-/**
- * One batch for review: its summary, its operations and images, and the view
- * it opens in: an initial scan is reviewed image by image unless `view` asks
- * for its changes, a calibration change by change. The image view shows the
- * image `image` names, or else the first still waiting, with its readings,
- * and for an initial scan `initialQueue`: the model's initial scans still
- * waiting, in the batch list's order and keeping this one in its place, each
- * with how many of its changes need a look, so the review can move from one
- * to the next. A batch with no image to show opens on its changes.
- */
 export const getChangeset = createServerFn({ method: "GET" })
   .validator(
     z.strictObject({
@@ -105,12 +94,7 @@ export const getChangeset = createServerFn({ method: "GET" })
     });
   });
 
-/**
- * A reviewer's decision over a batch: accepting, rejecting or reverting the
- * changes `ids` names and every change on the `images` named, or, with
- * neither, the whole batch; `reclassify` accepts a single box as another
- * class.
- */
+/** Targets `ids` and `images`, or the entire batch when both are omitted. */
 export const updateChangeset = createServerFn({ method: "POST" })
   .validator(
     z
@@ -130,7 +114,6 @@ export const updateChangeset = createServerFn({ method: "POST" })
     decideChanges(data.id, (await requireAccount()).id, data),
   );
 
-/** The place a change touches, cropped from its image before and after it. */
 export const getSpotCrop = createServerFn({ method: "GET" })
   .validator(z.strictObject({ id: z.uuid(), opId: z.uuid() }))
   .handler(async ({ data }) => {

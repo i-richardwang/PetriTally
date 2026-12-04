@@ -50,7 +50,6 @@ export async function saveTrainingArtifactPart(
   }
 }
 
-/** Assemble verified final weights; no model is published before every part is present. */
 export async function readTrainingArtifactParts(
   runId: string,
   upload: ArtifactUpload,

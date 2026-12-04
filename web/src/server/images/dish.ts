@@ -14,7 +14,7 @@ const responseSchema = z.union([
   z.strictObject({ error: z.string() }),
 ]);
 
-/** One lazy runtime per server; only thumbnail pixels cross the thread boundary. */
+// Serialize OpenCV worker access (one lazy runtime per server; only thumbnail pixels cross the thread boundary).
 export function createDishDetector() {
   const compute = createWorkGate(1);
   let worker: Worker | null = null;

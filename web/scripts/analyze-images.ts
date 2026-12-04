@@ -11,7 +11,7 @@ try {
   const limit = Number(process.argv[2] ?? 100);
   let attemptedBefore: Date | undefined;
   const total = { examined: 0, completed: 0, failed: 0, skipped: 0 };
-  // A fixed cutoff excludes every attempt made by this sweep, including failures.
+  // Fixed cutoff excludes attempts made during this sweep, including failures.
   while (!stop.signal.aborted) {
     const result = await refreshImageAnalysis({
       limit,

@@ -35,19 +35,12 @@ import { UnitDayCount } from "./UnitDayCount";
 import { UnitSelectionBar } from "./UnitSelectionBar";
 import type { UnitChoice } from "./unit-choice";
 
-/** Where the units' table goes next: another page, page size or treatment. */
 interface UnitPageChange {
   page?: number;
   size?: number;
   treatment?: string;
 }
 
-/**
- * A page of the experiment's units and their readings, grouped by treatment,
- * each row as the server resolved it. Ticking selects units on the page;
- * once the whole page is ticked, every unit the page is drawn from can be
- * selected at once, and commands then reach units on other pages too.
- */
 export function UnitsTable({
   frame,
   models,
@@ -62,10 +55,8 @@ export function UnitsTable({
   const { experiment, treatments, observations } = frame;
   const { treatment, rows } = units;
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
-  // Every unit the page is drawn from, chosen as they numbered then; should
-  // their number change, the command made of the choice is refused.
+  // Snapshot total count when selecting across pages; server rejects bulk actions if count drifts.
   const [every, setEvery] = useState<number | null>(null);
-  // The row whose baseline is being named, as it stood when the dialog opened.
   const baselineDialog = useDialog<{ row: SheetRow }>();
   const treatmentOf = new Map(treatments.map((item) => [item.id, item]));
   const onPageTicked = rows.filter((row) => ticked.has(row.unit.id));
@@ -89,8 +80,6 @@ export function UnitsTable({
     setEvery(null);
     setTicked(new Set());
   };
-  // A unit opens on the workbench stepping through the units the table is
-  // narrowed to, and knows the size of its pages to come back to.
   const unitLink = (unit: Unit, observation?: string) => ({
     to: "/experiments/$experiment/$unit" as const,
     params: { experiment: experiment.id, unit: unit.id },
@@ -285,7 +274,6 @@ export function UnitsTable({
   );
 }
 
-/** What a row's unit would take its rates over on each observation, read from the row's own evidence. */
 function rowBaselineDays(
   { unit, cells }: SheetRow,
   { experiment, observations }: ExperimentFrame,
@@ -301,10 +289,6 @@ function rowBaselineDays(
   );
 }
 
-/**
- * Over a page ticked whole, the offer to reach every unit the page is drawn
- * from, or, once taken, how many it reached and the way back.
- */
 function EveryUnitNotice({
   pageUnits,
   every,
@@ -312,9 +296,7 @@ function EveryUnitNotice({
   onEveryUnit,
   onClear,
 }: {
-  /** How many units the page holds, every one of them ticked. */
   pageUnits: number;
-  /** How many units were chosen with every unit, or null before. */
   every: number | null;
   total: number;
   onEveryUnit: () => void;

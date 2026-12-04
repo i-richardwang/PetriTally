@@ -33,7 +33,6 @@ export function usePagedSearch<T, F>(
   items: readonly T[],
   options: SearchOptions<T, F>,
 ): PagedSearch<T, F>;
-/** Search and filter a table, starting at its first page whenever either changes. */
 export function usePagedSearch<T, F>(
   items: readonly T[],
   options: SearchOptions<T, F> | { text: (item: T) => string },

@@ -1,9 +1,4 @@
-"""Explicit detection datasets over canonical stored images and frozen windows.
-
-Imported lazily. No import changes Ultralytics' global loader or dataset factory.
-The sample, rectangle and augmentation buffer handling follow the pinned
-BaseDataset contract.
-"""
+"""Lazy-imported YOLODataset subclass reading canonical stored images through frozen windows."""
 
 from copy import copy, deepcopy
 from functools import cached_property
@@ -21,13 +16,7 @@ from seedctl.io.image_io import read_image
 
 
 class StoredImageDataset(YOLODataset):
-    """Training, epoch validation and standalone validation share these pixels.
-
-    A sample is one tile of a frame at the tiling's resolution. Validation
-    reads every tile of each frame and names it, so that the frame can be put
-    together again. Training draws, each epoch, as many tiles of a frame as
-    cover it once, each anywhere in the frame.
-    """
+    """Tile-based YOLODataset: validation enumerates all tiles; training draws random tiles."""
 
     def __init__(self, *args, tiling: Tiling, **kwargs) -> None:
         self.tiling = tiling
@@ -63,9 +52,6 @@ class StoredImageDataset(YOLODataset):
         return samples
 
     def _reads(self, file: str) -> list[dict[str, Any]]:
-        """What tells the samples of one frame apart: the tile each reads and
-        how many make up the frame, or for training only the shape of the
-        tile each will draw."""
         width, height = self._size(file)
         if self.augment:
             drawn = (min(self.tiling.tile, height), min(self.tiling.tile, width))
@@ -81,8 +67,7 @@ class StoredImageDataset(YOLODataset):
         ]
 
     def set_rectangle(self) -> None:
-        """Upstream's batch shapes in a stable order, so the tiles of one frame
-        stay together and its pixels are decoded once."""
+        """Sort batch shapes stably so a frame's tiles stay contiguous for caching."""
         batch = np.floor(np.arange(self.ni) / self.batch_size).astype(int)
         shapes = np.array([label.pop("shape") for label in self.labels])
         ratios = shapes[:, 0] / shapes[:, 1]
@@ -106,13 +91,10 @@ class StoredImageDataset(YOLODataset):
         self.batch = batch
 
     def _size(self, file: str) -> tuple[int, int]:
-        """The width and height a frame is read at."""
         window = self._windows[file]
         return self.tiling.size(window.width, window.height)
 
     def _frame(self, file: str) -> np.ndarray:
-        """A frame's pixels at the tiling's resolution. The latest frame is
-        kept: validation reads the tiles of a frame one after another."""
         if self._latest is None or self._latest[0] != file:
             pixels = self.tiling.scale(self._windows[file].of(read_image(file)))
             self._latest = (file, pixels)
@@ -120,8 +102,6 @@ class StoredImageDataset(YOLODataset):
 
     @cached_property
     def truth(self) -> dict[str, tuple[np.ndarray, np.ndarray]]:
-        """Each frame's classes and its boxes, as corners in the pixels the
-        frame is read at."""
         return {
             label["im_file"]: (
                 label["cls"][:, 0],
@@ -138,7 +118,7 @@ class StoredImageDataset(YOLODataset):
         window = (
             self.tiling.draw(width, height) if self.augment else label["tile"].window
         )
-        # A tile labels the objects it holds the centre of, clipped to itself.
+        # Keep boxes whose center falls inside the tile, clipped to tile bounds.
         corners = _corners(label["bboxes"], width, height)
         centres = (corners[:, :2] + corners[:, 2:]) / 2
         held = window.holds(centres[:, 0], centres[:, 1])
@@ -164,7 +144,7 @@ class StoredImageDataset(YOLODataset):
 
 
 def _corners(boxes: np.ndarray, width: int, height: int) -> np.ndarray:
-    """Normalised centre-size boxes as corners in pixels."""
+    """Convert normalized xywh boxes to pixel xyxy corners."""
     centre, size = boxes[:, :2], boxes[:, 2:]
     return np.concatenate((centre - size / 2, centre + size / 2), axis=1) * np.array(
         [width, height, width, height], dtype=np.float32
@@ -174,7 +154,6 @@ def _corners(boxes: np.ndarray, width: int, height: int) -> np.ndarray:
 def stored_dataset(
     args, img_path, batch, data, *, tiling: Tiling, mode, stride, rect=False
 ):
-    """The detection-only part of the pinned factory, with an explicit dataset."""
     return StoredImageDataset(
         img_path=img_path,
         imgsz=args.imgsz,

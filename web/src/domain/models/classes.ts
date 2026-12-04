@@ -6,12 +6,7 @@ export const classNameSchema = z
   .string()
   .regex(/^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/, "Use lower_snake_case");
 
-/**
- * Each class keeps one color wherever its boxes are drawn, for the people who
- * review them and the agents that propose them alike, taken in the order
- * its model declares its classes. A model declares no more classes than
- * there are colors, so no two of its classes are ever drawn alike.
- */
+// Assigned by index in a model's class list; list length bounds MAX_CLASSES so colors stay unique.
 const CLASS_COLORS = [
   { name: "blue", hex: "#3b82f6" },
   { name: "magenta", hex: "#d946ef" },
@@ -36,11 +31,7 @@ export const classListSchema = z
   })
   .meta({ uniqueItems: true });
 
-/**
- * Instances per class in one observation image, keyed by whatever a model calls
- * its classes. A tally holds nothing but the classes counted, and a class
- * absent from it was counted zero times, whatever that class is named.
- */
+/** Sparse per-class instance counts; omitted classes have count 0. */
 export const tallySchema = z.record(z.string(), z.number().int().min(0));
 
 export type Tally = z.infer<typeof tallySchema>;
@@ -57,12 +48,10 @@ export function tally(instances: readonly { class: string }[]): Tally {
   return counts;
 }
 
-/** How many instances of the named classes a tally holds, together. */
 export function countClasses(counts: Tally, names: readonly string[]): number {
   return names.reduce((sum, name) => sum + classCount(counts, name), 0);
 }
 
-/** Whether two lists name the same classes in the same order. */
 export function sameClasses(
   left: readonly string[],
   right: readonly string[],
@@ -73,10 +62,6 @@ export function sameClasses(
   );
 }
 
-/**
- * The classes of a model that `names` names, in the order the model declares
- * them; a name the model does not declare is refused.
- */
 export function chosenClasses(
   modelClasses: readonly string[],
   names: readonly string[],
@@ -90,11 +75,7 @@ export function chosenClasses(
   return modelClasses.filter((name) => names.includes(name));
 }
 
-/**
- * Whether `some` are classes of a model, named in the order it declares
- * them: what a version finds, what a day counts by default, or what a
- * dataset was annotated with.
- */
+/** Returns true if `some` is a subsequence of `modelClasses`. */
 export function classesAmong(
   some: readonly string[],
   modelClasses: readonly string[],
@@ -105,10 +86,6 @@ export function classesAmong(
   );
 }
 
-/**
- * The classes a model declares that a version finding `found` does not, in
- * the model's order. What the version reads holds none of them.
- */
 export function unfoundClasses(
   modelClasses: readonly string[],
   found: readonly string[],
@@ -116,10 +93,7 @@ export function unfoundClasses(
   return modelClasses.filter((name) => !found.includes(name));
 }
 
-/**
- * Whether the classes a count sums are every class its model finds, or
- * narrow it to some of them.
- */
+/** Assumes `counted` is a validated subset of `modelClasses`. */
 export function countsEveryClass(
   counted: readonly string[],
   modelClasses: readonly string[],

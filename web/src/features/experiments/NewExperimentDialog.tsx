@@ -22,7 +22,6 @@ interface NewExperimentDialogProps {
   onClose: () => void;
 }
 
-/** Starts an experiment from its notebook page and its design, then opens it. */
 export function NewExperimentDialog(props: NewExperimentDialogProps) {
   return (
     <DialogSession open={props.open}>

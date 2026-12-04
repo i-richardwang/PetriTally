@@ -2,19 +2,19 @@
 
 English · [简体中文](README.zh-CN.md)
 
-SeedBuddy is a workbench for seed germination experiments. It counts the seeds in culture-dish photographs with an object detector, lets people correct the results through annotation that also builds training data, and summarizes germination by treatment over time.
+SeedBuddy is a workbench for seed germination experiments. It counts seeds in culture-dish photographs with object detection, lets researchers review and correct annotations to build training datasets, and computes per-treatment germination statistics over time.
 
 ## Features
 
-- **Experiment records**: treatments, replicate dishes and observation days, with each photograph and count kept against its dish and day.
-- **Automatic counting**: the built-in seed model classifies every seed as germinated, ungerminated, empty or dead.
-- **Image annotation**: box and classify the seeds on a photograph, starting from the detector's output or an AI agent's proposal. Annotated images give the experiment confirmed counts and become training data.
-- **Model training**: train new detector versions from annotated images and compare them before switching.
-- **Hand counts and exclusions**: enter counts made at the bench, and leave unclear photographs or contaminated dishes out of the statistics.
-- **Statistics and export**: germination rate, mean, SD and SE by treatment and day, exported to Excel.
-- **Desktop app**: the workbench as a macOS or Windows app that makes the computer a Worker for your account while it runs, with nothing to install or enroll by hand. [Download](https://github.com/i-richardwang/SeedBuddy/releases).
-- **Photo preparation**: the [`seedbuddy`](packages/seedbuddy/README.md) CLI picks the sharpest countable photograph of each dish before upload.
-- **AI agents**: agents can keep experiment records, annotate images and run training over MCP and HTTP.
+- **Experiment records**: Treatments, replicate units (dishes), and observation days with photos and counts tracked per unit and day.
+- **Automatic counting**: Built-in seed model classifies seeds as `germinated`, `ungerminated`, `empty`, or `dead`.
+- **Image annotation**: Review and edit boxes starting from detector outputs or AI agent proposals; confirmed reviews supply experiment counts and training data.
+- **Model training**: Train new YOLO26 versions from reviewed datasets and compare validation accuracy before switching.
+- **Manual counts & exclusions**: Record bench counts and exclude unclear photos or contaminated/discarded units from statistics.
+- **Statistics & export**: Per-treatment, per-day germination rate, mean, SD, and SE exported to `.xlsx`.
+- **Desktop app**: macOS (Apple Silicon) and Windows x64 Electron app that automatically hosts a personal Worker while running. [Releases](https://github.com/i-richardwang/SeedBuddy/releases).
+- **Photo preparation**: [`seedbuddy`](packages/seedbuddy/README.md) CLI groups shots by dish and picks the sharpest countable photo before upload.
+- **AI agents**: Manage experiments, train models, and annotate images via HTTP and MCP.
 
 ## Architecture
 
@@ -54,38 +54,38 @@ flowchart LR
   agents <-->|"MCP / HTTP"| wb
 ```
 
-- **Workbench**: TypeScript, React 19, [TanStack Start](https://tanstack.com/start) and [Bun](https://bun.sh); PostgreSQL with Drizzle ORM; S3-compatible object storage; [Better Auth](https://better-auth.com).
-- **Detection**: [Ultralytics](https://docs.ultralytics.com) YOLO26, with a traditional OpenCV detector as the baseline. The dish is located with OpenCV, and training and inference look only inside it.
-- **Workers**: [`seedctl`](docs/seedctl.md) runs inference and training on your own machines (CPU, CUDA or Apple Silicon).
-- **Agent access**: one set of [operations](docs/agent-api.md) served over HTTP and as an [MCP](https://modelcontextprotocol.io) server, plus a separate MCP server for [AI annotation](docs/ai-annotation.md) whose results wait for a person to confirm.
+- **Workbench**: TypeScript, React 19, [TanStack Start](https://tanstack.com/start), [Bun](https://bun.sh), PostgreSQL + Drizzle ORM, S3-compatible storage, [Better Auth](https://better-auth.com).
+- **Detection**: [Ultralytics](https://docs.ultralytics.com) YOLO26 with an OpenCV traditional baseline; OpenCV dish localization frames training and inference inside the dish.
+- **Workers**: [`seedctl`](docs/seedctl.md) runs inference and training on CPU, CUDA, or Apple Silicon.
+- **Agent access**: Unified [HTTP & MCP API](docs/agent-api.md) for experiment/model operations, plus a separate [AI annotation MCP server](docs/ai-annotation.md) whose proposals require human confirmation.
 
 ## Repository
 
 | Path | Contents |
 | --- | --- |
-| `web/` | The workbench: interface, server, database schema, Agent API and MCP servers |
-| `src/seedctl/` | `seedctl`: Workers, dataset transfer, detection and training |
-| `desktop/` | The desktop app: the workbench in a window, hosting a Worker |
-| `packages/seedbuddy/` | `seedbuddy`: photo sorting and review |
-| `docs/` | Design and reference documentation |
+| `web/` | Workbench UI, server, DB schema, Agent API, and MCP servers |
+| `src/seedctl/` | `seedctl` CLI, Workers, dataset transfer, detection, and training |
+| `desktop/` | Electron desktop app hosting the workbench and a personal Worker |
+| `packages/seedbuddy/` | Standalone photo sorting and review CLI |
+| `docs/` | Architecture, domain, API, and operator documentation |
 
-Setup, deployment and verification are covered in [Development](docs/development.md).
+See [Development](docs/development.md) for setup, deployment, and verification (`make check`).
 
 ## Documentation
 
-- [Records, models and datasets](docs/domain.md): experimental design, model lifecycle and dataset transfer.
-- [Readings](docs/readings.md): counts, exclusions, rates, summaries and the spreadsheet.
-- [Images](docs/images.md): canonical pixels, dish analysis and maintenance.
-- [seedctl](docs/seedctl.md): Workers, local training and model delivery.
-- [Desktop app](docs/desktop.md): the macOS and Windows app and how it serves as a Worker.
-- [seedbuddy](packages/seedbuddy/README.md): photograph sorting and review.
-- [Agent API](docs/agent-api.md): HTTP and MCP access to application operations.
-- [AI annotation](docs/ai-annotation.md): the annotation MCP server, plus the [annotator](docs/ai-annotation-prompts/annotator.md) and [coordinator](docs/ai-annotation-prompts/coordinator.md) prompts.
-- [Accounts](docs/accounts.md): sign-in, administration and integrations.
-- [Architecture](docs/architecture.md) and [Backend architecture](docs/backend-architecture.md): source boundaries, contracts, services and persistence.
-- [Interface](docs/interface.md): UI components, page composition and interaction rules.
-- [Development](docs/development.md): setup, deployment and verification.
+- [Records, models and datasets](docs/domain.md) — experimental design, model lifecycle, and dataset transfer.
+- [Readings](docs/readings.md) — count precedence, exclusions, germination rates, summaries, and Excel export.
+- [Images](docs/images.md) — canonicalization, dish analysis, and maintenance loops.
+- [seedctl](docs/seedctl.md) — Workers, local training, tiling, and model delivery.
+- [Desktop app](docs/desktop.md) — macOS/Windows installation, hosted Worker lifecycle, and releases.
+- [seedbuddy](packages/seedbuddy/README.md) — photo sorting and review CLI.
+- [Agent API](docs/agent-api.md) — HTTP and MCP operations, OAuth 2.1, and transfer endpoints.
+- [AI annotation](docs/ai-annotation.md) — annotation MCP server, plus [coordinator](docs/ai-annotation-prompts/coordinator.md), [annotator](docs/ai-annotation-prompts/annotator.md), and [calibrator](docs/ai-annotation-prompts/calibrator.md) prompts.
+- [Accounts](docs/accounts.md) — authentication, roles, and API keys.
+- [Architecture](docs/architecture.md) & [Backend architecture](docs/backend-architecture.md) — module boundaries, contracts, Worker control planes, and persistence.
+- [Interface](docs/interface.md) — design tokens, layout primitives, and UI composition rules.
+- [Development](docs/development.md) — local setup, Docker/Zeabur deployment, and verification.
 
 ## License
 
-SeedBuddy is licensed under the [GNU Affero General Public License v3.0 or later](LICENSE).
+GNU Affero General Public License v3.0 or later ([LICENSE](LICENSE)).

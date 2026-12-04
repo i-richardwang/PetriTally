@@ -35,14 +35,10 @@ export type TrainingRecordDetail =
 
 export interface ManagedTrainingDetail extends RecordDetail, ManagedRecord {
   dataset: Dataset;
-  /** Why the running run has stopped moving, judged when it was read. */
   stall: TrainingRunStall | null;
-  /**
-   * The model's run in progress, which a paused or failed run waits for
-   * before it can continue.
-   */
+  /** Active run for the same model blocking this paused/failed run from resuming. */
   blockedByRunId: string | null;
-  /** Each time a worker took the run up, the latest first. */
+  /** Ordered newest first. */
   attempts: TrainingAttempt[];
   workers: TrainingWorkerOverview[];
 }

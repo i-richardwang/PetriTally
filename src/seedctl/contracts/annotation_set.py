@@ -1,5 +1,3 @@
-"""Image identity and class consistency across an annotation set."""
-
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence

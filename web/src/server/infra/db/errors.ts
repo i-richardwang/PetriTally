@@ -1,7 +1,4 @@
-/**
- * Postgres reports the broken constraint on the driver error under the wrapper;
- * the deployed driver names the field `constraint_name` and PGlite `constraint`.
- */
+// postgres-js reports `constraint_name`; PGlite reports `constraint`.
 function isUniqueViolation(error: unknown, constraint: string): boolean {
   const cause = (error as { cause?: unknown } | null)?.cause as
     | { code?: string; constraint?: string; constraint_name?: string }
@@ -12,7 +9,6 @@ function isUniqueViolation(error: unknown, constraint: string): boolean {
   );
 }
 
-/** Translate only the named uniqueness constraint; preserve other failures. */
 export async function refusingUnique<T>(
   constraint: string,
   refusal: () => Error,

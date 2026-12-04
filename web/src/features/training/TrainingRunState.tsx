@@ -12,10 +12,6 @@ import {
   trainingRunTone,
 } from "./labels";
 
-/**
- * A run's status; a running run names its phase and its glyph turns. Other
- * props reach the status, so it can be a tooltip trigger.
- */
 export function TrainingRunState({
   run,
   ...props
@@ -36,10 +32,6 @@ export function TrainingRunState({
   );
 }
 
-/**
- * How one attempt ended, in the looks of the run's own statuses; an attempt
- * still under way reads as in progress and its glyph turns.
- */
 export function TrainingAttemptState({
   outcome,
 }: {

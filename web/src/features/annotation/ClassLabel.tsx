@@ -2,7 +2,6 @@ import { classColor } from "../../domain/models/classes";
 import { ColorSwatch } from "../../ui/kit/ColorSwatch";
 import { classLabel } from "../../ui/model-names";
 
-/** A class by its name, beside the color its boxes are drawn in. */
 export function ClassLabel({
   classes,
   name,

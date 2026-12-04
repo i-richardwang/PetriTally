@@ -1,14 +1,3 @@
-"""Move one workbench dataset between a workbench and a local data root.
-
-A data root stores image bytes as content-addressed blobs shared by every
-dataset and one manifest per dataset. ``pull_dataset`` fetches the dataset's
-manifest, keeps every local blob that verifies against its digest, downloads
-the rest, and then installs the manifest with a single atomic rename.
-``push_dataset`` sends the blobs a local manifest names and then the manifest,
-which the workbench applies as one step; the dataset exists there afterwards
-or not at all.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -45,8 +34,6 @@ class DatasetTransferError(RuntimeError):
 
 @dataclass(frozen=True)
 class PullReport:
-    """How each image of the pulled dataset reached the data root."""
-
     dataset: str
     kept: int
     downloaded: int
@@ -59,8 +46,6 @@ class PullReport:
 
 @dataclass(frozen=True)
 class PushReport:
-    """What the workbench received for the pushed dataset."""
-
     dataset: str
     images: int
 
@@ -158,12 +143,6 @@ def pull_dataset(
     *,
     transport: httpx.BaseTransport | None = None,
 ) -> PullReport:
-    """Mirror one dataset into ``output`` and report what the pull did.
-
-    A local blob is kept only when its bytes verify against its digest; a
-    missing or failing blob is downloaded and verified, replacing any file that
-    was there. The manifest is installed once every blob is in place.
-    """
     root = Path(output)
     root.mkdir(parents=True, exist_ok=True)
     kept = downloaded = replaced = 0
@@ -205,12 +184,6 @@ def push_dataset(
     *,
     transport: httpx.BaseTransport | None = None,
 ) -> PushReport:
-    """Send one dataset of ``data_root`` to a workbench that does not have it.
-
-    Every blob the manifest names must verify locally before anything is sent.
-    The workbench acknowledges each blob, then applies the manifest as one
-    step; a manifest it refuses leaves it without the dataset.
-    """
     root = Path(data_root)
     source = manifest_path(root, dataset)
     try:

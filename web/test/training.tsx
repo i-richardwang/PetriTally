@@ -54,7 +54,6 @@ try {
           new browser.KeyboardEvent("keydown", { key: "Home", bubbles: true }),
         );
     });
-  /** The group its accessible name names. */
   const group = (title: string) => {
     const element = Array.from(body.querySelectorAll("fieldset")).find(
       (candidate) => {

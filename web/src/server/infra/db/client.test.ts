@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 
 test("the process database opens lazily, shares concurrent initialization, retries failures, and closes once", async () => {
-  // A separate process exercises the runtime handle without replacing the suite's database.
+  // Run in a child process to test the global handle without replacing the test suite's database.
   const process = Bun.spawn({
     cmd: [
       Bun.which("bun")!,

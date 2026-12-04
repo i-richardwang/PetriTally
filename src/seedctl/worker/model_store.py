@@ -1,5 +1,3 @@
-"""Validates and loads the immutable model manifests assigned by the Server."""
-
 from __future__ import annotations
 
 import logging
@@ -37,8 +35,6 @@ class WeightsSource(Protocol):
 
 @dataclass(frozen=True)
 class ModelManifest:
-    """The immutable model identity and artifact an assignment executes."""
-
     model_version_id: str
     classes: tuple[str, ...]
     artifact: dict[str, Any]
@@ -53,12 +49,6 @@ class ModelManifest:
 
 
 class ModelStore:
-    """
-    Materializes assigned versions into detectors. Downloaded YOLO
-    artifacts stay on disk under ``model-artifacts/<version>``; only the
-    most recently loaded model stays in memory.
-    """
-
     def __init__(self, source: WeightsSource, work_dir: Path, device: str | None):
         self._source = source
         self._artifacts = work_dir / "model-artifacts"

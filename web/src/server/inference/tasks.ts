@@ -49,7 +49,6 @@ export async function lockInferenceTask(
   return task;
 }
 
-/** Finish one attempt and retain its history; a failure is not a model result. */
 export async function finishFailedAttempt(
   task: Task,
   attempt: Attempt,
@@ -78,7 +77,6 @@ export async function finishFailedAttempt(
     .where(taskKey(target));
 }
 
-/** Claims and maintenance reclaim expired ownership without worker cooperation. */
 async function expireInferenceAttempts(
   db: Executor,
   at: Date,
@@ -99,8 +97,7 @@ async function expireInferenceAttempts(
     .for("update", { of: inferenceTasks, skipLocked: true });
   let expired = 0;
   for (const row of rows) {
-    // The join was read before the task lock. Re-read after locking so a
-    // renewal committed during that SELECT cannot be mistaken for an expiry.
+    // Re-read after acquiring the task lock so a concurrent renewal is not misclassified as expired.
     const target = {
       digest: row.task.imageId,
       versionId: row.task.modelVersionId,
@@ -192,7 +189,6 @@ export async function readInferenceTask(target: InferenceTarget) {
   });
 }
 
-/** An explicit retry starts a fresh budget without reusing execution identities. */
 export async function retryInferenceTask(
   target: InferenceTarget,
   db?: Executor,

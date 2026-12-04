@@ -5,12 +5,6 @@ import { type ReactNode, useId } from "react";
 
 import { Text } from "./Text";
 
-/*
- * Without children only the box renders. With children a `<label>` wraps box
- * and text; the text names the box even inside a field, whose label names the
- * group.
- */
-
 const MARK = { size: 12, strokeWidth: 3 };
 
 interface CheckboxProps {
@@ -20,11 +14,9 @@ interface CheckboxProps {
   disabled?: boolean;
   indeterminate?: boolean;
   onChange?: (checked: boolean) => void;
-  /** The value this box contributes inside a CheckboxGroup. */
   value?: string;
 }
 
-/** The box itself; named by the text beside it when there is one. */
 function CheckboxBox({
   onChange,
   labelledBy,
@@ -60,6 +52,7 @@ export function Checkbox({ children, ...rest }: CheckboxProps) {
 
   return (
     <label className="ui-checkbox-label">
+      {/* Bind aria-labelledby explicitly so an enclosing Field label does not override the option label. */}
       <CheckboxBox labelledBy={textId} {...rest} />
       <Text as="span" id={textId} disabled={rest.disabled}>
         {children}
@@ -69,7 +62,6 @@ export function Checkbox({ children, ...rest }: CheckboxProps) {
 }
 
 interface CheckboxGroupOption {
-  /** Holds the box as it is, such as the last box a group must keep checked. */
   disabled?: boolean;
   label: ReactNode;
   value: string;
@@ -78,7 +70,6 @@ interface CheckboxGroupOption {
 interface CheckboxGroupProps {
   disabled?: boolean;
   onChange: (value: string[]) => void;
-  /** Laid out in a wrapping row. */
   options: CheckboxGroupOption[];
   value: string[];
 }

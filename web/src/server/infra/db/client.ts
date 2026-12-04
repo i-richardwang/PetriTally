@@ -4,10 +4,7 @@ import type { Connection, Executor } from "./connection";
 
 export type { Executor } from "./connection";
 
-/**
- * A connection outlives hot-reloaded server modules. The process owns the
- * pool, so its promise lives on the runtime and a failed open remains retryable.
- */
+// Stored on globalThis so the pool survives module hot-reloads; failed opens clear `ready` for retry.
 interface DatabaseHandle {
   ready?: Promise<Connection>;
   initialize?: () => Promise<Connection>;
@@ -20,12 +17,10 @@ const runtime = globalThis as typeof globalThis & {
 runtime[HANDLE] ??= {};
 const handle: DatabaseHandle = runtime[HANDLE];
 
-/** The process entry point supplies initialization; drivers do not know application data. */
 export function configureDatabase(initialize: () => Promise<Connection>): void {
   handle.initialize = initialize;
 }
 
-/** The initialized application database, opened on first use. */
 export async function database(): Promise<Executor> {
   if (!handle.initialize) {
     throw new Error(
@@ -39,7 +34,6 @@ export async function database(): Promise<Executor> {
   return (await handle.ready).db;
 }
 
-/** Release the process-owned connection after its work has finished. */
 export async function closeDatabase(): Promise<void> {
   const ready = handle.ready;
   if (!ready) return;
@@ -50,7 +44,6 @@ export async function closeDatabase(): Promise<void> {
   }
 }
 
-/** Run work inside one transaction on the application database. */
 export async function transaction<T>(
   work: (db: Executor) => Promise<T>,
 ): Promise<T> {
@@ -58,7 +51,6 @@ export async function transaction<T>(
   return db.transaction((db) => work(db));
 }
 
-/** Join an existing unit of work or open one for a standalone domain call. */
 export function inTransaction<T>(
   db: Executor | undefined,
   work: (db: Executor) => Promise<T>,
@@ -66,7 +58,6 @@ export function inTransaction<T>(
   return db ? work(db) : transaction(work);
 }
 
-/** Run several reads against one snapshot of the application database. */
 export async function snapshot<T>(
   work: (db: Executor) => Promise<T>,
 ): Promise<T> {
@@ -77,7 +68,6 @@ export async function snapshot<T>(
   });
 }
 
-/** Read within an existing unit of work or open a snapshot for a standalone read. */
 export function inSnapshot<T>(
   db: Executor | undefined,
   work: (db: Executor) => Promise<T>,
@@ -85,9 +75,7 @@ export function inSnapshot<T>(
   return db ? work(db) : snapshot(work);
 }
 
-/** Sample the database wall clock once per operation after acquiring its ownership lock;
- * reuse that instant for predicates, fences and lease expiry. Tests may supply the instant.
- */
+/** Sample DB clock once per operation after acquiring its ownership lock; reuse for predicates, fences, and lease expiry. */
 export async function operationTime(
   db: Executor,
   suppliedAt?: Date,
@@ -100,7 +88,6 @@ export async function operationTime(
   return new Date(row.at);
 }
 
-/** A row guaranteed by an insert or a locked foreign key; absence is a storage invariant failure. */
 export function single<T>(rows: readonly T[], table: string): T {
   const [row] = rows;
   if (!row) throw new Error(`Expected a row from ${table}`);

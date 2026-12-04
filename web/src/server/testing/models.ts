@@ -31,7 +31,6 @@ import {
   setCurrentVersion,
 } from "../models/registry";
 
-/** The builtin seed germination model every deployment starts with. */
 export async function baselineVersion(): Promise<ModelVersion> {
   const version = await readModelVersion(
     SEED_DETECTOR_BASELINE_VERSION_ID,
@@ -41,12 +40,6 @@ export async function baselineVersion(): Promise<ModelVersion> {
   return version;
 }
 
-/**
- * A model of a test's own, with a traditional version the way a builtin ships:
- * the first one registered reads until another is chosen. A test that needs
- * several versions registers them here rather than against the builtin model
- * every other test observes with.
- */
 export async function traditionalVersion(
   modelId: string,
   slug: string,
@@ -84,11 +77,6 @@ export async function traditionalVersion(
   return version;
 }
 
-/**
- * Registers a trained version of `modelId`, as a training run would publish
- * it: a candidate, which reads nothing until a test makes it current. The
- * area is the one its snapshot froze, and so the frame it reads in.
- */
 export async function registerTrainedVersion(
   modelId: string,
   slug = "yolo-v1",

@@ -1,5 +1,3 @@
-"""An execution tree owned by one non-inheritable Windows job handle."""
-
 from __future__ import annotations
 
 import ctypes
@@ -47,7 +45,7 @@ class _Accounting(ctypes.Structure):
 
 
 class Job:
-    """Kills every member when closed, including descendants of an exited root."""
+    """Windows Job Object that terminates all assigned processes and descendants on close."""
 
     def __init__(self) -> None:
         kernel = ctypes.WinDLL("kernel32", use_last_error=True)

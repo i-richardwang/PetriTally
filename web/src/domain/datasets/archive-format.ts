@@ -1,9 +1,4 @@
-/**
- * A dataset archive is a data root for one dataset, zipped: the manifest
- * under `datasets/` and every image it names under `blobs/`, so what a
- * browser downloads is what the CLI pulls, and either can be pushed back.
- * The manifest comes first so a reader knows what to expect of the rest.
- */
+// Archive layout: manifest first under datasets/<name>.json, then blobs/<xx>/<digest>.
 
 import { MAX_IMAGE_BYTES } from "../images/canonical";
 import { MAX_DATASET_IMAGES } from "./manifest";

@@ -1,11 +1,3 @@
-"""The record of a sorted folder: each dish's photographs, and what a person confirmed.
-
-Sorting suggests the first photograph of a dish and says whether its seeds can
-be counted. A person's confirmation is kept beside that suggestion as the
-dish's ``decision``, which names the photograph to use and whether it can be
-counted.
-"""
-
 from __future__ import annotations
 
 import json
@@ -73,7 +65,6 @@ def has_confirmations(record: dict) -> bool:
 def confirm(
     record: dict, dish: int, shot: int, suitable: bool | None, note: str
 ) -> None:
-    """Use one photograph of a dish, and say whether its seeds can be counted."""
     entry = record["dishes"][dish]
     entry["decision"] = _decision(entry["shots"][shot], suitable, note)
 
@@ -83,7 +74,6 @@ def clear_confirmation(record: dict, dish: int) -> None:
 
 
 def accept_remaining(record: dict) -> None:
-    """Confirm the suggestion for every dish that has no confirmation yet."""
     for dish in record["dishes"]:
         if dish.get("decision") is not None:
             continue
@@ -92,7 +82,6 @@ def accept_remaining(record: dict) -> None:
 
 
 def is_verdict(value: object) -> bool:
-    """Whether a value says the seeds can be counted, cannot, or left unsure."""
     return value is True or value is False or value is None
 
 

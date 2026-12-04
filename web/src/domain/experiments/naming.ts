@@ -1,8 +1,3 @@
-/**
- * The codes a treatment's replicates take: `T1-1` through `T1-n`, skipping
- * any the experiment already uses so that adding replicates continues the
- * series instead of colliding with it.
- */
 export function replicateCodes(
   treatment: string,
   replicates: number,
@@ -19,14 +14,12 @@ export function replicateCodes(
   return codes;
 }
 
-/** The filename without its extension, as the camera or the operator wrote it. */
 export function filenameStem(filename: string): string {
   const normalized = filename.normalize("NFC").trim();
   const dot = normalized.lastIndexOf(".");
   return (dot > 0 ? normalized.slice(0, dot) : normalized).trim();
 }
 
-/** Case and separators are what a camera or an operator varies freely. */
 function looseCode(value: string): string {
   return value
     .normalize("NFKC")
@@ -35,11 +28,7 @@ function looseCode(value: string): string {
     .replace(/^-|-$/g, "");
 }
 
-/**
- * The unit a filename most likely shows. A stem that matches a
- * code names it outright; otherwise a stem ending in a code after a separator
- * does, which is how `IMG_0413_T1-2` survives a camera.
- */
+// Match an exact normalized stem first, else a unique separator-prefixed suffix (e.g. IMG_0413_T1-2).
 export function suggestUnit(
   filename: string,
   codes: readonly string[],
@@ -54,18 +43,12 @@ export function suggestUnit(
   return suffixed[0]!;
 }
 
-/** Camera filenames count up as the shutter fires, so `IMG_0002` precedes `IMG_0010`. */
 function compareFilenames(left: string, right: string): number {
   return filenameStem(left).localeCompare(filenameStem(right), "en", {
     numeric: true,
   });
 }
 
-/**
- * The units a run of photographs shows when the dishes were shot in design
- * order: the earliest file takes the first open unit, and so on until either
- * runs out.
- */
 export function pairInOrder<Id>(
   images: readonly { id: Id; filename: string }[],
   units: readonly string[],

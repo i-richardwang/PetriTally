@@ -1,9 +1,3 @@
-"""Sort a folder of photographs into dishes, the sharpest of each first.
-
-Each photograph carries its own judgment of whether its seeds can be counted:
-the sharpest photograph of a dish can still be too soft.
-"""
-
 from __future__ import annotations
 
 import itertools
@@ -23,13 +17,8 @@ from seedbuddy.photos.sharpness import SeedView, relative_sharpness, seed_view
 from seedbuddy.photos.suitability import uncountable
 
 Links = dict[tuple[int, int], np.ndarray]
-"""Camera motions between photographs known to show the same dish."""
-
 Comparison = tuple[int, int, float]
-"""Two photographs and the log ratio of their seed sharpness."""
-
 Alignment = tuple[tuple[float, float, float], tuple[float, float, float]]
-"""A camera motion, as the two rows of its affine matrix."""
 
 IN_PLACE: Alignment = ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0))
 
@@ -37,12 +26,11 @@ IN_PLACE: Alignment = ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0))
 @dataclass(frozen=True)
 class Shot:
     path: Path
+    # Log sharpness ratio relative to shot 0; None if unmeasured.
     sharpness: float | None
-    """Log ratio of seed sharpness against the first shot; None when unmeasured."""
     reason: str | None
-    """Why the seeds cannot be counted; None when they can."""
+    # 2x3 affine matrix mapping this shot onto shot 0.
     alignment: Alignment
-    """The camera motion carrying this shot onto the first shot of its dish."""
 
     @property
     def suitable(self) -> bool:
@@ -52,7 +40,6 @@ class Shot:
 @dataclass(frozen=True)
 class Dish:
     shots: tuple[Shot, ...]
-    """Sharpest first."""
 
 
 @dataclass(frozen=True)
@@ -107,7 +94,6 @@ def _member(path: Path) -> _Member | Skipped:
 
 
 def _groups(count: int, pairs: Iterable[tuple[int, int]]) -> list[list[int]]:
-    """Photographs joined by any chain of pairs, in folder order."""
     parent = list(range(count))
 
     def root(i: int) -> int:
@@ -125,7 +111,6 @@ def _groups(count: int, pairs: Iterable[tuple[int, int]]) -> list[list[int]]:
 
 
 def _within(group: Sequence[int], links: Links) -> Links:
-    """The links among one group, indexed by position within it."""
     position = {index: i for i, index in enumerate(group)}
     return {
         (position[a], position[b]): motion
@@ -177,17 +162,12 @@ def _seed_view(member: _Member) -> SeedView | None:
 
 
 def _connected(count: int, comparisons: Sequence[Comparison]) -> list[Comparison]:
-    """The comparisons among the largest set of photographs they chain together.
-
-    Ratios fix sharpness only relative to photographs compared through some
-    chain, so scores from separate chains cannot be ranked against each other.
-    """
+    # Keep only the largest connected component; disjoint ratio chains cannot be ranked together.
     largest = set(max(_groups(count, ((i, j) for i, j, _ in comparisons)), key=len))
     return [comparison for comparison in comparisons if comparison[0] in largest]
 
 
 def _scores(comparisons: Sequence[Comparison]) -> dict[int, float]:
-    """One sharpness per photograph that best explains every pairwise ratio."""
     measured = sorted({k for i, j, _ in comparisons for k in (i, j)})
     column = {i: k for k, i in enumerate(measured)}
     rows = np.zeros((len(comparisons) + 1, len(measured)))
@@ -202,11 +182,6 @@ def _scores(comparisons: Sequence[Comparison]) -> dict[int, float]:
 
 
 def _onto(target: int, count: int, links: Links) -> list[Alignment]:
-    """The motion carrying each photograph of a group onto ``target``.
-
-    A photograph linked to ``target`` only through others is carried along the
-    shortest chain of links.
-    """
     steps: dict[tuple[int, int], np.ndarray] = {}
     for (a, b), motion in links.items():
         forward = np.vstack([motion, [0.0, 0.0, 1.0]])

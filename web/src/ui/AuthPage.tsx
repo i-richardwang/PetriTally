@@ -4,7 +4,6 @@ import { AppBrand } from "./BrandLogo";
 import { AuthLayout, AuthLayoutSeparator } from "./kit/AuthLayout";
 import { ColorSchemeMenu, LanguageMenu } from "./preferences";
 
-/** A page outside the signed-in shell: the brand above, the language and color scheme below. */
 export function AuthPage(
   props: Omit<ComponentProps<typeof AuthLayout>, "brand" | "footer">,
 ) {

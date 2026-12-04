@@ -1,5 +1,3 @@
-"""Decode portable epoch journals and Ultralytics detection CSVs at the CLI boundary."""
-
 from __future__ import annotations
 
 import csv
@@ -68,7 +66,6 @@ def _journal_epochs(stream: TextIO, path: Path) -> Iterator[tuple[int, dict[str,
 
 
 def read_epochs(path: Path) -> list[dict[str, Any]]:
-    """Read measured values and identify malformed records by file and line."""
     match path.suffix.lower():
         case ".csv":
             decode = _csv_epochs

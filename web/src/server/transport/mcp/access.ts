@@ -24,11 +24,7 @@ import {
 } from "../../auth/public";
 import { deploymentEndpoint } from "../../infra/deployment";
 
-/**
- * MCP requests are accepted only for local development hostnames or the
- * public origin browsers reach the workbench at. Browser requests must also
- * carry an Origin from the same set; non-browser clients omit it.
- */
+// Validate Host and Origin against localhost and the deployment origin (DNS rebinding / CSRF guard).
 export function guardMcpRequest(request: Request): Response | null {
   const deployment = deploymentEndpoint();
   return (
@@ -44,11 +40,7 @@ export function guardMcpRequest(request: Request): Response | null {
   );
 }
 
-/**
- * Both MCP eras use POST only in this stateless deployment. Apply this after authentication:
- * unauthenticated clients still receive the protected-resource challenge,
- * while authorized GET/DELETE requests cannot open legacy streams or sessions.
- */
+// Stateless MCP accepts POST only; run after auth so unauthenticated callers still receive the RFC 9728 challenge.
 function rejectUnsupportedMcpMethod(request: Request): Response | null {
   return request.method === "POST"
     ? null
@@ -60,11 +52,7 @@ function rejectUnsupportedMcpMethod(request: Request): Response | null {
 
 const METADATA_PATH = "/.well-known/oauth-protected-resource";
 
-/**
- * The access token of a request whose token was verified, under either
- * scheme a client may use: Bearer, or DPoP for a token bound to the client's
- * key.
- */
+// Handles both Bearer and DPoP Authorization schemes after token verification.
 function verifiedAccessToken(verified: Request): string {
   const [, token] = (verified.headers.get("authorization") ?? "")
     .trim()
@@ -73,7 +61,6 @@ function verifiedAccessToken(verified: Request): string {
   return token;
 }
 
-/** The account an admitted request acts for. */
 export function admittedAccount(authInfo: AuthInfo | undefined): string {
   const user = authInfo?.extra?.user;
   if (typeof user !== "string")
@@ -81,17 +68,6 @@ export function admittedAccount(authInfo: AuthInfo | undefined): string {
   return user;
 }
 
-/**
- * One MCP server behind its two credentials. A client an account approved
- * presents an OAuth access token bound to that server's resource; a script or
- * an agent configured by hand presents a personal API key holding the scope
- * named after the server. Either way the request acts for that account, and
- * the server is handed what the credential proved in the record the SDK
- * surfaces to its tools: the token, the client it was issued to, the scopes
- * it holds and, as `extra.user`, the account. Any other request is answered
- * with the RFC 9728 challenge that points clients at the authorization
- * server.
- */
 export async function serveAuthorized(
   server: McpServerName,
   request: Request,
@@ -151,11 +127,7 @@ export async function serveAuthorized(
   )(request);
 }
 
-/**
- * RFC 9728 metadata for the annotation server. The authorization server
- * describes the experiment server it was configured with; the annotation
- * server shares everything but its resource identifier.
- */
+// Better Auth only publishes RFC 9728 metadata for the experiments resource; rewrite `resource` for annotation.
 export async function annotationResourceMetadata(
   request: Request,
 ): Promise<Response | null> {

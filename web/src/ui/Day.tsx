@@ -1,6 +1,6 @@
 import { getLocale } from "../paraglide/runtime";
 
-/** A calendar day (`YYYY-MM-DD`) in the locale's notation, read in UTC so no time zone moves it. */
+/** Formats a `YYYY-MM-DD` date in UTC so local time zones do not shift the calendar day. */
 export function formatDay(day: string): string {
   return new Intl.DateTimeFormat(getLocale(), {
     dateStyle: "medium",

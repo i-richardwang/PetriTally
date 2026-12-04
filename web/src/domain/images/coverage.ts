@@ -36,13 +36,7 @@ export const dishCircleSchema = z.strictObject({
 });
 export type DishCircle = z.infer<typeof dishCircleSchema>;
 
-/**
- * The dish a task is bounded to: the circle analysis found, kept with a
- * margin of its radius. AI annotation assigns only the regions it touches and
- * never clips their evidence; training and inference frame the pixels to the
- * square around it, clipped to the image. Frozen where it is used, so later
- * analysis never changes what a run, snapshot or task was given.
- */
+// Dish circle with fractional radius margin; frozen per run, snapshot, or task.
 export const imageCoverageSchema = z.strictObject({
   kind: z.literal("dish"),
   circle: dishCircleSchema,
@@ -79,7 +73,7 @@ export function dishCoverage(
   };
 }
 
-/** Tangencies and all boundary tiles remain eligible. */
+// Inclusive of tangent boundary tiles.
 export function intersectsCoverage(
   rectangle: ImageRectangle,
   coverage: ImageCoverage | null,
@@ -97,7 +91,7 @@ export function intersectsCoverage(
   return Math.hypot(x - circle.x, y - circle.y) <= circle.radius * (1 + margin);
 }
 
-/** Completed analysis with no candidate is distinct from unavailable analysis. */
+// circle === null means analysis completed with no dish found (distinct from unavailable analysis).
 export interface DishAnalysis {
   recipe: string;
   circle: DishCircle | null;

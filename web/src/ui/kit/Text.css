@@ -1,5 +1,3 @@
-/* Block order is cascade order: a later modifier wins over an earlier one. */
-
 .ui-text {
   color: var(--color-fg);
 

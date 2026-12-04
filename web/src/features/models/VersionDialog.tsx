@@ -50,12 +50,6 @@ import { movementTone } from "./labels";
 
 const FORM_ID = "make-version-current";
 
-/**
- * Where a person decides whether a version should read the model's images:
- * how it counts the reviewed images it never trained on beside the current
- * version, image by image, and what choosing it changes. It is open while
- * `version` names one, and keeps showing that version while it closes.
- */
 export function VersionDialog({
   model,
   version,
@@ -70,6 +64,7 @@ export function VersionDialog({
   onClose: () => void;
 }) {
   const open = version !== null;
+  // Keep the last non-null version rendered during the dialog close transition.
   const [shown, setShown] = useState({ version, comparison, trainingRunId });
   if (
     open &&
@@ -246,10 +241,6 @@ function Comparison({
   );
 }
 
-/**
- * Each class's mean count error and their total, the current version beside
- * this one and how far this one moves each.
- */
 function AccuracyTable({
   classes,
   candidate,
@@ -306,7 +297,6 @@ function AccuracyTable({
   );
 }
 
-/** How far an error moves, signed, in the color of its direction. */
 function ErrorChange({ from, to }: { from: number; to: number }) {
   const moved = movement(from, to);
   return (
@@ -324,11 +314,6 @@ function errorOf(
   return isCounted(reading) ? countError(classes, image.reviewed, reading) : -1;
 }
 
-/**
- * The held-out images, the ones either version miscounts most first: the
- * reviewer's count of each class, then how far each version's count is from
- * it, each class in a column of its own under the version's group.
- */
 function ImageTable({
   classes,
   currentLabel,
@@ -445,11 +430,6 @@ function ImageName({ image }: { image: ComparedImage }) {
   );
 }
 
-/**
- * One version's reading of an image: for each class how far its count is
- * from the reviewer's, an exact count stepping back; a reading still to
- * come or not made spans the version's columns.
- */
 function ReadingCells({
   classes,
   column,

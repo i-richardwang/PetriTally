@@ -6,10 +6,6 @@ import { canTrain, takesTrainingFrom } from "../../domain/workers/schema";
 import type { Executor } from "../infra/db/client";
 import { trainingJobs, workerSessions, workers } from "../infra/db/schema";
 
-/**
- * The worker a run is sent to is enrolled, takes training from the user who
- * sends it, and is able to train.
- */
 export async function validateTrainingTarget(
   targetWorkerId: string | null,
   user: string,
@@ -31,12 +27,7 @@ export async function validateTrainingTarget(
     throw new TrainingRunConflictError(`Worker ${targetWorkerId} cannot train`);
 }
 
-/**
- * Whether a run is the named worker's to claim, by the same rule: a run sent
- * to a worker goes to it while it takes training from the run's sender, so a
- * run does not follow a worker's name to another owner, and a run sent to no
- * worker in particular goes to a shared one.
- */
+// Match target worker only while it still accepts runs from the sender (prevents name reuse across owners).
 export function sentToWorker(workerId: string) {
   return sql<boolean>`exists (
     select 1 from ${workers}

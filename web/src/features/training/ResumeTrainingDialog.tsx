@@ -22,12 +22,6 @@ type ResumeDetail = Pick<ManagedTrainingDetail, "run" | "dataset" | "workers">;
 
 const FORM_ID = "resume-training";
 
-/**
- * Continues a paused run or retries a failed one, on the Worker it names;
- * a run with saved progress picks it up on the Worker holding it unless told
- * to start over, and can only start over when the person cannot send
- * training to that Worker.
- */
 export function ResumeTrainingDialog({
   detail,
   open,

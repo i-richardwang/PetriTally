@@ -1,5 +1,3 @@
-"""The server-owned inference attempt and its fenced HTTP protocol."""
-
 from __future__ import annotations
 
 import time
@@ -21,7 +19,6 @@ def timestamp(value: str) -> float:
 class Assignment:
     manifest: ModelManifest
     image: str
-    #: The dish a ``dish`` version reads the image within; None reads it whole.
     coverage: ImageCoverage | None
     attempt: int
     lease_expires_at: str

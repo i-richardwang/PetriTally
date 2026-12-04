@@ -20,14 +20,6 @@ import { choiceSelection, type UnitChoice, unlessChanged } from "./unit-choice";
 
 const FORM_ID = "unit-baseline";
 
-/**
- * Names the observation the chosen units' rates are taken against: the
- * experiment's first unless a person names another, as where the first
- * photograph cannot be read and a later one still shows every individual.
- * An observation read for another model than the first gives no baseline and
- * is not offered. For one unit, `days` says what each observation would
- * give, so the choice is made on the numbers.
- */
 export function UnitBaselineDialog({
   experiment,
   choice,
@@ -39,13 +31,11 @@ export function UnitBaselineDialog({
 }: {
   experiment: string;
   choice: UnitChoice;
-  /** The experiment's observations in its order, one at least. */
+  /** Non-empty; must be in experiment order. */
   observations: ExperimentObservation[];
-  /** What the one unit chosen would take its rates over on each observation, were it to name it. */
   days?: ReadonlyMap<string, BaselineDay>;
   open: boolean;
   onClose: () => void;
-  /** After the baseline was named, or the units chosen were found changed. */
   onDone: () => void;
 }) {
   const action = useAsyncAction();
@@ -70,7 +60,6 @@ export function UnitBaselineDialog({
   );
 }
 
-/** An observation as the dialog offers it: its day, marked when it is the first, and what it would give. */
 export function optionLabel(
   observation: ExperimentObservation,
   first: ExperimentObservation,
@@ -92,7 +81,6 @@ export function optionLabel(
   return detail === null ? day : m.unit_baseline_option({ day, detail });
 }
 
-/** Proposes the observation the units chosen one by one all name, or else the first. */
 function BaselineForm({
   experiment,
   choice,
@@ -131,7 +119,7 @@ function BaselineForm({
                 data: {
                   experiment,
                   units: choiceSelection(choice),
-                  // The first observation is what a unit that names none reads.
+                  // null clears the override so the unit uses the first observation.
                   observation: observation === first ? null : observation,
                 },
               }),

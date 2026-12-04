@@ -17,14 +17,9 @@ import {
 import { imageBlobKey, imagePreviewKey, imageRegionsPrefix } from "./keys";
 import { lockImage } from "./lock";
 
-/**
- * How long an image nobody has claimed is kept. Bytes are stored before
- * the observation they belong to is submitted, so the period covers a person
- * filling in the rest of the form, changing their mind, and coming back to it.
- */
+// Retention window for uploaded but unsubmitted images before GC.
 const GRACE_PERIOD_MS = 24 * 60 * 60 * 1000;
 
-/** No experiment, batch, dataset, snapshot, or review refers to the image. */
 function unclaimed() {
   return sql`not exists (select 1 from ${experimentObservationImages} where ${experimentObservationImages.imageId} = ${images.id})
     and not exists (select 1 from ${photoBatchPhotos} where ${photoBatchPhotos.imageId} = ${images.id})
@@ -36,11 +31,7 @@ function unclaimed() {
     and not exists (select 1 from ${annotations} where ${annotations.imageId} = ${images.id})`;
 }
 
-/**
- * Forgets expired images nothing refers to. This phase only commits database
- * state: leaving their immutable objects behind is safe, and the Blob sweep
- * below removes them after the rows are durably absent.
- */
+// Delete DB rows first; immutable blobs are swept only after rows are durably absent.
 async function forgetExpiredImages(now: Date): Promise<void> {
   const cutoff = new Date(now.getTime() - GRACE_PERIOD_MS);
   const candidates = await (
@@ -62,7 +53,6 @@ async function forgetExpiredImages(now: Date): Promise<void> {
   }
 }
 
-/** Canonical bytes and everything derived from them share the lifetime of their Image row. */
 async function sweepImageBlobs(): Promise<string[]> {
   const objects = new Map<string, string[]>();
   const [sources, previews, regions] = await Promise.all([
@@ -104,7 +94,6 @@ async function sweepImageBlobs(): Promise<string[]> {
   return collected;
 }
 
-/** Expires unclaimed Image rows, then sweeps every Blob no row roots. */
 export async function collectImages(suppliedAt?: Date): Promise<string[]> {
   await forgetExpiredImages(await operationTime(await database(), suppliedAt));
   return sweepImageBlobs();

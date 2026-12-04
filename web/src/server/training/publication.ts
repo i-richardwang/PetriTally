@@ -26,7 +26,6 @@ import { lockTrainingRun, transitionTrainingRun } from "./runs";
 import { requireOwnedRunningRun, requireTrainingRun } from "./runs-access";
 import { readSnapshotTask } from "./snapshots";
 
-/** Completed deliveries are read-only retries, identified by attempt and full bundle. */
 async function completedPublication(
   run: TrainingRun,
   document: ModelBundle,
@@ -47,7 +46,6 @@ async function completedPublication(
   return run;
 }
 
-/** Training owns execution; the model registry owns its delivered artifact. */
 export async function completeTrainingRun(
   runId: string,
   document: ModelBundle,
@@ -75,8 +73,8 @@ export async function completeTrainingRun(
     );
   const completed = await completedPublication(current, document, owner, db);
   if (completed) return completed;
-  // Admit the execution before any storage work. Control remains free to revoke
-  // it during upload; the locked check below fences publication in that case.
+  // Verify ownership before reading/uploading blobs without holding the lock;
+  // the locked check below fences publication if revoked mid-upload.
   await requireOwnedRunningRun(current, owner, db);
   const weights = await readTrainingArtifactParts(
     runId,

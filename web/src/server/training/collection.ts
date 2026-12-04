@@ -6,7 +6,7 @@ import { trainingJobs } from "../infra/db/schema";
 import { leaseIsHeld } from "../workers/public";
 import { parseArtifactPartKey } from "./keys";
 
-/** Final-model parts live only while their execution attempt has a live lease. */
+/** Sweeps training artifact parts whose execution attempt no longer holds an active lease. */
 export async function collectTrainingArtifactParts(): Promise<string[]> {
   const collected: string[] = [];
   for (const key of await listBlobs("training-artifact-parts/")) {

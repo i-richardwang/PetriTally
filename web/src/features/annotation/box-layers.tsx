@@ -25,11 +25,8 @@ import { nextClass } from "./class-keys";
 import { CANVAS_COLORS } from "./colors";
 import type { LayerKey } from "./layers";
 
-/** A selected box's corner grips, and the band along each edge that grabs it, in screen pixels. */
 const GRIP_SCREEN_SIZE = 6;
 const EDGE_GRAB_SCREEN_WIDTH = 8;
-
-/** Lines drawn over the image, in screen pixels: two device pixels on a dense display, one on a standard one. */
 const LINE_WIDTH = 1;
 
 const HANDLE_CURSORS: Record<Handle, string> = {
@@ -47,11 +44,7 @@ function isHandle(value: string | null): value is Handle {
   return HANDLES.some((handle) => handle === value);
 }
 
-/**
- * An overlay drawn in image pixels. Its shapes snap to device pixels, so a
- * line lands whole on the screen's pixels in its full color rather than
- * smeared across two half-tinted ones wherever the view puts it.
- */
+// Use crispEdges so strokes snap to device pixels rather than anti-aliasing across pixels.
 function Layer({
   image,
   children,
@@ -70,7 +63,7 @@ function Layer({
   );
 }
 
-/** A box grown by half a line on every side, so its line lies wholly outside it. */
+// Expand by half the stroke width so the border sits outside the box without occluding interior pixels.
 function outside(box: ImageRectangle, line: number): ImageRectangle {
   return {
     x: box.x - line / 2,
@@ -85,7 +78,6 @@ const EDGES = ["n", "e", "s", "w"] as const satisfies readonly Handle[];
 
 type Corner = (typeof CORNERS)[number];
 
-/** Each edge runs between two corners. */
 const EDGE_ENDS: Record<(typeof EDGES)[number], readonly [Corner, Corner]> = {
   n: ["nw", "ne"],
   e: ["ne", "se"],
@@ -93,12 +85,6 @@ const EDGE_ENDS: Record<(typeof EDGES)[number], readonly [Corner, Corner]> = {
   w: ["nw", "sw"],
 };
 
-/**
- * A box in its class's color, its line wholly outside it so nothing of the
- * image inside is covered; selected, the line gains a device pixel.
- * With `grips`, a small square at each corner and each edge grabbed anywhere
- * along it resize it, so no grip sits on the outline it frames.
- */
 function Box({
   box,
   color,
@@ -185,7 +171,6 @@ function Box({
   );
 }
 
-/** The boxes a proposal asks a person to confirm, ringed. */
 export function ChecksLayer({
   image,
   checks,
@@ -225,7 +210,7 @@ type BoxGesture =
       id: string;
       start: Point;
       box: ImageRectangle;
-      /** The box was selected before this press, so a press without a drag turns it over. */
+      // True if already selected on pointerdown; a click without dragging cycles its class.
       wasSelected: boolean;
     }
   | {
@@ -237,14 +222,6 @@ type BoxGesture =
       box: ImageRectangle;
     };
 
-/**
- * The boxes of a draft. Press a box to select it and press it again to give
- * it the next class; drag it to move it, drag a handle to resize it. Press
- * empty image to add a box, or to clear the selection when one is selected.
- * Dragging empty image pans, as does anything while space is held, the
- * draft is being saved, the boxes are locked or they are hidden: boxes are
- * edited only where they are seen.
- */
 export function EditableBoxLayer({
   image,
   classes,
@@ -261,12 +238,10 @@ export function EditableBoxLayer({
   classes: readonly string[];
   instances: AnnotationInstance[];
   layers: ReadonlySet<LayerKey>;
-  /** True while space is held, the draft is saving or the boxes are locked: the pointer only pans. */
   panning: boolean;
   activeClass: string;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
-  /** Gives the selected box another class. */
   onClassChange: (name: string) => void;
   onInstancesChange: (instances: AnnotationInstance[]) => void;
 }) {
@@ -275,10 +250,6 @@ export function EditableBoxLayer({
   const shown = layers.has("boxes");
   const editable = shown && !panning;
 
-  /**
-   * Places a square the size of the boxes already on the image, so added
-   * boxes share one convention, and selects it to show its handles.
-   */
   const addBoxAt = (center: Point) => {
     const box = boxAround(center, initialBoxSide(instances, image), image);
     if (!box) return;

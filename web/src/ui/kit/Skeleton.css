@@ -16,7 +16,7 @@
   width: 100%;
 }
 
-/* The margins round to whole pixels and the block takes the rest of the line box. */
+/* Round leading margins to whole pixels so the skeleton matches the exact line-box height. */
 .ui-skeleton-line {
   --ui-skeleton-leading: round(
     calc((var(--ui-skeleton-line-height) - var(--ui-skeleton-font-size)) / 4),

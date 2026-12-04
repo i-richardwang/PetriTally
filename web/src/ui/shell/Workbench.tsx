@@ -25,7 +25,6 @@ import {
   useInspectorFold,
 } from "./Shell";
 
-/** Where floating content over the subject's top edge, and the bar under it, land. */
 const FloatSlots = createContext<{
   toolbar: HTMLElement | null;
   alert: HTMLElement | null;
@@ -39,21 +38,6 @@ const InspectorSlot = createContext<{
   mount: () => () => void;
 } | null>(null);
 
-/**
- * A page built around one framed subject. It fills the shell's card edge to
- * edge: the subject on the left with its controls and lasting notices
- * floating over its top edge and the way through its siblings in a bar under
- * it, facts in an inspector panel on the right. The shell's top bar stands
- * for the header a document page has: the way back up ending in the subject,
- * the subject's status after it (`WorkbenchStatus`), and its commands at the
- * bar's end, the last of them folding the inspector away and bringing it
- * back. The inspector is a `SidePanel`; on narrow screens that command opens
- * its drawer.
- *
- * The frame outlives its subject: stepping to the next subject replaces what
- * the slots hold and leaves the frame, its panel's width and its footer in
- * place.
- */
 export function Workbench({
   title,
   children,
@@ -114,7 +98,6 @@ export function Workbench({
                 title={m.workbench_inspector()}
                 onClose={() => setDrawerOpen(false)}
               >
-                {/* The inspector's sections are portaled here and stacked by the panel. */}
                 <div ref={setInspectorNode} className="contents" />
               </SidePanel>
             ) : null}
@@ -142,14 +125,12 @@ export function Workbench({
   );
 }
 
-/** The state the framed subject is in, after its name in the top bar. */
 export function WorkbenchStatus({ children }: { children: ReactNode }) {
   const slot = use(StatusSlot);
   if (!slot) return null;
   return createPortal(children, slot);
 }
 
-/** Facts about the framed subject, shown in the workbench's inspector. */
 export function WorkbenchInspector({ children }: { children: ReactNode }) {
   const slot = use(InspectorSlot);
   if (!slot) {
@@ -163,11 +144,6 @@ export function WorkbenchInspector({ children }: { children: ReactNode }) {
 
 const SECTION = "flex flex-col gap-2 border-b pb-4";
 
-/**
- * A group of the inspector under its compact `SectionHeader`, ruled off from
- * the next. The first group, which leads with the subject's figure on a
- * `StatisticHero`, is named by the figure and has no `title`.
- */
 export function WorkbenchSection({
   title,
   children,
@@ -183,7 +159,6 @@ export function WorkbenchSection({
   );
 }
 
-/** Controls for the framed subject, floating over its top edge. */
 export function WorkbenchToolbar({
   label,
   children,
@@ -203,10 +178,6 @@ export function WorkbenchToolbar({
   );
 }
 
-/**
- * The bar under the subject: the way to the subjects beside it, such as the
- * previous and next image, and along any other axis they are ordered on.
- */
 export function WorkbenchFooter({
   label,
   children,
@@ -224,14 +195,12 @@ export function WorkbenchFooter({
   );
 }
 
-/** A state of the subject that lasts while it is open, floating under its toolbar. */
 export function WorkbenchAlert({ children }: { children: ReactNode }) {
   const slot = use(FloatSlots)?.alert;
   if (!slot) return null;
   return createPortal(children, slot);
 }
 
-/** The subject's place when there is nothing to frame: what is missing and the way forward. */
 export function WorkbenchEmpty(props: Omit<EmptyProps, "type">) {
   return (
     <div className="flex min-h-0 flex-1 items-center justify-center p-6">
@@ -240,13 +209,6 @@ export function WorkbenchEmpty(props: Omit<EmptyProps, "type">) {
   );
 }
 
-/**
- * The loading shape of a workbench: the subject's frame filled edge to edge,
- * as the subject will fill it, over the steps in the footer's bar. `actions`
- * stand where the page's commands will in the top bar, `subject` stands for
- * a subject laid out in parts of its own, and the children are the
- * inspector's sections, each the skeleton of the section it stands for.
- */
 export function WorkbenchSkeleton({
   actions,
   subject = <Skeleton aria-hidden height="auto" radius={0} />,
@@ -273,7 +235,6 @@ export function WorkbenchSkeleton({
   );
 }
 
-/** A titled `WorkbenchSection` while it loads; the children are what it will hold. */
 export function WorkbenchSectionSkeleton({
   children,
 }: {

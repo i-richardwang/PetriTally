@@ -8,11 +8,6 @@ import {
   experimentObservations,
 } from "../infra/db/schema";
 
-/**
- * A display name for each image: its source filename in
- * the earliest observation, or failing that its earliest dataset membership.
- * Images carry no name of their own.
- */
 export async function imageFilenames(
   digests: string[],
   db: Executor,

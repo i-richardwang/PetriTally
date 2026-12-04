@@ -12,7 +12,6 @@ import { listImageRecords, type ReviewedRecord } from "../datasets/public";
 import type { Executor } from "../infra/db/client";
 import { annotationChangesets } from "../infra/db/schema";
 
-/** Build an independent frozen input. A split filter includes only previously assigned members. */
 export async function overlayRecords(
   datasetId: string,
   modelId: string,
@@ -49,7 +48,7 @@ export async function overlayRecords(
       return [];
     let instances = record.annotation?.instances ?? [];
     for (const row of changes) {
-      // Previously adopted operations are already in the canonical base.
+      // Already-applied operations are present in the canonical base.
       if (
         row.status === "applied" &&
         row.op.type !== "flag" &&

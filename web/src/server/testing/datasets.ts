@@ -25,10 +25,6 @@ interface SeededDataset extends ObservedImages {
   dataset: Dataset;
 }
 
-/**
- * Creates observation images from the texts and adds them to the dataset of
- * this name, founding it on the first call.
- */
 export async function observeTextsIntoDataset(
   datasetName: string,
   contents: string[],
@@ -52,11 +48,6 @@ export async function observeTextsIntoDataset(
   return { ...observation, dataset };
 }
 
-/**
- * Uploads the texts and reviews each, ready for training. A review belongs
- * to the image and the model, so texts already reviewed by an earlier call
- * keep the review they have.
- */
 export async function reviewedDataset(
   datasetName: string,
   contents: string[],
@@ -86,11 +77,6 @@ export async function reviewedDataset(
   return seeded;
 }
 
-/**
- * Freezes the images into the snapshot a trained version was published from,
- * each with its split and the counts its review holds, as a training snapshot
- * would. Returns the digests in order.
- */
 export async function snapshotImages(
   version: ModelVersion,
   images: { content: string; split: "train" | "val"; reviewed: Tally }[],

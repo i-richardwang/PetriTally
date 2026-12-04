@@ -14,16 +14,6 @@ import {
 import { cn } from "./cn";
 import { Icon } from "./Icon";
 
-/*
- * A native `<form>` built on Base UI Form. Fields are plain controls that carry
- * a `name`; errors reach a field from its own validation, from Zod through
- * `validate`, or from the server through the form's `errors` map, keyed by
- * field name. Fields stack 16px apart, each with its label 8px above the
- * control; with `layout="horizontal"` the label starts the row and the
- * control ends it. `Form.Group` gathers related fields into a section under a
- * heading, folded away when the reader seldom needs them.
- */
-
 interface FormProps extends Omit<BaseForm.Props, "className"> {
   className?: string;
 }
@@ -32,10 +22,7 @@ function FormRoot({ className, ...rest }: FormProps) {
   return <BaseForm className={cn("ui-form", className)} {...rest} />;
 }
 
-/**
- * A label with an optional line of description under it. It is built from
- * phrasing content, so it can sit inside a `<label>`.
- */
+// Phrasing content only so FormTitle is valid inside <label>.
 function FormTitle({ title, desc }: { desc?: ReactNode; title: ReactNode }) {
   return (
     <span className="ui-form-title">
@@ -51,15 +38,13 @@ export interface FormFieldProps extends Omit<
 > {
   children?: ReactNode;
   className?: string;
-  /** A line of description under the label. */
   desc?: ReactNode;
-  /** Names a group of controls, such as a CheckboxGroup, with a legend instead of a label. */
+  /** Renders Fieldset.Root + Legend instead of a single-control Field.Label. */
   fieldset?: boolean;
   label: ReactNode;
-  /** Keeps the label for assistive technology only, for a control whose placeholder and icon name it. */
   labelHidden?: boolean;
   layout?: "horizontal" | "vertical";
-  /** Marks the label and passes `required` to the control; a fieldset only marks its legend. */
+  /** Adds a required marker and forwards required to non-fieldset child controls. */
   required?: boolean;
 }
 
@@ -130,21 +115,13 @@ function FormField({
 
 interface FormGroupProps {
   children: ReactNode;
-  /** Folds the group closed under its heading, for settings the reader seldom needs. */
   collapsible?: boolean;
   description?: ReactNode;
-  /** A small command at the end of the heading, such as restoring a preset's values; a folded group shows it only while open. */
+  /** Shown in the heading; hidden while a collapsible group is closed. */
   extra?: ReactNode;
   title: ReactNode;
 }
 
-/**
- * A section of a form: related fields under a heading, such as the culture of
- * an experiment or the augmentation settings of a run, with an optional line
- * of description under the heading. Fields inside stack as they do in the form.
- * A collapsible group starts closed; its whole heading opens it, and its
- * description folds away with its fields.
- */
 function FormGroup({
   children,
   collapsible,

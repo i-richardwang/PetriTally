@@ -15,58 +15,12 @@ import { type DropdownItem, DropdownMenu } from "./DropdownMenu";
 import { EmptyPlace } from "./Empty";
 import { Icon } from "./Icon";
 
-/*
- * By default the table sits in an outlined card of its own: the header band
- * runs to the card's edges, the first and last columns are inset 16px, and a
- * hairline parts the rows. `variant="borderless"` is for a table inside a
- * surface that already frames it, such as a settings group: a header band
- * and rows on that surface, run to its edges through `--surface-gutter` (see
- * app.css) with the first and last columns inset by the same amount. In the
- * card layout each row is its own outlined card.
- *
- * - `size="small"`: the dense header of a data grid, 12px in the tertiary
- *   color; the default header is 13px in the secondary color.
- * - `empty`: drawn instead of the table, header and all, when there are no
- *   rows; usually an `Empty` with the one way forward. Under a `toolbar` it
- *   takes the rows' place inside the card instead, so the filters stay.
- * - `toolbar` and `footer`: bands inside the card above the header and under
- *   the last row, 12px by 16px and ruled off from the rows; the toolbar
- *   holds a search and filters with commands at its end, the footer a
- *   `Pagination`.
- * - Whole-row click: `TableRow`'s `clickable`. A click anywhere on the row
- *   that is not on a control is passed to the link in its `cellSlot="title"`
- *   cell, modifier keys included, so the link stays the row's one tab stop
- *   and a modified click opens a new tab as on the link itself.
- * - Row actions: the `cellSlot="actions"` cell shows while the row is
- *   hovered, holds focus or has its menu open; on a touch screen and in the
- *   card layout it always shows.
- * - Selection: `TableSelectionHead` (select all, with the mixed state) and
- *   `TableSelectionCell` (one row) hold a checkbox each; a selected row is
- *   `data-state="selected"`. The caller owns the selected set.
- * - `TableHeadMenu`: a column header that opens a menu of the column's
- *   commands, drawn in the header's own type.
- * - Pinned columns: `fixed="start"` / `"end"` on every cell of a column keeps
- *   it in view while the table scrolls sideways; a shadow marks the edge
- *   content is passing under.
- * - `numeric`: the column holds figures, set at the end edge in tabular digits
- *   so they line up; header and body cells of the column both take it.
- * - Grouped columns: a second header row names the columns under each group,
- *   whose head spans them (`colSpan`); the columns outside a group head both
- *   rows (`rowSpan`).
- * - `narrow="cards"`: below 600px of table width each row becomes a card
- *   whose cells carry their `cellLabel` on the left; the default `"scroll"`
- *   scrolls horizontally when the table is wider than its box.
- */
-
 interface TableProps extends Omit<
   ComponentProps<"table">,
   "className" | "style"
 > {
-  /** Shown in place of the table when it has no rows. */
   empty?: ReactNode;
-  /** Under the last row, inside the card. */
   footer?: ReactNode;
-  /** Above the header, inside the card. */
   toolbar?: ReactNode;
   narrow?: "scroll" | "cards";
   size?: "small" | "middle";
@@ -127,12 +81,7 @@ export function Table({
   );
 }
 
-/**
- * Places pinned cells and tracks which edges have content scrolled under
- * them. A pinned cell sits after the widths of the pinned cells before it in
- * its row (after it, for `end`); offsets are re-measured after every render
- * and whenever the table resizes.
- */
+// Computes cumulative sticky inline offsets for pinned columns and tracks horizontal scroll shadows.
 function useFixedColumns() {
   const contentRef = useRef<HTMLDivElement>(null);
   const tableRef = useRef<HTMLTableElement>(null);
@@ -195,19 +144,16 @@ export function TableBody({ className, ...props }: ComponentProps<"tbody">) {
   return <tbody className={cn("ui-table-tbody", className)} {...props} />;
 }
 
-/**
- * Things in a row that answer clicks themselves, and the selection cell around
- * its checkbox; a click on them is not a click on the row.
- */
+// Interactive descendants and selection cells excluded from whole-row click forwarding.
 const CONTROLS =
   "a, button, input, select, textarea, label, [role='button'], [role='checkbox'], [role='switch'], [role='menuitem'], .ui-table-selection-column";
 
-/** Passes a click on the row to its title link, with the same button and modifier keys. */
+// Forward row clicks to the title anchor with modifiers intact, keeping a single keyboard tab stop.
 function clickTitleLink(event: MouseEvent<HTMLTableRowElement>) {
   const row = event.currentTarget;
   const control = (event.target as Element).closest(CONTROLS);
   if (control !== null && row.contains(control)) return;
-  // Dragging across a cell to copy its text is not a click on the row.
+  // Ignore clicks after a text-selection drag.
   if (window.getSelection()?.toString()) return;
   const link = row.querySelector<HTMLAnchorElement>(
     ':scope > [data-slot="title"] a[href]',
@@ -247,7 +193,6 @@ export function TableRow({
 
 type Fixed = "start" | "end";
 
-/** Classes of a cell pinned to one side of a horizontally scrolling table. */
 const FIXED = {
   start: "ui-table-cell-fix-start",
   end: "ui-table-cell-fix-end",
@@ -283,13 +228,7 @@ export function TableHead({
 }
 
 interface TableCellProps extends ComponentProps<"td"> {
-  /** The label left of this cell in the card layout, usually the column header's text. */
   cellLabel?: string;
-  /**
-   * `title` holds the row's name, which heads the card in the card layout;
-   * `actions` holds the row's commands, shown on hover or focus and set
-   * beside the title in the card layout.
-   */
   cellSlot?: "title" | "actions";
   fixed?: Fixed;
   numeric?: boolean;
@@ -324,7 +263,6 @@ interface SelectionProps {
   onChange: (checked: boolean) => void;
 }
 
-/** The header cell of the selection column: selects or clears every row. */
 export function TableSelectionHead({
   checked,
   disabled,
@@ -333,7 +271,6 @@ export function TableSelectionHead({
   onChange,
 }: SelectionProps & {
   disabled?: boolean;
-  /** Some but not all rows are selected. */
   indeterminate?: boolean;
 }) {
   return (
@@ -355,7 +292,6 @@ export function TableSelectionHead({
   );
 }
 
-/** The selection cell of a row, named after it. */
 export function TableSelectionCell({
   "aria-label": ariaLabel,
   checked,
@@ -374,12 +310,6 @@ export function TableSelectionCell({
   );
 }
 
-/**
- * A column header that opens a menu of commands for the column. It reads in
- * the header's own size and color; the chevron brightens on hover. While
- * `busy`, a command chosen from it is at work: the chevron turns to a
- * spinner and the menu stays shut.
- */
 export function TableHeadMenu({
   "aria-label": ariaLabel,
   children,

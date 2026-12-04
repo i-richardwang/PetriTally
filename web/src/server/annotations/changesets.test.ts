@@ -401,7 +401,7 @@ test.each(["point", "box"] as const)(
         ? { type: "flag", point: { x: 52, y: 20 } }
         : { type: "flag", boxId: existing.id },
     ]);
-    // Seed scan evidence for the composite batch. Ordinary MCP appends carry partial coverage.
+    // Seed fullScan directly; normal MCP appends record partial coverage.
     await db
       .update(changesetImages)
       .set({ fullScan: true })

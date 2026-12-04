@@ -1,10 +1,7 @@
 import type { Connection } from "../infra/db/connection";
 import { installBuiltinModels } from "./registry";
 
-/**
- * Prepare one connection for the application. Connection setup owns the
- * resource until both schema migration and builtin registration succeed.
- */
+/** Runs migrations and registers builtins; closes the connection if either fails. */
 export async function prepareDatabase(
   connection: Connection,
 ): Promise<Connection> {

@@ -5,7 +5,6 @@ export interface DpopKey {
   proof(url: string, token?: string): Promise<string>;
 }
 
-/** A client key and fresh signed proofs for the real OAuth/DPoP flow. */
 export async function createDpopKey(): Promise<DpopKey> {
   const key = await crypto.subtle.generateKey(
     { name: "ECDSA", namedCurve: "P-256" },
@@ -22,7 +21,6 @@ export async function createDpopKey(): Promise<DpopKey> {
         jti: crypto.randomUUID(),
         htm: "POST",
         htu: url,
-        /** JWT proofs use the verifier’s live wall clock, not a database write clock. */
         iat: Math.floor(Date.now() / 1000),
         ...(token === undefined ? {} : { ath: await deriveDpopAth(token) }),
       };

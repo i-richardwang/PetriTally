@@ -37,7 +37,6 @@ async function account(): Promise<string> {
   return (await signInAs("member")).user.id;
 }
 
-/** A batch of `owner`'s holding one photograph per content, named `<content>.jpg`. */
 async function batchOf(owner: string, name: string, contents: string[]) {
   const batch = await createPhotoBatch(owner, { name });
   const digests = await storeTexts(contents);

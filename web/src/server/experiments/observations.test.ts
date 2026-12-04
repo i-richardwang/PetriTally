@@ -86,7 +86,6 @@ test("an observation reads for a model the registry holds", async () => {
 });
 
 test("an observation counts the classes its model counts by default, and keeps them when the default changes", async () => {
-  // A seed without an embryo was never going to germinate.
   const seeds = (await readModel(SEED_DETECTOR.id, await database()))!;
   expect(seeds.countedClasses).toEqual(["ungerminated", "germinated", "dead"]);
 
@@ -380,7 +379,6 @@ test("observations cannot precede inoculation at either boundary", async () => {
         ...reading(version),
         countedClasses: [...SEED_DETECTOR.classes],
         note: "",
-        /** Test wall clock anchors the fixture or expiry assertion relative to the live database. */
         createdAt: new Date(),
       });
     })(),

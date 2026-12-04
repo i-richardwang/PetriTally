@@ -18,17 +18,6 @@ import { database, type Executor } from "../infra/db/client";
 import * as schema from "../infra/db/schema";
 import { deploymentEndpoint } from "../infra/deployment";
 
-/**
- * Accounts, browser sessions, and programmatic access are Better Auth over
- * the application database: email and password sign-in, administrator-managed
- * accounts with no self-service sign-up, personal API keys for the HTTP
- * surfaces, and an OAuth 2.1 authorization server for MCP clients. Every
- * request reads its session from the database, so suspending an account or
- * revoking its sessions takes effect at once. The instance opens with the
- * database on first use so every request path shares one configuration.
- */
-
-/** Administrators maintain accounts and sessions; members hold no directory permission. */
 const accessControl = createAccessControl(defaultStatements);
 const ROLES = {
   admin: accessControl.newRole(adminAc.statements),
@@ -73,8 +62,7 @@ function build(db: Executor) {
       mcp({
         loginPage: "/login",
         consentPage: "/consent",
-        // Tokens for the experiment and annotation servers carry different
-        // audiences, so a grant for one does not open the other.
+        // Separate audiences isolate experiment and annotation MCP grants.
         resource: deployment.mcpResources.experiments,
         resources: [deployment.mcpResources.annotation],
         clientRegistrationDefaultResources: [
@@ -90,11 +78,6 @@ function build(db: Executor) {
 
 type Auth = ReturnType<typeof build>;
 
-/**
- * A deployment whose directory is empty admits nobody, so the first
- * administrator comes from the environment. Once any account exists the
- * variables are inert and administrators maintain the directory themselves.
- */
 async function installFirstAdmin(instance: Auth, db: Executor): Promise<void> {
   const [{ total }] = await db.select({ total: count() }).from(schema.users);
   if (total !== 0) return;
@@ -120,7 +103,6 @@ async function open(): Promise<Auth> {
   return instance;
 }
 
-/** The configured Better Auth instance over the application database. */
 export function auth(): Promise<Auth> {
   ready ??= open().catch((error: unknown) => {
     ready = undefined;

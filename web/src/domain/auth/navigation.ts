@@ -1,7 +1,6 @@
 const DEFAULT_RETURN_PATH = "/";
 const AUTH_PATHS = new Set(["/login"]);
 
-/** A browser destination that stays inside the workbench and outside auth. */
 export function returnPath(value: unknown): string {
   if (
     typeof value !== "string" ||
@@ -27,11 +26,7 @@ export function requestedPath(request: Request): string {
   return returnPath(`${pathname}${search}`);
 }
 
-/**
- * Whether a page's query is a signed OAuth authorization request: the
- * authorization server sends the browser to sign in or consent with the
- * request it must resume, and the page keeps that request in its URL.
- */
+// True when query params carry a signed OAuth authorization request.
 export function carriesAuthorizationRequest(search: URLSearchParams): boolean {
   return search.has("client_id") && search.has("sig");
 }

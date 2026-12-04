@@ -12,7 +12,7 @@ export class WorkerSessionConflictError extends ConflictError {
   readonly code = "worker_session_conflict";
 }
 
-/** A personal worker takes training only from the account it belongs to. */
+/** Raised when a user targets another account's personal worker for training. */
 export class WorkerOwnerConflictError extends ConflictError {
   readonly code = "worker_owner_conflict";
 }

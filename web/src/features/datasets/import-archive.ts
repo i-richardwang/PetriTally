@@ -16,7 +16,6 @@ import { readStoredZip } from "../../lib/archive/zip";
 import { parseHttpJson } from "../../lib/http/json";
 import { m } from "../../paraglide/messages";
 
-/** Why an archive cannot be imported as it stands. */
 class DatasetArchiveError extends Error {}
 
 export type ImportProgress =
@@ -24,7 +23,6 @@ export type ImportProgress =
   | {
       phase: "storing";
       manifest: DatasetManifest;
-      /** Images the workbench has acknowledged so far. */
       stored: number;
     };
 
@@ -51,12 +49,7 @@ async function responseJson<T>(
   }
 }
 
-/**
- * Imports the archive into the workbench serving the page: every image it
- * carries goes up first, one request each, and the manifest last, which the
- * workbench applies as a whole. Nothing is sent when the dataset already
- * exists, and an archive the workbench refuses never creates the dataset.
- */
+// Upload each image first and PUT the manifest last so a failed import never creates a partial dataset.
 export async function importDatasetArchive(
   archive: Blob,
   onProgress: (progress: ImportProgress) => void,

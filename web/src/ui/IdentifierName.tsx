@@ -3,11 +3,6 @@ import { cloneElement, type ReactElement } from "react";
 import { identifierLabel } from "../domain/identifiers/schema";
 import { Tooltip } from "./kit/Tooltip";
 
-/**
- * A thing named by its identifier: a generated one by its first eight
- * digits, whole on hover. `render` is the element that holds the name, such
- * as a link.
- */
 export function IdentifierName({
   id,
   render = <span />,

@@ -24,7 +24,7 @@ export async function canonical(
 type Revision = typeof annotationRevisions.$inferInsert;
 type Provenance = Pick<Revision, "actor" | "source" | "changesetId" | "opId">;
 
-/** Caller owns the image lock. Both sides of a compound operation share one revision. */
+/** Caller must hold the image lock. Compound operations record all deltas in a single revision. */
 export async function writeRevision(
   db: Executor,
   ref: AnnotationRef,

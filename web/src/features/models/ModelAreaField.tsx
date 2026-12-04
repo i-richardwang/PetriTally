@@ -3,7 +3,6 @@ import { m } from "../../paraglide/messages";
 import { Form } from "../../ui/kit/Form";
 import { Switch } from "../../ui/kit/Switch";
 
-/** Whether the task keeps to the dish, as a switch row in a dialog form. */
 export function ModelAreaField({
   value,
   onChange,

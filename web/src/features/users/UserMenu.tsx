@@ -20,13 +20,11 @@ import { Form } from "../../ui/kit/Form";
 import { toast } from "../../ui/kit/Toast";
 import { PasswordField } from "../../ui/PasswordField";
 
-/** Everything an administrator does to another account, in one row menu. */
 export function UserMenu({ account }: { account: UserAccount }) {
   const confirmDestructive = useConfirmDestructive();
   const { busy, run } = useAsyncAction();
   const [resetting, setResetting] = useState(false);
 
-  /** Runs a command; `done` confirms one whose effect the row does not show. */
   const act = (work: () => Promise<unknown>, failure: string, done?: string) =>
     void run(work, failure, {
       onSuccess: () => {

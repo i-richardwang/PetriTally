@@ -139,7 +139,6 @@ def write_manifest(
 
 
 def encoded_image(width: int = 100, height: int = 80, variant: int = 0) -> bytes:
-    """Canonical-format bytes; ``variant`` makes distinct valid images."""
     pixels = np.zeros((height, width, 3), np.uint8)
     pixels[:] = (
         (variant * 37) % 256,

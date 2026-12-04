@@ -37,8 +37,6 @@ function WorkersPage() {
   const { workers } = Route.useLoaderData();
   const { user } = workbench.useLoaderData();
   const [enrolling, setEnrolling] = useState(false);
-  // The install command names the package this workbench ships, read when
-  // it is asked for rather than with every refresh of the list.
   const installing = useLoadedDialog<{ install: string | null }>();
   const administers = isAdmin(user);
   const enroll = () => setEnrolling(true);

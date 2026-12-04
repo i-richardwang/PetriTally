@@ -1,5 +1,3 @@
-"""The pixel window a dish coverage frames, as training and inference share it."""
-
 from __future__ import annotations
 
 import pytest
@@ -26,9 +24,7 @@ def test_coverage_decodes_the_frozen_dish_and_encodes_it_back() -> None:
 
 def test_window_rounds_outward_and_clips_to_the_image() -> None:
     coverage = ImageCoverage(120.5, 80.0, 40.0, 0.15)
-    # Reach 46: x 74.5..166.5 and y 34..126 round outward to whole pixels.
     assert coverage_window(coverage, 200, 160) == PixelWindow(74, 34, 93, 92)
-    # A dish at the edge keeps only what the image holds.
     assert coverage_window(coverage, 150, 100) == PixelWindow(74, 34, 76, 66)
     assert coverage_window(ImageCoverage(10.0, 10.0, 30.0, 0.0), 50, 50) == (
         PixelWindow(0, 0, 40, 40)

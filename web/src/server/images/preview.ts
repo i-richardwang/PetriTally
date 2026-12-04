@@ -12,24 +12,12 @@ import {
 import { imageBlobKey, imagePreviewKey } from "./keys";
 import { processImage } from "./processing";
 
-/**
- * A preview is an image made small enough to arrive at once: what a reader
- * looks at while the image itself is on its way, and all that a picture
- * beside a list needs. It holds the whole frame, so anything drawn over the
- * image lines up with it once it is stretched to the image's size.
- *
- * At this edge and quality a preview weighs a small fraction of its image and
- * still fills a screen without visible softness.
- */
+// Previews preserve the full image frame so overlays align when scaled.
 const EDGE_PIXELS = 2048;
 const QUALITY = 60;
 
 const preparing = createSingleFlight<boolean>();
 
-/**
- * Stores the preview of an image that has none yet. False when no such image
- * is stored.
- */
 export function prepareImagePreview(digest: string): Promise<boolean> {
   return preparing(digest, () =>
     processImage(async () => {
@@ -54,7 +42,6 @@ export function prepareImagePreview(digest: string): Promise<boolean> {
   );
 }
 
-/** An image's preview, prepared first if it has none; null when no such image is stored. */
 export async function openImagePreview(
   digest: string,
 ): Promise<OpenBlob | null> {

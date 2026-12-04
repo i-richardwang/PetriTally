@@ -1,5 +1,3 @@
-"""Box annotations: the canonical training data of a dataset."""
-
 from __future__ import annotations
 
 from collections.abc import Sequence
@@ -85,7 +83,6 @@ class BoxInstance(Protocol):
 def validate_instances(
     instances: Sequence[BoxInstance], width: int, height: int, context: str
 ) -> None:
-    """Check instance identities and pixel bounds after wire decoding."""
     identifiers: set[str] = set()
     for index, instance in enumerate(instances):
         location = f"{context}.instances[{index}]"

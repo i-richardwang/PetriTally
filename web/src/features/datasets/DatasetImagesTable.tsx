@@ -32,11 +32,6 @@ import { RemoveImageButton } from "./RemoveImageButton";
 
 type Filter = DatasetImageState | "all";
 
-/**
- * Searchable images, with their review state (one of four, filtered by the
- * toolbar, with a note where the state leaves something unsaid), quality and
- * count.
- */
 export function DatasetImagesTable({
   dataset,
   empty,

@@ -16,17 +16,8 @@ import {
   validationImages,
 } from "./review-queue";
 
-/** What a reviewer does with changes: accept, reject, or undo an accepted one. */
 export type Decision = "apply" | "reject" | "revert";
 
-/**
- * The decisions a batch's review sends, each read again by the page once it
- * is stored, and the commands over the whole batch: accept every
- * high-confidence suggestion (with scanned images that propose nothing),
- * confirm the scanned images that hold nothing to check, revert what was
- * accepted, and reject what is left. Each asks first, naming how many
- * changes and images it touches and whether any is in a validation subset.
- */
 export function useBatchCommands(detail: BatchDetail) {
   const action = useAsyncAction();
   const confirmDestructive = useConfirmDestructive();
@@ -62,7 +53,7 @@ export function useBatchCommands(detail: BatchDetail) {
     const count = [...touched].filter((id) => val.has(id)).length;
     return count ? m.batch_accept_certain_val({ count }) : null;
   };
-  /** Asks before `run`; a decision that fails keeps the question open. */
+  // Reject onOk when the action fails so the confirmation modal stays open.
   const ask = (
     title: string,
     content: (string | null)[],
@@ -143,7 +134,6 @@ export function useBatchCommands(detail: BatchDetail) {
       extra = [],
     }: {
       onTrial?: () => void;
-      /** Offers to confirm the scanned images that hold nothing to check. */
       withClean?: boolean;
       extra?: DropdownItem[];
     }): DropdownItem[] => {
@@ -185,10 +175,6 @@ export function useBatchCommands(detail: BatchDetail) {
   };
 }
 
-/**
- * Opens an image of a batch where it is kept: its dataset, its unit, or the
- * model's image page, naming the batch so the page leads back to its review.
- */
 export function useOpenImage(detail: BatchDetail) {
   const navigate = useNavigate();
   const fromBatch = detail.batch.id;

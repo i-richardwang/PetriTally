@@ -21,7 +21,6 @@ const sown = observation(1, ["ungerminated", "germinated"]);
 const grown = observation(2, ["germinated"]);
 const rooted = observation(3, ["rooted"], "rooting");
 
-/** Three dishes of one treatment: 10, 20 and 40 seeds sown, 5, 15 and 40 germinated. */
 const DISHES = [
   photograph("a", sown, { detectionTally: { ungerminated: 10 } }),
   photograph("b", sown, { detectionTally: { ungerminated: 20 } }),
@@ -134,7 +133,7 @@ describe("the summary by treatment", () => {
       }),
     );
     expect(summaryCell(summary, "t", sown.id)!.count?.n).toBe(3);
-    // T-2 is out: T-1 grew 5 of 10 and T-3 40 of 40.
+    // T-2 excluded; remaining rates are 5/10 and 40/40.
     expect(summaryCell(summary, "t", grown.id)!.count?.mean).toBe(22.5);
     expect(summaryCell(summary, "t", grown.id)!.rate).toEqual({
       n: 2,
@@ -169,7 +168,6 @@ describe("the summary by treatment", () => {
     expect(summaryCell(summary, "t", sown.id)!.count?.n).toBe(2);
     expect(summaryCell(summary, "t", grown.id)!.count?.n).toBe(3);
     expect(summaryCell(summary, "t", grown.id)!.rate?.n).toBe(2);
-    // The summary names the unit its rates are missing.
     expect(summary.unrated).toEqual([{ id: "a", code: "T-1" }]);
   });
 
@@ -196,7 +194,6 @@ describe("the summary by treatment", () => {
         ],
       }),
     );
-    // T-1 shows 5 germinated among 10 seeds on the day it names.
     expect(summaryCell(summary, "t", grown.id)!.rate?.n).toBe(3);
     expect(summaryCell(summary, "t", grown.id)!.rate?.mean).toBe(0.75);
     expect(summaryCell(summary, "t", sown.id)!.rate).toBeNull();
@@ -229,7 +226,7 @@ describe("the summary by treatment", () => {
         ],
       }),
     );
-    // T-1 sowed 10 and T-2 20; T-3 has nothing that day.
+    // T-1 baseline 10, T-2 baseline 20; T-3 has no reading on grown.
     expect(summaryCell(summary, "t", grown.id)!.count).toEqual({
       n: 2,
       mean: 10,

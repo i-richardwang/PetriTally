@@ -14,7 +14,7 @@ if (!port) throw new Error("Dish analysis requires a compute thread");
 const cv = createRequire(import.meta.url)(
   "@techstark/opencv-js",
 ) as typeof OpenCV & { then: (ready: () => void) => void };
-// Emscripten's module is itself thenable: resolve readiness without assimilating it.
+// Emscripten's module is thenable; resolve with void to avoid Promise assimilation.
 const ready = new Promise<void>((resolve) => cv.then(() => resolve()));
 
 function detect({ pixels, width, height }: DishRequest): DishCircle | null {

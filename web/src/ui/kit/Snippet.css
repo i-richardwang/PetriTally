@@ -13,7 +13,6 @@
   background: var(--color-fill-quaternary);
 }
 
-/* The value stays on one line, whole, and scrolls sideways when it is wider than the row. */
 .ui-snippet-code {
   overflow-x: auto;
   flex: 1;

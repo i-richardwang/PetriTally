@@ -16,13 +16,11 @@ const FORM_ID = "add-photos";
 interface AddPhotosDialogProps {
   experiment: string;
   observation: ExperimentObservation;
-  /** The day's units with those it already holds a photograph of, and the reader's batches. */
   placing: PhotoPlacing;
   open: boolean;
   onClose: () => void;
 }
 
-/** Adds photographs to an observation day already recorded, each matched to its unit. */
 export function AddPhotosDialog(props: AddPhotosDialogProps) {
   return (
     <DialogSession open={props.open}>

@@ -10,16 +10,10 @@ import { useConfirmDestructive } from "../../ui/confirmDestructive";
 import { useAsyncAction } from "../../ui/hooks/useAsyncAction";
 import { useRouteRefresh } from "../../ui/hooks/useRouteRefresh";
 
-/**
- * What the run's page can do to the run: pause it, open the dialog that
- * continues it, cancel it. The status menu and the notices under the run
- * share one, so a pause begun from either shows on the status; the page
- * holds the dialog it opens.
- */
 export function useTrainingRunControl(detail: ManagedTrainingDetail) {
   const confirmDestructive = useConfirmDestructive();
   const { run } = detail;
-  // A blocked run follows the other run as it moves.
+  // Poll while blocked so the view updates when the blocking run finishes.
   useRouteRefresh(
     10_000,
     isTrainingRunActive(run) || detail.blockedByRunId !== null,
@@ -51,10 +45,7 @@ export function useTrainingRunControl(detail: ManagedTrainingDetail) {
 
 export type TrainingRunControl = ReturnType<typeof useTrainingRunControl>;
 
-/**
- * Sends a control to the run as the page read it, so a run that has moved
- * on since refuses it.
- */
+// Sends `run.attempt` for optimistic concurrency; stale control actions are rejected server-side.
 export function controlRun(
   { dataset, run }: Pick<ManagedTrainingDetail, "dataset" | "run">,
   control: TrainingControl,

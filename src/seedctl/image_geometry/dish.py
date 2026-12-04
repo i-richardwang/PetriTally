@@ -1,5 +1,3 @@
-"""Locate a dish from a bounded thumbnail, without producing full-image masks."""
-
 from __future__ import annotations
 
 from dataclasses import dataclass

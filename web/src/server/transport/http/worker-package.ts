@@ -1,11 +1,6 @@
 import type { WorkerPackage } from "../../workers/public";
 
-/**
- * Serves the worker package this workbench ships under its wheel name. The
- * name stays the same from one deployment to the next while the content
- * changes, so the answer carries the content's digest as its entity tag and
- * an installer's cache revalidates it rather than reusing it.
- */
+// Wheel filename stays constant across releases, so revalidate via content-digest ETag.
 export function workerPackageResponse(
   shipped: WorkerPackage | null,
   filename: string,
@@ -28,10 +23,6 @@ export function workerPackageResponse(
   });
 }
 
-/**
- * Describes the complete installable runtime: wheel, Python, dependencies
- * and host protocol. Its identity changes even for dependency-only releases.
- */
 export function workerPackageDescription(
   shipped: WorkerPackage | null,
 ): Response {

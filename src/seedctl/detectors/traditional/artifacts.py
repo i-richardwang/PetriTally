@@ -17,8 +17,6 @@ from seedctl.detectors.traditional.scoring import CandidateModel
 
 @dataclass(frozen=True)
 class ImageArtifacts:
-    """What local recognition writes for one image: the result and its rendered views."""
-
     result: CountResult
     result_json: bytes
     overlay_jpeg: bytes

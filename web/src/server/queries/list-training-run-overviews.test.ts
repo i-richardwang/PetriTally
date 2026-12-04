@@ -16,7 +16,6 @@ import {
 } from "../training/runs";
 import { listTrainingRunOverviews } from "./list-training-run-overviews";
 
-/** The account that sends this file's runs. */
 const account = (await signInAs("member")).user.id;
 
 test("training overviews list the dataset's runs and bound the requested page", async () => {
@@ -54,7 +53,6 @@ test("training overviews count epochs and select metrics only from the current a
     owner.workerId,
     account,
   );
-  /** Test wall clock anchors the fixture or expiry assertion relative to the live database. */
   const start = new Date();
   expect((await claimTrainingRun(owner, start))?.id).toBe(run.id);
   await enterTrainingPhase(run.id, "training", owner, start);

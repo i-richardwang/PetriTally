@@ -1,5 +1,3 @@
-"""The canonical YOLO training recipe contract."""
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -10,8 +8,6 @@ from seedctl.contracts.validation import validate_wire_contract
 
 @dataclass(frozen=True)
 class TrainingRecipe:
-    """A validated training identity carried by every run and model version."""
-
     base_model_reference: str
     base_model_digest: str
     parameters: dict[str, Any]

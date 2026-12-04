@@ -1,12 +1,3 @@
-"""The canonical images this machine holds, shared by inference and training.
-
-An image is named by the digest of its bytes and never changes, so one copy
-serves every model version that reads it and every run that trains on it. A
-file appears under its digest only after its bytes were verified, so a file
-that exists is the image. Work pins what it is about to read; the cache keeps
-within its budget by forgetting the least recently used images nothing pins.
-"""
-
 from __future__ import annotations
 
 import logging
@@ -40,14 +31,13 @@ class ImageCache:
         self.root = root
         self.budget_bytes = budget_bytes
         self._lock = threading.Lock()
-        #: By digest, in the order of use: the most recently used last.
+        # Ordered by recency (LRU first).
         self._sizes: dict[str, int] = {}
         self._pins: Counter[str] = Counter()
         self._pending: dict[str, Future[Path]] = {}
         self._pool = ThreadPoolExecutor(
             max_workers=DOWNLOADS, thread_name_prefix="image-fetch"
         )
-        # An interrupted write never became an image; nothing can resume it.
         shutil.rmtree(root / _PARTIAL, ignore_errors=True)
         held = [(path, path.stat()) for path in root.glob(f"??/*{CANONICAL_EXTENSION}")]
         for path, status in sorted(held, key=lambda image: image[1].st_mtime):
@@ -57,11 +47,7 @@ class ImageCache:
         return self.root / digest[:2] / f"{digest}{CANONICAL_EXTENSION}"
 
     def fetch(self, digest: str, download: Download) -> Future[Path]:
-        """
-        Pin the image and answer with its file once it is here. Each call is
-        one pin that the caller ends with `release`, whether or not the
-        fetch succeeded. Concurrent fetches of one digest share one download.
-        """
+        """Pin digest and return a deduplicated path future; caller must always call release()."""
         with self._lock:
             self._pins[digest] += 1
             if digest in self._sizes and self._touch(digest):
@@ -85,7 +71,6 @@ class ImageCache:
     def holding(
         self, digests: Iterable[str], download: Download
     ) -> Iterator[dict[str, Future[Path]]]:
-        """Pin a set of images for as long as the work that reads them runs."""
         pending: dict[str, Future[Path]] = {}
         try:
             for digest in dict.fromkeys(digests):
@@ -126,9 +111,8 @@ class ImageCache:
         total = sum(self._sizes.values())
         if total <= self.budget_bytes:
             return
-        # File times order what every process sharing the directory used. A
-        # clock too coarse to tell two uses apart leaves this process's own
-        # order of use, which the sort keeps.
+        # Sort by mtime to reflect cross-process access; Timsort preserves in-process LRU
+        # order when filesystem mtime granularity ties.
         idle = [digest for digest in self._sizes if digest not in self._pins]
         idle.sort(key=lambda digest: self.path(digest).stat().st_mtime)
         for digest in idle:
@@ -138,11 +122,7 @@ class ImageCache:
             total -= self._sizes.pop(digest)
 
     def _touch(self, digest: str) -> bool:
-        """
-        Mark the image used, since recency orders what the budget forgets.
-        A file someone removed behind the cache's back is fetched again,
-        never handed to a detector that would record its absence as a result.
-        """
+        """Update mtime and LRU order; return False to trigger a re-fetch if the file disappeared on disk."""
         try:
             os.utime(self.path(digest))
         except FileNotFoundError:
@@ -156,7 +136,6 @@ def wait_for(
     future: Future[Path],
     cancelled: Callable[[], bool],
 ) -> Path:
-    """The fetched file, or `CancelledError` once the caller stops waiting."""
     while True:
         if cancelled():
             raise CancelledError

@@ -1,5 +1,3 @@
-"""Enforce Python package ownership and reject dependency cycles."""
-
 from __future__ import annotations
 
 import ast

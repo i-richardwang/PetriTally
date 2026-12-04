@@ -16,11 +16,6 @@ import { RecordCultureEventDialog } from "./RecordCultureEventDialog";
 import { UnitBaselineDialog } from "./UnitBaselineDialog";
 import { choiceSize, type UnitChoice } from "./unit-choice";
 
-/**
- * Commands for the selected units, shown while any unit is selected. With
- * nothing selected the bar keeps its place, invisible, so selecting shifts
- * nothing around it.
- */
 export function UnitSelectionBar({
   experiment,
   choice,
@@ -34,8 +29,7 @@ export function UnitSelectionBar({
   observations: ExperimentObservation[];
   onClear: () => void;
 }) {
-  // A dialog acts on the units chosen when it opened, whatever a refresh
-  // does to the selection meanwhile.
+  // Snapshot selection on open so background refreshes do not alter the dialog target.
   const dialog = useDialog<{
     record: UnitChoice;
     baseline: UnitChoice;
@@ -46,6 +40,7 @@ export function UnitSelectionBar({
     dialog.close();
     onClear();
   };
+  // Keep invisible instead of unmounting to prevent layout shift.
   const hidden = size === 0;
 
   return (
@@ -79,7 +74,6 @@ export function UnitSelectionBar({
           }
         />
         <ToolbarButton
-          // A baseline other than the first observation takes a second one.
           disabled={observations.length < 2}
           render={
             <Button
@@ -93,7 +87,6 @@ export function UnitSelectionBar({
           }
         />
         <ToolbarButton
-          // Units move one by one; a whole treatment is not moved.
           disabled={treatments.length < 2 || !("units" in choice)}
           render={
             <Button

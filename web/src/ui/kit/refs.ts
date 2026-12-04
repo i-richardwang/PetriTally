@@ -1,6 +1,5 @@
 import type { Ref } from "react";
 
-/** Combines refs into one callback ref that sets and clears each of them. */
 export function mergeRefs<T>(refs: (Ref<T> | undefined)[]) {
   return (node: T | null) => {
     const cleanups = refs.map((ref) => {

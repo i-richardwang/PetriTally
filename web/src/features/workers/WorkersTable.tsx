@@ -27,7 +27,6 @@ import {
   workerPresenceTone,
 } from "./labels";
 
-/** Every enrolled Worker with whose it is, and the ones the reader removes. */
 export function WorkersTable({
   workers,
   empty,

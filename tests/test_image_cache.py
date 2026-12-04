@@ -12,9 +12,9 @@ from seedctl.worker.images import ImageCache
 
 @pytest.fixture(params=["fine", "coarse"])
 def clock(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
-    """File times that tell every use apart, or none of them."""
     if request.param == "fine":
         return
+    # Simulate coarse filesystem mtime granularity where timestamps tie.
     replace, touch = os.replace, os.utime
 
     def written(source: Path, target: Path) -> None:
@@ -42,14 +42,14 @@ def test_the_cache_forgets_the_least_recently_used_image_nothing_pins(
     try:
         read(touched)
         read(stale)
-        read(touched)  # read after `stale`, so `stale` is now the older one
+        read(touched)
         with cache.holding([pinned], contents.__getitem__) as pending:
             pending[pinned].result()
-            read(touched)  # over budget: the stale image goes
+            read(touched)
             assert not cache.path(stale).exists()
             assert cache.path(touched).is_file()
             cache.budget_bytes = 0
-            read(touched)  # nothing may stay, yet what work holds does
+            read(touched)
             assert not cache.path(touched).exists()
             assert cache.path(pinned).is_file()
     finally:

@@ -46,7 +46,6 @@ def test_runtime_identity_covers_behavior_without_changing_artifact_identity(
 
 
 def test_pipeline_fingerprint_covers_algorithm_module_dependencies() -> None:
-    """Moving algorithm code must not remove it from the execution identity."""
     import ast
 
     from seedctl.detectors.traditional.identity import _PIPELINE_FILES

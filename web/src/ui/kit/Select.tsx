@@ -8,44 +8,29 @@ import { defaultPortalContainer } from "./floating";
 import { Hotkey } from "./Hotkey";
 import { Icon } from "./Icon";
 
-/*
- * A controlled select of one value from a flat list of options. Without a
- * `variant` the trigger is outlined in the light scheme and filled in the dark
- * one; CSS picks it from `.dark`. The popup reuses the menu blocks from
- * DropdownMenu.css. An option's label is also what the trigger shows for it.
- */
-
 export type SelectSize = "middle" | "small";
 export type SelectVariant = "borderless" | "filled";
 
 interface SelectOption<Value = string> {
   disabled?: boolean;
-  /** A shortcut that picks this option elsewhere, shown at the end of its row. */
   hotkey?: string;
   label: ReactNode;
   value: Value;
 }
 
 interface SelectBaseProps<Value> {
-  /** Accessible name of the trigger when no visible label is associated with it. */
   "aria-label"?: string;
   className?: string;
-  /** Integrates the trigger into a containing toolbar. */
   triggerRender?: BaseSelect.Trigger.Props["render"];
   disabled?: boolean;
   id?: string;
   options: SelectOption<Value>[];
   placeholder?: ReactNode;
-  /** `content` lets the popup grow past the trigger's width to fit its options. */
   popupWidth?: "trigger" | "content";
   size?: SelectSize;
   variant?: SelectVariant;
 }
 
-/**
- * With `allowClear`, Backspace or Delete on the trigger empties the value and
- * `onChange` receives `null`; the clear glyph does the same for a pointer.
- */
 type SelectProps<Value = string> = SelectBaseProps<Value> &
   (
     | { allowClear?: false; onChange: (value: Value) => void; value: Value }
@@ -109,7 +94,7 @@ export function Select<Value = string>(props: SelectProps<Value>) {
 
   const showClear = props.allowClear && value !== null && !disabled;
 
-  /* The glyph sits inside the trigger, so its pointer events stop here and never open the popup. */
+  // Stop pointer events so clicking the clear icon inside the trigger does not open the popup.
   const holdPointer = (event: SyntheticEvent) => {
     event.preventDefault();
     event.stopPropagation();

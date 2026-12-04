@@ -11,14 +11,6 @@ import {
 import { cn } from "./cn";
 import { springTransition } from "./motionToken";
 
-/*
- * A controlled switch. The thumb stretches while pressed and springs to its
- * place. Its geometry lives in Switch.css; two motion values from 0 to 1, how
- * far it has travelled and how far it is stretched, are written straight to
- * the element as `--ui-switch-on` and `--ui-switch-stretch`, so React never
- * rewrites them mid-flight.
- */
-
 type SwitchSize = "middle" | "small";
 
 const THUMB_SPRING = { damping: 24, stiffness: 360 };
@@ -52,6 +44,7 @@ function SwitchThumb({
       }) as CSSProperties,
   );
 
+  // Write motion values directly to CSS variables so React re-renders do not interrupt spring animations.
   useEffect(() => {
     const el = ref.current;
     if (!el) return;

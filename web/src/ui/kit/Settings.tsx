@@ -3,18 +3,6 @@ import type { ReactNode } from "react";
 import { SectionHeader } from "./SectionHeader";
 import { Skeleton } from "./Skeleton";
 
-/*
- * A group of a settings page: a tray with the group's `SectionHeader` (its
- * title and an `extra` at its end: a count, a small button), and an inner
- * panel lifted 3px inside it holding the group's content, which runs to the
- * panel's edges: `SettingsRow`s or a table.
- *
- * `SettingsRow` is one setting in the panel: its label and its control in a
- * column at the end of the row at least 240px or a third of the row wide.
- * `SettingsValueRow` is one fact about the reader: its label in a 160px
- * column, the value right after it and an `action` at the row's end. Rows
- * are ruled apart.
- */
 export function SettingsGroup({
   children,
   extra,
@@ -23,7 +11,6 @@ export function SettingsGroup({
 }: {
   children: ReactNode;
   extra?: ReactNode;
-  /** Makes the group a link target. */
   id?: string;
   title: string;
 }) {
@@ -41,7 +28,6 @@ export function SettingsRow({
   children,
   label,
 }: {
-  /** The setting's value or the control that changes it. */
   children: ReactNode;
   label: ReactNode;
 }) {
@@ -79,10 +65,6 @@ export function SettingsValueRow({
   );
 }
 
-/**
- * A `SettingsGroup` while it loads: the heading's bone over the panel's
- * content in its own shape (a `TableSkeleton`), or over `rows` setting rows.
- */
 export function SettingsGroupSkeleton({
   children,
   rows = 2,

@@ -4,7 +4,6 @@ import { Descriptions, DescriptionsItem } from "../../ui/kit/Descriptions";
 import { PreviewMedia } from "../../ui/kit/PreviewLayout";
 import { previewSrc } from "../../ui/viewport/picture";
 
-/** One waiting photograph beside the list: the picture and how large it is. */
 export function BatchPhotoPreview({ photo }: { photo: BatchPhotoOverview }) {
   return (
     <>

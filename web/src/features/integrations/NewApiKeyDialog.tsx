@@ -31,11 +31,6 @@ const EXPIRY_OPTIONS = [
   { id: "never", label: m.api_key_expiry_never, days: null },
 ] as const;
 
-/**
- * Names a key and picks what it may reach and how long it lasts. Once issued,
- * the form closes and the secret is shown, the only time it is visible; the
- * key list refreshes when that closes.
- */
 export function NewApiKeyDialog({
   open,
   onClose,

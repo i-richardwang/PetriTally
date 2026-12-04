@@ -1,5 +1,3 @@
-"""The photograph files a command is asked to read."""
-
 from __future__ import annotations
 
 from collections.abc import Callable

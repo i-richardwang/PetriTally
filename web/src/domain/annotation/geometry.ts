@@ -9,21 +9,18 @@ export interface Point {
 export const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"] as const;
 export type Handle = (typeof HANDLES)[number];
 
-/** Smallest box edge, in image pixels, that still counts as an instance. */
 const MIN_BOX_SIZE = 2;
 
 function clamp(value: number, minimum: number, maximum: number): number {
   return Math.min(Math.max(value, minimum), maximum);
 }
 
-/** Two boxes cover exactly the same pixels. */
 export function sameBox(a: ImageRectangle, b: ImageRectangle): boolean {
   return (
     a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height
   );
 }
 
-/** Intersects a box with the image; returns null when nothing usable remains. */
 export function clipToImage(
   box: ImageRectangle,
   image: ImageSize,
@@ -40,7 +37,6 @@ export function clipToImage(
   return { x: left, y: top, width, height };
 }
 
-/** Builds a box of the given side centered on a point, then clips it to the image. */
 export function boxAround(
   center: Point,
   side: number,
@@ -57,7 +53,6 @@ export function boxAround(
   );
 }
 
-/** Translates a box, keeping its size and holding it inside the image. */
 export function moveBox(
   box: ImageRectangle,
   delta: Point,
@@ -70,7 +65,6 @@ export function moveBox(
   };
 }
 
-/** Drags one handle of a box by a delta; opposite edges stay fixed. */
 export function resizeBox(
   box: ImageRectangle,
   handle: Handle,
@@ -97,7 +91,6 @@ export function resizeBox(
   return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
-/** Positions of the eight resize handles in image pixels. */
 export function handlePositions(box: ImageRectangle): Record<Handle, Point> {
   const midX = box.x + box.width / 2;
   const midY = box.y + box.height / 2;

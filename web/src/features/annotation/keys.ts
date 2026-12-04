@@ -1,10 +1,8 @@
 import { useEffect, useEffectEvent, useState } from "react";
 
-/** Open popups (a Select's options, a menu, a dialog) own the keys typed in them. */
 const KEY_OWNERS =
   "[role='listbox'], [role='menu'], [role='dialog'], [role='alertdialog']";
 
-/** A key typed into text, a select or an open popup belongs there, not to the image. */
 export function isOwnedKey(target: EventTarget | null): boolean {
   return (
     target instanceof HTMLElement &&
@@ -16,14 +14,9 @@ export function isOwnedKey(target: EventTarget | null): boolean {
   );
 }
 
-/** Controls that answer Enter and the arrow keys themselves while focused. */
+// Interactive controls that handle Enter and arrow keys natively while focused.
 const KEY_HANDLERS = "button, a[href], input, select, textarea, [role]";
 
-/**
- * The single keys a workbench answers: Enter, the arrows and C, each bound
- * by the page to what it does there, unless a control holding focus answers
- * them itself.
- */
 export function useWorkbenchKeys(
   bindings: Partial<Record<WorkbenchKey, () => unknown>>,
 ) {
@@ -49,10 +42,7 @@ export function useWorkbenchKeys(
   }, []);
 }
 
-/**
- * Mod+S stores the page's work, or does nothing while there is none to
- * store; either way the browser's own saving of the page stays out of it.
- */
+// Always suppress the browser Save dialog on Mod+S, even when there is nothing to save.
 export function useSaveKey(save: (() => unknown) | undefined) {
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
     if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) {
@@ -69,16 +59,10 @@ export function useSaveKey(save: (() => unknown) | undefined) {
   }, []);
 }
 
-/** Keys a change review takes from the focused control even when it does nothing with them. */
+// Suppress focused-control defaults for review shortcuts even when no handler is bound.
 const REVIEW_KEYS = new Set(["Enter", "Backspace", "ArrowUp", "ArrowDown"]);
 
-/**
- * The keys of a change review, answered wherever focus rests on the page,
- * including on a button just clicked: text fields and open popups keep
- * theirs. A key the review answers is taken from the focused control, so a
- * focused button never acts on it a second time. `space` is told when Space
- * goes down and up again.
- */
+// Intercepts review shortcuts even when a button has focus (unlike useWorkbenchKeys) to prevent double triggers.
 export function useReviewKeys(handlers: {
   accept?: () => unknown;
   reject?: () => unknown;
@@ -133,14 +117,8 @@ export function useReviewKeys(handlers: {
   }, []);
 }
 
-/** The key held to see the photograph bare. */
 export const PEEK_KEY = "h";
 
-/**
- * True while H is held: whatever is drawn over the image steps aside so the
- * photograph shows bare, locked or not, and returns when the key is let go
- * or the window loses focus.
- */
 export function usePeekKey(): boolean {
   const [peeking, setPeeking] = useState(false);
   useEffect(() => {

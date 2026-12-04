@@ -1,12 +1,10 @@
-"""Admission and cancellation of work within a borrowed execution scope."""
-
 import threading
 
 from seedctl.worker.process import ProcessScope
 
 
 class WorkerControl:
-    """Draining ends admission; stopping also interrupts admitted work."""
+    """Draining stops new task claims; stopping also interrupts active work."""
 
     def __init__(self, processes: ProcessScope) -> None:
         self.stopped = threading.Event()

@@ -26,15 +26,10 @@ import {
 import { importModelUpload } from "../training/public";
 import { command, query } from "./definition";
 
-/**
- * A model is a recognition task: the question an observation asks of its
- * photographs. Its versions are the machines that have learned to answer it.
- */
 export const modelOperations = [
   query({
     name: "list-models",
-    description:
-      "List the recognition tasks an observation may be read for, and the classes each one finds",
+    description: "List all models and their declared classes.",
     input: z.strictObject({}),
     output: z.array(modelSchema),
     handler: () => listModels(),
@@ -43,7 +38,7 @@ export const modelOperations = [
     transaction: "operation",
     name: "create-model",
     description:
-      "Name a recognition task the workbench does not have yet, with the classes a reviewer will draw, countedClasses when an observation should count fewer of them unless it names its own, and, for a task about the culture dish, area 'dish' so that AI annotation, training and detection keep to the dish each photo shows. It can be observed and annotated straight away; a version to detect it comes later, from training",
+      "Create a model with fixed classes, optional default `countedClasses`, and `area` (`dish` or `image`). Can be used for observations and annotation immediately before any trained version exists.",
     destructive: false,
     input: modelRequestSchema,
     output: modelSchema,
@@ -53,7 +48,7 @@ export const modelOperations = [
     transaction: "operation",
     name: "update-model-settings",
     description:
-      "Change which of its classes an observation counts unless it names its own, where a recognition task looks ('dish' keeps AI annotation, training and detection to the culture dish; 'image' uses the whole photo) and how an AI agent annotates it: the instructions describing the bodies to box, and the source region each look takes. The classes stay fixed; observations, runs, snapshots and versions already made keep the settings they were made with",
+      "Update a model's default `countedClasses`, `area` (`dish` or `image`), and AI annotation instructions/tiling. Classes remain immutable; existing observations, runs, snapshots, and versions keep their prior settings.",
     destructive: true,
     input: modelSettingsRequestSchema,
     output: modelSchema,
@@ -62,7 +57,8 @@ export const modelOperations = [
   command({
     transaction: "operation",
     name: "delete-model",
-    description: "Delete a recognition task that holds no records",
+    description:
+      "Delete a model that has no versions, observations, reviews, datasets, or runs.",
     destructive: true,
     input: modelRefSchema,
     output: z.null(),

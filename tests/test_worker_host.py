@@ -46,7 +46,6 @@ def test_runtime_probe_reserves_stdout_for_its_json_response(monkeypatch, capsys
 
 
 def _serve_ready(monkeypatch, respond) -> list[httpx.Request]:
-    """Answers the readiness check through the client the host builds."""
     requests: list[httpx.Request] = []
 
     def handle(request: httpx.Request) -> httpx.Response:
@@ -343,7 +342,6 @@ def test_a_process_waiting_for_a_profile_gives_up_when_asked_to_stop(tmp_path) -
 
 
 def _hosted(directory: Path, then: str, *, grace: float) -> subprocess.Popen[bytes]:
-    """A process that waits to be stopped as a hosted Worker does, and then does `then`."""
     script = f"""
 import sys
 import time
@@ -366,7 +364,6 @@ with runtime.running_profile(Path({str(directory)!r}), hosted=True) as control:
 
 
 def _let_go(process: subprocess.Popen[bytes]) -> int:
-    """Closes the standard input of a hosted process, and says how it ended."""
     assert process.stdin is not None and process.stdout is not None
     process.stdin.close()
     try:
@@ -471,7 +468,7 @@ def test_execution_scope_reaps_descendants_after_the_root_exits(tmp_path):
     from seedctl.worker.host.lock import _try_lock
 
     with heartbeat.with_suffix(".lock").open("a+b") as resource:
-        # Windows lets go of an ended process's locks in its own time.
+        # Windows releases file locks asynchronously after process exit.
         deadline = time.monotonic() + 5
         while not _try_lock(resource):
             assert time.monotonic() < deadline

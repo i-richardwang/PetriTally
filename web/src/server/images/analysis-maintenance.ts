@@ -22,7 +22,7 @@ function needsAnalysis() {
   );
 }
 
-/** Claim one image in a short transaction; decoding never holds database locks. */
+// Claim in a short transaction so image decoding never holds DB locks.
 async function claimImage(attemptedBefore: Date) {
   return transaction(async (db) => {
     const [image] = await db
@@ -53,7 +53,7 @@ async function claimImage(attemptedBefore: Date) {
   });
 }
 
-/** Failures keep their attempt time, so retries remain fair across process restarts. */
+// Preserve attempt timestamps on failure so retries stay fair across restarts.
 export function createImageAnalysisRefresher(analyze = analyzeImage) {
   return async ({
     limit = 100,
@@ -74,7 +74,7 @@ export function createImageAnalysisRefresher(analyze = analyzeImage) {
       const image = await claimImage(attemptedBefore);
       if (!image) break;
       result.examined++;
-      // Store transport failures affect the whole service and reach scheduler backoff.
+      // Let blob store transport errors propagate to trigger scheduler backoff.
       const bytes = await readBlob(imageBlobKey(image.id));
       let analysis = null;
       try {
@@ -92,7 +92,7 @@ export function createImageAnalysisRefresher(analyze = analyzeImage) {
         result.failed++;
         continue;
       }
-      // A later ingestion or retry owns its result; stale work cannot replace it.
+      // Guard against overwriting results from a newer ingestion or retry.
       const updated = await (
         await database()
       )

@@ -179,10 +179,8 @@ describe("the sheet an agent reads", () => {
       reading: null,
       exclusion: { reason: "event", event: contaminated },
     });
-    // An unclear photograph takes its own day out, where the experiment does not count it.
     expect(rowCell(sheet, "c1", day1).exclusion).toEqual({ reason: "unclear" });
     expect(rowCell(sheet, "c1", day2).exclusion).toBeNull();
-    // Each row says what its rates are taken over.
     expect(
       sheet.map((row) => [
         row.unit.id,

@@ -93,7 +93,6 @@ import {
 } from "../testing/training";
 import { trainingHeartbeat } from "../testing/workers";
 
-/** The account that sends this file's runs. */
 const account = (await signInAs("member")).user.id;
 
 test("a model has at most one active training run", async () => {
@@ -275,7 +274,6 @@ test("epochs carry the run's progress and a reclaimed attempt draws its own curv
   const run = await createTrainingRun(dataset.id, recipe, null, account);
   await trainer("epoch-trainer");
   await trainer("epoch-successor");
-  /** Test wall clock anchors the fixture or expiry assertion relative to the live database. */
   const start = new Date();
   expect((await claimTrainingRun(owner("epoch-trainer"), start))?.id).toBe(
     run.id,
@@ -402,7 +400,6 @@ test("an expired attempt cannot report after the same worker reclaims its run", 
   const run = await createTrainingRun(dataset.id, recipe, null, account);
   await trainer("slow-trainer");
   await trainer("fast-trainer");
-  /** Test wall clock anchors the fixture or expiry assertion relative to the live database. */
   const start = new Date();
   expect((await claimTrainingRun(owner("slow-trainer"), start))?.id).toBe(
     run.id,
@@ -429,7 +426,6 @@ test("a restarted worker reclaims its run as a new fenced attempt", async () => 
     ...owner("restarting-trainer", "session-new"),
     attempt: 2,
   };
-  /** Test wall clock anchors the fixture or expiry assertion relative to the live database. */
   const started = new Date();
   await recordTestHeartbeat(trainingHeartbeat(oldSession, started), started);
   expect((await claimTrainingRun(oldSession, started))?.attempt).toBe(1);
@@ -464,7 +460,6 @@ test("a removed worker requires explicit restart before its run can move", async
     "removed-trainer",
     account,
   );
-  /** Test wall clock anchors the fixture or expiry assertion relative to the live database. */
   const at = new Date();
   expect((await claimTrainingRun(owner("removed-trainer"), at))?.id).toBe(
     run.id,
@@ -816,7 +811,6 @@ test("an expired lease cannot be renewed or publish before another worker claims
   const dataset = await trainingDataset("expired-authority");
   const a = await trainer("expired-authority-worker");
   const run = await createTrainingRun(dataset.id, recipe, null, account);
-  /** Test wall clock anchors the fixture or expiry assertion relative to the live database. */
   await claimTrainingRun(a, new Date(Date.now() - 6 * 60_000));
   await expect(renewTrainingRun(run.id, a)).rejects.toThrow(/not owned/);
   await expect(
@@ -882,7 +876,6 @@ test.each([-1, 1])(
       worker.workerId,
       account,
     );
-    /** Test wall clock anchors the fixture or expiry assertion relative to the live database. */
     const at = new Date(Date.now() + direction * 24 * 60 * 60_000);
     expect((await claimTrainingRun(worker, at))?.id).toBe(run.id);
     try {

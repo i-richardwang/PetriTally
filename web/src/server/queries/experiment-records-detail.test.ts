@@ -83,7 +83,6 @@ test("two experiments analyzing one image with one version share one inference",
 });
 
 test("a photograph read by a version that finds fewer classes than its model names the ones left unfound", async () => {
-  // The baseline calls every seed ungerminated; the model tells four states apart.
   const baseline = await traditionalVersion("exp-unfound", "baseline-v1");
   const [digest] = await storeTexts(["unfound-image"]);
   const experiment = await createExperiment({
@@ -106,7 +105,6 @@ test("a photograph read by a version that finds fewer classes than its model nam
   const photograph = async () =>
     (await experimentRecordsDetail(experiment.id))!.images[0]!;
 
-  // Nothing is left unfound by a detection that has not been made.
   expect(await photograph()).toMatchObject({
     state: "pending",
     detectionUnfound: [],
@@ -155,7 +153,6 @@ test("a photograph read by a version that finds fewer classes than its model nam
     ),
   ).toMatchObject({ count: 8, source: "proposal" });
 
-  // A version that finds every class leaves none.
   const trained = await registerTrainedVersion(baseline.modelId);
   await setCurrentVersion({ model: baseline.modelId, version: trained.id });
   await seedDetectionResult(

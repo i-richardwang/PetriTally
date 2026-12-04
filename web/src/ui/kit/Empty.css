@@ -80,11 +80,6 @@
   }
 }
 
-/*
- * The place of a collection with no items (a table's card, a grid of
- * cards): its empty state centered at least 240px tall, on a dashed band of
- * fill where the card would be when `outlined`.
- */
 .ui-empty-place {
   display: flex;
   align-items: center;

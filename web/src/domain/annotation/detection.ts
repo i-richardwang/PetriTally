@@ -6,11 +6,6 @@ import {
   newInstanceId,
 } from "./schema";
 
-/**
- * Default square for a box the reviewer adds. The boxes already on the image
- * are the strongest size prior; an image-relative fallback covers an image
- * with none.
- */
 export function initialBoxSide(
   instances: readonly { bbox: ImageRectangle }[],
   image: ImageSize,
@@ -34,7 +29,6 @@ export function instanceFromBox(
   return { id: newInstanceId(), class: className, bbox };
 }
 
-/** Every box the detection found, as the boxes a review begins from. */
 export function instancesFromDetection(
   result: DetectionResult,
 ): AnnotationInstance[] {

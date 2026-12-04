@@ -1,4 +1,3 @@
-/** Each process entry and whether Bun bundles it directly or Vite supplies it. */
 export const PROCESS_ENTRIES = [
   { path: "server.ts", bundle: true },
   { path: "scripts/collect-blobs.ts", bundle: true },

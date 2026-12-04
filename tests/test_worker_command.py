@@ -16,7 +16,6 @@ class _Terminal(io.StringIO):
 
 
 def _at_a_terminal(monkeypatch, typed) -> None:
-    """Setup runs at a terminal, where `typed` answers the token prompt."""
     monkeypatch.setattr(worker_command.sys, "stdin", _Terminal())
     monkeypatch.setattr(worker_command.getpass, "getpass", typed)
 

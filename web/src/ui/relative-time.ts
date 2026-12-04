@@ -1,6 +1,5 @@
 import { m } from "../paraglide/messages";
 
-/** Elapsed seconds as a localized age, rounded down to the largest whole unit. */
 export function formatAge(seconds: number) {
   if (seconds < 60) return m.relative_time_seconds({ count: seconds });
   if (seconds < 3600) {

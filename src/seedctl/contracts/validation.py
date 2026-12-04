@@ -1,5 +1,3 @@
-"""Validation against wire schemas generated from the Web Zod contracts."""
-
 from __future__ import annotations
 
 import json
@@ -20,9 +18,7 @@ def _validator(name: str) -> Draft202012Validator:
 
 
 def validate_wire_contract(name: str, value: Any, context: str) -> None:
-    """Validate wire structure before decoding domain semantics."""
-
-    # JSON has no NaN or infinities, even when a Python caller bypasses decoding.
+    # Reject NaN/Inf from Python callers that bypass JSON decoding.
     def finite(item: Any, location: str) -> None:
         if isinstance(item, float) and not math.isfinite(item):
             raise ValueError(f"{location} must be finite")
@@ -49,6 +45,5 @@ def validate_wire_contract(name: str, value: Any, context: str) -> None:
 
 
 def outbound(name: str, document: dict[str, Any]) -> dict[str, Any]:
-    """Validate at the send boundary, using the schema name as the error context."""
     validate_wire_contract(name, document, name)
     return document

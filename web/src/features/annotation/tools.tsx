@@ -16,11 +16,6 @@ import { PEEK_KEY } from "./keys";
 import { layerLabel } from "./labels";
 import type { LayerKey } from "./layers";
 
-/**
- * What a press on the image does next: the class a new box takes, or the
- * selected box's class, picked from the model's classes with how many boxes
- * hold each; then taking edits back and removing the selected box.
- */
 export function EditTools({
   classes,
   tally,
@@ -106,7 +101,6 @@ export function EditTools({
 
 const LAYER_ICONS = { boxes: Square, ids: Hash, checks: ScanSearch } as const;
 
-/** What is drawn over the image, each shown or hidden by its own toggle. */
 export function LayerControls({
   available,
   layers,
@@ -118,7 +112,6 @@ export function LayerControls({
 }) {
   return available.map((key) => {
     const on = layers.has(key);
-    // Holding the peek key hides the boxes for a moment; their toggle says so.
     const peeks = key === "boxes";
     return (
       <ToolbarButton

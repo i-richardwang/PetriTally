@@ -72,8 +72,7 @@ def test_every_point_of_a_frame_has_one_tile_that_answers_for_it(
         answered[core.y : core.bottom, core.x : core.right] += 1
     assert (answered == 1).all()
 
-    # Neighbours share at least a quarter of a tile, so an object that small
-    # lies whole in the tile that answers for it.
+    # Adjacent tiles overlap by >= tile/4 (>= tile/8 margin per core edge) to contain objects of that size.
     for left, right in pairwise(tiles):
         if left.window.y == right.window.y:
             assert left.window.right - right.window.x >= tile // 4

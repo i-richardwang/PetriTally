@@ -4,14 +4,7 @@ import { createContext, use, useCallback, useMemo, useState } from "react";
 
 import { backdropTransition } from "./motionToken";
 
-/*
- * Open state shared by Modal and Drawer. `open` is controlled; on close the
- * root stays mounted until the panel's exit animation finishes (the panel's
- * `AnimatePresence` calls `onExitComplete`), then unmounts. While the root is
- * mounted Base UI's Dialog is always open; motion plays enter and exit.
- * Backdrop and popup sit on the `--z-index-popup` step.
- */
-
+// Keeps Base UI's Dialog.Root mounted (always open) until Motion's exit animation calls onExitComplete.
 interface DialogPresence {
   onExitComplete: () => void;
   open: boolean;
@@ -22,14 +15,12 @@ const DialogPresenceContext = createContext<DialogPresence>({
   open: false,
 });
 
-/** Panels and backdrops read the open state and the exit callback. */
 export const useDialogPresence = () => use(DialogPresenceContext);
 
 type DialogPresenceRootProps = Pick<
   Dialog.Root.Props,
   "children" | "onOpenChange"
 > & {
-  /** Called after the panel has left and the root has unmounted. */
   onExitComplete?: () => void;
   open: boolean;
 };

@@ -25,7 +25,6 @@ async function fixture(
     width: 1000,
     height: 1000,
     bytes: 1,
-    /** Test wall clock anchors the fixture or expiry assertion relative to the live database. */
     receivedAt: new Date(),
     dishAnalysisAttemptedAt: options.attemptedAt ?? null,
   });
@@ -83,10 +82,8 @@ test("failures larger than a batch cannot starve later images, even with a new r
 
 test("untried images precede eligible retries, and recent failures stay in cooldown", async () => {
   const old = await fixture({
-    /** Test wall clock anchors the fixture or expiry assertion relative to the live database. */
     attemptedAt: new Date(Date.now() - 2 * IMAGE_ANALYSIS_RETRY_MS),
   });
-  /** Test wall clock anchors the fixture or expiry assertion relative to the live database. */
   const fresh = await fixture({ attemptedAt: new Date() });
   const untried = await fixture();
   const calls: string[] = [];
@@ -103,7 +100,6 @@ test("untried images precede eligible retries, and recent failures stay in coold
     .update(images)
     .set({
       dishAnalysisAttemptedAt: new Date(
-        /** Test wall clock anchors the fixture or expiry assertion relative to the live database. */
         Date.now() - 2 * IMAGE_ANALYSIS_RETRY_MS,
       ),
     })
@@ -206,7 +202,6 @@ test("a late refresh preserves newer ingestion and reports the result as skipped
       .update(images)
       .set({
         dishAnalysis: newer,
-        /** Test wall clock anchors the fixture or expiry assertion relative to the live database. */
         dishAnalysisAttemptedAt: new Date(Date.now() + 1),
       })
       .where(eq(images.id, id));
@@ -246,7 +241,6 @@ test("deletion during analysis is skipped while later results are persisted", as
 
 test("a fixed sweep cutoff excludes failures even after their cooldown expires", async () => {
   const id = await fixture();
-  /** Test wall clock anchors the fixture or expiry assertion relative to the live database. */
   const attemptedBefore = new Date(Date.now() - 3 * IMAGE_ANALYSIS_RETRY_MS);
   const refresh = createImageAnalysisRefresher(async () => null);
   expect(await refresh({ limit: 1, attemptedBefore })).toEqual({
@@ -256,7 +250,7 @@ test("a fixed sweep cutoff excludes failures even after their cooldown expires",
     failed: 1,
     skipped: 0,
   });
-  // Represents a long sweep: the attempt is retryable, but occurred after its cutoff.
+  // Simulate a retryable attempt recorded after the sweep cutoff.
   await (
     await database()
   )

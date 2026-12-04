@@ -23,7 +23,6 @@
   flex-direction: column;
 }
 
-/* The heading folds its run: label, count, and a small triangle that turns when open. */
 .ui-app-nav-group-trigger {
   cursor: pointer;
 
@@ -81,11 +80,7 @@
   }
 }
 
-/*
- * The panel's height runs between 0 and its content's; the rows fade and
- * shift 6px, in from below and out upward. Base UI marks a panel that is
- * open from the start with `animation-name: none`, and it stands still.
- */
+/* Base UI sets inline animation-name: none on initially open panels to suppress mount transitions. */
 .ui-app-nav-group-panel {
   overflow: hidden;
   block-size: auto;

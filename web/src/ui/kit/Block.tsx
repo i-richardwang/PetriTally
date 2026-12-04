@@ -1,8 +1,6 @@
 import { cn } from "./cn";
 import { Flexbox, type FlexboxProps } from "./Flex";
 
-/* A surface: a Flexbox with a surface style. */
-
 interface BlockProps extends FlexboxProps {
   variant?: "filled" | "outlined";
 }

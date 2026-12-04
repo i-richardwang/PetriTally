@@ -30,11 +30,6 @@ const diagnosticsSchema = z.strictObject({
   metrics: z.record(z.string().min(1), z.number().finite()).optional(),
 });
 
-/**
- * What one model version found in one image. The producer records the
- * version, its artifact, and the runtime that executed it; the image block
- * repeats the dimensions the boxes are expressed in.
- */
 export const detectionResultSchema = z
   .strictObject({
     schemaVersion: z.literal(1),

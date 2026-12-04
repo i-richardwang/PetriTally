@@ -32,7 +32,6 @@ from seedctl.worker.session import DEFAULT_POLL_SECONDS
 
 
 def _read_token() -> str:
-    """The token a person types at a terminal, or a program pipes in."""
     if sys.stdin.isatty():
         return getpass.getpass("Worker token from the workbench: ")
     return sys.stdin.readline().strip()
@@ -120,8 +119,7 @@ def _doctor(args: argparse.Namespace) -> int:
 
 
 def _runtime(_args: argparse.Namespace) -> int:
-    """Checks a candidate's runtime imports without enrollment or network access."""
-    # Dependency initialization may print notices; stdout is the host response.
+    # Keep stdout reserved for the JSON host response; dependencies may print on import.
     with redirect_stdout(sys.stderr):
         description = runtime_description()
     print(json.dumps(description))

@@ -10,7 +10,6 @@ import {
 } from "../infra/db/schema";
 import { listTrainingEpochs, toTrainingRecord } from "../training/public";
 
-/** Training facts shared by the agent API and workbench, independent of the scheduler. */
 export function readTrainingHistory(
   { runId, modelId }: { runId: string; modelId?: string },
   db?: Executor,
@@ -59,7 +58,6 @@ export function readTrainingHistory(
   });
 }
 
-/** The agent list needs only the run documents. Epochs and outputs are read on demand. */
 export async function listModelTrainingRuns(modelId: string) {
   const db = await database();
   const rows = await db

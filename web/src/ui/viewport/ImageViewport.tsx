@@ -42,23 +42,17 @@ interface ScreenPoint {
   clientY: number;
 }
 
-/** What a layer drawn over the image needs from the viewport around it. */
 interface ViewportHandle {
   /** Screen pixels per image pixel. */
   scale: number;
-  /** One device pixel, in screen pixels. */
+  /** Screen pixels per device pixel (1 / devicePixelRatio). */
   devicePixel: number;
   toImagePoint: (event: ScreenPoint) => Point;
-  /** Offset to hold between the pointer and the image while dragging. */
   panOrigin: (event: ScreenPoint) => Point;
   panTo: (x: number, y: number) => void;
 }
 
-/**
- * Device pixels per screen pixel, followed as the window moves to another
- * display or the page is zoomed. A resolution query matches one ratio, so
- * each change listens again for the next.
- */
+// Re-register matchMedia on each change because a resolution query only fires when leaving its exact DPR.
 function subscribePixelRatio(onChange: () => void) {
   let query: MediaQueryList;
   const listen = () => {
@@ -95,10 +89,7 @@ interface Drag {
   moved: boolean;
 }
 
-/**
- * Drag to pan; release without moving to press. Attached to whichever
- * surface owns the pointer: the frame itself, or a layer over the image.
- */
+/** Pointer drag-to-pan handler; invokes `onPress` on pointerup if movement stayed within CLICK_SLOP. */
 export function usePanGesture(
   viewport: ViewportHandle,
   onPress?: (point: Point) => void,
@@ -142,10 +133,6 @@ export function usePanGesture(
   };
 }
 
-/**
- * Whether a picture has arrived and can be painted at once. It is fetched
- * from the moment it is asked for, and given up when another takes its place.
- */
 function usePictureArrived(digest: string): boolean {
   const [arrived, setArrived] = useState<string | null>(null);
   useEffect(() => {
@@ -162,31 +149,18 @@ function usePictureArrived(digest: string): boolean {
   return arrived === digest;
 }
 
-/** A region of the image to bring into view; a new `key` brings it again. */
+/** Image region to center in view; changing `key` re-triggers focus. */
 export interface ViewportFocus {
   key: string;
   region: { x: number; y: number; width: number; height: number };
 }
 
-/** A view held outside the viewport, so that viewports given the same one move together. */
+/** Shared relative view state for synchronizing pan/zoom across multiple viewports. */
 export interface ViewportLink {
   view: RelativeView;
   onChange: (update: (view: RelativeView) => RelativeView) => void;
 }
 
-/**
- * One image covering a frame until zoomed. Wheel zooms about the cursor,
- * dragging pans, and the image re-covers the frame whenever it changes size.
- * The view is held relative to the image, by the viewport itself or, with
- * `link`, by the caller, so photographs of the same subject in viewports
- * given one link zoom and pan as one, each in its own frame.
- * Its preview stands in for it from the first frame, and the image is laid
- * over the preview as soon as it has arrived.
- * Children are drawn over the image in image pixels. `focus` centers a region
- * when it changes; `controls` join the zoom in the corner toolbar. While
- * `pending`, another image is on its way and this one steps back if the wait
- * grows long enough to notice.
- */
 export function ImageViewport({
   image,
   filename,
@@ -216,8 +190,7 @@ export function ImageViewport({
     () => placedView(relative, frame, size),
     [relative, frame, size],
   );
-  // Each change is made to the latest view held, so wheel events arriving
-  // faster than the frames between them all count.
+  // Use functional state update so rapid wheel events between frames all accumulate.
   const change = useCallback(
     (update: (current: View) => ViewIntent) => {
       if (!frame) return;

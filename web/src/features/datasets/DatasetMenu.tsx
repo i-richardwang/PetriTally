@@ -18,10 +18,6 @@ import { Input } from "../../ui/kit/Input";
 
 const FORM_ID = "rename-dataset";
 
-/**
- * A dataset page's secondary actions: renaming it, and downloading its
- * archive, which is served as an attachment so the page stays open.
- */
 export function DatasetMenu({ dataset }: { dataset: NamedDataset }) {
   const [renaming, setRenaming] = useState(false);
   return (

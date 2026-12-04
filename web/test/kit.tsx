@@ -1,4 +1,3 @@
-/** Isolated DOM harness for kit components; the scenario to run is the first argument. */
 import assert from "node:assert/strict";
 
 import { act, useState } from "react";
@@ -195,7 +194,6 @@ const scenarios: Record<string, () => Promise<void>> = {
         </Form.Field>
       </Form>,
     );
-    /** The text of what describes the control labelled `label`. */
     const errorOf = (label: string) => {
       const owner = Array.from(body.querySelectorAll("label")).find(
         (element) => element.textContent === label,
@@ -269,7 +267,6 @@ const scenarios: Record<string, () => Promise<void>> = {
     const [alpha, beta] = byRole("checkbox");
     assert.ok(alpha?.hasAttribute("data-disabled"), "an option can be held");
     assert.ok(!beta?.hasAttribute("data-disabled"), "the others stay free");
-    /** Presses an option by its text, as a reader does. */
     const pressText = (text: string) =>
       press(
         Array.from(body.querySelectorAll("label span")).find(

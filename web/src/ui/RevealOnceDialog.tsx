@@ -9,14 +9,7 @@ import { Icon } from "./kit/Icon";
 import { Modal } from "./kit/Modal";
 import { Text } from "./kit/Text";
 
-/**
- * Shows a secret the server hands out only once, such as a new key or token:
- * a success title, the values (usually `CopyableCode`s), a line saying they
- * will not be shown again, and Done across the footer. It opens while
- * `revealed` holds a value and keeps drawing that value through the exit
- * animation. Only Done, Esc or the close button dismiss it, so a stray click
- * on the backdrop cannot lose the secret.
- */
+/** Displays a one-time secret, retaining the value during the exit animation and requiring explicit dismissal. */
 export function RevealOnceDialog<T>({
   revealed,
   onClose,

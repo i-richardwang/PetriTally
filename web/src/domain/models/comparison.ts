@@ -7,7 +7,6 @@ import type {
   VersionComparisonDetail,
 } from "./read-model";
 
-/** Whether either version has held-out images still to read. */
 export function isReading(comparison: VersionComparison): boolean {
   const { heldOut, candidate, current } = comparison;
   const done = ({ read, failed }: VersionComparison["candidate"]) =>
@@ -23,7 +22,6 @@ function classError(reviewed: Tally, reading: Tally, name: string): number {
   return Math.abs(classCount(reading, name) - classCount(reviewed, name));
 }
 
-/** How far a reading is from the reviewer's count, summed over the classes. */
 export function countError(
   classes: readonly string[],
   reviewed: Tally,

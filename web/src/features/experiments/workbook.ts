@@ -51,7 +51,6 @@ interface Day {
   model: Model | undefined;
 }
 
-/** A unit's design and what its rates are taken over: treatment, factor, unit, baseline. */
 const DESIGN_COLUMNS = [
   { width: 22 },
   { width: 16 },
@@ -63,10 +62,8 @@ const HEADING_ROWS = 2;
 
 const DAY_WIDTH = 14;
 
-/** The summary's design columns: a treatment and its factor. */
 const SUMMARY_DESIGN_COLUMNS = [{ width: 22 }, { width: 16 }];
 
-/** A day of the summary: its date over its measure over n, mean, SD and SE. */
 const SUMMARY_HEADING_ROWS = 3;
 
 const SUMMARY_DAY_COLUMNS = [
@@ -75,17 +72,12 @@ const SUMMARY_DAY_COLUMNS = [
   { width: 10 },
   { width: 10 },
 ];
-/** A mean count is written to one decimal. */
 const COUNT_DIGITS = 1;
 
 export function experimentWorkbookFilename(experiment: Experiment): string {
   return workbookFilename(experiment.name, m.experiments_label());
 }
 
-/**
- * The experiment as a file of two sheets: its units' records by observation
- * day, and the summary of them by treatment.
- */
 export function experimentWorkbook(
   source: ExperimentWorkbookSource,
   exportedOn: CalendarDay,
@@ -98,19 +90,6 @@ export function experimentWorkbook(
   };
 }
 
-/**
- * The units' records as a spreadsheet: a row per unit with its design repeated
- * and the baseline its rates are taken over, left blank where it has none, the
- * days across the top, and every count left as a number for whatever charts or
- * computes on it. A count is a count whoever stood behind it, read from the
- * photograph or entered by hand.
- *
- * The sheet records what the dish did rather than what the workbench is doing.
- * A reading still waiting, or one that failed, leaves its cell empty; a day an
- * event took out of the analysis is named by that event in place of its count,
- * and a day read from a photograph found unclear, where the experiment does
- * not count such photographs, says so in place of its count.
- */
 export function recordsSheet(
   source: ExperimentWorkbookSource,
   exportedOn: CalendarDay,
@@ -146,15 +125,6 @@ export function recordsSheet(
   };
 }
 
-/**
- * The summary as a spreadsheet: a row per treatment, and under each day its
- * n, mean, standard deviation and standard error over the treatment's units
- * in the analysis that day. A day is summarised by its rate, each unit's
- * count over its own baseline, where any treatment has one, and by its count
- * otherwise; the row under the date says which. Notes under the table say
- * how the numbers were taken, and which units take their rates against
- * another observation than the first.
- */
 export function summarySheet(
   source: ExperimentWorkbookSource,
   exportedOn: CalendarDay,
@@ -208,7 +178,6 @@ export function summarySheet(
   };
 }
 
-/** The three heading rows: the dates, each over its measure, over n, mean, SD and SE. */
 function summaryHeading(
   observations: readonly ExperimentObservation[],
   measures: readonly SummaryMeasure[],
@@ -245,7 +214,6 @@ function summaryHeading(
   ];
 }
 
-/** A treatment's row: its name and factor, then its statistics under each day. */
 function summaryRow(
   treatment: Treatment,
   observations: readonly ExperimentObservation[],
@@ -263,7 +231,6 @@ function summaryRow(
   ];
 }
 
-/** n, mean, SD and SE, the spread left blank where a single unit has none. */
 function statisticCells(
   statistic: Statistic | null,
   measure: SummaryMeasure,
@@ -321,8 +288,7 @@ function heading(days: readonly Day[]): WorkbookCell[][] {
     ],
     [
       ...DESIGN_COLUMNS.map(() => blankCell),
-      // A file outlives its workbench, so a day names the model it was read
-      // for, and the classes it counts when they are fewer than the model finds.
+      // Always include the model name in exported sheets so columns stay self-describing offline.
       ...days.map((day) =>
         fieldCell(
           observationQuestion(day.observation, day.model, { nameModel: true }),

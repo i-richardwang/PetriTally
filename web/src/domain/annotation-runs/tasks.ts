@@ -32,12 +32,10 @@ const regionProposalSchema = z.strictObject({
 });
 export type RegionProposal = z.infer<typeof regionProposalSchema>;
 
-/** The grid an image is cut into for a model, whatever a run redraws. */
 export function tiles(definition: AnnotationDefinition): ImageRegion[] {
   return imageRegions(definition.image, definition.config);
 }
 
-/** The frozen coverage and optional redraw scope select unchanged grid tiles. */
 export function regions(definition: AnnotationDefinition): ImageRegion[] {
   return imageRegions(
     definition.image,
@@ -51,7 +49,7 @@ function sourceBox(edges: number[], patch: ImageRectangle): ImageRectangle {
   const [top, left, bottom, right] = edges as [number, number, number, number];
   const x = patch.x + (left * patch.width) / 1000;
   const y = patch.y + (top * patch.height) / 1000;
-  // Derive extents from the same edges, including the exact source boundary.
+  // Derive width/height from endpoints so right/bottom edges match exact source boundaries.
   return {
     x,
     y,
@@ -78,16 +76,12 @@ export function prepareProposal(
   return { response, content: projectProposal(response, region, definition) };
 }
 
-/** A box one region drew, in source pixels, and how the region saw it. */
 interface RegionBox extends AnnotationInstance {
-  /** Its center lies in the region's core. */
   owned: boolean;
-  /** It touches a patch edge inside the image, so the region saw only part of it. */
   cut: boolean;
   uncertain: boolean;
 }
 
-/** Every box a region drew, its halo context included. */
 export function regionBoxes(
   proposal: RegionProposal,
   region: ImageRegion,
@@ -124,7 +118,6 @@ export function regionBoxes(
   });
 }
 
-/** What one region saves on its own: the boxes its core owns. */
 function projectProposal(
   proposal: RegionProposal,
   region: ImageRegion,

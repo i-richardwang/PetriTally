@@ -7,10 +7,6 @@ import { Switch } from "../../ui/kit/Switch";
 import { Tag } from "../../ui/kit/Tag";
 import { WorkbenchSection } from "../../ui/shell/Workbench";
 
-/**
- * Whether the photograph on view could be read clearly, said beside its
- * boxes and saved the moment it changes, apart from the review.
- */
 export function UnclearSection({
   digest,
   unclear,
@@ -45,12 +41,10 @@ export function UnclearSection({
   );
 }
 
-/** That a photograph is marked unclear, stated over it. */
 export function UnclearAlert() {
   return <Alert type="warning" title={m.unclear_photo()} />;
 }
 
-/** That a photograph is marked unclear, in a list beside its other quality tags. */
 export function UnclearTag() {
   return (
     <Tag color="warning" size="small">

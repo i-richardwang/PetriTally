@@ -1,6 +1,5 @@
 import type { CompilerOptions } from "@inlang/paraglide-js";
 
-/** Options shared by the Vite plugin and the standalone compile script. */
 export const paraglideOptions = {
   project: "./project.inlang",
   outdir: "./src/paraglide",

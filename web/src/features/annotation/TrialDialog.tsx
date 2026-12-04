@@ -16,12 +16,6 @@ const FORM_ID = "batch-trial";
 
 type Scope = "train" | "all";
 
-/**
- * Starts a trial training run with a batch's changes laid over the reviewed
- * annotations of one dataset: the changes in its training subset only, or in
- * every subset. The reviewed annotations stay as they are; the run trains on
- * a frozen snapshot. Opens the run once it is queued.
- */
 export function TrialDialog({
   open,
   onClose,

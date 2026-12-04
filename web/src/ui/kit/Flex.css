@@ -1,8 +1,4 @@
-/*
- * Defaults are declared on each element so a nested Flexbox does not inherit
- * its parent's variables. The rule sits in `:where()` with zero specificity,
- * so component classes and caller utilities both override it.
- */
+/* Reset custom properties per element to prevent inheritance into nested Flexboxes; :where() keeps zero specificity so component and utility classes override it. */
 
 :where(.ui-flex) {
   --ui-flex-direction: column;

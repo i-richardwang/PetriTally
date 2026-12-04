@@ -104,7 +104,7 @@ export function isCoverageComplete(
   );
 }
 
-/** A scan-only decision changes the image's coverage without changing boxes. */
+// Coverage-only action for full-scan images with no box changes.
 export function scanCoverageAction(
   image: {
     fullScan: boolean;
@@ -130,12 +130,6 @@ export function scanCoverageAction(
   return null;
 }
 
-/**
- * Each image of a batch with what is left on it: its pending operations,
- * what a scan-only decision would do to its coverage (`scanCoverageAction`),
- * and whether it still waits on a person, for a pending operation or an
- * unconfirmed scan.
- */
 export function imageProgress<
   I extends Parameters<typeof scanCoverageAction>[0] & { imageId: string },
   O extends CoverageOp & { imageId: string },
@@ -160,7 +154,6 @@ export interface BoxDelta {
 export function locationFlag(op: SemanticOp) {
   return op.type === "flag" && !op.boxId;
 }
-/** Point flags have zero geometric extent in the source frame. */
 export function flagRegion(op: SemanticOp) {
   if (op.type !== "flag") return undefined;
   return op.roi ?? (op.point && { ...op.point, width: 0, height: 0 });
@@ -175,7 +168,6 @@ export function sources(op: SemanticOp): string[] {
       return "boxId" in op && op.boxId ? [op.boxId] : [];
   }
 }
-/** The operation the reviewer approves when accepting a change as one output class. */
 export function reclassifyOperation(
   op: SemanticOp,
   className: string,
@@ -312,7 +304,7 @@ export function diffBoxes(before: Box[], after: Box[]): SemanticOp[] {
   }
   return changes;
 }
-/** Preserve canonical IDs across redraws, reserving exact IDs before comparing sites. */
+// Preserve canonical IDs across redraws: reserve exact IDs before matching remaining sites by overlap.
 export function diffSweep(
   base: Box[],
   next: Box[],
@@ -404,7 +396,6 @@ export const inspectionTargetSchema = z
   );
 export type InspectionTarget = z.infer<typeof inspectionTargetSchema>;
 
-/** What a batch list needs to know of a batch to tell where its review stands. */
 export interface BatchProgress {
   id: string;
   initial: boolean;
@@ -416,10 +407,6 @@ export interface BatchProgress {
   reverted: number;
 }
 
-/**
- * Where a batch's review stands: nothing decided yet, some decided while
- * some wait, or nothing left waiting.
- */
 export type BatchState = "pending" | "partial" | "done";
 
 export function batchState(batch: BatchProgress): BatchState {
@@ -433,7 +420,6 @@ export function batchState(batch: BatchProgress): BatchState {
 const newestFirst = (a: BatchProgress, b: BatchProgress) =>
   Date.parse(b.createdAt) - Date.parse(a.createdAt);
 
-/** Batches still waiting first, newest first within each group. */
 export function sortBatches<T extends BatchProgress>(
   batches: readonly T[],
 ): T[] {
@@ -441,11 +427,7 @@ export function sortBatches<T extends BatchProgress>(
   return [...batches].sort((a, b) => rank(a) - rank(b) || newestFirst(a, b));
 }
 
-/**
- * The initial scans still waiting for review, in the batch list's order, so
- * they can be reviewed one after another. `keep` stays in its place even once
- * nothing in it waits, so the batch on view keeps its neighbors.
- */
+// Pending initial scans newest-first; retains `keep` in place even once completed.
 export function initialScanQueue<T extends BatchProgress>(
   batches: readonly T[],
   keep?: string,

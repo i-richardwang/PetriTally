@@ -1,67 +1,42 @@
 import { errorMessage } from "../../ui/errors";
 
-/** A photograph the store already holds, under the name it was uploaded with. */
 export interface StoredPhoto {
   digest: string;
   filename: string;
   bytes: number;
 }
 
-/** A photograph on hand: on its way to the store, held by it, or turned back. */
 export interface PhotoOnHand {
   id: number;
   filename: string;
-  /** The file's size, or the stored size of a photograph that was never a file here. */
   bytes: number;
   state:
     | {
         status: "storing";
-        /** The share of the file sent so far, 0 to 1. */
         progress: number;
       }
     | { status: "stored"; digest: string }
     | { status: "failed"; reason: string };
 }
 
-/** Stores one file and answers with its digest, reporting the share sent so far. */
 export type StorePhoto = (
   file: File,
   onProgress: (ratio: number) => void,
   signal: AbortSignal,
 ) => Promise<{ digest: string }>;
 
-/**
- * Photographs travelling at once. A second request keeps the server encoding
- * while the next photograph is still on the wire; more than that would queue
- * behind the same processor.
- */
+// Two concurrent uploads overlap network transfer with server-side encoding without over-queuing CPU work.
 const UPLOAD_LANES = 2;
 
 export interface PhotosOnHand {
   subscribe: (listener: () => void) => () => void;
-  /** The photographs in the order they came, the same array until one changes. */
   photos: () => readonly PhotoOnHand[];
-  /** Sends files to the store, listing each as it travels. */
   upload: (files: readonly File[]) => void;
-  /**
-   * Lists photographs the store already holds, so taking the same ones twice
-   * lists them once. A file that turns out to be one of them is still listed:
-   * what to make of two alike is the form's to say.
-   */
   take: (stored: readonly StoredPhoto[]) => void;
-  /** Unlists a photograph, calling it back if it is still on the wire. */
   remove: (id: number) => void;
-  /** Calls back what is on the wire and unlists it with what waits behind it. */
   stop: () => void;
 }
 
-/**
- * The photographs a form has on hand ahead of the record that will refer to
- * them: files it uploads, which go up as soon as they are given so that
- * using them afterwards is a decision rather than a wait, and photographs
- * the store already holds. `onStored` hears the digests of those the store
- * holds as they join: each upload once it is stored, and taken ones together.
- */
 export function createPhotosOnHand({
   store,
   onStored,
@@ -73,7 +48,6 @@ export function createPhotosOnHand({
   let nextId = 1;
   let queue: { id: number; file: File }[] = [];
   let lanes = 0;
-  /** The photographs on the wire, each with the means to call it back. */
   const travelling = new Map<number, AbortController>();
   const listeners = new Set<() => void>();
 
@@ -81,7 +55,6 @@ export function createPhotosOnHand({
     photos = next;
     for (const listener of listeners) listener();
   };
-  /** A photograph no longer listed has no state to change. */
   const update = (id: number, state: PhotoOnHand["state"]) => {
     if (!photos.some((photo) => photo.id === id)) return;
     set(photos.map((photo) => (photo.id === id ? { ...photo, state } : photo)));
@@ -174,7 +147,6 @@ export function createPhotosOnHand({
   };
 }
 
-/** A photograph on hand that the store holds. */
 export interface StoredOnHand extends StoredPhoto {
   id: number;
 }

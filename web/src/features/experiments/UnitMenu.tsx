@@ -37,7 +37,6 @@ import { unitTableSearch } from "./unit-table";
 
 type Action = "replace" | "edit" | "baseline" | "dataset";
 
-/** The unit's own commands and those on the photograph in view. */
 export function UnitMenu({
   experiment,
   unit,
@@ -52,15 +51,11 @@ export function UnitMenu({
   experiment: string;
   unit: Unit;
   treatments: Treatment[];
-  /** The experiment's observations in its order. */
   observations: ExperimentObservation[];
-  /** What the unit would take its rates over, were it to name an observation. */
   baselineDays: ReadonlyMap<string, BaselineDay>;
   canRemove: boolean;
   image: ExperimentObservationImageDetail | null;
-  /** The datasets the photograph could join. */
   datasets: NamedDataset[];
-  /** The page of the experiment's units table that holds the unit, where deleting it leads. */
   table: UnitPageRequest;
 }) {
   const confirmDestructive = useConfirmDestructive();
@@ -89,7 +84,6 @@ export function UnitMenu({
     label: m.unit_menu_edit(),
     onClick: () => setOpen("edit"),
   });
-  // A baseline other than the first observation takes a second one.
   if (observations.length > 1) {
     items.push({
       key: "baseline",

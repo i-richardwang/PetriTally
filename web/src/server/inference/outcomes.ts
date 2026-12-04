@@ -22,7 +22,6 @@ function sameDocument(left: DetectionResult, right: DetectionResult): boolean {
   return canonicalJson(left) === canonicalJson(right);
 }
 
-/** The classes the producing version finds, once the outcome is shown to be its own. */
 async function assertProducer(
   target: InferenceTarget,
   outcome: DetectionResult,
@@ -70,10 +69,7 @@ async function assertProducer(
   return version.classes;
 }
 
-/**
- * Records the successful detection for an image/version pair exactly once.
- * Repeating an identical result is safe; a conflicting result is refused.
- */
+/** Records a detection result once per (image, version); identical replays succeed, conflicts throw. */
 export async function storeInferenceOutcome(
   target: InferenceTarget,
   outcome: DetectionResult,

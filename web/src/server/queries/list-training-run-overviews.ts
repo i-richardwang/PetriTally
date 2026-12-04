@@ -12,7 +12,6 @@ import {
 } from "../infra/db/schema";
 import { toTrainingRecord } from "../training/public";
 
-/** One row per record, including runs with no job or published version. */
 export async function listTrainingRunOverviews(
   of: { datasetId: string } | { modelId: string },
   db?: Executor,

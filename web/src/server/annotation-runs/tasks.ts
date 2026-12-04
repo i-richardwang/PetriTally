@@ -35,11 +35,6 @@ const acceptance = (
   total: run.total,
 });
 
-/**
- * The first region of the image's run still waiting for an answer. It stays
- * the same until it is accepted, so any agent, in any conversation, continues
- * where the last one stopped.
- */
 export async function nextAnnotationTask(ref: AnnotationRef) {
   const [next] = await (
     await database()

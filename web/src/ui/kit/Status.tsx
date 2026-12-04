@@ -5,22 +5,9 @@ import { cn } from "./cn";
 import { Icon } from "./Icon";
 import { Tooltip } from "./Tooltip";
 
-/*
- * A state as a mark and a word in the tone's color: the mark is `icon` at 12
- * pixels when given, a 6-pixel dot otherwise. `spin` turns the icon for work
- * in progress. Other props reach the span, so it can be a tooltip trigger.
- *
- * `StatusDot` is the mark alone, set right after a name: an 8-pixel dot in a
- * 3-pixel halo of its tone, or a hollow ring for `neutral`. Its `label` is the
- * word, read out and shown on hover.
- *
- * A mark whose tone changes while it is on the page springs in anew, so the
- * change is seen where it happened; one that arrives with the page is still.
- */
-
 export type StatusTone = "neutral" | "info" | "success" | "warning" | "error";
 
-/** Counts the tone's changes since the mark mounted; zero until the first. */
+// Increments on tone changes so the mark remounts and plays the pop animation after initial mount.
 function useToneChanges(tone: StatusTone): number {
   const [seen, setSeen] = useState({ changes: 0, tone });
   if (seen.tone !== tone) setSeen({ changes: seen.changes + 1, tone });

@@ -25,7 +25,6 @@ test("a photograph waits exactly while its state is pending", async () => {
     [failed]: "failed",
     [proposed]: "proposed",
   });
-  // Of the three photographs, A-1 is read, A-2 failed and B-1 proposed.
   expect(await experimentProgressDetail(experiment.id)).toEqual({
     photographs: cells.length,
     waiting: cells.filter((cell) => cell.state === "pending").length,

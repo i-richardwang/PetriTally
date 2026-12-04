@@ -3,12 +3,6 @@ import { type ReactNode, useCallback } from "react";
 import { type ActionSuccess, useAsyncAction } from "./hooks/useAsyncAction";
 import { confirmModal } from "./kit/Modal";
 
-/**
- * Asks before an irreversible action. The dialog stays open while the action
- * runs and after it fails, so the reader can retry or cancel; `onCancel`
- * hears every way of dismissing it. The returned function withdraws the
- * question unanswered.
- */
 export function useConfirmDestructive() {
   const { run } = useAsyncAction();
   return useCallback(
@@ -42,6 +36,7 @@ export function useConfirmDestructive() {
             failure,
             { onSuccess, invalidate },
           );
+          // Re-throw so the confirmation modal stays open for retry on failure.
           if (!result.ok) throw result.error;
         },
         onCancel,

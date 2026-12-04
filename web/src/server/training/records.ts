@@ -9,7 +9,6 @@ import {
 import type { Executor } from "../infra/db/client";
 import { trainingJobs, trainingRecords } from "../infra/db/schema";
 
-/** Every managed read and state transition uses the recipe of the same immutable record. */
 export const jobFields = {
   ...getTableColumns(trainingJobs),
   createdAt: trainingRecords.createdAt,
@@ -65,7 +64,6 @@ export function toTrainingRun(
   });
 }
 
-/** Project either source into the run document returned by the read APIs. */
 export function toTrainingRecord(
   record: typeof trainingRecords.$inferSelect,
   job: typeof trainingJobs.$inferSelect | null,

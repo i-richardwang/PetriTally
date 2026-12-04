@@ -8,7 +8,7 @@ from PIL import Image
 
 from seedctl.io.image_io import CANONICAL_EXTENSION, image_shape, read_image
 
-# A 16 by 16 picture in the canonical encoding: red on the left, blue on the right.
+# 16x16 canonical AVIF: red left half, blue right half.
 _PICTURE = base64.b64decode(
     "AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUIAAADrbWV0YQAAAAAAAAAhaGRscgAAAAAA"
     "AAAAcGljdAAAAAAAAAAAAAAAAAAAAAAOcGl0bQAAAAAAAQAAAB5pbG9jAAAAAEQAAAEAAQAAAAEA"

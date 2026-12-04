@@ -1,5 +1,3 @@
-"""Authenticated HTTP connections to a configured workbench."""
-
 import httpx
 
 

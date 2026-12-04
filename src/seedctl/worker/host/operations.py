@@ -29,7 +29,6 @@ from seedctl.worker.session import available_runtimes
 
 LOGGER = logging.getLogger(__name__)
 
-# The states of a process at work, as against the ones it leaves behind.
 _SERVING = frozenset({"starting", "running", "training"})
 
 
@@ -51,10 +50,6 @@ def _check_device(device: str | None) -> None:
 
 
 def _enrolled_worker(profile: WorkerProfile) -> str:
-    """
-    The worker the workbench enrolled this profile's token for. A workbench
-    that turns the worker away fails the check, as any other finding does.
-    """
     client = WorkerHttpClient(
         WorkerConnection(server_url=profile.server_url, token=profile.token),
         timeout=30,
@@ -101,10 +96,6 @@ def doctor_profile(name: str) -> tuple[str, ...]:
 
 
 def _write_status(name: str, state: str, *, detail: str | None = None) -> None:
-    """
-    Records what the process is doing, with the process that is doing it, or
-    how it left off, and why when it failed.
-    """
     path = profile_directory(name) / "status.json"
     document: dict[str, object] = {"state": state, "pid": os.getpid()}
     if host_run := os.environ.get("SEEDBUDDY_HOST_RUN"):
@@ -115,11 +106,6 @@ def _write_status(name: str, state: str, *, detail: str | None = None) -> None:
 
 
 def run_profile(name: str, *, hosted: bool = False) -> int:
-    """
-    Runs the profile until the process is asked to stop. A hosted process is
-    the child of a program that stops it by closing its standard input, and
-    waits for the process that program hosted before it to end.
-    """
     directory = profile_directory(name)
     directory.mkdir(parents=True, exist_ok=True)
     state, detail, code = "stopped", None, 0
@@ -171,16 +157,10 @@ def _read_status(name: str) -> dict[str, object] | None:
 
 
 def _serving(pid: object) -> bool:
-    """Whether the process a status names is still there."""
     return isinstance(pid, int) and process_exists(pid)
 
 
 def profile_summary(name: str) -> str:
-    """
-    One line per profile. A process that is killed outright never records how
-    it left off, so a status of work under way whose process is gone reads as
-    stale.
-    """
     profile = load_profile(name)
     status = _read_status(name)
     state = str(status.get("state")) if status else "never started"

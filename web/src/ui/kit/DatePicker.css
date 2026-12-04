@@ -1,16 +1,3 @@
-/*
- * Block order: field, popup, header, body, cells, footer. The field is the
- * Input shell (`.ui-input`, Input.css) with a button (`.ui-date-picker-trigger`)
- * in the place of the text input; this file only adds what a pressable field
- * needs and the calendar icon's quieter color.
- *
- * Every size of the popup follows from a cell, the square that holds a day,
- * and the gap above and below it: a day column is one and a half cells wide,
- * the popup seven columns plus an inset of three gaps on each side, the header
- * a cell plus that inset high. A month or year is two and a half cells wide,
- * in four rows of two and three quarter cells.
- */
-
 .ui-date-picker {
   cursor: pointer;
 
@@ -54,7 +41,6 @@
     opacity var(--duration-popover-enter) var(--ease-out),
     transform var(--duration-popover-enter) var(--ease-out);
 
-  /* It enters from 6px nearer its field, at 0.96, and leaves the same way in half the time. */
   --ui-date-picker-shift: -6px;
 
   &[data-side="top"] {
@@ -99,7 +85,6 @@
   }
 }
 
-/* A chevron drawn as two borders of a square turned to point back; the double one adds a second square behind it. */
 .ui-date-picker-arrow {
   position: relative;
   width: 7px;
@@ -227,7 +212,6 @@
     background: var(--color-primary);
   }
 
-  /* A day before the earliest: a band across the whole column, the selected square greyed out. */
   &.ui-date-picker-cell-disabled {
     color: var(--color-fg-quaternary);
     cursor: not-allowed;
@@ -253,7 +237,6 @@
     }
   }
 
-  /* The keyboard position in the grid: the focused cell draws its ring on the inner square. */
   &:focus-visible .ui-date-picker-cell-inner {
     outline: var(--focus-ring-width) solid var(--focus-ring-color);
     outline-offset: 1px;

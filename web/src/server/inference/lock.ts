@@ -2,11 +2,7 @@ import { sql } from "drizzle-orm";
 
 import type { Executor } from "../infra/db/client";
 
-/**
- * Serializes every write that decides what is recorded for one image under
- * one model version. The key differs in shape from an image digest, so the
- * lock never collides with `lockImage`.
- */
+/** Serializes writes per (image, modelVersion). Key format is distinct from image digests to avoid colliding with lockImage. */
 export async function lockDetection(
   digest: string,
   versionId: string,

@@ -25,7 +25,6 @@ test("an unclear mark belongs to its image, outlives the account that made it, a
       "insert into unclear_images(image_id,recorded_by,recorded_at) values($1,'u1',now())",
       [digest],
     );
-    // A new mark is not counted and says nothing until someone writes a note.
     expect(
       (
         await db.query<{ counted: boolean; note: string }>(

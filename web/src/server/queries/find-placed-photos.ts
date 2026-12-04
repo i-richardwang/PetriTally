@@ -9,10 +9,6 @@ import {
   experimentUnits,
 } from "../infra/db/schema";
 
-/**
- * Which of the photographs named the experiment already holds, each with the
- * unit and day it shows. An experiment holds a photograph once.
- */
 export function findPlacedPhotos(
   experimentId: string,
   digests: readonly string[],

@@ -1,8 +1,3 @@
-/*
- * Block order is cascade order: base, size, variant, block, icon end,
- * icon only, then the icon and spinner parts.
- */
-
 .ui-button {
   cursor: pointer;
   position: relative;
@@ -124,7 +119,6 @@
     background: var(--color-fill-secondary);
   }
 
-  /* A text button that stands for the item on view, such as a row of a queue. */
   &[aria-pressed="true"] {
     background: var(--color-fill);
   }
@@ -206,7 +200,6 @@
   margin-inline: -6px 0;
 }
 
-/* The busy ring inside buttons. */
 .ui-button-spinner {
   display: inline-block;
   width: 12px;

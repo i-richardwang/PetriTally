@@ -1,5 +1,3 @@
-"""Attempt-local recovery: a worker never fetches another machine's training state."""
-
 from __future__ import annotations
 
 import json

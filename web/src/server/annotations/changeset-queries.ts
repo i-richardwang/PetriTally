@@ -27,12 +27,7 @@ import {
 } from "../infra/db/schema";
 import { refuse, requireBatch } from "./changesets";
 
-/**
- * The filename an image of the model goes by: the first among the model's
- * datasets that hold it, or else among the observations it was taken for.
- * `imageId` is a column of the enclosing query, which joins another table so
- * that Drizzle writes the column with its table and the subqueries correlate.
- */
+// `imageId` must come from a joined query so Drizzle qualifies the column for correlated subqueries.
 function imageFilename(imageId: SQLWrapper, modelId: string) {
   const cell = experimentObservationImages,
     obs = experimentObservations;
@@ -54,16 +49,6 @@ export async function listChangesets(modelId: string, executor?: Executor) {
     .where(eq(batches.modelId, modelId))
     .orderBy(desc(batches.createdAt));
 }
-/**
- * Each submitted batch of a model with what a reviewer needs to choose one:
- * how many images it touches (and how many sit in a validation split), a
- * filename to name an untitled batch by, whether it is an initial whole-image
- * scan, and how its operations stand. `pendingCheck` counts pending
- * operations a person must look at (uncertain, flags, conflicts);
- * `unconfirmedScans` counts scanned images with no operation, unchanged since
- * the scan, whose coverage still waits for confirmation; `waitingImages` counts the images with
- * anything still waiting, a pending operation or an unconfirmed scan.
- */
 export async function changesetSummaries(modelId: string, db: Executor) {
   const valMember = db
     .select({ one: sql`1` })
@@ -95,8 +80,7 @@ export async function changesetSummaries(modelId: string, db: Executor) {
         eq(changesetOps.status, "pending"),
       ),
     );
-  // `scanCoverageAction`'s "apply": a scan that proposed nothing on an image
-  // nobody has changed since.
+  // Matches scanCoverageAction "apply": full scan with no ops on an unmodified image.
   const unconfirmedScan = sql`(${changesetImages.fullScan} and not coalesce(${annotations.complete}, false) and ${annotations.revisionId} is not distinct from ${changesetImages.baseRevisionId} and not ${exists(opsOfImage)})`;
   const imageStats = db
     .select({
@@ -185,16 +169,12 @@ export async function changesetSummaries(modelId: string, db: Executor) {
     reverted: Number(stats.reverted),
   }));
 }
-/**
- * A batch's images, each with its coverage, whether that coverage came from
- * this batch and its filename (`imageFilename`), and its operations in order.
- */
 export async function changesetItems(
   batch: typeof batches.$inferSelect,
   db: Executor,
 ) {
   const { id } = batch;
-  // The latest transition to complete (or independent full verification) owns coverage.
+  // Latest transition to complete (or full verification) owns coverage.
   const owner = db
     .select({ batchId: annotationRevisions.changesetId })
     .from(annotationRevisions)
@@ -263,11 +243,6 @@ async function changesetMemberships(
       ),
     );
 }
-/**
- * A batch for review: its images, each under the filename it goes by (its
- * identifier when none holds it), its operations, the datasets and
- * observations its images belong to, and the receipts of its decisions.
- */
 export async function changesetDetail(id: string, db: Executor) {
   const batch = await requireBatch(id, db);
   const items = await changesetItems(batch, db);
@@ -335,7 +310,7 @@ export async function readChangesetOp(id: string, opId: string) {
     .where(and(eq(changesetOps.id, opId), eq(batches.id, id)));
   if (!row) return refuse("Unknown changeset operation");
   const { appliedDelta, ...proposal } = row;
-  // Acknowledging a box flag records a decision with no changed boxes. Its crop uses the observed anchor.
+  // Flag acknowledgments record a decision with an empty box delta; crops fall back to the observed anchor.
   return {
     ...proposal,
     delta:

@@ -32,9 +32,7 @@ import { ultralyticsWorker as worker } from "./workers";
 interface ObservedExperiment {
   experiment: Experiment;
   observation: ExperimentObservation;
-  /** In the order of `contents`. */
   digests: string[];
-  /** In the order of `contents`. */
   images: ObservationImageRef[];
 }
 
@@ -42,11 +40,6 @@ export interface ObservedImages extends ObservedExperiment {
   version: ModelVersion;
 }
 
-/**
- * Lays out one replicate per text and assigns an image to each in the
- * experiment's first observation; the replicate `Test-n` shows `contents[n-1]`.
- * The model needs no version: an observation may be read by a reviewer alone.
- */
 export async function observeImagesForModel(
   experimentName: string,
   contents: string[],
@@ -101,7 +94,6 @@ export async function observeImagesForModel(
   };
 }
 
-/** The same, read for the version's model, which the caller then detects with. */
 export async function observeImages(
   experimentName: string,
   contents: string[],
@@ -116,7 +108,6 @@ export async function observeImages(
   return { ...observed, version: selectedVersion };
 }
 
-/** Observation-image identifiers indexed by unit. */
 async function listExperimentObservationImages(
   experimentId: string,
 ): Promise<Map<string, string>> {
@@ -132,7 +123,6 @@ async function listExperimentObservationImages(
   return new Map(rows.map((row) => [row.unitId, row.id]));
 }
 
-/** Observation-image references by source filename stem. */
 export async function listObservationImageRefs(experimentId: string) {
   const records = await experimentRecordsDetail(experimentId);
   if (!records) throw new Error(`missing experiment ${experimentId}`);
@@ -188,12 +178,6 @@ export async function assignImages(
   });
 }
 
-/**
- * Five units over two treatments, A-1..A-3 and B-1..B-2, observed twice.
- * On the first day A-1, A-2 and B-1 are photographed and A-1 is read with
- * four seeds; B-2 is discarded that day. On the second day A-3 has a count
- * entered by hand.
- */
 export async function observedTwice(name: string) {
   const version = await trainedVersion(
     `observed-${name.toLowerCase().replaceAll(" ", "-")}`,
@@ -251,7 +235,6 @@ export async function observedTwice(name: string) {
   return { experiment, units, first, second, version };
 }
 
-/** Reads a unit's detail, failing where the workbench would show another stepping instead. */
 export async function unitSeries(
   ref: UnitRef,
   view: UnitView = {},

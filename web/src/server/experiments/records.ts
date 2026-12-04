@@ -1,4 +1,3 @@
-/** Reads experiment records and enforces record existence within a transaction. */
 import {
   and,
   asc,
@@ -171,23 +170,14 @@ export function atObservation(experimentId: string, observationId: string) {
   );
 }
 
-/**
- * Which units a read covers: every unit of the experiment, those of one
- * treatment, or those named.
- */
 export type UnitScope =
   "all" | { treatment: string } | { units: readonly string[] };
 
-/** Which records a read covers: those of the units in scope, on every observation or on one. */
 export interface RecordScope {
   units: UnitScope;
   observation?: string;
 }
 
-/**
- * The units in scope, as a condition on a column naming a unit of the
- * experiment: the units named, or those `unitRowsIn` finds.
- */
 function unitsIn(
   experimentId: string,
   column: AnyPgColumn,
@@ -198,13 +188,11 @@ function unitsIn(
   return sql`${column} in (select ${experimentUnits.id} from ${experimentUnits} where ${unitRowsIn(experimentId, scope)})`;
 }
 
-/** A table that records units' days: their photographs, counts or culture events. */
 export type UnitDayTable =
   | typeof experimentObservationImages
   | typeof experimentManualReadings
   | typeof experimentCultureEvents;
 
-/** The records in scope of a table that records units' days. */
 export function recordsIn(
   table: UnitDayTable,
   experimentId: string,
@@ -219,7 +207,6 @@ export function recordsIn(
   );
 }
 
-/** The experiment's units in scope, as a condition on the units' table. */
 export function unitRowsIn(
   experimentId: string,
   scope: UnitScope,
@@ -234,7 +221,6 @@ export function unitRowsIn(
   );
 }
 
-/** A unit's treatment, joined to order the unit by. */
 export function atUnitTreatment() {
   return and(
     eq(experimentTreatments.experimentId, experimentUnits.experimentId),
@@ -242,30 +228,18 @@ export function atUnitTreatment() {
   );
 }
 
-/**
- * The experiment's order of units, over units joined to their treatments
- * (`atUnitTreatment`): its treatments in their order, and each treatment's
- * units by code, numbers compared by value. Codes that differ only in how a
- * number is written, `T1-1` and `T1-01`, compare equal, so their order falls
- * to the unit's id: the order is total, and a page never repeats or drops a
- * unit.
- */
+/** Total order over units joined via `atUnitTreatment`; `id` breaks ties (e.g. `T1-1` vs `T1-01`) for stable pagination. */
 export const UNIT_ORDER = [
   asc(experimentTreatments.position),
   sql`${experimentUnits.codeOrder} collate "C"`,
   asc(experimentUnits.id),
 ];
 
-/** A run of units in the experiment's order: `limit` of them, after the first `offset`. */
 export interface UnitWindow {
   offset: number;
   limit: number;
 }
 
-/**
- * The units a read returned, as the scope of their records: the scope it
- * read, or, where a window cut a run from it, the units of that run.
- */
 export function scopeOfRead(
   scope: UnitScope,
   window: UnitWindow | undefined,
@@ -274,10 +248,6 @@ export function scopeOfRead(
   return window ? { units: units.map((unit) => unit.id) } : scope;
 }
 
-/**
- * The experiment's units in scope, in the experiment's order, each with its
- * culture events; with `window`, only the run of them it names.
- */
 export async function listUnits(
   experimentId: string,
   db: Executor,
@@ -316,7 +286,6 @@ export async function listUnits(
   return rows.map((row) => toUnit(row, byUnit.get(row.id) ?? []));
 }
 
-/** How many of the experiment's units are in scope. */
 export async function countUnits(
   experimentId: string,
   db: Executor,
@@ -329,7 +298,6 @@ export async function countUnits(
   return row!.units;
 }
 
-/** How many units each treatment of the experiment holds; a treatment without any is absent. */
 export async function countUnitsByTreatment(
   experimentId: string,
   db: Executor,
@@ -342,12 +310,7 @@ export async function countUnitsByTreatment(
   return new Map(rows.map((row) => [row.treatment, row.units]));
 }
 
-/**
- * The day each unit that left the bench left it, as a subquery: the day of
- * the observation recording its terminal event, of which a unit has one at
- * most. A unit on the bench is absent. The domain reads the same day from a
- * unit's events (`unitLeftOn`).
- */
+/** Subquery returning each off-bench unit's terminal event date; mirrors domain `unitLeftOn`. */
 export function benchExits(experimentId: string, db: Executor) {
   const observation = alias(experimentObservations, "exit_observation");
   return db
@@ -385,7 +348,6 @@ function toManualReading(
   });
 }
 
-/** The counts people entered by hand for the records in scope. */
 export async function listManualReadings(
   experimentId: string,
   db: Executor,
@@ -402,10 +364,6 @@ export async function listManualReadings(
   return rows.map(toManualReading);
 }
 
-/**
- * An observation has records once anything was recorded on it: a photograph
- * placed, a count entered, or a culture event.
- */
 export async function listObservations(
   experimentId: string,
   db: Executor,
@@ -457,10 +415,6 @@ export function atObservationImage(
   );
 }
 
-/**
- * Whether any of `tables` holds a record in scope; by default, whether
- * images, counts or culture events were recorded for the units in scope.
- */
 export async function hasRecords(
   experimentId: string,
   scope: RecordScope,
@@ -497,7 +451,6 @@ export async function requireTreatment(
   return toTreatment(treatment);
 }
 
-/** The unit named, which must be the experiment's. */
 export async function requireUnit(
   experimentId: string,
   unitId: string,
@@ -508,7 +461,6 @@ export async function requireUnit(
   return unit;
 }
 
-/** The units named, in the experiment's order; each must be the experiment's. */
 export async function requireUnits(
   experimentId: string,
   unitIds: readonly string[],
@@ -523,11 +475,6 @@ export async function requireUnits(
   return units;
 }
 
-/**
- * The units a selection names, with their scope: each one named, which must
- * be the experiment's, or the units of the treatment or experiment selected,
- * which must number what the selection was made over.
- */
 export async function selectedUnits(
   experimentId: string,
   selection: UnitSelection,
@@ -549,7 +496,6 @@ export async function selectedUnits(
   return { units, scope };
 }
 
-/** The unit an image shows. */
 export function atImageUnit() {
   return and(
     eq(experimentUnits.experimentId, experimentObservationImages.experimentId),
@@ -557,7 +503,6 @@ export function atImageUnit() {
   );
 }
 
-/** The observation an image was taken at. */
 export function atImageObservation() {
   return and(
     eq(

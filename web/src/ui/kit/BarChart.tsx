@@ -15,22 +15,12 @@ import type { AxisDomain } from "recharts/types/util/types";
 import { ChartTooltip, type ChartTooltipRow } from "./ChartTooltip";
 import { fitText, useValueAxisWidth } from "./chartText";
 
-/*
- * One bar per item, each in its own color, with an error bar reaching one
- * `spread` above and below its value, under a header row holding the chart's
- * title and whatever control chooses what is charted. An item without a
- * value leaves its slot empty. It sits in the frame the charts share
- * (`Chart.css`).
- */
-
 export interface BarChartItem {
   key: string;
-  /** Under the bar, on the category axis. */
   label: string;
-  /** Any CSS color, a chart color token included. */
   color: string;
   value: number | null;
-  /** How far the error bar reaches each way, or none. */
+  /** Symmetric error bar half-range (±spread), or null if omitted. */
   spread: number | null;
 }
 
@@ -40,30 +30,20 @@ interface BarChartTooltip {
 }
 
 interface BarChartProps {
-  /** A control over the chart, beside its title. */
   extra?: ReactNode;
   height: number;
   items: BarChartItem[];
   title: string;
-  /** What the tooltip over an item's bar says, or nothing for no tooltip. */
   tooltip: (item: BarChartItem) => BarChartTooltip | null;
-  /** Formats the value axis ticks. */
   valueFormatter: (value: number) => string;
-  /** The values to mark on the axis, in place of evenly spaced ones. */
   valueTicks?: number[];
   yAxisDomain: AxisDomain;
 }
 
-/** Air on each side of a category label within its slot. */
 const LABEL_GUTTER = 4;
-/** Room above the tallest error bar. */
 const PLOT_MARGIN = 8;
 const MAX_BAR_SIZE = 48;
 
-/**
- * A category's label under its bar, cut to its slot of the axis so neighbours
- * never overlap; the whole label is in its `title`.
- */
 function CategoryTick({
   label,
   slot,

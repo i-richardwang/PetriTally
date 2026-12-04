@@ -17,8 +17,6 @@ PROFILE_FIELDS = {"server_url", "token", "device", "poll_seconds"}
 
 @dataclass(frozen=True)
 class WorkerProfile:
-    """The stored form of WorkerSettings, without its resolved work directory."""
-
     server_url: str
     token: str
     device: str | None = None
@@ -90,8 +88,7 @@ def save_profile(name: str, profile: WorkerProfile) -> Path:
     directory = profile_directory(name)
     directory.mkdir(parents=True, exist_ok=True)
     path = profile_path(name)
-    # Windows keeps a user's folder from other accounts by itself, and its
-    # file modes say only whether a file can be written.
+    # Skip POSIX chmod on Windows, where file modes only toggle the read-only bit.
     modes_apply = sys.platform != "win32"
     if modes_apply:
         directory.chmod(0o700)

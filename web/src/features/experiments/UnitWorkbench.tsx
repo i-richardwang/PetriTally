@@ -67,20 +67,6 @@ import { TreatmentName } from "./TreatmentName";
 import { UnitBaselineValue } from "./UnitBaseline";
 import { UnitMenu } from "./UnitMenu";
 
-/**
- * One unit's photograph on one observation day. The footer steps two ways:
- * through the units on the same day, the way a day's photographs are
- * reviewed, and through the days of the same unit, the way a dish is
- * followed over time. Confirming a review moves on to the next unit
- * still to review that day. The frame and its footer stay through every
- * step; only what they hold is replaced.
- *
- * With `compare`, the day in view stands beside another day of the same
- * unit instead of under its boxes, the other day on the left: the two
- * photographs zoom and pan as one, so a change in the dish is read in place.
- * Each side names and chooses its own day, in place of the footer's days,
- * and the inspector leads with what both days read; steps keep both.
- */
 export function UnitWorkbench({
   series,
   datasets,
@@ -93,15 +79,11 @@ export function UnitWorkbench({
 }: {
   series: UnitDetail;
   datasets: NamedDataset[];
-  /** The page of the experiment's units table that holds the unit. */
   table: UnitPageRequest;
   show?: ReviewSource;
   onShowChange: (source: ReviewSource | undefined) => void;
-  /** The day the day in view stands beside, if any. */
   compare?: string;
-  /** Sets the day to stand beside the day in view; none returns to one day. */
   onCompareChange: (observation: string | undefined) => void;
-  /** The AI annotation batch whose review opened the photograph, to lead back to. */
   fromBatch?: string;
 }) {
   const { experiment, unit, treatments, navigation, shown } = series;
@@ -136,11 +118,7 @@ export function UnitWorkbench({
   );
 
   const photographed = series.observations.filter((item) => item.image);
-  // Only the days the unit has a record of, a photograph or a count, are
-  // chosen or stepped to. A step along the units can still land on a day
-  // this one has none of; that day stays among them while it is in view.
-  // The day set beside it never is, so a step does not bring a day beside
-  // itself.
+  // Include the active observation even if empty; exclude `compare` to avoid self-comparison.
   const days = series.observations.filter(
     (item) =>
       (item.image ||
@@ -157,8 +135,6 @@ export function UnitWorkbench({
     [compare],
   );
   const { pending, step, warm } = useStep(picturesOf);
-  // A step keeps the day in view and the day beside it; the route keeps
-  // the rest of where the unit was opened from.
   const unitTarget = (target: UnitNavigationEntry | null) =>
     target
       ? linkOptions({
@@ -187,7 +163,6 @@ export function UnitWorkbench({
     dayTarget(days[dayAt - 1]?.observation.id),
     dayTarget(days[dayAt + 1]?.observation.id),
   ];
-  // The four subjects an arrow key leads to are fetched while this one is read.
   const warmNeighbors = useEffectEvent(() => {
     for (const target of neighbors) if (target) void warm(target);
   });
@@ -263,7 +238,7 @@ export function UnitWorkbench({
           options={days.map(({ observation, image }) => ({
             value: observation.id,
             label: observationLabel(observation),
-            // Keyed by unit: another unit's standing is not this one's changing.
+            // Key by unit ID so stepping across units resets the dot instead of animating transitions.
             mark: image ? (
               <ReviewDot key={unit.id} review={imageReview(image)} />
             ) : undefined,
@@ -315,7 +290,7 @@ export function UnitWorkbench({
           </WorkbenchSection>
         </WorkbenchInspector>
         <DayComparison
-          // Another unit is another dish: its view starts afresh.
+          // Reset zoom/pan state when switching units.
           key={unit.id}
           reference={reference}
           inView={inView}
@@ -328,11 +303,7 @@ export function UnitWorkbench({
     );
   }
 
-  // In-workbench panels own their empty states and retain the surrounding navigation.
   if (!shown) {
-    // A day in view is one this unit was not photographed on, though a
-    // person may have counted it; without one, it has not been photographed
-    // at all.
     const counted = inView ? cellReading(inView, inView.observation) : null;
     const missing = series.observation
       ? {
@@ -402,7 +373,6 @@ export function UnitWorkbench({
   );
 }
 
-/** A `UnitWorkbench` while its unit is read, `comparing` two of its days or framing one. */
 export function UnitWorkbenchSkeleton({
   comparing = false,
 }: {
@@ -439,10 +409,6 @@ export function UnitWorkbenchSkeleton({
   );
 }
 
-/**
- * The photographs a unit's page frames: the day in view's, if it has one,
- * and while `compare` names a day, that day's too.
- */
 function framedPictures(
   loaderData: unknown,
   compare: string | undefined,

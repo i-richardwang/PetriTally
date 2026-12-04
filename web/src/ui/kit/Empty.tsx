@@ -5,14 +5,6 @@ import { Block } from "./Block";
 import { cn } from "./cn";
 import { Icon, type IconProps } from "./Icon";
 
-/*
- * An empty state: a mark, a title over a description, and the way forward,
- * stacked 8px apart in a centered column. `default` sits in the place of a
- * table, a list or a panel's content; `page` speaks for a whole pane, with a
- * larger title. An `icon` is drawn in a 48px outlined block; without one, the
- * default image is drawn.
- */
-
 export interface EmptyProps {
   action?: ReactNode;
   description?: ReactNode;
@@ -21,7 +13,6 @@ export interface EmptyProps {
   title?: ReactNode;
 }
 
-/** The default image: an empty card with three placeholder bars, standing on a shadow. */
 function EmptyImage() {
   return (
     <svg
@@ -106,11 +97,6 @@ export function Empty({
   );
 }
 
-/**
- * Where a collection with no items would be, holding its `Empty`: a dashed
- * band of fill in place of its card when `outlined`, or bare inside a
- * surface that already frames it.
- */
 export function EmptyPlace({
   children,
   variant = "borderless",

@@ -28,18 +28,11 @@ import { experimentDesign } from "./experiment-design";
 import { experimentObservationImageDetail } from "./experiment-observation-image-detail";
 import { listImageCells } from "./experiment-records";
 
-/** The unit and day the workbench shows, and the treatment whose units it steps through, if one. */
 export interface UnitView {
   observation?: string;
   treatment?: string;
 }
 
-/**
- * One unit through every observation, read from its own records, with where
- * it stands among the units the workbench steps through: the treatment's
- * named, where the unit is one of them. A treatment the unit is not of names
- * stepping through every unit instead, and nothing more is read.
- */
 export async function unitDetail(
   ref: UnitRef,
   view: UnitView,
@@ -99,12 +92,6 @@ export async function unitDetail(
   };
 }
 
-/**
- * Where the unit stands among the units stepped through, in the
- * experiment's order: its position, its neighbours, and the units whose
- * photograph of the day in view awaits review. The database ranks the units;
- * none but the neighbours and the next to review is read.
- */
 async function readNavigation(
   { experiment: experimentId, unit: unitId }: UnitRef,
   treatment: string | null,
@@ -128,12 +115,7 @@ async function readNavigation(
   return { treatment, position, total, previous, next, ...review };
 }
 
-/**
- * The units stepped through, the treatment's or every unit, each with its
- * position in the experiment's order, how many there are, and the units
- * before and after it. Its columns are named apart from any table's, so a
- * query nested in one over it reaches them.
- */
+// Column aliases avoid colliding with base table columns so correlated subqueries can reference them.
 function rankUnits(
   experimentId: string,
   treatment: string | null,
@@ -172,10 +154,6 @@ function rankUnits(
     .as("ranked");
 }
 
-/**
- * The units other than the one at `position` whose photograph of the day
- * awaits review: how many, and the next of them, after it and around again.
- */
 async function readReviewQueue(
   ranked: ReturnType<typeof rankUnits>,
   experimentId: string,
@@ -233,7 +211,6 @@ async function readReviewQueue(
     : { toReview: 0, nextToReview: null };
 }
 
-/** The size of each stored image named; every digest a placed photograph gives is stored. */
 async function readImageSizes(
   digests: readonly string[],
   db: Executor,

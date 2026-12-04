@@ -34,10 +34,6 @@ export function ImportDatasetDialog({
   );
 }
 
-/**
- * Starts the import as soon as an archive is dropped or chosen; its progress
- * stays on screen until the dialog has closed on the imported dataset.
- */
 function ImportArchiveForm({
   action: { run },
   onDone,
@@ -85,7 +81,6 @@ function ImportArchiveForm({
   );
 }
 
-/** Occupies the drop zone's place while the archive is read and its images stored. */
 function ImportProgressPanel({ progress }: { progress: ImportProgress }) {
   const total =
     progress.phase === "reading" ? 0 : progress.manifest.images.length;

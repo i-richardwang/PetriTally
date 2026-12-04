@@ -16,17 +16,14 @@ import { database } from "../infra/db/client";
 import { images } from "../infra/db/schema";
 import { TEST_RUNTIME, ULTRALYTICS_RUNTIME } from "./workers";
 
-/** A dish the fixture frame can hold, as ingestion would have recorded it. */
 export const FIXTURE_DISH: DishCircle = { x: 32, y: 32, radius: 24 };
 
-/** The coverage a dish task frames `FIXTURE_DISH` to. */
 export const FIXTURE_COVERAGE: ImageCoverage = {
   kind: "dish",
   circle: FIXTURE_DISH,
   margin: DISH_GEOMETRY.coverageMargin,
 };
 
-/** Records that the image's analysis found `circle`, under the current recipe. */
 export async function analyzedWithDish(
   digest: string,
   circle: DishCircle = FIXTURE_DISH,
@@ -39,14 +36,13 @@ export async function analyzedWithDish(
     .where(eq(images.id, digest));
 }
 
-/** Fixture images are grids of flat blocks so lossy encoding keeps them distinct. */
+// Use flat color blocks so lossy AVIF encoding preserves distinct fixture digests.
 const FIXTURE_BLOCKS = 8;
 
 const FIXTURE_BLOCK_PIXELS = 8;
 
 export const FIXTURE_EDGE = FIXTURE_BLOCKS * FIXTURE_BLOCK_PIXELS;
 
-/** A source image whose pixels follow from `content`. */
 export async function imageBytes(
   content: string,
   format: "png" | "jpeg" | "tiff" = "png",
@@ -79,12 +75,10 @@ export async function imageBytes(
   return bytes;
 }
 
-/** The digest `imageBytes(content)` is stored under once it is canonicalised. */
 export async function imageDigest(content: string): Promise<string> {
   return (await canonicalize(await imageBytes(content))).digest;
 }
 
-/** Stores one deterministic source per text, returning the digests in order. */
 export async function storeTexts(contents: string[]): Promise<string[]> {
   const digests = [];
   for (const content of contents) {
@@ -93,7 +87,6 @@ export async function storeTexts(contents: string[]): Promise<string[]> {
   return digests;
 }
 
-/** A result `version` would produce for the image with these bytes. */
 export async function resultFor(
   version: ModelVersion,
   content: string,
@@ -114,7 +107,6 @@ export async function resultFor(
   };
 }
 
-/** One box per instance the tally counts, laid along the top of the image. */
 export function countedInstances(counted: Tally) {
   return Object.entries(counted)
     .flatMap(([name, total]) => Array.from({ length: total }, () => name))
@@ -125,7 +117,6 @@ export function countedInstances(counted: Tally) {
     }));
 }
 
-/** A detection by `version` that counts exactly the tally. */
 export async function countedResult(
   version: ModelVersion,
   content: string,

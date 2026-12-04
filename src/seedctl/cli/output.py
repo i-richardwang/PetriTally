@@ -1,5 +1,3 @@
-"""JSON output for command-line consumers."""
-
 import json
 from typing import Any
 

@@ -32,7 +32,6 @@ const escapeXml = (value: string) =>
   );
 type MarkedBox = { bbox: ImageRectangle; label: string; color: string };
 
-/** Boxes outlined in their class's color, labeled with the class too when the task has several. */
 function marks(
   classes: readonly string[],
   items: { id: string; class: string; bbox: ImageRectangle }[],
@@ -44,7 +43,6 @@ function marks(
   }));
 }
 
-/** A panel's description, naming the outline color of each class when there are several. */
 function described(text: string, classes: readonly string[]) {
   return description(
     classes.length > 1

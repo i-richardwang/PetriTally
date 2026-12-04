@@ -88,7 +88,6 @@ test("the database rejects a second terminal event", async () => {
         unitId: unit!.id,
         observationId: day14.id,
         type: "missing",
-        /** Test wall clock anchors the fixture or expiry assertion relative to the live database. */
         recordedAt: new Date(),
       })
       .execute();
@@ -169,7 +168,6 @@ test("the database compares experiment, treatment and unit names without case", 
             baseMedium: "",
             notes: "",
             inoculatedOn: experiment.inoculatedOn,
-            /** Test wall clock anchors the fixture or expiry assertion relative to the live database. */
             createdAt: new Date(),
           })
           .execute(),
@@ -237,7 +235,6 @@ test("the database refuses execution failures in the detection results", async (
         ...failure,
         producer: failure.producer,
       } as never,
-      /** Test wall clock anchors the fixture or expiry assertion relative to the live database. */
       recordedAt: new Date(),
     });
   })();

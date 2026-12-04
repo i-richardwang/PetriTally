@@ -88,8 +88,6 @@ def _assess_quality(
 
 @dataclass(frozen=True)
 class Recognition:
-    """A counted image together with the intermediates its views are drawn from."""
-
     result: CountResult
     image: np.ndarray
     geometry: DishRegions

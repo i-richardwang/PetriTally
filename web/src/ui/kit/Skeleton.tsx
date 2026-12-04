@@ -2,17 +2,6 @@ import type { HTMLAttributes } from "react";
 
 import { cn } from "./cn";
 
-/*
- * Loading placeholders. `Skeleton` is one block and the other shapes are
- * built from it. Each `Skeleton.Text` row takes exactly one line box of text
- * at a type-scale `size`, read from that step's font size and line height:
- * a quarter of the leading above and below, the block filling the rest, so
- * nothing shifts when the real text arrives. `Skeleton.Inline` stands in
- * for a value inside a line of text. `Skeleton.Button` has the size of a
- * middle Button, or of a `small` or an `icon`-only one. A block fills its
- * container's width and is 1em tall unless its props or classes size it.
- */
-
 type Length = number | string;
 
 interface SkeletonProps extends Omit<
@@ -20,7 +9,6 @@ interface SkeletonProps extends Omit<
   "children" | "style"
 > {
   height?: Length;
-  /** The corner radius, where the block stands for a shape that is not a rounded bar. */
   radius?: Length;
   width?: Length;
 }
@@ -41,7 +29,6 @@ function SkeletonRoot({
   );
 }
 
-/** A bone sitting in a line of text, as wide as the value it stands for. */
 function SkeletonInline({ width }: { width: Length }) {
   return (
     <span
@@ -82,7 +69,6 @@ function SkeletonButton({
   size = "middle",
 }: {
   className?: string;
-  /** An icon-only button, as wide as it is tall. */
   icon?: boolean;
   size?: "middle" | "small";
 }) {

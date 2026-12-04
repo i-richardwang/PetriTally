@@ -18,10 +18,6 @@ export const getWorkers = createServerFn({ method: "GET" }).handler(async () =>
   workerPresenceDetail(await requireAccount()),
 );
 
-/**
- * Where this workbench serves the worker package it ships, for `seedctl` to
- * be installed from, or null when it ships none.
- */
 export const getWorkerPackagePath = createServerFn({ method: "GET" }).handler(
   async () => {
     const shipped = await shippedWorkerPackage();
@@ -29,10 +25,6 @@ export const getWorkerPackagePath = createServerFn({ method: "GET" }).handler(
   },
 );
 
-/**
- * Administrators enroll the shared workers; every account enrolls its own
- * computer as a personal one.
- */
 export const createWorker = createServerFn({ method: "POST" })
   .validator(workerEnrollmentRequestSchema)
   .handler(async ({ data }) => {
@@ -42,7 +34,6 @@ export const createWorker = createServerFn({ method: "POST" })
     return enrollWorker(data.workerId, null);
   });
 
-/** Administrators remove any worker; an account removes its own. */
 export const removeWorker = createServerFn({ method: "POST" })
   .validator(workerRefSchema)
   .handler(async ({ data }) => {

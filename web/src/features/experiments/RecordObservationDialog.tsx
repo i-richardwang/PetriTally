@@ -20,16 +20,11 @@ import {
 
 const FORM_ID = "observation";
 
-/**
- * Records an observation day in one step: the date, the model its
- * photographs read for, and the photographs, each matched to its unit.
- */
 export function RecordObservationDialog(props: {
   experiment: string;
   inoculatedOn: CalendarDay;
   models: readonly Model[];
   observations: readonly ExperimentObservation[];
-  /** The experiment's units a photograph may be placed on, and the reader's batches. */
   placing: PhotoPlacing;
   open: boolean;
   onClose: () => void;

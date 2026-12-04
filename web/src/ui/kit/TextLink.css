@@ -1,5 +1,3 @@
-/* Color and weight follow the surrounding text; an underline on hover shows it can be followed. */
-
 .ui-text-link {
   color: inherit;
   text-decoration: none;
@@ -11,7 +9,6 @@
     text-decoration: underline;
   }
 
-  /* As a button, it sits in the text like a link. */
   &:is(button) {
     padding: 0;
     text-align: start;

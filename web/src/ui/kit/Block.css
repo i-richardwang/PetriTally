@@ -1,4 +1,4 @@
-/* Content that runs to a surface's edges stops at the block's padding. */
+/* Reset --surface-gutter so full-bleed descendants stop at the block edge. */
 .ui-block {
   --surface-gutter: 0px;
 

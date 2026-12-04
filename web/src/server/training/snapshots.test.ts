@@ -27,7 +27,6 @@ import {
   snapshotForRun,
 } from "./snapshots";
 
-/** The account that sends this file's runs. */
 const account = (await signInAs("member")).user.id;
 
 test("snapshot access distinguishes a missing run from a run the worker does not own", async () => {

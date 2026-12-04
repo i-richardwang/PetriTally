@@ -14,18 +14,12 @@ import { m } from "../../paraglide/messages";
 import { documentTitle } from "../../ui/documentTitle";
 import { useStep } from "../../ui/hooks/useStep";
 
-/**
- * `view` picks how the batch is reviewed (an initial scan opens image by
- * image, a calibration change by change), `image` the image on view in the
- * image view, and `checks` keeps that view to images with something to check.
- */
 const batchSearchSchema = z.object({
   view: z.enum(["image", "changes"]).optional().catch(undefined),
   image: z.string().optional().catch(undefined),
   checks: z.boolean().optional().catch(undefined),
 });
 
-/** The picture the batch's image view frames. */
 const shownPictures = (loaderData: unknown) => {
   const view = loaderData as BatchView | undefined;
   return view?.image ? [view.image.review.ref.digest] : [];
@@ -90,8 +84,7 @@ function BatchPage() {
       params: { model: view.model.id, batch: view.summary.id },
       search: { view: "image" as const, image, checks },
     });
-  // Not keyed by batch: stepping from one initial scan to the next keeps the
-  // workbench's frame, as stepping between the images of one batch does.
+  // Intentionally unkeyed by batch so stepping between initial scans preserves viewport state.
   if (view.view === "image")
     return (
       <SweepReview

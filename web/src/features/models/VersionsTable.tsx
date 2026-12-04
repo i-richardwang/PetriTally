@@ -33,13 +33,6 @@ import { Timestamp } from "../../ui/Timestamp";
 import { formatError, movement, totalError } from "./comparison";
 import { movementTone, versionSourceLabel } from "./labels";
 
-/**
- * A model's published versions: which one reads and which are still being
- * compared, where each came from and how many images trained it, how well
- * it scored, and how each candidate counts beside the current version. A
- * candidate's name opens its comparison, where it can be made current.
- * `empty` stands in for none.
- */
 export function VersionsTable({
   versions,
   empty,
@@ -144,7 +137,6 @@ export function VersionsTable({
   );
 }
 
-/** The version that reads, or a candidate whose held-out images are still being read. */
 function VersionStatus({
   current,
   comparison,
@@ -164,7 +156,6 @@ function VersionStatus({
   );
 }
 
-/** Built in, imported, or trained by a run, which it links to. */
 function VersionSource({
   version,
   training,
@@ -189,11 +180,6 @@ function VersionSource({
   );
 }
 
-/**
- * The candidate's count error beside the current version's over the images
- * both have read, colored by which way it moves, and how many images that
- * is; nothing yet while no image has been read by both.
- */
 function CountError({ comparison }: { comparison: VersionComparison | null }) {
   const accuracy = comparison?.accuracy;
   if (!comparison || !accuracy) return <Absent />;

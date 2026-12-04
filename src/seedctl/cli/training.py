@@ -1,5 +1,3 @@
-"""Training commands use the same recipe, exporter and trainer as a Worker."""
-
 from __future__ import annotations
 
 import argparse

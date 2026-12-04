@@ -28,7 +28,6 @@ import {
   PageSectionSkeleton,
 } from "../../ui/Page";
 
-/** `image` names the image previewed beside the list. */
 const datasetSearchSchema = z.object({
   image: z.string().optional().catch(undefined),
 });

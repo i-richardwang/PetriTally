@@ -10,10 +10,8 @@ interface OperationMetadata {
 }
 
 /**
- * Transaction ownership is explicit; queries and service-owned commands
- * receive no db. Every handler is also given the account the caller acts
- * for, as the fact an operation records or reads by; whether the call may
- * proceed was decided before it reached the catalog.
+ * Queries and service-owned commands receive no `db` handle.
+ * Callers authorize before invoking the catalog; `user` is passed only for attribution and scoping.
  */
 export type AgentOperation = OperationMetadata &
   (
@@ -47,7 +45,6 @@ interface Definition<Input extends z.ZodType, Output extends z.ZodType> {
   output: Output;
 }
 
-// A command with a null output may resolve without a value.
 type Result<Output extends z.ZodType> =
   | Promise<z.input<Output>>
   | (null extends z.input<Output> ? Promise<void> : never);

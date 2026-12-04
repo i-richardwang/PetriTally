@@ -1,5 +1,3 @@
-"""A warm, disposable inference process supervised outside model and network calls."""
-
 from __future__ import annotations
 
 import multiprocessing
@@ -39,7 +37,6 @@ def _execute(
         while True:
             assignment, deadline = connection.recv()
             try:
-                # All potentially blocking loading, transfers and GPU calls live here.
                 image = images.fetch(
                     assignment.image, partial(client.download, deadline=deadline)
                 )

@@ -1,9 +1,3 @@
-/**
- * Where an image of a dataset stands, in the four states a reader filters
- * by: reviewed by a person, an AI proposal waiting for review, waiting for
- * review otherwise (a model count, or boxes saved without confirming the
- * whole image), or not yet counted. A later stage outranks an earlier one.
- */
 export type DatasetImageState = "reviewed" | "proposed" | "detected" | "unread";
 
 export const DATASET_IMAGE_STATES: readonly DatasetImageState[] = [
@@ -21,6 +15,7 @@ export interface StatedImage {
 }
 
 export function datasetImageState(image: StatedImage): DatasetImageState {
+  // Partial saves (unconfirmed coverage) remain in the "detected" (to-review) state even when reviewCount is set.
   if (image.partial) return "detected";
   if (image.reviewCount !== null) return "reviewed";
   if (image.proposalCount !== null) return "proposed";

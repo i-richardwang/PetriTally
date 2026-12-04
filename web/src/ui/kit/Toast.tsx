@@ -7,17 +7,9 @@ import { cn } from "./cn";
 import { defaultPortalContainer } from "./floating";
 import { Icon } from "./Icon";
 
-/*
- * `<Toaster />` mounts once at the root; anywhere else calls `toast.success(...)`
- * and its siblings without React context. Base UI's toast manager only
- * dispatches: a toast shows once `<Toaster />` has mounted. Toasts stack at
- * the bottom end of the viewport.
- */
-
 type ToastType = "success" | "error";
 
 interface ToastOptions {
-  /** Without a title the description is the whole message, in body color. */
   description: ReactNode;
   title?: ReactNode;
 }

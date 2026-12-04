@@ -14,7 +14,7 @@ import { Button } from "../ui/kit/Button";
 import { RouteNotice } from "../ui/RouteNotice";
 import { Shell } from "../ui/shell/Shell";
 
-/** Remember which of the shell's side panels are folded. The server reads them so the first frame matches. */
+// Persisted in cookies so SSR matches the client's collapsed panel state on first paint.
 const NAV_COOKIE = "seedbuddy_nav";
 const INSPECTOR_COOKIE = "seedbuddy_inspector";
 
@@ -29,11 +29,6 @@ function writeCollapsed(cookie: string, collapsed: boolean) {
   document.cookie = `${cookie}=${collapsed ? "collapsed" : "expanded"}; path=/; max-age=31536000; samesite=lax`;
 }
 
-/**
- * The signed-in account and the experiments in the navigation are loaded on
- * entering the workbench and kept while the reader moves between its pages;
- * they are read again whenever the route's data is.
- */
 export const Route = createFileRoute("/_workbench")({
   beforeLoad: () => ({
     navCollapsed: readCollapsed(NAV_COOKIE),
@@ -87,7 +82,6 @@ function WorkbenchError({ error }: { error: Error }) {
   );
 }
 
-/** The shell around a page, or the page alone when the workbench's own data could not be loaded. */
 function WorkbenchShell({ children }: { children: ReactNode }) {
   const { navCollapsed, inspectorCollapsed } = Route.useRouteContext();
   const workbench = Route.useMatch({ select: (match) => match.loaderData });

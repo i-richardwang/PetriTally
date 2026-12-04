@@ -1,4 +1,3 @@
-/** The credential a request presents in an RFC 6750 Authorization header. */
 export function bearerToken(request: Request): string | null {
   const authorization = request.headers.get("authorization") ?? "";
   const prefix = "Bearer ";

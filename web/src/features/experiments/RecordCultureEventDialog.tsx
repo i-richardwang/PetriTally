@@ -32,11 +32,6 @@ import {
 
 const FORM_ID = "record-culture-event";
 
-/**
- * Records the same culture event on one or more units at one observation.
- * Of a choice by treatment, units that cannot take the event that day are
- * passed over, and the toast names them with why.
- */
 export function RecordCultureEventDialog({
   experiment,
   choice,
@@ -50,7 +45,6 @@ export function RecordCultureEventDialog({
   observations: ExperimentObservation[];
   open: boolean;
   onClose: () => void;
-  /** After the event was recorded, or the units chosen were found changed. */
   onDone: () => void;
 }) {
   const action = useAsyncAction();
@@ -74,7 +68,7 @@ export function RecordCultureEventDialog({
   );
 }
 
-/** Proposes contamination at the latest observation; the bar offers the command only once an observation is recorded. */
+// Callers only open this dialog when at least one observation exists.
 function CultureEventForm({
   experiment,
   choice,
@@ -151,7 +145,6 @@ function CultureEventForm({
   );
 }
 
-/** What a choice by treatment came to: the units recorded, and those passed over by why. */
 function reportRecorded({ recorded, passedOver }: CultureEventsResult) {
   const title = m.culture_event_recorded_count({ count: recorded.length });
   if (passedOver.length === 0) {

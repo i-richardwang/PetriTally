@@ -6,7 +6,6 @@ import { m } from "../../paraglide/messages";
 import { Button } from "../../ui/kit/Button";
 import { Tooltip } from "../../ui/kit/Tooltip";
 
-/** Opens the training dialog, or says in a tooltip why a run cannot start. */
 export function TrainButton({
   reviewed,
   training,
@@ -31,7 +30,6 @@ export function TrainButton({
   );
 }
 
-/** Why a new run cannot start now, or null when it can. */
 function trainRefusal({
   reviewed,
   training,

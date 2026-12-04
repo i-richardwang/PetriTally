@@ -14,13 +14,9 @@ export function listExperimentOverviews(): Promise<ExperimentOverview[]> {
   return snapshot(queryExperimentOverviews);
 }
 
-/**
- * The outer row's experiment id, qualified: a select from one table writes
- * its columns bare, which inside a subquery would name the inner table's own.
- */
+// Table-qualified reference so correlated subqueries bind to the outer `experiments` row.
 const outerExperimentId = sql`${experiments}.${sql.identifier(experiments.id.name)}`;
 
-/** How many rows of `table` belong to the experiment of the outer row. */
 function countOf(
   table:
     | typeof experimentTreatments

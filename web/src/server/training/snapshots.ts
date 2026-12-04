@@ -29,10 +29,7 @@ import { requireModel } from "../models/public";
 import { overlayRecords } from "./overlay";
 import { requireOwnedRunningRun, requireTrainingRun } from "./runs-access";
 
-/**
- * Gives every reviewed image a split it keeps across later snapshots, and
- * guarantees the set trains and validates on something.
- */
+// Preserve prior split assignments across snapshots and ensure both train and val are non-empty.
 async function assignSplits(
   datasetId: string,
   reviewed: ReviewedRecord[],
@@ -126,7 +123,6 @@ export async function readDatasetSnapshot(
   });
 }
 
-/** The task a snapshot froze: the classes its version finds, and the area it reads in. */
 export async function readSnapshotTask(
   snapshotId: string,
   db: Executor,
@@ -139,14 +135,7 @@ export async function readSnapshotTask(
   return row;
 }
 
-/**
- * Freezes the reviewed annotations into a snapshot named by their content,
- * under the classes the model declares now and framed to its area as it is
- * now: a dish model's images carry the coverage their analysis holds today,
- * with any that fall back to the whole image logged. Images are referenced,
- * not copied: the snapshot rows keep the bytes alive. An identical set
- * returns the existing snapshot.
- */
+/** Creates or reuses a content-addressed snapshot; snapshot rows reference images directly to root their blobs against GC. */
 export async function createDatasetSnapshot(
   datasetId: string,
   at: Date,
@@ -221,7 +210,6 @@ export async function snapshotForRun(runId: string, owner: AttemptOwner) {
   });
 }
 
-/** A run holds its snapshot through a foreign key. */
 async function requireSnapshot(
   snapshotId: string,
   db: Executor,

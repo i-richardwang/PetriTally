@@ -5,26 +5,21 @@ import {
 import { encodedImageSize } from "../../lib/image/size";
 import { m } from "../../paraglide/messages";
 
-/** Enough of a file to reach its size declaration past a camera's metadata. */
+// Read enough leading bytes to find image dimensions past camera EXIF/metadata.
 const HEADER_BYTES = 512 * 1024;
 
-/** Near enough to the source that the reduction, not the encoding, is what changes. */
 const REDUCED_QUALITY = 0.95;
 
-/**
- * The decoded, oriented photograph reduced as a JPEG, on the white the store lays
- * under a transparent source. A canvas the browser could not back takes no
- * paint, which the corner tells before anything blank is encoded.
- */
 async function reduce(file: File): Promise<Blob> {
   const source = await createImageBitmap(file);
   try {
-    // Headers can describe unrotated pixels; the bitmap already applies EXIF.
+    // Header dimensions may be pre-EXIF; createImageBitmap returns oriented dimensions.
     const target = reducedImageSize(source);
     if (!target) return file;
     const canvas = new OffscreenCanvas(target.width, target.height);
     const context = canvas.getContext("2d");
     if (!context) throw new Error("No canvas to draw the photograph on");
+    // Match server white background for transparent sources and verify the browser backed the canvas.
     context.fillStyle = "#fff";
     context.fillRect(0, 0, target.width, target.height);
     if (context.getImageData(0, 0, 1, 1).data[3] !== 255) {
@@ -41,19 +36,12 @@ async function reduce(file: File): Promise<Blob> {
   }
 }
 
-/**
- * The photograph as it is uploaded: itself, or a JPEG of it reduced in the
- * browser when its header declares more pixels than a photograph is
- * uploaded with. The reduced photograph stands upright as its camera
- * recorded, in sRGB, under the file's name. A file whose header declares no
- * size, such as a TIFF, goes up as it is and the server answers for it; one
- * that needs reducing and cannot be reduced here is refused.
- */
 export async function reducedForUpload(file: File): Promise<File> {
   const header = new Uint8Array(
     await file.slice(0, HEADER_BYTES).arrayBuffer(),
   );
   const declared = encodedImageSize(header);
+  // Unrecognized headers (e.g. TIFF) upload as-is for server validation.
   if (!declared || !reducedImageSize(declared)) return file;
   const reduced = await reduce(file).catch(() => {
     throw new Error(

@@ -82,7 +82,6 @@ test("the dialog offers each observation with what it would give", () => {
     "Sep 1, 2026 (first observation) · unclear photo",
   );
   expect(optionLabel(grown, sown, days)).toBe("Sep 2, 2026 · 20");
-  // A day read for another model gives no baseline, whoever is asked.
   expect(optionLabel(rooted, sown, undefined)).toBe(
     "Sep 3, 2026 · another model",
   );

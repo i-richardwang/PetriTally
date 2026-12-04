@@ -17,7 +17,6 @@ import {
 } from "../training/runs";
 import { trainingRecordDetail } from "./training-record-detail";
 
-/** The account that sends this file's runs and reads their pages. */
 const account = (await signInAs("member")).user.id;
 
 async function managedDetail(modelId: string, runId: string, at?: Date) {
@@ -44,7 +43,6 @@ test("a run's detail judges whether it has stalled as of its reading", async () 
     runtimes: [ULTRALYTICS_RUNTIME],
   };
   const worker = await recordTestHeartbeat(heartbeat);
-  /** Test wall clock anchors the fixture or expiry assertion relative to the live database. */
   const start = new Date();
   const after = (minutes: number) =>
     new Date(start.getTime() + minutes * 60_000);

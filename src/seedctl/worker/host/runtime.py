@@ -16,10 +16,9 @@ from seedctl.worker.host.lock import running_alone
 from seedctl.worker.process import ProcessScope
 
 LOGGER = logging.getLogger(__name__)
-# A stop request bounds cooperative work, including background I/O cleanup.
+# Max grace period after stop before the watchdog forces process exit.
 HOSTED_GRACE_SECONDS = 30.0
-# How long a hosted process waits for the one hosted before it, which may
-# only just have been let go of.
+# Exceeds HOSTED_GRACE_SECONDS so a replacement hosted worker waits out the previous shutdown.
 HOSTED_HANDOVER_SECONDS = HOSTED_GRACE_SECONDS + 5
 
 
@@ -56,11 +55,9 @@ def running_profile(
     hosted: bool,
     on_closed: Callable[[], None] | None = None,
 ) -> Iterator[WorkerControl]:
-    """Own execution and the profile until all work has ended.
+    """Own the profile lock and ProcessScope until all child trees exit.
 
-    Borrowers finish their I/O before returning. A stop deadline terminates
-    execution and the interpreter even if that I/O cannot finish. Failed tree
-    cleanup retains ownership and is retried; it never authorizes a handover.
+    Watchdog enforces HOSTED_GRACE_SECONDS and retries failed cleanup before handover.
     """
     processes = ProcessScope()
     control = WorkerControl(processes)

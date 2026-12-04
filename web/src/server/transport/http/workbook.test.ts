@@ -38,7 +38,6 @@ const WORKBOOK: Workbook = {
   ],
 };
 
-/** The file as a spreadsheet reads it, rather than as bytes. */
 async function written(filename: string): Promise<Record<string, string>> {
   const response = await workbookResponse(WORKBOOK, filename);
   const files = unzipSync(new Uint8Array(await response.arrayBuffer()));

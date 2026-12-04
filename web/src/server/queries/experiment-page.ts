@@ -12,18 +12,11 @@ import { experimentFrame } from "./experiment-frame";
 import { experimentSummary } from "./experiment-summary";
 import { experimentUnitPage } from "./experiment-unit-page";
 
-/**
- * The experiment's page: its frame, the models an observation may be read
- * for, and what the view on show comes to; no other view is read. A page
- * of units it cannot show names the nearest page it can instead.
- */
 export function experimentPage(experimentId: string, view: ExperimentView) {
   return snapshot(async (db) => {
     const design = await experimentDesign(experimentId, db);
     if (!design) return null;
-    // The frame is read beside the view rather than after it: a page the
-    // address cannot show is rare, and waiting on the view would hold up
-    // every page that can be.
+    // Fetch frame in parallel with the view to avoid serializing the common valid-page path.
     const [frame, models, shown] = await Promise.all([
       experimentFrame(design, db),
       listModels(db),

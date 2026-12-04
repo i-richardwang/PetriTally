@@ -12,19 +12,10 @@ import { IMAGE_SPLITS } from "../training/schema";
 import { DatasetManifestTooLargeError } from "./errors";
 import { datasetNameSchema } from "./schema";
 
-/** Keeps one manifest practical to validate and apply in a single transaction. */
 export const MAX_DATASET_IMAGES = 10_000;
 export const MAX_DATASET_MANIFEST_BYTES = 16 * 1024 * 1024;
 
-/**
- * A dataset as it travels between workbenches and data roots: the images by
- * digest, their membership, the reviews recorded for the model, the
- * detection each image currently shows, and the dish coverage a `dish` model
- * frames it to. Reviews, memberships and which photographs a person found
- * unclear are what an importing workbench keeps; detections and coverage are
- * what the exporting workbench's versions and analysis found, carried for
- * readers of the manifest and for local training, never imported.
- */
+// On import, only memberships, annotations, and unclear flags are applied; detections and coverage are export-only.
 const datasetManifestImageSchema = z
   .strictObject({
     digest: imageDigestSchema,
@@ -109,7 +100,6 @@ export const datasetManifestSchema = z
 
 export type DatasetManifest = z.infer<typeof datasetManifestSchema>;
 
-/** The single wire representation used by API responses and archives. */
 export function encodeDatasetManifest(
   manifest: DatasetManifest,
 ): Uint8Array<ArrayBuffer> {

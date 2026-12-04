@@ -145,8 +145,6 @@ def test_dish_version_reads_the_covered_frame_and_answers_in_image_pixels(
 
     framed = detector.predict(source, "c" * 64, producer, coverage)
 
-    # The dish reaches 46px from (120, 80): x 74..166, y 34..126, rounded out,
-    # and is read at twice its size.
     [options] = calls
     assert options["source"].shape == (184, 184, 3)
     assert (framed.width, framed.height) == (200, 160)
@@ -158,8 +156,6 @@ def test_dish_version_reads_the_covered_frame_and_answers_in_image_pixels(
         "dish": {"centerX": 120.0, "centerY": 80.0, "radius": 40.0}
     }
 
-    # Without coverage the dish version reads the whole image, as the
-    # snapshot it was trained on did for an image whose dish was not found.
     whole = detector.predict(source, "c" * 64, producer, None)
     assert calls[-1]["source"].shape == (148, 184, 3)
     assert astuple(whole.instances[0].bbox) == pytest.approx(
@@ -172,7 +168,6 @@ def test_a_tiled_version_answers_once_for_what_neighbouring_tiles_both_find(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     calls: list[dict[str, Any]] = []
-    # Every tile finds one object near its left edge and one near its right.
     monkeypatch.setattr(
         ultralytics_module,
         "load_yolo",
@@ -190,8 +185,7 @@ def test_a_tiled_version_answers_once_for_what_neighbouring_tiles_both_find(
 
     result = detector.predict(_source(tmp_path, 100, 64), "c" * 64, producer, None)
 
-    # Tiles start at x 0 and 36 and meet at 50. The left tile's second object
-    # is centred at 54 and the right tile's first at 44: each is the other's.
+    # Tiles at x=0 and x=36 split ownership at x=50, dropping both overlapping detections.
     assert [call["source"].shape for call in calls] == [(64, 64, 3)] * 2
     assert {call["imgsz"] for call in calls} == {64}
     assert [astuple(instance.bbox) for instance in result.instances] == [
@@ -276,7 +270,6 @@ def test_yolo_fingerprint_covers_weights_and_inference_settings(tmp_path: Path) 
     ).hexdigest()
     assert baseline.artifact_digest == expected
     assert baseline.artifact_digest != changed.artifact_digest
-    # A version that reads its frames whole states no tile size.
     assert "tileSize" not in baseline.settings.to_dict()
     tiled = UltralyticsDetector(
         weights,
@@ -286,7 +279,6 @@ def test_yolo_fingerprint_covers_weights_and_inference_settings(tmp_path: Path) 
     )
     assert tiled.settings.to_dict()["tileSize"] == 384
     assert tiled.artifact_digest != baseline.artifact_digest
-    # The frame is recorded on the version, not hashed into its weights.
     assert framed.artifact_digest == baseline.artifact_digest
     assert baseline.runtime == changed.runtime
 

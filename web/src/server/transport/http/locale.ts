@@ -12,25 +12,15 @@ import {
 
 type LocaleScope = Parameters<ParaglideAsyncLocalStorage["run"]>[0];
 
-/**
- * Paraglide reads the request's locale from async local storage while the
- * server renders, so every message function resolves against the request
- * that called it. The runtime expects the storage to be installed once.
- */
+// Install AsyncLocalStorage once so Paraglide resolves locale per SSR request.
 const localeScope = new AsyncLocalStorage<LocaleScope>();
 overwriteServerAsyncLocalStorage(localeScope);
 
-/** A browser asking for a page, as opposed to an API client or a fetch. */
 function requestsDocument(request: Request): boolean {
   return request.headers.get("accept")?.includes("text/html") ?? false;
 }
 
-/**
- * Runs the request handler with its locale resolved: the cookie, then
- * Accept-Language, then the base locale. A document request without the
- * cookie gets one, so the client hydrates with the locale the server
- * rendered and later visits stay in it until the reader chooses another.
- */
+// Set the locale cookie on HTML document requests without one so client hydration matches SSR.
 export function withRequestLocale<T>(request: Request, handle: () => T): T {
   const locale = extractLocaleFromRequest(request);
   if (requestsDocument(request) && getCookie(cookieName) !== locale) {

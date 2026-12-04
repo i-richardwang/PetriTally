@@ -11,7 +11,6 @@ export const treatmentIdSchema = z.uuid();
 export const unitIdSchema = z.uuid();
 export const observationImageIdSchema = z.uuid();
 
-/** A calendar day in the notebook, without a clock or a time zone. */
 function calendarParts(day: string): [number, number, number] | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
   if (!match) return null;
@@ -33,7 +32,6 @@ export const calendarDaySchema = z
 
 export type CalendarDay = z.infer<typeof calendarDaySchema>;
 
-/** Today on the calendar of the machine that asks. */
 export function today(): CalendarDay {
   const now = new Date();
   const pad = (part: number) => String(part).padStart(2, "0");
@@ -117,10 +115,6 @@ export const experimentSchema = z.strictObject({
   baseMedium: baseMediumSchema,
   notes: experimentNotesSchema,
   inoculatedOn: calendarDaySchema,
-  /**
-   * Whether a number read from a photograph marked unclear stays in the
-   * analysis. Unless it does, the unit's day it was taken on is out of it.
-   */
   countsUnclear: z.boolean(),
   createdAt: timestampSchema,
 });
@@ -233,7 +227,6 @@ export const unitRefSchema = z.strictObject({
 
 export type UnitRef = z.infer<typeof unitRefSchema>;
 
-/** A unit on the workbench: the day in view, and the treatment whose units are stepped through. */
 export const unitRequestSchema = unitRefSchema.extend({
   observation: observationIdSchema.optional(),
   treatment: treatmentIdSchema.optional(),
@@ -246,28 +239,20 @@ export const unitUpdateSchema = unitRefSchema.extend({
 
 export type UnitUpdate = z.infer<typeof unitUpdateSchema>;
 
-/** The page sizes a reader picks among for a table of units. */
 export const UNIT_PAGE_SIZES = [20, 50, 100, 200] as const;
 
 export const DEFAULT_UNIT_PAGE_SIZE =
   50 satisfies (typeof UNIT_PAGE_SIZES)[number];
 
-/** The most units a page holds, and so the most a command names one by one. */
 export const MAX_UNIT_PAGE_SIZE = UNIT_PAGE_SIZES[UNIT_PAGE_SIZES.length - 1];
 
-/** Units named one by one, as many as a page of them holds. */
 const namedUnitsSchema = z
   .array(unitIdSchema)
   .min(1)
   .max(MAX_UNIT_PAGE_SIZE)
   .refine(distinctIds, "Units must be distinct");
 
-/**
- * The units a command reaches: units named one by one, or every unit of one
- * treatment, or of the whole experiment when `treatment` is null. A
- * selection by treatment states how many units it was made over, and is
- * refused when the experiment then holds another number.
- */
+// Explicit unit IDs, or a treatment filter (null = all) guarded by an expected unit count.
 export const unitSelectionSchema = z.union([
   namedUnitsSchema,
   z.strictObject({
@@ -278,10 +263,6 @@ export const unitSelectionSchema = z.union([
 
 export type UnitSelection = z.infer<typeof unitSelectionSchema>;
 
-/**
- * The observation the selected units' rates are taken against from now on,
- * or null to take them against the experiment's first again.
- */
 export const unitBaselinesUpdateSchema = z.strictObject({
   experiment: experimentIdSchema,
   units: unitSelectionSchema,
@@ -290,14 +271,12 @@ export const unitBaselinesUpdateSchema = z.strictObject({
 
 export type UnitBaselinesUpdate = z.infer<typeof unitBaselinesUpdateSchema>;
 
-/** How many units a command reached. */
 export const unitsReachedSchema = z.strictObject({
   units: z.number().int().min(0),
 });
 
 export type UnitsReached = z.infer<typeof unitsReachedSchema>;
 
-/** Named units moved to another treatment, each keeping its code. */
 export const unitsTreatmentUpdateSchema = z.strictObject({
   experiment: experimentIdSchema,
   units: namedUnitsSchema,
@@ -306,13 +285,6 @@ export const unitsTreatmentUpdateSchema = z.strictObject({
 
 export type UnitsTreatmentUpdate = z.infer<typeof unitsTreatmentUpdateSchema>;
 
-/**
- * A count a person entered for a unit on a day: what they counted at the
- * bench, such as at transplanting, whether or not the dish was photographed.
- * It is kept by class, like the tally a photograph yields, so the day counts
- * it over the classes it names and a change of those recounts it. A person's
- * number outranks every reading of the day's photograph.
- */
 export const manualReadingSchema = z.strictObject({
   unit: unitIdSchema,
   observation: observationIdSchema,
@@ -322,7 +294,6 @@ export const manualReadingSchema = z.strictObject({
 
 export type ManualReading = z.infer<typeof manualReadingSchema>;
 
-/** A unit's count entered by hand, or `null` to withdraw the one it has. */
 const manualReadingEntrySchema = z.strictObject({
   unit: unitIdSchema,
   tally: tallySchema.nullable(),
@@ -330,10 +301,6 @@ const manualReadingEntrySchema = z.strictObject({
 
 export type ManualReadingEntry = z.infer<typeof manualReadingEntrySchema>;
 
-/**
- * The counts entered for several units on one observation, in one step: as
- * many as the observation has units, each at most once.
- */
 export const manualReadingsRequestSchema = z.strictObject({
   experiment: experimentIdSchema,
   observation: observationIdSchema,
@@ -348,19 +315,12 @@ export const manualReadingsRequestSchema = z.strictObject({
 
 export type ManualReadingsRequest = z.infer<typeof manualReadingsRequestSchema>;
 
-/**
- * An observation is one day the units were photographed, and the question
- * asked of them: the model its images are read for, and which of that model's
- * classes the day counts. Which version answers is the workbench's business,
- * and until one is trained the answer is a reviewer's own.
- */
 export const experimentObservationSchema = z.strictObject({
   id: observationIdSchema,
   ordinal: z.number().int().min(1),
   observedOn: calendarDaySchema,
   note: observationNoteSchema,
   modelId: resourceIdSchema,
-  /** Some of the model's classes, in the order the model declares them. */
   countedClasses: classListSchema,
   hasRecords: z.boolean(),
 });
@@ -374,12 +334,10 @@ export const observationRefSchema = z.strictObject({
 
 export type ObservationRef = z.infer<typeof observationRefSchema>;
 
-/** One treatment's units on a day, as counts are entered for them. */
 export const manualEntryRequestSchema = observationRefSchema.extend({
   treatment: treatmentIdSchema,
 });
 
-/** The units a day's photographs are placed on, for a day already recorded or one to come. */
 export const photoSlotsRequestSchema = experimentRefSchema.extend({
   observation: observationIdSchema.optional(),
 });
@@ -391,7 +349,6 @@ const observationRequestSchema = z.strictObject({
   observedOn: calendarDaySchema,
   note: observationNoteSchema.default(""),
   modelId: resourceIdSchema,
-  /** The classes the model counts by default, unless the day names its own. */
   countedClasses: classListSchema.optional(),
 });
 
@@ -413,15 +370,11 @@ export const observationImageRefSchema = z.strictObject({
 
 export type ObservationImageRef = z.infer<typeof observationImageRefSchema>;
 
-/**
- * A stored photograph and the unit it shows. `unclear` marks it unclear in the
- * same step, when the person who took it already knows; it never clears a
- * mark the photograph has.
- */
 const unitPhotoSchema = z.strictObject({
   unit: unitIdSchema,
   digest: imageDigestSchema,
   filename: imageFilenameSchema,
+  // Sets unclear on upload; never clears an existing unclear flag.
   unclear: z.boolean().optional(),
 });
 
@@ -433,10 +386,6 @@ export const observationImageAssignmentSchema = z.strictObject({
   images: z.array(unitPhotoSchema).min(1, "No images to assign"),
 });
 
-/**
- * A new observation day with the photographs taken on it, each matched to its
- * unit; a day may be planned before any are taken.
- */
 export const observationRecordSchema = observationRequestSchema.extend({
   images: z.array(unitPhotoSchema).default([]),
 });
@@ -456,11 +405,7 @@ export type ObservationImageAssignmentResult = z.infer<
   typeof observationImageAssignmentResultSchema
 >;
 
-/**
- * How far the workbench itself has got with an observation image. A model with
- * no version yet leaves its images unread: nothing is queued, nothing failed,
- * and the count is whatever a reviewer draws.
- */
+// "unread" means the model has no trained version yet (nothing queued or failed).
 const IMAGE_ANALYSIS_STATES = [
   "unread",
   "pending",

@@ -3,9 +3,8 @@ import { spawn } from "node:child_process";
 import { resource } from "./resources";
 
 /**
- * Runs an owned command group to completion. Standard output is the machine
- * response; standard error is diagnostic. Cancellation ends the group before
- * rejecting, so callers can safely reuse its installation directory.
+ * Runs an owned process group to completion. On cancellation, terminates the
+ * entire group before rejecting so callers can safely reuse working directories.
  */
 export function run(
   command: string,
@@ -62,7 +61,7 @@ export function run(
     child.on("error", (error) => {
       failure = error;
     });
-    // No descendant of an installation/setup command may outlive that command.
+    // Kill surviving process-group descendants when the leader exits.
     if (!windows) child.on("exit", () => terminate("SIGKILL"));
     child.on("close", (code) => {
       clearTimeout(overdue);
@@ -77,7 +76,7 @@ export function run(
           ),
         );
     });
-    // A command that ends without reading its input fails by how it exits.
+    // Ignore EPIPE if the process exits before reading stdin.
     child.stdin.on("error", () => {});
     child.stdin.end(options.input ?? "");
   });

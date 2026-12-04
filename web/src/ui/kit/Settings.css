@@ -1,8 +1,3 @@
-/*
- * The tray is a faint fill with the panel lifted 3px inside it, outlined and
- * with an edge shadow. In the dark scheme the tray takes the canvas color
- * and the panel drops the shadow.
- */
 .ui-settings-group {
   display: flex;
   flex-direction: column;
@@ -22,7 +17,7 @@
   padding-inline: 16px;
 }
 
-/* Content runs to the panel's edges; a table insets its columns to line up with the rows. */
+/* Reset surface gutter so flush children (e.g. Table) align to the panel edges. */
 .ui-settings-group-panel {
   --surface-gutter: 0px;
 
@@ -90,7 +85,6 @@
   color: var(--color-fg-secondary);
 }
 
-/* A fact: label in a 160px column, the value after it, the action pushed to the end; stacked on a phone. */
 .ui-settings-value-row {
   gap: 24px;
   justify-content: flex-start;

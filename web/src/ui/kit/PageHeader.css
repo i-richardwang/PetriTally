@@ -8,7 +8,6 @@
   min-inline-size: 0;
 }
 
-/* On a phone the commands go under the title block. */
 .ui-page-header {
   @variant max-mobile {
     flex-direction: column;

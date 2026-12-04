@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
 import { PGlite } from "@electric-sql/pglite";
 
-/** Upgrade a populated database, not just an empty final schema. */
 test("removing account issuer preserves credentials and provider identity", async () => {
   const db = new PGlite();
   try {

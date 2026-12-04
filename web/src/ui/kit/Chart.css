@@ -1,4 +1,3 @@
-/* The frame the line and bar charts share: a header row 20px above the plot. */
 .ui-chart {
   display: flex;
   flex-direction: column;

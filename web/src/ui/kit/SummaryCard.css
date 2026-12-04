@@ -13,7 +13,6 @@
   }
 }
 
-/* A card on the page: no shadow; the border strengthens while it is hovered. */
 .ui-summary-card {
   display: flex;
   flex-direction: column;
@@ -101,7 +100,6 @@
     background var(--duration-fast) var(--ease-out),
     transform var(--duration-fast) var(--ease-out);
 
-  /* The arrow leans toward the page while the pointer is anywhere on its card. */
   .ui-summary-card:hover & {
     transform: translateX(2px);
     color: var(--color-fg);

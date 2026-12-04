@@ -314,7 +314,6 @@ test("candidate evaluation materializes only validation images", async () => {
 
 test("expired attempts do not appear as active recognition on the status page", async () => {
   const { t, o } = await setup("status-expired");
-  // End the attempt through the public transition; the roster remains independent.
   await failInferenceTask(
     t,
     { code: "execution", message: "stopped" },

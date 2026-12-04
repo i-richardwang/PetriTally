@@ -1,7 +1,10 @@
 # Accounts
 
-Everyone signs in with an email address and password; there is no self-service sign-up. Accounts hold one of two roles: administrators maintain the account directory under Users, and members use the workbench. Every user changes their own password under Account; administrators reset passwords for other accounts under Users. Suspending an account ends its sessions and refuses sign-in and the tokens of its [personal Workers](seedctl.md#workers) until it is reinstated; deleting one removes the account, its sessions and its personal Workers and leaves experiment records untouched.
+Authentication uses [Better Auth](https://better-auth.com) backed by PostgreSQL at `/api/auth/*`. There is no self-service sign-up; accounts sign in with email and password.
 
-Bootstrap credentials and the public origin are configured in the shared authentication block of [the environment example](../.env.example).
-
-Authentication is [Better Auth](https://better-auth.com) over the application database, served at `/api/auth/*`. Programmatic access belongs to accounts too: under Integrations every account issues personal API keys for Experiment records, Image annotation and Dataset transfer and reviews the MCP clients it has authorized. Machine enrollment is described in [seedctl](seedctl.md#workers).
+- **Roles**: `admin` manages accounts under **Users** and shared Workers; `member` uses the workbench, manages personal Workers, and changes their own password.
+- **Lifecycle**:
+  - **Suspend**: Immediately ends browser sessions, blocks sign-in, and rejects API keys, OAuth tokens, and personal Worker tokens (`403`) until reinstated.
+  - **Delete**: Removes the account, sessions, photo batches, and personal Workers while preserving experiment records.
+- **Bootstrap**: Initial admin credentials and public origin (`BETTER_AUTH_URL`) are configured via [`.env.example`](../.env.example).
+- **Programmatic access**: Under **Integrations**, each account can issue scoped personal API keys (`Experiment records`, `Image annotation`, `Dataset transfer`) and revoke authorized MCP OAuth clients.

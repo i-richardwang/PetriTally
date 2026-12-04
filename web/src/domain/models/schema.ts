@@ -17,11 +17,6 @@ import { bundleProvenanceSchema } from "./bundle";
 import { classesAmong, classListSchema } from "./classes";
 import { inferenceSettingsSchema } from "./inference";
 
-/**
- * How an agent annotates the task: the instructions that describe the bodies
- * to box, and the source region each look takes. Instructions belong to the
- * task the way its classes do; a run reads them, never asks for them.
- */
 const modelAnnotationFields = annotationRegionSchema.extend({
   instructions: z.string().trim(),
 });
@@ -37,12 +32,6 @@ export const DEFAULT_MODEL_ANNOTATION = {
 
 export const DEFAULT_MODEL_AREA = "image" satisfies ModelArea;
 
-/**
- * A model is a task: what it looks for in an image, and where in the image
- * it looks. It exists as soon as someone asks the question, with or without
- * a version that can answer it; until one is trained, the answers are a
- * reviewer's.
- */
 export const modelSchema = z
   .strictObject({
     schemaVersion: z.literal(1),
@@ -50,11 +39,7 @@ export const modelSchema = z
     name: z.string().min(1),
     task: z.literal("object_detection"),
     classes: classListSchema,
-    /**
-     * The classes a day counts unless it names its own: every class, or
-     * fewer where the model tells some apart only so a count can leave them
-     * out.
-     */
+    /** Default subset of `classes` included in observation counts. */
     countedClasses: classListSchema,
     area: modelAreaSchema,
     annotation: modelAnnotationSchema,
@@ -64,13 +49,6 @@ export const modelSchema = z
     message: "Counted classes must be the model's, in the model's order",
   });
 
-/**
- * What naming a new task asks for: what to call it, what it finds, where it
- * looks, and how an agent should draw it. The instructions may be added
- * later; a day counts every class unless the task counts fewer, the area
- * defaults to the whole image, and the region defaults suit the seed dishes
- * the workbench was built for.
- */
 export const modelRequestSchema = z.strictObject({
   id: resourceIdSchema,
   name: z.string().min(1),
@@ -80,12 +58,7 @@ export const modelRequestSchema = z.strictObject({
   annotation: modelAnnotationFields.partial().optional(),
 });
 
-/**
- * Changes which classes a day counts by default, where the task looks and
- * how an agent draws it; what it finds stays fixed. Each governs what is
- * created from now on: observations already made keep the classes they
- * count, and runs, snapshots and tasks already frozen keep their area.
- */
+/** Applies only to newly created observations, snapshots, and runs; existing records keep their prior settings. */
 export const modelSettingsRequestSchema = z.strictObject({
   model: resourceIdSchema,
   countedClasses: classListSchema,
@@ -122,15 +95,11 @@ export const modelArtifactSchema = z.discriminatedUnion("kind", [
   ultralyticsArtifactSchema,
 ]);
 
-/**
- * A version finds the classes it was made to find, each one of its model's
- * and in the model's order: all of them, or fewer when it was made before
- * the model declared the rest or can tell only some apart.
- */
 const modelVersionIdentity = {
   schemaVersion: z.literal(1),
   id: resourceIdSchema,
   modelId: resourceIdSchema,
+  /** Subset of the model's `classes`, preserved in the model's declared order. */
   classes: classListSchema,
   createdAt: timestampSchema,
 };

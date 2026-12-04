@@ -7,11 +7,7 @@ import { inferenceOperations } from "./inference";
 import { modelOperations } from "./models";
 import { trainingOperations } from "./training";
 
-/**
- * The catalog an agent works from: one protocol-neutral list of operations,
- * which the HTTP surface and the MCP tool list both project. A name is part
- * of the public contract.
- */
+// Operation names are part of the public HTTP and MCP contract.
 const operations: readonly AgentOperation[] = [
   ...experimentOperations,
   ...datasetOperations,
@@ -24,7 +20,6 @@ export const agentOperations: ReadonlyMap<string, AgentOperation> = new Map(
   operations.map((operation) => [operation.name, operation]),
 );
 
-/** A machine-readable description of every operation, for agent discovery. */
 export function describeAgentOperations(): {
   name: string;
   description: string;

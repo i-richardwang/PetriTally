@@ -107,7 +107,6 @@ test("image-to-preview-to-submit is durable, idempotent and remains an unreviewe
     { fullScan: true, baseRevisionId: null },
   ]);
   expect(batch.ops).toMatchObject([{ op: { type: "add" }, status: "pending" }]);
-  // An initial scan is reviewed where it is opened, not announced as a calibration.
   expect((await readReadings(ref, await database()))?.calibration).toBeNull();
   await decideChanges(run.id, "reviewer", { kind: "apply" });
   expect(await readAnnotationReading(ref)).toMatchObject({ complete: true });
@@ -521,7 +520,6 @@ test("a sweep retains its recorded empty base revision when the image is edited 
   await submitProposal(taskId, preview.proposalId);
   const detail = await changesetDetail(run.id, await database());
   expect(detail.images[0]?.baseRevisionId).toBe(revisionId);
-  // A whole-image redraw of a reviewed image is a calibration, announced on it.
   expect(
     (await readReadings(ref, await database()))?.calibration,
   ).toMatchObject({ id: run.id });
@@ -627,7 +625,6 @@ test("a scan that proposed nothing stops waiting once a person saves boxes on it
     waitingImages: 1,
   });
   await storeAnnotation(ref, [], null, "reviewer");
-  // The image moved past the scan's base, so the scan can no longer confirm it.
   expect(await summary()).toMatchObject({
     unconfirmedScans: 0,
     waitingImages: 0,

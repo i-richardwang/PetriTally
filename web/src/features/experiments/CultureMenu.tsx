@@ -25,10 +25,6 @@ import { RecordCultureEventDialog } from "./RecordCultureEventDialog";
 
 const FORM_ID = "remove-culture-event";
 
-/**
- * The unit's culture status, as a menu of what changes it: recording an
- * event, or taking one back.
- */
 export function CultureMenu({
   experiment,
   unit,
@@ -129,7 +125,6 @@ function RemoveCultureEventDialog({
   );
 }
 
-/** Proposes the unit's latest status. */
 function RemoveCultureEventForm({
   experiment,
   unit,

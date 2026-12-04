@@ -48,23 +48,14 @@ import type { ImageWorkbenchContext } from "./types";
 interface ImageSubjectProps {
   model: Model;
   review: Review;
-  /** Whether a person marked the photograph unclear. */
   unclear: boolean;
   show?: ReviewSource;
-  /** Shows another reading; none returns to the best. */
   onShowChange: (source: ReviewSource | undefined) => void;
-  /** Opens the next image still to review, when there is one. */
   onNext?: () => unknown;
-  /** Another image is on its way; this one stays until it can be replaced whole. */
   stepping?: boolean;
   context?: ImageWorkbenchContext;
 }
 
-/**
- * A workbench framing one image for review. Its frame, and the way to the
- * images beside this one in its footer, stay in place from one image to the
- * next; the image, its boxes and everything said about them start afresh.
- */
 export function ImageWorkbench({
   title,
   ...subject
@@ -80,11 +71,6 @@ export function ImageWorkbench({
   );
 }
 
-/**
- * An `ImageWorkbench` while its image is read: the count over its classes,
- * the page's own `sections`, and the details: the file, after as many
- * `facts` as the page always adds.
- */
 export function ImageWorkbenchSkeleton({
   actions,
   facts = 0,
@@ -108,26 +94,8 @@ export function ImageWorkbenchSkeleton({
   );
 }
 
-/** What is drawn while the peek key is held: nothing, the photograph bare. */
 const NOTHING_DRAWN: ReadonlySet<LayerKey> = new Set();
 
-/**
- * One image and its boxes, on view for review inside a `Workbench`. The
- * boxes begin as the reading on view, the best one unless another is picked.
- * They are locked until the lock leading the toolbar is opened; then the
- * editing tools show and any edit begins a draft. An AI proposal is reviewed
- * here like any reading: confirming the image stores the boxes on view and
- * settles what the scan still proposed for it. A calibration batch still
- * waiting on the image is named in a notice that leads to its review. On an
- * unverified image the one primary command confirms the whole image (saving
- * edits with it), and an edited draft can also be saved alone, as does Mod+S.
- * On a verified image, Save preserves coverage and the primary command leads
- * to the next unreviewed image once clean. Where an AI proposal is on view,
- * the places it asks a person to check are outlined, counted and stepped
- * through. Whether the photograph is clear is said beside it and saved on its
- * own. Mounted under a key of its image, so nothing of one image carries into
- * the next.
- */
 export function ImageSubject({
   model,
   review,
@@ -152,7 +120,7 @@ export function ImageSubject({
     review.proposal && session.origin === "proposal"
       ? openChecks(review.proposal, instances)
       : [];
-  // Each step brings its check into view again, even one already there.
+  // Increment count so stepping re-focuses the viewport even if the same check index is revisited.
   const [visit, setVisit] = useState<{ at: number; count: number } | null>(
     null,
   );

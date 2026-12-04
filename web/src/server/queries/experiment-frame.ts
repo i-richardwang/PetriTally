@@ -9,12 +9,6 @@ import type { Executor } from "../infra/db/client";
 import { experimentObservations } from "../infra/db/schema";
 import { countPhotographs } from "./experiment-records";
 
-/**
- * The experiment's frame: its design, with how many units each treatment
- * holds, and for each observation how many units were on the bench that day
- * and how many of them were photographed. Every figure is counted by the
- * database; no record is read into the frame.
- */
 export async function experimentFrame(
   design: ExperimentDesign,
   db: Executor,
@@ -34,8 +28,6 @@ export async function experimentFrame(
     })),
     observations: observations.map((observation) => {
       const available = units - (left.get(observation.id) ?? 0);
-      // A unit off the bench takes no photograph, so every photograph of
-      // the day is of a unit still on it.
       const taken = photographs.byDay.get(observation.id) ?? 0;
       return {
         ...observation,
@@ -49,7 +41,6 @@ export async function experimentFrame(
   };
 }
 
-/** How many units had left the bench before each observation's day. */
 async function countLeftBefore(
   experimentId: string,
   db: Executor,

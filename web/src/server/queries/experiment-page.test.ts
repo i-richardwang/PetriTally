@@ -19,13 +19,11 @@ const PAGE = { treatment: null, page: 1, pageSize: 50 };
 
 type Read = Awaited<ReturnType<typeof experimentPage>>;
 
-/** The page of the experiment as shown, where it shows the view asked. */
 function shown(page: Read): Exclude<Read, null | { instead: unknown }> {
   if (!page || "instead" in page) throw new Error("No view shown");
   return page;
 }
 
-/** The page of units the experiment's page shows for the request, over the first page of every unit. */
 async function unitsPage(
   experimentId: string,
   units: Partial<UnitPageRequest>,
@@ -51,7 +49,6 @@ describe("the experiment's page", () => {
       ["B", 2],
     ]);
     expect(frame.hasRecords).toBe(true);
-    // A-2 and B-1 wait for their reading; A-1 is read.
     expect(frame.progress).toEqual({ photographs: 3, waiting: 2 });
     const day = (id: string) =>
       frame.observations.find((observation) => observation.id === id);
@@ -60,7 +57,6 @@ describe("the experiment's page", () => {
       available: 5,
       vacant: 2,
     });
-    // B-2 left the bench on the first day.
     expect(day(second.id)).toMatchObject({
       photographed: 0,
       available: 4,
@@ -113,7 +109,6 @@ describe("the experiment's page", () => {
     const units = await unitsOf(experiment.id);
     const [treatment] = (await experimentRecordsDetail(experiment.id))!
       .treatments;
-    // `T1-01` and `T1-1` read as the same number.
     await updateUnit({
       experiment: experiment.id,
       unit: units.get("T1-2")!,
@@ -125,7 +120,7 @@ describe("the experiment's page", () => {
       const { rows } = await unitsPage(experiment.id, { pageSize: 1, page });
       ids.push(...rows.map(({ unit }) => unit.id));
     }
-    // Codes that read alike fall to the units' ids, so the order is total.
+    // Natural-sort ties (`T1-01` vs `T1-1`) break by unit id for total ordering.
     const tied = [units.get("T1-1")!, units.get("T1-2")!].sort();
     expect(ids).toEqual([...tied, units.get("T1-3")!]);
   });

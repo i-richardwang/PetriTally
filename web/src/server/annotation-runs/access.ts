@@ -20,16 +20,12 @@ async function findTask(taskId: string, db: Executor, lock: boolean) {
   return found;
 }
 
-/**
- * A region by its opaque task identifier, with its run. A finished run still
- * answers, so a repeated submission learns it was accepted; a cancelled one
- * does not.
- */
+/** Allows completed runs so retried submissions remain idempotent; rejects cancelled runs. */
 export async function readTask(taskId: string) {
   return findTask(taskId, await database(), false);
 }
 
-/** A region with its run, both locked until the transaction ends. */
+/** Locks both the task and run rows for the current transaction. */
 export async function lockAnnotationTask(taskId: string, db: Executor) {
   return findTask(taskId, db, true);
 }

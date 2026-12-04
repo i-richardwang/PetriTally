@@ -1,5 +1,3 @@
-"""The pixel window a dish coverage frames, shared by training and inference."""
-
 from __future__ import annotations
 
 import math
@@ -14,8 +12,6 @@ from seedctl.contracts.coverage import ImageCoverage
 
 @dataclass(frozen=True)
 class PixelWindow:
-    """A rectangle of whole pixels inside an image, by its top-left corner."""
-
     x: int
     y: int
     width: int
@@ -23,7 +19,6 @@ class PixelWindow:
 
     @classmethod
     def whole(cls, width: int, height: int) -> PixelWindow:
-        """The window that is the image itself."""
         return cls(0, 0, width, height)
 
     @property
@@ -38,15 +33,12 @@ class PixelWindow:
         return {"x": self.x, "y": self.y, "width": self.width, "height": self.height}
 
     def of(self, pixels: np.ndarray) -> np.ndarray:
-        """The window's pixels of an image."""
         return pixels[self.y : self.bottom, self.x : self.right]
 
     def holds(self, x: Any, y: Any) -> Any:
-        """Whether the window holds a point: one, or each of an array of them."""
         return (x >= self.x) & (x < self.right) & (y >= self.y) & (y < self.bottom)
 
     def crop(self, box: BoundingBox) -> BoundingBox | None:
-        """The box in window pixels, clipped to the window; None when outside."""
         left = max(box.x, float(self.x))
         top = max(box.y, float(self.y))
         right = min(box.x + box.width, float(self.right))
@@ -56,13 +48,11 @@ class PixelWindow:
         return BoundingBox(left - self.x, top - self.y, right - left, bottom - top)
 
     def restore(self, box: BoundingBox) -> BoundingBox:
-        """A box found in the window, back in image pixels."""
         return BoundingBox(box.x + self.x, box.y + self.y, box.width, box.height)
 
 
 def coverage_window(coverage: ImageCoverage, width: int, height: int) -> PixelWindow:
-    """The square around the covered dish, in whole pixels and clipped to the
-    image. Both runtimes round outward, so no covered pixel is lost."""
+    """Square dish window in whole pixels, clipped to image bounds; rounds outward to match the server."""
     left = max(0, math.floor(coverage.x - coverage.reach))
     top = max(0, math.floor(coverage.y - coverage.reach))
     right = min(width, math.ceil(coverage.x + coverage.reach))

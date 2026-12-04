@@ -4,5 +4,5 @@ import { createWorkGate } from "../../lib/async/work";
 
 sharp.concurrency(2);
 
-/** Admission precedes source loading; ingestion and regional preparation share memory. */
+/** Serializes Sharp image processing to bound peak memory across ingestion and crop preparation. */
 export const processImage = createWorkGate(1);

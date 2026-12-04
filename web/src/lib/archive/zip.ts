@@ -1,14 +1,5 @@
-/**
- * ZIP archives that store their entries as they are. The workbench hands
- * people canonical images, which no general-purpose compressor shrinks, so
- * an archive is a container and nothing more: every entry's size is written
- * in its local header, and a reader takes each entry from the stream by
- * length without searching the bytes for markers. That keeps a browser able
- * to read an archive far larger than its memory, one entry at a time.
- *
- * The writer produces the same bytes for the same entries: timestamps are
- * fixed, and ZIP64 records appear only when the archive needs them.
- */
+// Deterministic, uncompressed (STORE) streaming ZIP writer and reader.
+// Writes sizes in local headers (no data descriptors) so readers stream entries by length.
 
 export interface ArchiveEntry {
   name: string;
@@ -31,7 +22,7 @@ const STORED = 0;
 const UTF8_NAMES = 0x0800;
 const VERSION_STORED = 20;
 const VERSION_ZIP64 = 45;
-/** 1980-01-01 00:00, the earliest moment DOS timestamps represent. */
+// 1980-01-01 00:00 (minimum DOS timestamp) for deterministic output.
 const DOS_TIME = 0;
 const DOS_DATE = 0x0021;
 const LIMIT_32 = 0xffffffff;
@@ -171,7 +162,6 @@ function endRecords(
   return out.bytes;
 }
 
-/** A stored ZIP archive of the entries, emitted as they are produced. */
 export function storedZip(
   entries: AsyncIterable<ArchiveEntry> | Iterable<ArchiveEntry>,
 ): ReadableStream<Uint8Array> {
@@ -211,7 +201,6 @@ export function storedZip(
   });
 }
 
-/** Why a stream is not an archive `storedZip` wrote. */
 export class ArchiveFormatError extends Error {}
 
 interface StoredZipLimits {
@@ -219,7 +208,6 @@ interface StoredZipLimits {
   maxEntryBytes: number;
 }
 
-/** Exact-length reads over a byte stream. */
 class ByteReader {
   private pending: Uint8Array[] = [];
   private available = 0;
@@ -229,7 +217,6 @@ class ByteReader {
     private readonly reader: ReadableStreamDefaultReader<Uint8Array>,
   ) {}
 
-  /** The next `length` bytes, or null at a clean end of the stream. */
   async read(length: number): Promise<Uint8Array<ArrayBuffer> | null> {
     while (this.available < length && !this.done) {
       const { done, value } = await this.reader.read();
@@ -258,11 +245,7 @@ class ByteReader {
   }
 }
 
-/**
- * The entries of a stored archive, in order, each held whole. Archives that
- * compress entries or write their sizes after the data are refused, since
- * their entries cannot be taken from the stream by length.
- */
+/** Streams entries from a STORE-only ZIP; rejects compressed entries and data descriptors. */
 export async function* readStoredZip(
   stream: ReadableStream<Uint8Array>,
   limits: StoredZipLimits,

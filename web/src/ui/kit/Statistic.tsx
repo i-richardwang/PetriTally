@@ -2,12 +2,6 @@ import type { ReactNode } from "react";
 
 import { Skeleton } from "./Skeleton";
 
-/*
- * The one figure a page or a side panel leads with, on a band of fill: the
- * value large over its title, a line of `facts` beside the title, and its
- * progress or chart as `aside` at the band's end. `compact` is the band a
- * side panel leads with.
- */
 export function StatisticHero({
   aside,
   facts,
@@ -41,7 +35,6 @@ export function StatisticHero({
   );
 }
 
-/** A `StatisticHero` of the same `size` while it loads. */
 export function StatisticHeroSkeleton({
   size = "default",
 }: {

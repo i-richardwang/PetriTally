@@ -1,18 +1,3 @@
-/**
- * Binary content the database only references, addressed by a key in one
- * S3-compatible bucket:
- *
- *   images/<xx>/<sha256>                         images, by content digest
- *   image-previews/<xx>/<sha256>                 derived workbench previews
- *   image-regions/<sha256>/<recipe>/<region>.png  derived image evidence
- *   model-artifacts/<upload-id>/<sha256>         immutable model delivery
- *   training-artifact-parts/<run>/<attempt>/... pending final-model parts
- *
- * Images are content addressed, so identical uploads share one object and
- * snapshots reference images without copying them. Objects are immutable: a
- * key is written once and read until nothing refers to it any more, so a
- * reader never observes a partial write and no key needs a version.
- */
 import {
   DeleteObjectCommand,
   GetObjectCommand,
@@ -23,7 +8,6 @@ import {
   S3Client,
 } from "@aws-sdk/client-s3";
 
-/** An object store addressed by key; modules never depend on the driver. */
 export interface BlobStore {
   read(key: string): Promise<Uint8Array | null>;
   open(key: string): Promise<OpenBlob | null>;
@@ -31,20 +15,14 @@ export interface BlobStore {
   exists(key: string): Promise<boolean>;
   list(prefix: string): Promise<string[]>;
   remove(key: string): Promise<void>;
-  /** Answers once the configured store accepts requests for its bucket. */
   reach(): Promise<void>;
 }
 
-/** A blob to stream, with the length its response declares. */
 export interface OpenBlob {
   stream: ReadableStream<Uint8Array>;
   size: number;
 }
 
-/**
- * Keys name objects, not paths: no leading or repeated separator, no relative
- * segment, and no character a URL path would have to escape.
- */
 const BLOB_KEY = /^[A-Za-z0-9][A-Za-z0-9._-]*(\/[A-Za-z0-9][A-Za-z0-9._-]*)*$/;
 
 function assertKey(key: string): string {
@@ -56,12 +34,6 @@ function assertKey(key: string): string {
 
 const MEMORY_URL = "memory://";
 
-/**
- * `memory://` selects an in-process store that lives as long as the server.
- * Any HTTP(S) endpoint selects an S3-compatible store; the bucket has its own
- * setting and the AWS SDK obtains credentials and region through its standard
- * provider chain.
- */
 function open(): BlobStore {
   const endpoint = process.env.SEEDBUDDY_BLOB_ENDPOINT;
   if (!endpoint) {
@@ -80,10 +52,6 @@ function blobs(): BlobStore {
   return store;
 }
 
-/**
- * Settles once the configured store answers for its bucket, so that a store
- * the server cannot reach fails the health check rather than the first upload.
- */
 export function reachBlobStore(): Promise<void> {
   return blobs().reach();
 }
@@ -122,8 +90,7 @@ export function createMemoryBlobStore(): BlobStore {
       return { stream: bytesStream(content), size: content.byteLength };
     },
     async putImmutable(key, contents) {
-      // A stored object is a copy, as it would be in a bucket: what the caller
-      // does with its buffer afterwards cannot reach what readers see.
+      // Copy buffer so subsequent caller mutations cannot affect stored bytes.
       const validKey = assertKey(key);
       const content = bytes(contents);
       const existing = objects.get(validKey);
@@ -155,24 +122,17 @@ function bytesStream(bytes: Uint8Array): ReadableStream<Uint8Array> {
   });
 }
 
-/** One page of `list`; the paginator walks until the prefix is exhausted. */
 const LIST_PAGE_KEYS = 1000;
 
-/** What a store reports about a request, whether or not it names an error. */
 function statusOf(error: unknown): number | undefined {
   return (error as { $metadata?: { httpStatusCode?: number } })?.$metadata
     ?.httpStatusCode;
 }
 
-/** A store answers with 404 for a key it does not hold, whatever the verb. */
 function absent(error: unknown): boolean {
   return statusOf(error) === 404;
 }
 
-/**
- * A bucket-level refusal often carries no message of its own, so the reason
- * names the store and what it answered rather than repeating an empty error.
- */
 function unreachable(store: string, error: unknown): Error {
   const status = statusOf(error);
   const reason = status
@@ -188,8 +148,7 @@ interface S3BlobStoreOptions {
 
 export function createS3BlobStore(options: S3BlobStoreOptions): BlobStore {
   const { bucket, endpoint, region } = s3Configuration(options);
-  // The endpoint addresses one host, so the bucket belongs in the path rather
-  // than in a subdomain the store would need wildcard DNS to answer for.
+  // Use path-style addressing so single-host S3 endpoints do not need wildcard DNS.
   const client = new S3Client({
     endpoint,
     region,
@@ -331,19 +290,16 @@ function s3Configuration(options: S3BlobStoreOptions): S3Configuration {
   };
 }
 
-/** The bytes stored under `key`; every reader requires them to be there. */
 export async function requireBlob(key: string): Promise<Uint8Array> {
   const bytes = await blobs().read(key);
   if (!bytes) throw new Error(`Missing blob: ${key}`);
   return bytes;
 }
 
-/** Optional immutable bytes, for readers that can prepare a missing asset. */
 export function readBlob(key: string): Promise<Uint8Array | null> {
   return blobs().read(key);
 }
 
-/** A blob as a stream and its length, so a response never buffers it. */
 export function openBlob(key: string): Promise<OpenBlob | null> {
   return blobs().open(key);
 }
@@ -359,7 +315,6 @@ export function putImmutableBlob(
   return blobs().putImmutable(key, contents);
 }
 
-/** Every key under a prefix, in lexicographic order. */
 export function listBlobs(prefix: string): Promise<string[]> {
   return blobs().list(prefix);
 }

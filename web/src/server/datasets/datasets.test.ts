@@ -357,7 +357,6 @@ describe("removal", () => {
         name: "share-b",
         images,
       });
-    /** Test wall clock anchors the fixture or expiry assertion relative to the live database. */
     const later = new Date(Date.now() + 25 * 60 * 60 * 1000);
     await removeDatasetImages({ dataset: dataset.id, digests: [digest] });
     expect(await collectImages(later)).not.toContain(digest);

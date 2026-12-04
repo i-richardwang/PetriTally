@@ -19,13 +19,6 @@ import { Select } from "./kit/Select";
 import { Text } from "./kit/Text";
 import { localeLabel } from "./labels";
 
-/*
- * The reader's language and color scheme, as quiet menus for the footer of
- * a page outside the signed-in shell and as selects for the account page.
- * Choosing a language stores the locale cookie and reloads, so the server
- * renders the next document in that language.
- */
-
 const SCHEMES: { value: ColorScheme; icon: typeof Sun; label: () => string }[] =
   [
     { value: "system", icon: Monitor, label: m.account_color_scheme_system },
@@ -37,7 +30,6 @@ function chooseLocale(locale: Locale) {
   if (locale !== getLocale()) void setLocale(locale);
 }
 
-/** A text button naming the current language, opening the list of languages. */
 export function LanguageMenu() {
   const current = getLocale();
   return (
@@ -58,7 +50,6 @@ export function LanguageMenu() {
   );
 }
 
-/** An icon button showing the current color scheme, opening the choices. */
 export function ColorSchemeMenu({ size }: { size?: ActionIconProps["size"] }) {
   const scheme = useColorScheme();
   const current = SCHEMES.find((each) => each.value === scheme)!;

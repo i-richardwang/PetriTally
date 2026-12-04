@@ -43,12 +43,6 @@ export const cultureEventsRequestSchema = z.strictObject({
 
 export type CultureEventsRequest = z.infer<typeof cultureEventsRequestSchema>;
 
-/**
- * Why a unit cannot take an event on a day: it holds the same event that
- * day, it already left the bench and the event would take it off again, it
- * left the bench before that day, or it has records after a day it would
- * leave the bench on.
- */
 export const CULTURE_EVENT_REFUSALS = [
   "recorded",
   "already_left",
@@ -58,15 +52,11 @@ export const CULTURE_EVENT_REFUSALS = [
 
 export type CultureEventRefusal = (typeof CULTURE_EVENT_REFUSALS)[number];
 
-/**
- * What recording an event did: the events recorded, and the units of a
- * selection by treatment it passed over, each with why. Units named one by
- * one are never passed over; the command is refused instead.
- */
 export const cultureEventsResultSchema = z.strictObject({
   recorded: z.array(
     z.strictObject({ unit: unitIdSchema, event: cultureEventSchema }),
   ),
+  // Populated only for treatment-level selections; explicit unit lists reject on conflict.
   passedOver: z.array(
     z.strictObject({
       unit: unitIdSchema,
@@ -87,7 +77,6 @@ export type CultureEventRef = z.infer<typeof cultureEventRefSchema>;
 
 export type ObservationOrdinals = ReadonlyMap<string, number>;
 
-/** Where each observation falls in the experiment's series. */
 export function observationOrdinals(
   observations: readonly { id: string; ordinal: number }[],
 ): ObservationOrdinals {
@@ -105,10 +94,6 @@ export function observationOrdinal(
   return ordinal;
 }
 
-/**
- * What an event means for the unit: whether it leaves the bench, and whether
- * its readings leave the analysis.
- */
 interface CultureEventKind {
   terminal: boolean;
   excludesFromAnalysis: boolean;
@@ -141,7 +126,6 @@ export function cultureEventIsTerminal(type: CultureEventType): boolean {
   return CULTURE_EVENT_KINDS[type].terminal;
 }
 
-/** The events that take a unit off the bench. */
 export const TERMINAL_CULTURE_EVENT_TYPES: readonly CultureEventType[] =
   CULTURE_EVENT_TYPES.filter(cultureEventIsTerminal);
 
@@ -158,11 +142,6 @@ function eventOrdinal(
   return observationOrdinal(ordinals, event.observation);
 }
 
-/**
- * The day the unit left the bench: the day of the observation that recorded
- * its terminal event, of which a unit has one at most, or null while it is
- * on the bench.
- */
 export function unitLeftOn(
   events: readonly CultureEvent[],
   observations: readonly ExperimentObservation[],
@@ -174,10 +153,7 @@ export function unitLeftOn(
   return observation.observedOn;
 }
 
-/**
- * Whether a unit that left the bench on `leftOn` can still be photographed
- * or counted on `day`: a terminal event takes effect after its day.
- */
+// Terminal events take effect after their observation day (inclusive on leftOn).
 export function onBenchOn(
   leftOn: CalendarDay | null,
   day: CalendarDay,
@@ -185,7 +161,6 @@ export function onBenchOn(
   return leftOn === null || day <= leftOn;
 }
 
-/** Whether a unit is on the bench on the observation's day, judged by its events. */
 export function unitIsOnBench(
   events: readonly CultureEvent[],
   observations: readonly ExperimentObservation[],
@@ -194,17 +169,12 @@ export function unitIsOnBench(
   return onBenchOn(unitLeftOn(events, observations), observation.observedOn);
 }
 
-/**
- * What an event is judged against on a unit: its events, and the
- * observations it has a photograph or an entered count on. Only those after
- * the event's observation weigh, so a caller may read no others.
- */
 export interface UnitRecords {
   events: readonly CultureEvent[];
+  // Observation IDs that have a photograph or manual reading.
   recorded: readonly string[];
 }
 
-/** Why the unit cannot take an event of `type` on the observation; null where it can. */
 export function cultureEventRefusal(
   unit: UnitRecords,
   observations: readonly ExperimentObservation[],
@@ -227,11 +197,6 @@ export function cultureEventRefusal(
   return null;
 }
 
-/**
- * Whether a unit leaving the bench on the observation would leave records
- * behind it: an event, a photograph or an entered count of a later
- * observation.
- */
 export function hasRecordsAfter(
   unit: UnitRecords,
   observations: readonly ExperimentObservation[],
@@ -248,13 +213,8 @@ export function hasRecordsAfter(
   ].some((recorded) => later.has(recorded));
 }
 
-/**
- * The culture event that takes the unit out of the analysis on this
- * observation, when one does. An exclusion starts in its recorded
- * observation; leaving the bench also takes the unit out of every later
- * denominator. The earliest such event is the one that decided it, and the
- * one worth naming.
- */
+// Earliest event excluding this unit on `observation`: excluding events apply
+// starting on their own ordinal; terminal events apply on subsequent ordinals.
 export function excludingEvent(
   events: readonly CultureEvent[],
   observation: ExperimentObservation,
@@ -272,7 +232,7 @@ export function excludingEvent(
   }, null);
 }
 
-/** The latest biological event, regardless of when it was entered. */
+// Latest event by observation ordinal, breaking ties by recordedAt.
 export function latestCultureEvent(
   events: readonly CultureEvent[],
   ordinals: ObservationOrdinals,

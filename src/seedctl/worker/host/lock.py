@@ -10,7 +10,6 @@ from typing import BinaryIO
 
 
 def _try_lock(handle: BinaryIO) -> bool:
-    """Takes the lock the system keeps on an open file, unless a process holds it."""
     try:
         if sys.platform == "win32":
             import msvcrt
@@ -30,12 +29,7 @@ def _try_lock(handle: BinaryIO) -> bool:
 def running_alone(
     directory: Path, stopped: threading.Event, *, wait: float
 ) -> Iterator[None]:
-    """
-    Holds a profile for the one process that runs it: two would contend for
-    the Worker's session. A process that holds it is given `wait` seconds to
-    end, unless this one is asked to stop first. The system lets go of the
-    lock when its process ends, however it ends.
-    """
+    """Hold an OS file lock per profile so one process owns its session (released on exit)."""
     deadline = time.monotonic() + wait
     with (directory / "run.lock").open("a+b") as handle:
         while not _try_lock(handle):

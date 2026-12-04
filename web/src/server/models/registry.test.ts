@@ -208,7 +208,6 @@ test("a task exists as soon as it is named, before anything can answer it", asyn
   });
   expect(framed.area).toBe("dish");
   expect(framed.annotation.instructions).toBe("Box seeds");
-  // Registration supplies a starting point; the deployment's settings stay.
   expect(
     await registerModel(
       { ...model, area: "image", annotation: DEFAULT_MODEL_ANNOTATION },
@@ -260,7 +259,6 @@ test("a task counts every class by default unless it names fewer, and the defaul
     countedClasses: ["empty", "germinated", "seed"],
   });
   expect(every.countedClasses).toEqual(model.classes);
-  // Registration supplies a starting point; the deployment's setting stays.
   expect(await registerModel(model, await database())).toEqual(every);
 });
 

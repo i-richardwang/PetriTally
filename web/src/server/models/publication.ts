@@ -29,7 +29,6 @@ import {
   requireModel,
 } from "./registry";
 
-/** A bundle's registered identity includes its provenance and execution source. */
 export function modelBundleVersionId(
   modelId: string,
   bundle: ModelBundle,
@@ -44,11 +43,7 @@ function bundleDigest(bundle: ModelBundle): string {
   return documentDigest(bundle);
 }
 
-/**
- * The adapter fingerprint: the weights and the numeric settings they run
- * under. Bundle identity additionally binds classes, runtime and provenance;
- * the frame a version reads in is recorded on its artifact, not hashed.
- */
+// Hash weights and numeric inference params; inference mode is stored on the artifact, not hashed.
 function artifactDigest(weights: Uint8Array, bundle: ModelBundle): string {
   return createHash("sha256")
     .update(weights)
@@ -59,7 +54,6 @@ function artifactDigest(weights: Uint8Array, bundle: ModelBundle): string {
 function executableSettings(bundle: ModelBundle) {
   const { confidence, imageSize, tileSize, maxDetections, endToEnd } =
     bundle.inference;
-  // A version that reads its frames whole states no tile size.
   return {
     confidence,
     imageSize,
@@ -104,7 +98,7 @@ export async function prepareModelUpload(modelId: string, bundle: ModelBundle) {
   };
 }
 
-/** Uploads lock only their own reservation, never a training run or control operation. */
+// Lock only the upload reservation, never the training run.
 export async function uploadModelWeights(
   uploadId: string,
   weights: Uint8Array,
@@ -141,7 +135,7 @@ async function requireUpload(id: string, at: Date, db: Executor) {
   return row;
 }
 
-/** Called inside the owner's transaction: registration and run completion commit together. */
+/** Must be called inside the caller's transaction so registration commits atomically with run completion. */
 export async function registerUploadedModel(
   uploadId: string,
   source: Extract<ModelVersion["source"], { kind: "training_run" }> | null,
@@ -212,7 +206,7 @@ export async function openModelWeights(versionId: string) {
   return blob;
 }
 
-/** Reservation locks serialize collection with upload and registration. Registered bytes remain rooted by versions. */
+/** Reservation locks serialize GC with upload/registration; registered weights stay rooted by model_versions. */
 export async function collectUnreferencedModelWeights(): Promise<string[]> {
   const db = await database();
   const at = await operationTime(db);

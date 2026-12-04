@@ -73,11 +73,6 @@ def _traditional_manifest(path: Path) -> DatasetManifest:
 
 
 def _recognize(args: argparse.Namespace) -> int:
-    """Run the pipeline over a pulled dataset.
-
-    Images are recognized as the workbench stores them, so a local run
-    sees the same pixels a worker does.
-    """
     data_root = Path(args.data_root)
     manifest = _traditional_manifest(manifest_path(data_root, args.dataset))
     inputs = [verified_blob(data_root, image.digest) for image in manifest.images]

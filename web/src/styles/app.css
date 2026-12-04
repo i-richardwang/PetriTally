@@ -1,21 +1,5 @@
-/*
- * Site styles: design tokens (color, type scale, radius, breakpoints, motion,
- * elevation, stacking) for both color schemes, the page environment the
- * components are drawn against, and the few behaviors that must be written as
- * rules rather than classes. Component styles live next to their components
- * in `src/ui/kit/*.css`.
- *
- * Colors are named by role: `fg` is text; `canvas`, `container` and `elevated`
- * are the three backgrounds; `fill` is laid over a background; `border` is a
- * stroke; `primary` and the four status colors have the steps that are used.
- * The dark scheme overrides the same variables under `.dark`.
- */
 @import "tailwindcss";
 
-/*
- * Component styles, one file per component, in the components layer so that
- * utilities passed in by callers override them.
- */
 @import "../ui/kit/Flex.css" layer(components);
 @import "../ui/kit/Icon.css" layer(components);
 @import "../ui/kit/Text.css" layer(components);
@@ -73,20 +57,11 @@
 @import "../ui/kit/PreviewLayout.css" layer(components);
 @import "../ui/kit/SidePanel.css" layer(components);
 
-/*
- * Dark mode is a class. The `dark` class on `<html>` is the only switch; the
- * inline script in `__root.tsx` sets it from the system preference before the
- * first paint.
- */
+/* Driven by `.dark` on `<html>`, set pre-paint by COLOR_SCHEME_SCRIPT in `__root.tsx`. */
 @custom-variant dark (&:is(.dark *));
 
 @theme static {
-  /*
-   * Clear Tailwind's palette, type scale, radii, shadows, easings, breakpoints
-   * and animations so only the sets in this file exist. A stock palette would
-   * let `text-neutral-500` bypass the semantic colors, and a stock breakpoint
-   * would let `md:` bypass the two layout widths, without anyone noticing.
-   */
+  /* Clear Tailwind's default scales so only semantic tokens defined here are available. */
   --color-*: initial;
   --text-*: initial;
   --radius-*: initial;
@@ -107,12 +82,6 @@
     "Microsoft YaHei", "Source Han Sans SC", "Noto Sans CJK SC", monospace,
     "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
 
-  /*
-   * Type scale. `sm` (13px) is the step for controls, dense tables and a
-   * page's facts, `lg` (16px) for a section's heading, `2xl` (24px) for a
-   * page's title, `3xl` (28px) for the sign-in heading, `4xl` (30px) for a
-   * page's lead figure.
-   */
   --text-xs: 0.75rem;
   --text-xs--line-height: 1.25rem;
   --text-sm: 0.8125rem;
@@ -126,42 +95,22 @@
   --text-3xl: 1.75rem;
   --text-4xl: 1.875rem;
 
-  /* Four radii; fully round is `rounded-full`. */
   --radius-xs: 0.25rem;
   --radius-sm: 0.375rem;
   --radius-md: 0.5rem;
   --radius-lg: 0.75rem;
 
-  /*
-   * Breakpoints, the only two: `mobile:` and `laptop:` from a width up,
-   * `max-mobile:` and `max-laptop:` below it. Below `laptop` the app sidebar
-   * becomes a drawer; `useIsCompact` reads the same variable.
-   */
+  /* `--breakpoint-laptop` is also read by `useIsCompact`. */
   --breakpoint-mobile: 30rem;
   --breakpoint-laptop: 62rem;
 
-  /*
-   * Motion. CSS reads these curves and durations directly; motion-driven
-   * animations read them through `motionToken.ts`.
-   * - `--ease-out`: state transitions.
-   * - `--ease-soft`: panels entering, masks fading, button color.
-   * - `--ease-accelerate`: panels and popups leaving.
-   * - `--ease-snap`: small things appearing, such as the focus ring closing in.
-   * - `--ease-shake`: a refused action shaking its panel.
-   * - `--ease-fade`: tooltips fading in, beside their spring.
-   */
+  /* Curves and durations below are also read at runtime by `motionToken.ts`. */
   --ease-out: cubic-bezier(0.215, 0.61, 0.355, 1);
   --ease-soft: cubic-bezier(0.32, 0.72, 0, 1);
   --ease-accelerate: cubic-bezier(0.4, 0, 1, 1);
   --ease-snap: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-shake: cubic-bezier(0.36, 0.66, 0.04, 1);
   --ease-fade: cubic-bezier(0.33, 1, 0.68, 1);
-  /*
-   * Transitions inside a component: `fast` for hover fills, `base` for control
-   * states, `slow` for moving parts and larger areas, `slower` for progress,
-   * scroll shadows and link color. Panels, popups and feedback that enter and
-   * leave have their own durations.
-   */
   --duration-fast: 120ms;
   --duration-base: 160ms;
   --duration-slow: 200ms;
@@ -184,20 +133,16 @@
   --duration-spinner-grow: 380ms;
   --duration-spinner-fade: 260ms;
 
-  /* The smallest hit area a control keeps on a touch screen. */
   --size-touch: 44px;
 
-  /* Colors, light scheme. */
   --color-canvas: #f8f8f8;
   --color-container: #ffffff;
   --color-elevated: #ffffff;
-  /* Halfway between canvas and container; follows both schemes. */
   --color-container-secondary: color-mix(
     in srgb,
     var(--color-canvas) 50%,
     var(--color-container)
   );
-  /* Dialogs cover the page with translucent container color; drawers darken it. */
   --color-mask-modal: color-mix(
     in srgb,
     var(--color-container) 60%,
@@ -217,7 +162,6 @@
   --color-fg-quaternary: #bbbbbb;
   --color-divider: rgba(12, 12, 12, 0.07);
 
-  /* The primary color is neutral: near black in light, near white in dark. Hue is for status. */
   --color-primary: #222222;
   --color-primary-hover: #333333;
   --color-primary-active: #111111;
@@ -225,9 +169,7 @@
   --color-primary-bg-hover: #eeeeee;
   --color-primary-border: #aaaaaa;
 
-  /* Status colors. Warning and info have a fill for status-colored tags. */
   --color-success: #379d4a;
-  /* The brand's two greens, the logo tile's gradient. */
   --color-brand: #3fae6a;
   --color-brand-deep: #167a52;
   --color-warning: #ee9e0b;
@@ -241,17 +183,11 @@
   --color-info-active: #005ae0;
   --color-info-fill: rgba(22, 88, 255, 0.06);
 
-  /*
-   * Two lines outside the scale. `ring` is the 1px outline around popups,
-   * drawn together with their shadow; `focus` is the keyboard focus outline.
-   */
   --color-ring: rgb(0 0 0 / 0.05);
   --color-focus: color-mix(in srgb, var(--color-info) 90%, transparent);
 
-  /* Selected text, the same in both schemes. */
   --color-selection: #ffef5c;
 
-  /* Chart series, in the order series take them. */
   --color-chart-1: #0072f5;
   --color-chart-2: #ee9e0b;
   --color-chart-3: #379d4a;
@@ -286,7 +222,6 @@
   --color-primary-bg-hover: #333333;
   --color-primary-border: #666666;
 
-  /* Success, error and info shift hue in dark (yellow-green, rose, sky) to stand out on black. */
   --color-success: #c4f042;
   --color-brand: #3fae6a;
   --color-brand-deep: #167a52;
@@ -313,11 +248,6 @@
   --color-chart-8: #777777;
 }
 
-/*
- * Elevation. sm, md and lg deepen in `.dark`; the ones built from color tokens
- * follow the scheme through them. Drawer names say which edge the panel sits
- * on.
- */
 :root {
   --elevation-sm: 0 1px 2px rgb(0 0 0 / 0.04), 0 2px 4px rgb(0 0 0 / 0.02);
   --elevation-md:
@@ -355,7 +285,6 @@
 }
 
 @theme {
-  /* A button's spinner, and the slower turn of Icon's `spin`. */
   --animate-spin: spin 0.6s linear infinite;
   --animate-turn: spin 1s linear infinite;
   @keyframes spin {
@@ -364,7 +293,6 @@
     }
   }
 
-  /* Loading placeholders breathing. */
   --animate-pulse: pulse 1.6s ease-in-out infinite;
   @keyframes pulse {
     50% {
@@ -372,7 +300,6 @@
     }
   }
 
-  /* A mark springing in where a state has just changed. */
   --animate-pop: pop 0.2s ease-out both;
   @keyframes pop {
     0% {
@@ -390,25 +317,13 @@
     }
   }
 
-  /*
-   * Stacking scale. Anything that stacks against other components or the page
-   * takes one of these four steps. Layers inside one component (a cell above
-   * its neighbors, a highlight under its content) use small local values that
-   * never leave that component's own stacking context.
-   *
-   * The shell root is `isolate`, so `raise` and `stick` only order things
-   * inside it and can never cover popups portaled to body. `popup` is those
-   * popups' step: as body-level siblings of the shell they only need to beat
-   * it. `toast` mounts once at the root, before any popup opens, so it needs
-   * one more step to stay above an open dialog.
-   */
+  /* Shell root uses `isolate`, so `raise` stays inside it; `popup` sits above the shell in body, and `toast` stays above open dialogs. */
   --z-index-raise: 1;
   --z-index-popup: 50;
   --z-index-toast: 60;
 }
 
 @layer base {
-  /* A bare `border` gives width only; its everyday color is border-secondary. */
   * {
     @apply border-border-secondary;
   }
@@ -438,7 +353,6 @@
     font-size-adjust: from-font;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    /* Unitless, so controls at other font sizes keep the proportion; 22px at the base size. */
     line-height: calc(22 / 14);
     color: var(--color-fg);
     text-wrap: pretty;
@@ -476,12 +390,7 @@
     vertical-align: baseline;
   }
 
-  /*
-   * Component appearance depends on these resets differing from Tailwind's
-   * preflight: form controls inherit only family, size and line height and
-   * keep browser defaults for the rest; buttons keep the default padding; svg
-   * stays inline on the baseline; links take the info color.
-   */
+  /* Override Tailwind preflight: restore browser defaults on form controls, button padding, and inline SVG alignment. */
   button,
   input,
   select,
@@ -526,11 +435,7 @@
     }
   }
 
-  /*
-   * Links, buttons and other focusable elements no component owns get the
-   * same focus ring. Component elements (classes starting with `ui-`) are
-   * excluded: their own CSS decides how focus looks.
-   */
+  /* Default focus ring for unstyled focusable elements; `ui-*` components manage their own. */
   :where(a, button, [tabindex], [role="checkbox"], [role="radio"]):not(
     [class^="ui-"],
     [class*=" ui-"]
@@ -538,28 +443,16 @@
     @apply focus-ring;
   }
 
-  /* An open menu trigger gets a fill. Triggers that paint their own background are unaffected. */
   [aria-haspopup="menu"][data-popup-open] {
     background: var(--color-fill-tertiary);
   }
 }
 
-/*
- * The space between a surface's content box and its edge. Content that runs
- * edge to edge (a table's header band, its rows' hover fill) reaches past
- * its box by this much and insets its text by the same amount, so the text
- * lines up with the content around it. The shell's content area and every
- * padded surface (`Card`, `Modal`, a settings group) set it to their own
- * padding; anywhere else it is zero.
- */
+/* Horizontal bleed set by padded containers (Card, Modal, shell) so full-bleed children (e.g. tables) align text with surrounding content. */
 :root {
   --surface-gutter: 0px;
 }
 
-/*
- * Keyboard focus. Component CSS writes `@apply focus-ring`; components that
- * draw the outline on another element read the same variables.
- */
 :root {
   --focus-ring-width: 2px;
   --focus-ring-offset: 2px;
@@ -587,11 +480,7 @@
   }
 }
 
-/*
- * Reduced motion. CSS transitions and animations finish at once here;
- * motion-driven ones do the same through `motionToken.ts`. A turning ring
- * keeps turning: it says work is under way, and still it reads as stuck.
- */
+/* Collapse motion under prefers-reduced-motion, except loading spinners which still need to indicate active work. */
 @media (prefers-reduced-motion: reduce) {
   *:not(.ui-button-spinner, .ui-icon-spin),
   *::before,
@@ -602,7 +491,7 @@
   }
 }
 
-/* While the color scheme changes, nothing fades: the page turns at once. */
+/* Suppress transitions during theme switches (toggled by `setColorScheme`). */
 .scheme-changing,
 .scheme-changing *,
 .scheme-changing *::before,

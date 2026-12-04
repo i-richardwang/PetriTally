@@ -7,17 +7,6 @@ import { defaultPortalContainer, triggerRender } from "./floating";
 import { Icon } from "./Icon";
 import { resolveNativeButton } from "./nativeButton";
 
-/*
- * A menu opened by clicking its trigger. `items` describes the menu (plain
- * items and dividers); an item with `href` is a link, such as a download the
- * server sends as an attachment. Base UI owns the open state and mounts the
- * items only while the menu is open or closing. When any item has an icon,
- * every item reserves the icon slot so labels line up. The trigger gets no
- * class: its open fill is selected by `[aria-haspopup="menu"][data-popup-
- * open]` in the base layer of `app.css`, and the base focus ring skips
- * elements with `ui-` classes.
- */
-
 interface MenuItemType {
   danger?: boolean;
   disabled?: boolean;
@@ -93,12 +82,9 @@ function MenuItemContent({
 }
 
 interface DropdownMenuProps {
-  /** The trigger: a single element such as a Button or ActionIcon. */
   children: ReactElement;
   items: DropdownItem[];
-  /** The menu opens below the trigger, lined up with its start or end edge. */
   align?: "start" | "end";
-  /** Keeps the menu shut. */
   disabled?: boolean;
 }
 
@@ -110,6 +96,7 @@ export function DropdownMenu({
 }: DropdownMenuProps) {
   return (
     <Menu.Root modal={false} disabled={disabled}>
+      {/* Omit ui-* class on trigger; open styling uses [aria-haspopup="menu"][data-popup-open] in app.css. */}
       <Menu.Trigger
         nativeButton={resolveNativeButton(children)}
         render={triggerRender(children)}

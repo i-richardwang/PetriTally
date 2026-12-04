@@ -1,4 +1,3 @@
-/** Exercise the packaged uv and a real seedctl console launcher on the build host. */
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";

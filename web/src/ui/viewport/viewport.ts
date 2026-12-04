@@ -1,6 +1,6 @@
 import type { ImageSize } from "../../domain/annotation/schema";
 
-/** Manual magnification limit; filling the frame always takes precedence. */
+// Upper bound for manual zoom; fill scale takes precedence if larger (e.g. tiny images).
 const MAX_SCALE = 40;
 
 export interface Size {
@@ -8,30 +8,23 @@ export interface Size {
   height: number;
 }
 
-/** Where the image sits: filling the frame, or zoomed and panned by hand. */
 export type ViewIntent =
   { kind: "fill" } | { kind: "manual"; scale: number; x: number; y: number };
 
 export const FILL = { kind: "fill" } as const satisfies ViewIntent;
 
-/** The image placed in the frame, in screen pixels from its top-left corner. */
+/** Resolved image transform in screen pixels relative to the frame's top-left corner. */
 export interface View {
   scale: number;
   x: number;
   y: number;
-  /** True while the image covers the frame, centered, untouched by hand. */
   filled: boolean;
 }
 
-/**
- * The scale at which the image just covers the frame: its shorter side,
- * relative to the frame, spans it exactly and the longer side overflows.
- */
 function fillScale(frame: Size, image: ImageSize): number {
   return Math.max(frame.width / image.width, frame.height / image.height);
 }
 
-/** One scale interval for wheel gestures, panning, and frame resizing. */
 function constrainedScale(
   requested: number,
   frame: Size,
@@ -41,12 +34,10 @@ function constrainedScale(
   return Math.max(minimum, Math.min(Math.max(minimum, MAX_SCALE), requested));
 }
 
-/** Keeps the frame covered along one axis, holding the requested offset. */
 function clampOffset(requested: number, extent: number, frame: number): number {
   return Math.min(0, Math.max(frame - extent, requested));
 }
 
-/** Where an intent puts the image, before it is kept covering the frame. */
 function placement(
   intent: ViewIntent,
   frame: Size,
@@ -70,11 +61,7 @@ function placement(
   }
 }
 
-/**
- * Places the image for an intent. The image never shrinks past covering the
- * frame, and cannot be panned to expose the frame behind it. Filling
- * centers the overflowing side; a frame not yet measured shows the image as is.
- */
+/** Resolves a ViewIntent while keeping the image covering the frame; unmeasured frames default to scale 1 at (0, 0). */
 export function resolveView(
   intent: ViewIntent,
   frame: Size | null,
@@ -92,15 +79,11 @@ export function resolveView(
   };
 }
 
-/** Moves the image by hand; the offset is held until the frame is refilled. */
 export function pannedTo(view: View, x: number, y: number): ViewIntent {
   return { kind: "manual", scale: view.scale, x, y };
 }
 
-/**
- * Zooms about a point of the frame, keeping the image pixel under it still.
- * Zooming out to the filling size or below returns to fill.
- */
+/** Zooms around `anchor` keeping the image pixel beneath it fixed; snaps back to FILL at or below fill scale. */
 export function zoomedAbout(
   view: View,
   anchor: { x: number; y: number },
@@ -119,10 +102,9 @@ export function zoomedAbout(
   };
 }
 
-/** The share of the frame's shorter side a focused region spans. */
+// Fraction of the frame's shorter side that a focused region spans.
 const FOCUS_SPAN = 0.3;
 
-/** Centers a region of the image in the frame, magnified so it reads at a glance. */
 export function focusedOn(
   region: { x: number; y: number; width: number; height: number },
   frame: Size,
@@ -143,16 +125,12 @@ export function focusedOn(
 }
 
 /**
- * A view as a share of its image rather than in pixels: how far it is
- * magnified past filling the frame, and the point of the image, as a share
- * of its width and height, at the frame's center. It is what a viewport
- * holds, so the view outlives a change of frame, and two photographs of the
- * same subject placed by one show the same part of it alike.
+ * Frame- and resolution-independent view state: `zoom` is scale relative to fillScale,
+ * and `(u, v)` is the normalized image coordinate [0..1] at the frame center.
  */
 export type RelativeView =
   { kind: "fill" } | { kind: "manual"; zoom: number; u: number; v: number };
 
-/** The relative view of an image placed as `view` places it. */
 export function relativeView(
   view: View,
   frame: Size,
@@ -167,7 +145,6 @@ export function relativeView(
   };
 }
 
-/** Places an image in its frame as a relative view says. */
 export function placedView(
   relative: RelativeView,
   frame: Size | null,

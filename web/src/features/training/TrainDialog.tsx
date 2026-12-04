@@ -27,7 +27,6 @@ import {
 
 const FORM_ID = "train";
 
-/** What starting a run from a training set needs to know. */
 interface TrainingSet {
   dataset: string;
   trainingPresets: readonly TrainingPreset[];
@@ -35,7 +34,6 @@ interface TrainingSet {
   training: DatasetTrainingReadiness;
 }
 
-/** A new run's preset, its Worker and its parameters, chosen before it is queued. */
 export function TrainDialog({
   set,
   open,
@@ -78,7 +76,7 @@ function TrainSession({
   const preset = presetOf(presetId);
   const [targetWorkerId, setTargetWorkerId] = useState<string | null>(null);
   const valid = trainingOverridesSchema.safeParse(overrides).success;
-  // Automatic assignment goes to a shared Worker.
+  // Automatic assignment only schedules onto shared (non-personal) workers.
   const awaitsSharedWorker =
     targetWorkerId === null &&
     !training.workers.some((worker) => worker.online && !worker.personal);

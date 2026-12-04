@@ -17,7 +17,6 @@ from seedctl.io.image_io import CANONICAL_EXTENSION
 
 
 def _pulled_dataset(data_root: Path, count: int = 1) -> list[str]:
-    """A data root holding `count` images of one dataset, as ``dataset pull`` leaves it."""
     digests = [
         write_blob(data_root, encoded_image(variant=variant))
         for variant in range(count)

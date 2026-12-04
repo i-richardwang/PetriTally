@@ -15,17 +15,11 @@ function stringClaim(claims: JWTPayload, name: string): string | null {
   return typeof value === "string" && value.length > 0 ? value : null;
 }
 
-/** The MCP client a verified JWT was issued to. */
 function mcpClientId(claims: JWTPayload): string | null {
   return stringClaim(claims, "client_id") ?? stringClaim(claims, "azp");
 }
 
-/**
- * The account and MCP client a verified JWT acts for, or null once its
- * authorization is no longer live. The token's audience already names the
- * server it opens; what can lapse is the account, the client, the consent and
- * the browser session behind it.
- */
+/** Verifies that the JWT's user, OAuth client, consent, and backing browser session are all still active. */
 export async function mcpClientPrincipal(
   claims: JWTPayload,
 ): Promise<Principal | null> {

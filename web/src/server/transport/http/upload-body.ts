@@ -1,9 +1,7 @@
-/** Uploads answer refusals as { error: string }. */
 export function uploadFailure(message: string, status: number): Response {
   return Response.json({ error: message }, { status });
 }
 
-/** A bounded body containing exactly its declared number of bytes. */
 export async function exactLengthBody(
   request: Request,
   maxBytes: number,

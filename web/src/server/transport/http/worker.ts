@@ -14,7 +14,6 @@ import {
 import { bearerToken } from "../../auth/public";
 import { authenticateWorker } from "../../workers/public";
 
-/** Worker protocol refusals are plain text under the actionable HTTP status. */
 export function workerFailure(
   message: string,
   status: number,
@@ -23,7 +22,6 @@ export function workerFailure(
   return new Response(message, { status, headers });
 }
 
-/** A request a worker route refuses before touching any record. */
 export class WorkerRequestError extends Error {
   constructor(
     message: string,
@@ -33,10 +31,6 @@ export class WorkerRequestError extends Error {
   }
 }
 
-/**
- * The refusal a request stating another protocol revision gets, or null: 426
- * naming the revision this workbench speaks.
- */
 function refuseOtherProtocol(request: Request): Response | null {
   const stated = request.headers.get(WORKER_PROTOCOL_HEADER);
   if (stated === String(WORKER_PROTOCOL)) return null;
@@ -47,12 +41,6 @@ function refuseOtherProtocol(request: Request): Response | null {
   );
 }
 
-/**
- * The worker API answers only to a process that speaks this workbench's
- * protocol revision and presents an enrolled worker's token, and hands the
- * worker it proves to the route. A personal worker is refused while its
- * owner's account is suspended.
- */
 export const requireEnrolledWorker = createMiddleware().server(
   async ({ request, next }) => {
     const refusal = refuseOtherProtocol(request);
@@ -82,10 +70,6 @@ export async function parseWorkerJson<T>(
   return parseWorkerValue(value, schema, "Request body");
 }
 
-/**
- * A JSON request a worker session makes: the body names the session, and
- * the worker is the one the token proved.
- */
 export async function parseWorkerSessionJson<T extends { sessionId: string }>(
   request: Request,
   schema: ZodType<T>,
@@ -112,10 +96,6 @@ function statusOf(error: unknown): number | null {
   return null;
 }
 
-/**
- * The protocol answer for a failure: its message under the status the worker
- * acts on, or the operation name under 500 when the failure is the server's.
- */
 export function workerErrorResponse(
   error: unknown,
   operation: string,
@@ -145,7 +125,6 @@ export function parseAttemptOwner(
   };
 }
 
-/** Describes the complete file for both part acceptance and publication. */
 export function parseArtifactQuery(request: Request) {
   const query = new URL(request.url).searchParams;
   return parseWorkerValue(

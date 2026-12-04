@@ -1,4 +1,3 @@
-/** Assigns and removes photographs in observation cells. */
 import { randomUUID } from "node:crypto";
 
 import { and, eq, inArray } from "drizzle-orm";
@@ -38,7 +37,6 @@ import {
   requireUnits,
 } from "./records";
 
-/** Adds an observation day and matches the photographs taken on it to their units, together. */
 export async function recordObservation(
   { images: photos, ...request }: ObservationRecord,
   db?: Executor,
@@ -152,10 +150,8 @@ export async function assignObservationImages(
         filename: assignment.filename,
       })),
     );
-    // Placing a photograph takes it out of the batches it waits in.
     await releasePlacedPhotos(digests, db);
-    // A photograph known to be unclear is marked in the same step that
-    // places it; the mark is the image's, so it stays if the image moves.
+    // Unclear status is keyed by image digest, so it persists if the image is moved.
     await insertUnclearImages(
       assignments
         .filter((assignment) => assignment.unclear)

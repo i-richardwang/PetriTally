@@ -1,10 +1,3 @@
-/*
- * Block order is cascade order: shell, invalid state, size, color scheme, then
- * the multiline blocks and the inner parts. The scheme blocks sit behind
- * `:where()`, so they have the specificity of a single class and the shell's
- * focus and invalid states beat them in both schemes.
- */
-
 .ui-input {
   cursor: text;
   display: inline-flex;
@@ -60,6 +53,7 @@
   font-size: var(--text-xs);
 }
 
+/* :where() keeps scheme rules at single-class specificity so :focus-within and :has([data-invalid]) win. */
 :where(.dark) .ui-input {
   border: 1px solid transparent;
   background: var(--color-fill-tertiary);

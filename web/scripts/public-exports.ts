@@ -5,7 +5,6 @@ import traverse from "@babel/traverse";
 
 import { testCode } from "./architecture";
 
-/** Public service barrels expose only names consumed outside their module. */
 export function unusedPublicExports(
   sources: ReadonlyMap<string, string>,
 ): string[] {

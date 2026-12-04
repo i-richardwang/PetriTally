@@ -39,11 +39,8 @@ for (const credential of [
 
 bootstrap();
 
-/**
- * The auth API listens on a loopback port for the whole run: the MCP endpoint
- * verifies access tokens against the JWKS it fetches from the public origin,
- * and OAuth clients in tests reach the authorization server the same way.
- */
+// Loopback auth server shared across tests so MCP token verification (JWKS)
+// and OAuth test clients can reach BETTER_AUTH_URL over HTTP.
 const authServer = Bun.serve({
   hostname: "127.0.0.1",
   port: 0,

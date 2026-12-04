@@ -1,10 +1,3 @@
-"""The dataset manifest: one workbench dataset described by content-addressed images.
-
-A data root holds every image as a blob named by the SHA-256 digest of its bytes
-and one manifest per dataset listing those digests together with the detection and
-annotation documents recorded for them.
-"""
-
 from __future__ import annotations
 
 import json
@@ -36,7 +29,6 @@ class ManifestImage:
     filename: str
     bytes: int
     split: str | None
-    #: The dish a ``dish`` model frames the image to; None for the whole image.
     coverage: ImageCoverage | None
     detection: DetectionResult | None
     annotation: AnnotationDocument | None
@@ -69,7 +61,6 @@ class DatasetManifest:
     dataset: str
     model_id: str
     classes: tuple[str, ...]
-    #: Where the model looks: ``dish`` frames each image to its coverage.
     area: ModelArea
     images: tuple[ManifestImage, ...]
 
@@ -144,16 +135,14 @@ class DatasetManifest:
 
 
 class BlobError(RuntimeError):
-    """A blob the data root should hold is missing or does not match its digest."""
+    pass
 
 
 def blob_path(data_root: str | Path, digest: str) -> Path:
-    """Where the data root stores the blob named ``digest``; readers use ``verified_blob``."""
     return Path(data_root) / "blobs" / digest[:2] / digest
 
 
 def verified_blob(data_root: str | Path, digest: str) -> Path:
-    """The path of the blob named ``digest`` once its bytes hash to that digest."""
     path = blob_path(data_root, digest)
     try:
         verify_digest(file_digest(path), digest)
@@ -192,7 +181,6 @@ def _image(value: Any, context: str) -> ManifestImage:
 
 
 def encode_dataset_manifest(document: dict[str, Any]) -> bytes:
-    """Encode the canonical manifest representation used in transit."""
     encoded = (
         json.dumps(document, ensure_ascii=False, separators=(",", ":")) + "\n"
     ).encode("utf-8")

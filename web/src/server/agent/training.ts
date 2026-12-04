@@ -30,7 +30,7 @@ export const trainingOperations = [
   query({
     name: "list-training-workers",
     description:
-      "List the workers training can be sent to and whether they are online: the shared ones, and the personal ones of the account this call acts for",
+      "List shared Workers and the caller's personal Workers with online status.",
     input: z.strictObject({}),
     output: z.array(
       z.strictObject({
@@ -45,7 +45,7 @@ export const trainingOperations = [
     transaction: "service",
     name: "start-training-run",
     description:
-      "Freeze reviewed dataset contents and queue training on any shared worker or on the worker named, one that list-training-workers offers; returns immediately with a run id. Supply the complete immutable recipe.",
+      "Freeze reviewed dataset images and queue a training run on any shared Worker or an eligible `targetWorkerId` from `list-training-workers`. Returns immediately with the run ID.",
     destructive: false,
     input: datasetRefSchema.extend({
       recipe: trainingRecipeSchema,
@@ -100,7 +100,7 @@ export const trainingOperations = [
     transaction: "service",
     name: "control-training-run",
     description:
-      "Pause, cancel or resume a training run using the observed attempt number; resume can assign another worker that list-training-workers offers or explicitly restart",
+      "Pause, cancel, or resume a training run against its current attempt number. Resume can target another eligible Worker or pass restart to discard local checkpoints.",
     destructive: true,
     input: datasetRefSchema.extend({
       runId: resourceIdSchema,

@@ -6,7 +6,6 @@ import {
 } from "../experiments/public";
 import type { Executor } from "../infra/db/client";
 
-/** The experiment's design, which every view of it is read against; nothing for an unknown experiment. */
 export async function experimentDesign(
   experimentId: string,
   db: Executor,

@@ -17,7 +17,6 @@ process.once("SIGTERM", () => stop.abort());
 process.once("SIGINT", () => stop.abort());
 const RETRY_INTERVAL_MS = 60 * 1000;
 
-/** Each maintenance responsibility has its own cadence and infrastructure backoff. */
 async function repeat(
   name: string,
   interval: number,

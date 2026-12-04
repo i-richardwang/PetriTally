@@ -2,12 +2,6 @@ import { z } from "zod";
 
 import { timestampSchema } from "../time";
 
-/**
- * Workbench accounts. Every signed-in person holds one role: administrators
- * maintain accounts, members use the workbench. Accounts are created by an
- * administrator; there is no self-service sign-up.
- */
-
 export const USER_ROLES = ["admin", "member"] as const;
 export type UserRole = (typeof USER_ROLES)[number];
 
@@ -19,7 +13,7 @@ const userNameSchema = z.string().trim().min(1).max(120);
 const userEmailSchema = z.string().trim().toLowerCase().email().max(254);
 const passwordSchema = z.string().min(MIN_PASSWORD_LENGTH).max(256);
 
-/** Better Auth session.user includes provider-owned account fields. */
+// Non-strict: Better Auth session.user includes extra provider-owned fields.
 export const workbenchUserSchema = z.object({
   id: z.string(),
   name: userNameSchema,

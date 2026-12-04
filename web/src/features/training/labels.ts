@@ -128,7 +128,6 @@ export function parameterLabel(key: keyof TrainingParameters): string {
   return PARAMETER_LABELS[key]();
 }
 
-/** What a recipe that leaves a parameter out trains with. */
 export function unsetParameterLabel(key: keyof TrainingParameters): string {
   return key === "tile"
     ? m.parameter_tile_unset()

@@ -19,11 +19,7 @@ import {
   trainingRecords,
 } from "../infra/db/schema";
 
-/**
- * Where each kind of record names its model. Every kind the contract declares
- * has a column here, so a table that starts referring to models is counted by
- * the catalogue and refused by a withdrawal in the same change.
- */
+// Exhaustive map of model-referencing tables; keeps catalog counts and delete guards in sync.
 const MODEL_RECORD_COLUMNS: Record<ModelRecordKind, PgColumn> = {
   versions: modelVersions.modelId,
   uploads: modelUploads.modelId,
@@ -35,10 +31,6 @@ const MODEL_RECORD_COLUMNS: Record<ModelRecordKind, PgColumn> = {
   trainingRuns: trainingRecords.modelId,
 };
 
-/**
- * How many records of each kind name the model, as correlated subqueries: one
- * row of a select over `models` carries its own counts.
- */
 export function modelRecordCounts(
   model: SQLWrapper | string,
   db: Executor,
@@ -49,7 +41,6 @@ export function modelRecordCounts(
   });
 }
 
-/** How many records of each kind name one model, read at the moment of asking. */
 export async function modelRecords(
   model: string,
   db: Executor,
@@ -69,7 +60,6 @@ export function toModelRecords(
   return buildModelRecords((kind) => Number(row[kind]));
 }
 
-/** The kinds that hold a model in place, in the order the contract lists them. */
 export function heldBy(records: ModelRecords): ModelRecordKind[] {
   return MODEL_RECORD_KINDS.filter((kind) => records[kind] > 0);
 }

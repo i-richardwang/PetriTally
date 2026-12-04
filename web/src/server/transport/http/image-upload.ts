@@ -18,11 +18,6 @@ async function storing(
   }
 }
 
-/**
- * Stores one image. The request is its bytes and nothing else: an image is
- * identified by what it contains, and the source name retained with it
- * belongs to the experiment observation that submits it, not to the image.
- */
 export async function handleImageUpload(request: Request): Promise<Response> {
   const body = await exactLengthBody(request, MAX_IMAGE_BYTES);
   if (body instanceof Response) return body;
@@ -37,11 +32,6 @@ export async function handleImageUpload(request: Request): Promise<Response> {
   );
 }
 
-/**
- * Stores one canonical image under the digest it is addressed by, as a
- * dataset transfer delivers it. Storing is idempotent: bytes already here
- * are acknowledged the same way.
- */
 export async function handleCanonicalImageUpload(
   digest: unknown,
   request: Request,
@@ -61,7 +51,6 @@ export async function handleCanonicalImageUpload(
   );
 }
 
-/** Agent authentication stays at the transport boundary, like model uploads. */
 export async function serveAgentImageUpload(
   request: Request,
 ): Promise<Response> {

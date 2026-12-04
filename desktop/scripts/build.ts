@@ -1,7 +1,3 @@
-/**
- * Builds the app Electron runs: the main process's modules, beside the page
- * and the menu bar icons they load by path.
- */
 import { cp, rm } from "node:fs/promises";
 
 const out = "dist";

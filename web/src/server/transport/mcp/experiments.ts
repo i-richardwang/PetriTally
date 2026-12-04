@@ -14,17 +14,12 @@ import {
 import { admittedAccount, guardMcpRequest, serveAuthorized } from "./access";
 import { mcpErrorContent } from "./errors";
 
-/**
- * The experiment MCP server: the MCP face of the agent operations. Every tool
- * is one registry entry, so the tool list cannot drift from the HTTP surface.
- */
 function toolAnnotations(operation: AgentOperation): ToolAnnotations {
   return operation.kind === "query"
     ? { readOnlyHint: true, openWorldHint: false }
     : { destructiveHint: operation.destructive, openWorldHint: false };
 }
 
-/** Every tool runs for the account the request's credential acts for. */
 function buildServer({ authInfo }: McpRequestContext): McpServer {
   const user = admittedAccount(authInfo);
   const server = new McpServer({
@@ -59,7 +54,6 @@ const experimentsMcpHandler = createMcpHandler(buildServer, {
   legacy: "stateless",
 });
 
-/** The experiment server opens to an account's MCP clients and API keys. */
 export async function serveExperimentsMcp(request: Request): Promise<Response> {
   return (
     guardMcpRequest(request) ??

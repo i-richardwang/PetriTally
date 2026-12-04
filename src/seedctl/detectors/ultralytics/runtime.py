@@ -4,10 +4,8 @@ import gc
 import os
 from importlib.metadata import PackageNotFoundError, version
 
-# PyTorch lets its Metal allocator hold 1.7 times the working set macOS
-# recommends, more than a Mac has, so a run that fills it swaps where it should
-# fail. Held to the recommendation the allocator reuses what it released, and
-# a run that needs more raises the out-of-memory error training recovers from.
+# Cap PyTorch's MPS allocator at macOS's recommended working set (default 1.7x swaps
+# instead of raising OOM, preventing training's OOM batch-size recovery).
 MPS_MEMORY_BOUNDS = {
     "PYTORCH_MPS_HIGH_WATERMARK_RATIO": "1.0",
     "PYTORCH_MPS_LOW_WATERMARK_RATIO": "0.8",
@@ -23,7 +21,6 @@ def ultralytics_installed() -> bool:
 
 
 def load_yolo() -> type:
-    """The YOLO runtime, its Metal memory bounded unless the operator set it."""
     if not ultralytics_installed():
         raise RuntimeError(
             "Ultralytics is not installed; run `uv sync --extra yolo` first"
@@ -38,7 +35,6 @@ def load_yolo() -> type:
 
 
 def release_accelerator() -> None:
-    """Release unreachable runtime objects and their cached device allocations."""
     gc.collect()
     try:
         import torch
@@ -51,7 +47,6 @@ def release_accelerator() -> None:
 
 
 def load_training_trainer() -> type:
-    """Load the detection adapter only when training is requested."""
     from seedctl.detectors.ultralytics.trainer import StoredImageDetectionTrainer
 
     return StoredImageDetectionTrainer
