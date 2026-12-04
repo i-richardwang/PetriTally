@@ -78,18 +78,11 @@ import {
 } from "../queries/public";
 import { command, query } from "./definition";
 
-/**
- * An experiment is a design and the records taken against it. The design is
- * treatments, units and observations; a record is a photograph, a count
- * entered by hand, or a culture event, and a design entry that holds records
- * stays. What an agent reads back is the sheet: every cell resolved to the
- * reading the analysis uses, over the evidence behind it.
- */
 export const experimentOperations = [
   query({
     name: "list-experiments",
     description:
-      "List every experiment with the size of its design and how far its observations have come",
+      "List all experiments with design counts and observation progress.",
     input: z.strictObject({}),
     output: z.array(experimentOverviewSchema),
     handler: () => listExperimentOverviews(),
@@ -97,7 +90,7 @@ export const experimentOperations = [
   query({
     name: "get-experiment",
     description:
-      "Read a page of an experiment's sheet: its design, and for each unit on the page, of one treatment or of all, a cell on every observation with the reading the analysis uses and who stood behind it, why the day is out of the analysis if it is, its rate over the unit's baseline on a day that takes one, and the photograph and count entered by hand the reading came from, and beside the cells the unit's `baseline`, the observation and the number its rates are taken over. Units come in the experiment's order; `units.total` counts the units pages are drawn from and `units.pages` the pages they fill, and a page past the last holds no rows. A treatment the experiment does not have is refused",
+      "Read an experiment's design and a paginated sheet of resolved unit rows (counts, rates, exclusions, baselines, and sources). Filter optionally by treatment; unknown treatments return not_found, and pages past the end return empty rows.",
     input: experimentRefSchema.extend(unitPageRequestSchema.shape),
     output: experimentSheetSchema,
     handler: async ({ experiment, ...page }) => {
@@ -111,7 +104,7 @@ export const experimentOperations = [
   query({
     name: "get-experiment-summary",
     description:
-      "Read an experiment summarised by treatment on every observation: how many units are in the analysis, and the mean, SD and SE of their counts and of their rates against each unit's baseline, its count on the first observation unless the unit names another; `unrated` names the units that have counts in the analysis and no baseline to rate them by",
+      "Read full-experiment treatment statistics (n, mean, SD, SE for counts and rates) across all units, plus units missing a usable rate baseline (`unrated`).",
     input: experimentRefSchema,
     output: experimentSummarySchema,
     handler: async ({ experiment }) => {
@@ -125,7 +118,7 @@ export const experimentOperations = [
   query({
     name: "get-unit",
     description:
-      "Read one unit's row of the sheet: its treatment, its culture events, its cell on every observation, and the baseline its rates are taken over",
+      "Read a single unit's resolved row (treatment, culture events, observation cells, and rate baseline).",
     input: unitRefSchema,
     output: unitRowOverviewSchema,
     handler: async (ref) => {
@@ -142,7 +135,7 @@ export const experimentOperations = [
     transaction: "operation",
     name: "create-experiment",
     description:
-      "Create an experiment with its design. countsUnclear says whether a number read from a photograph marked unclear stays in the analysis; by default it does not, and the unit's day it was taken on is out",
+      "Create an experiment and its initial design. `countsUnclear` controls whether unclear photos stay in statistics (default false).",
     destructive: false,
     input: experimentRequestSchema,
     output: experimentSchema,
@@ -152,7 +145,7 @@ export const experimentOperations = [
     transaction: "operation",
     name: "update-experiment",
     description:
-      "Correct an experiment's name, protocol fields, notes, inoculation date, or whether its unclear photographs count; changing countsUnclear reads nothing again",
+      "Update an experiment's metadata, inoculation date, or `countsUnclear` setting (changing `countsUnclear` does not re-run inference).",
     destructive: true,
     input: experimentUpdateSchema,
     output: experimentSchema,
@@ -161,7 +154,7 @@ export const experimentOperations = [
   command({
     transaction: "operation",
     name: "delete-experiment",
-    description: "Delete an experiment that holds no records",
+    description: "Delete an experiment that has no recorded data.",
     destructive: true,
     input: experimentRefSchema,
     output: z.null(),
@@ -170,7 +163,7 @@ export const experimentOperations = [
   command({
     transaction: "operation",
     name: "create-treatment",
-    description: "Add a treatment and lay out its replicates",
+    description: "Add a treatment and its initial replicate units.",
     destructive: false,
     input: treatmentRequestSchema,
     output: treatmentSchema,
@@ -179,7 +172,7 @@ export const experimentOperations = [
   command({
     transaction: "operation",
     name: "add-replicates",
-    description: "Lay out more replicates of a treatment",
+    description: "Add replicate units to an existing treatment.",
     destructive: false,
     input: replicateRequestSchema,
     output: z.array(unitSchema),
@@ -188,7 +181,7 @@ export const experimentOperations = [
   command({
     transaction: "operation",
     name: "update-treatment",
-    description: "Correct a treatment's name, factor, or note",
+    description: "Update a treatment's name, factor, or note.",
     destructive: true,
     input: treatmentUpdateSchema,
     output: treatmentSchema,
@@ -198,7 +191,7 @@ export const experimentOperations = [
     transaction: "operation",
     name: "delete-treatment",
     description:
-      "Delete a treatment and its units; the experiment's last treatment stays, and so does one whose units hold records",
+      "Delete a treatment and its units. Rejected if it is the last treatment or any of its units have recorded data.",
     destructive: true,
     input: treatmentRefSchema,
     output: z.null(),
@@ -208,7 +201,7 @@ export const experimentOperations = [
     transaction: "operation",
     name: "update-unit",
     description:
-      "Correct a unit's code or treatment, preserving its identity and records",
+      "Rename a unit or change its treatment while preserving its ID and records.",
     destructive: true,
     input: unitUpdateSchema,
     output: unitSchema,
@@ -218,7 +211,7 @@ export const experimentOperations = [
     transaction: "operation",
     name: "move-units",
     description:
-      "Move units named one by one to another treatment together; each keeps its code and records. Refused when a treatment they leave would keep no unit",
+      "Atomically move up to 200 units to another treatment. Rejected if any source treatment would be left empty.",
     destructive: true,
     input: unitsTreatmentUpdateSchema,
     output: z.array(unitSchema),
@@ -228,7 +221,7 @@ export const experimentOperations = [
     transaction: "operation",
     name: "set-unit-baselines",
     description:
-      "Name the observation units' rates are taken against, or null to take them against the experiment's first observation again. A unit's rate on a day is its count over its count on that observation, counted over the classes the first observation counts, so name a later observation only where its photograph or entered count still shows every individual, such as when the first photograph is unclear. `units` names units one by one or selects `{treatment, expected}` as record-culture-events does. Nothing is read again; the sheet's `baseline` on each row says which observation and what number",
+      "Set a custom baseline observation for units' rate denominator (evaluated over the first observation's counted classes), or null to revert to the first observation. Accepts explicit unit IDs or a `{treatment, expected}` selection; does not re-run inference.",
     destructive: true,
     input: unitBaselinesUpdateSchema,
     output: unitsReachedSchema,
@@ -238,7 +231,7 @@ export const experimentOperations = [
     transaction: "operation",
     name: "delete-unit",
     description:
-      "Delete a unit that holds no records and is not its treatment's last replicate",
+      "Delete a unit with no recorded data. Rejected if it is the last unit in its treatment.",
     destructive: true,
     input: unitRefSchema,
     output: z.null(),
@@ -248,7 +241,7 @@ export const experimentOperations = [
     transaction: "operation",
     name: "create-observation",
     description:
-      "Add an observation to an experiment: the date, the recognition task its photographs are read for, which of that model's classes its count sums (the ones the model counts by default when omitted), and the photographs taken on it matched to their units, or none yet",
+      "Create an observation for a date and model, optionally assigning uploaded photos atomically. `countedClasses` defaults to the model's default counted classes.",
     destructive: false,
     input: observationRecordSchema,
     output: experimentObservationSchema,
@@ -258,7 +251,7 @@ export const experimentOperations = [
     transaction: "operation",
     name: "update-observation",
     description:
-      "Correct an observation's date, note, recognition task, or the classes its count sums; photographs already taken are read again for a new task, and a change of classes recounts every reading without reading again",
+      "Update an observation's date, note, model, or `countedClasses`. Changing the model re-queues inference; changing `countedClasses` recounts existing tallies only.",
     destructive: true,
     input: observationUpdateSchema,
     output: experimentObservationSchema,
@@ -267,7 +260,7 @@ export const experimentOperations = [
   command({
     transaction: "operation",
     name: "delete-observation",
-    description: "Delete an observation that holds no records",
+    description: "Delete an observation that has no recorded data.",
     destructive: true,
     input: observationRefSchema,
     output: z.null(),
@@ -277,7 +270,7 @@ export const experimentOperations = [
     transaction: "operation",
     name: "assign-images-to-observation",
     description:
-      "Match stored photographs to units in one observation; a unit already photographed that day is given the new one. Upload bytes first to obtain each digest. An entry with unclear true marks its photograph unclear in the same step; a mark the photograph has is never cleared here",
+      "Assign uploaded image digests to units in an observation (replacing any existing photo for that unit). Upload bytes via `POST /api/agent/images` first. Setting `unclear: true` marks the image unclear without clearing existing flags.",
     destructive: false,
     input: observationImageAssignmentSchema,
     output: observationImageAssignmentResultSchema,
@@ -287,7 +280,7 @@ export const experimentOperations = [
     transaction: "operation",
     name: "unassign-observation-image",
     description:
-      "Detach a photograph from its observation; the stored image itself remains",
+      "Remove a photo assignment from an observation without deleting the stored image.",
     destructive: true,
     input: observationImageRefSchema,
     output: z.null(),
@@ -296,7 +289,7 @@ export const experimentOperations = [
   command({
     transaction: "operation",
     name: "retry-observation-image-analysis",
-    description: "Queue a photograph whose analysis failed to be read again",
+    description: "Re-queue a failed inference task for an observation photo.",
     destructive: true,
     input: observationImageRefSchema,
     output: z.null(),
@@ -306,7 +299,7 @@ export const experimentOperations = [
     transaction: "operation",
     name: "mark-image-unclear",
     description:
-      "Mark a stored photograph unclear by digest, such as a fogged lid or a dish out of focus, wherever it is observed. In an experiment that does not count unclear photographs, the unit's day whose number is read from it leaves the analysis, while the unit's other days and a count entered by hand for that day stand; it is still read and shown. Datasets train on it as on any other. marked is false when it was already marked, so repeating a call is safe",
+      "Mark a stored image unclear by digest (idempotent; `marked: false` if already set). Excludes photo-based counts from experiments with `countsUnclear: false` without affecting manual counts or training.",
     destructive: true,
     input: imageRefSchema,
     output: unclearMarkedSchema,
@@ -316,7 +309,7 @@ export const experimentOperations = [
     transaction: "operation",
     name: "clear-image-unclear",
     description:
-      "Clear a photograph's unclear mark by digest, so it reads as clear again; nothing is read again. cleared is false when it had no mark, so repeating a call is safe",
+      "Clear an image's unclear flag by digest (idempotent; `cleared: false` if unset). Does not re-run inference.",
     destructive: true,
     input: imageRefSchema,
     output: unclearClearedSchema,
@@ -326,7 +319,7 @@ export const experimentOperations = [
     transaction: "operation",
     name: "enter-manual-readings",
     description:
-      "Enter the counts people took by hand on one observation, a tally per unit naming every class the day counts; a unit's entered count outranks every reading of its photograph, and a tally of null withdraws it. A unit that left the bench before the observation cannot be counted. Answers the observation's entered counts as they stand afterwards",
+      "Submit per-unit manual class tallies for an observation (pass `null` to withdraw). Tallies must cover every counted class and take precedence over photo readings; rejected for units that already exited the bench.",
     destructive: true,
     input: manualReadingsRequestSchema,
     output: z.array(manualReadingSchema),
@@ -336,7 +329,7 @@ export const experimentOperations = [
     transaction: "operation",
     name: "record-culture-events",
     description:
-      "Record one culture event on units at an observation: contaminated, discarded, and missing take a unit out of the analysis from that observation on; discarded, harvested, and missing take it off the bench afterwards. `units` names units one by one, each of which must take the event, or selects `{treatment, expected}`: every unit of a treatment, or of the experiment for a null treatment, refused unless it holds `expected` units; of those, units that cannot take the event that day are passed over and answered with why",
+      "Record a culture event on units at an observation (`contaminated`, `discarded`, `missing` exclude from this observation onward; `discarded`, `harvested`, `missing` end bench lifetime). Explicit unit IDs are all-or-nothing; `{treatment, expected}` skips ineligible units in `passedOver` and rejects if the selection count drifted.",
     destructive: false,
     input: cultureEventsRequestSchema,
     output: cultureEventsResultSchema,
@@ -345,7 +338,7 @@ export const experimentOperations = [
   command({
     transaction: "operation",
     name: "delete-culture-event",
-    description: "Erase a culture event that was recorded by mistake",
+    description: "Remove a recorded culture event.",
     destructive: true,
     input: cultureEventRefSchema,
     output: z.null(),

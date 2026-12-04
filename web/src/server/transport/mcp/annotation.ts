@@ -61,7 +61,6 @@ const content = (panels: AnnotationPanel[]) =>
       : textContent(panel.value),
   );
 
-/** One schema and handler per operation. */
 function registerAnnotationTools(server: McpServer, actor: string) {
   function register<S extends z.ZodObject>(
     name: string,
@@ -169,7 +168,7 @@ function registerAnnotationTools(server: McpServer, actor: string) {
   );
   register(
     "annotation-pending",
-    "List images in datasets and experiment observations waiting for AI annotation. Images with a run in progress come first with its progress; continue those with annotation-next. Then come images with incomplete canonical coverage and no AI proposal for their model, including images with partial local edits. The model must have annotation instructions. Pass modelId to list one model's images. Returns at most 100 images and the total.",
+    "List up to 100 dataset/observation images awaiting AI annotation (active runs first to resume via annotation-next, then incomplete canonical coverage on models with instructions). Filter optionally by modelId.",
     z.strictObject({ modelId: resourceIdSchema.optional() }),
     { readOnlyHint: true },
     async (args) => ({
@@ -178,7 +177,7 @@ function registerAnnotationTools(server: McpServer, actor: string) {
   );
   register(
     "annotation-find",
-    "Find the image a person means by what they see: its filename, with or without the extension, or a link to the workbench page showing it. Returns each match's ref for the other tools, once per model, with the places it is seen: an experiment, unit and observation day, or a dataset. Several matches mean the name is shared; ask the person which place they mean.",
+    "Resolve a filename (with or without extension) or workbench page URL to `{digest, modelId}` refs and their experiment/dataset locations. Ask the user to disambiguate when multiple images match.",
     z.strictObject({ image: z.string().min(1) }),
     { readOnlyHint: true },
     async (args) => ({
@@ -187,7 +186,7 @@ function registerAnnotationTools(server: McpServer, actor: string) {
   );
   register(
     "annotation-read",
-    "Read how an image is currently annotated for a model: canonical review boxes, revisionId, complete status, AI proposal, detection (all in original image pixels), which layer the image reads by, and any active run progress. Start here before calibrating or starting a run.",
+    "Read current annotation layers for `(digest, modelId)`: canonical review (`revisionId`, `complete`), AI proposal, detection (all in original image pixels), active layer, and any active run progress.",
     z.strictObject({ ref: annotationRefSchema }),
     { readOnlyHint: true },
     async (args) => ({
@@ -196,7 +195,7 @@ function registerAnnotationTools(server: McpServer, actor: string) {
   );
   register(
     "annotation-start",
-    "Start an annotation run for an image and model. input is the boxes to begin from: a complete list, the name of a reading annotation-read lists (review, proposal or detection), or null for none. scope limits the run to the regions touched by these source-pixel boxes; regions outside keep the input boxes, so scope needs input. An image has one run in progress at a time; when it already has one, continue it with annotation-next. Every completed sweep submits a changeset anchored to the canonical revision observed when the run started.",
+    "Start a tiled annotation run for `(digest, modelId)`. Optional `input` seeds boxes (explicit list or layer name: `review`, `proposal`, `detection`); optional `scope` (source-pixel boxes, requires `input`) redraws only intersecting regions. Fails if a run is already active (resume with `annotation-next`); completing the run submits a changeset.",
     annotationRunRequestSchema,
     { readOnlyHint: false },
     async (args) => {
@@ -206,7 +205,7 @@ function registerAnnotationTools(server: McpServer, actor: string) {
   );
   register(
     "annotation-next",
-    "Get the next region of the image's run in progress, with progress. It returns the same region until that region is accepted, so the run continues from any conversation. Then view, preview and submit it, and repeat until annotation-submit reports the run succeeded.",
+    "Return the next pending region `taskId` and progress for an active run. Returns the same region until accepted via `annotation-submit`.",
     z.strictObject({ ref: annotationRefSchema }),
     { readOnlyHint: true },
     async (args) => ({
@@ -215,7 +214,7 @@ function registerAnnotationTools(server: McpServer, actor: string) {
   );
   register(
     "annotation-cancel",
-    "Cancel the image's run in progress, discarding its accepted regions, to start again with another input or scope.",
+    "Cancel an active annotation run and discard its accepted regions.",
     z.strictObject({ ref: annotationRefSchema }),
     { readOnlyHint: false, destructiveHint: true },
     async (args) => {
@@ -270,10 +269,6 @@ function registerAnnotationTools(server: McpServer, actor: string) {
   );
 }
 
-/**
- * The annotation MCP server: drawing boxes on images, region by region, for
- * the agents people connect.
- */
 function buildServer({ authInfo }: McpRequestContext): McpServer {
   const server = new McpServer(
     { name: "seedbuddy-annotation", version: packageJson.version },
@@ -291,7 +286,6 @@ const annotationMcpHandler = createMcpHandler(buildServer, {
   legacy: "stateless",
 });
 
-/** The annotation server opens to an account's MCP clients and API keys. */
 export async function serveAnnotationMcp(request: Request): Promise<Response> {
   return (
     guardMcpRequest(request) ??
