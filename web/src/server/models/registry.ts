@@ -65,6 +65,17 @@ export async function readModel(
   return row ? toModel(row) : null;
 }
 
+export async function lockCorpus(model: string, db: Executor) {
+  const [row] = await db
+    .select({ id: models.id, classes: models.classes, area: models.area })
+    .from(models)
+    .where(eq(models.id, model))
+    // Serialize corpus writers and model deletion while allowing annotation FK key-share locks.
+    .for("no key update");
+  if (!row) throw new ModelNotFoundError(`Unknown model: ${model}`);
+  return row;
+}
+
 export async function requireModel(
   modelId: string,
   db: Executor,

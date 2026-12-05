@@ -30,8 +30,9 @@ import {
   trainingRecordTrainImages,
   trainingSnapshotImages,
 } from "../infra/db/schema";
+import { lockCorpus } from "../models/public";
 import { releasePlacedPhotos } from "../photos/public";
-import { insertModelTag, lockCorpus, resolveTags } from "./tags";
+import { insertModelTag, resolveTags } from "./tags";
 
 export function sampleOrder() {
   return [
@@ -303,7 +304,7 @@ export function setSampleSplit(
     if (!sample) throw new CorpusNotFoundError("Unknown sample");
     if (split === "val" && sample.locked)
       throw new SplitLockedError(
-        "A previous training snapshot used this image for training",
+        "This image has already been used for training",
       );
     await db.update(modelSamples).set({ split }).where(condition);
     return null;

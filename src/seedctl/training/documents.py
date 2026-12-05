@@ -72,7 +72,7 @@ class SnapshotImage:
     digest: str
     width: int
     height: int
-    split: str
+    split: Literal["train", "val"]
     coverage: ImageCoverage | None
     annotation: AnnotationDocument
 

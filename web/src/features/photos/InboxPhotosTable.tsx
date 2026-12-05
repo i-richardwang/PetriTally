@@ -1,7 +1,7 @@
 import { Search, SearchX, Trash2 } from "lucide-react";
 
 import type { InboxPhoto } from "../../domain/photos/read-model";
-import { removePhoto } from "../../functions/photos";
+import { removePhotos } from "../../functions/photos";
 import { m } from "../../paraglide/messages";
 import { useAsyncAction } from "../../ui/hooks/useAsyncAction";
 import { usePagedSearch } from "../../ui/hooks/usePagedSearch";
@@ -94,7 +94,7 @@ export function InboxPhotosTable({ photos }: { photos: InboxPhoto[] }) {
                 disabled={action.busy}
                 onClick={() =>
                   void action.run(
-                    () => removePhoto({ data: { digest: photo.digest } }),
+                    () => removePhotos({ data: { digests: [photo.digest] } }),
                     m.inbox_remove_failed(),
                   )
                 }

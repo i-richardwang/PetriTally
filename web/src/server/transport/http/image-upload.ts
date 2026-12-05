@@ -2,7 +2,8 @@ import { MAX_IMAGE_BYTES } from "../../../domain/images/canonical";
 import { ImageSourceInvalidError } from "../../../domain/images/errors";
 import { imageDigestSchema } from "../../../domain/images/schema";
 import { storeCanonicalImage, storeImage } from "../../images/public";
-import { exactLengthBody, uploadFailure } from "./upload-body";
+import { httpFailure } from "./failure";
+import { exactLengthBody } from "./upload-body";
 
 async function storing(
   store: () => Promise<{ digest: string }>,
@@ -23,9 +24,9 @@ export async function handleImageUpload(request: Request): Promise<Response> {
     () => storeImage(body),
     (error) => {
       if (error instanceof ImageSourceInvalidError)
-        return uploadFailure(error.message, 400);
+        return httpFailure(error.message, 400);
       console.error("Store image failed", error);
-      return uploadFailure("Could not store image", 500);
+      return httpFailure("Could not store image", 500);
     },
   );
 }
@@ -35,16 +36,16 @@ export async function handleCanonicalImageUpload(
   request: Request,
 ): Promise<Response> {
   const parsed = imageDigestSchema.safeParse(digest);
-  if (!parsed.success) return uploadFailure("Not an image digest", 400);
+  if (!parsed.success) return httpFailure("Not an image digest", 400);
   const body = await exactLengthBody(request, MAX_IMAGE_BYTES);
   if (body instanceof Response) return body;
   return storing(
     () => storeCanonicalImage(parsed.data, body),
     (error) => {
       if (error instanceof ImageSourceInvalidError)
-        return uploadFailure(error.message, 400);
+        return httpFailure(error.message, 400);
       console.error("Store image failed", error);
-      return uploadFailure("Could not store image", 500);
+      return httpFailure("Could not store image", 500);
     },
   );
 }

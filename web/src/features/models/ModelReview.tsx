@@ -21,8 +21,8 @@ import { Tag } from "../../ui/kit/Tag";
 import { TextLink } from "../../ui/kit/TextLink";
 import { toast } from "../../ui/kit/Toast";
 import { PageSection } from "../../ui/Page";
-import { BatchList } from "../annotation/BatchList";
 import { ReviewTask } from "../annotation/ReviewTask";
+import { ReviewTaskList } from "../annotation/ReviewTaskList";
 import type { ModelReviewData } from "../annotation/review-queue";
 import {
   sampleStateLabel,
@@ -32,10 +32,10 @@ import {
 
 export function ModelReview({
   model,
-  batches,
+  tasks,
   images,
   task,
-}: Pick<ModelReviewData, "model" | "batches" | "images" | "task">) {
+}: Pick<ModelReviewData, "model" | "tasks" | "images" | "task">) {
   const confirm = useConfirmDestructive();
   const first = images[0];
   useRouteRefresh(10_000);
@@ -146,9 +146,9 @@ export function ModelReview({
         </Table>
       </PageSection>
       <PageSection title={m.ai_tasks_tab()}>
-        <BatchList
+        <ReviewTaskList
           modelId={model.id}
-          batches={batches}
+          tasks={tasks}
           empty={<Empty icon={ListChecks} title={m.ai_tasks_empty()} />}
           selectedTask={task?.summary.id}
           detail={task && <ReviewTask modelId={model.id} {...task} />}

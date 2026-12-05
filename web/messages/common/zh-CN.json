@@ -33,6 +33,7 @@
   "error_experiment_archived_pin": "请先重新打开实验，再取消版本固定。",
   "error_experiment_has_records": "此实验已有记录，无法进行此修改。",
   "error_experiment_model_locked": "实验已有观测记录，无法更换识别模型。",
+  "error_experiment_retired_pin": "请选择可用的模型版本来固定此实验的识别版本。",
   "error_image_already_used": "已在本实验中使用：{images}。",
   "error_image_already_used_item": "{file}（{unit} · {day}）",
   "error_invalid_request": "提交的数据不符合要求，请检查后重试。",

@@ -37,6 +37,9 @@ export class ObservationConflictError extends ConflictError {
 export class ExperimentArchivedPinError extends ConflictError {
   readonly code = "experiment_archived_pin";
 }
+export class ExperimentRetiredPinError extends ConflictError {
+  readonly code = "experiment_retired_pin";
+}
 export class ExperimentModelConflictError extends ConflictError {
   readonly code = "experiment_model_conflict";
 }

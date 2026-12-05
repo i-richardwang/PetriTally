@@ -22,7 +22,11 @@ import { Text } from "../../ui/kit/Text";
 import { TextLink } from "../../ui/kit/TextLink";
 import { formatCount } from "../../ui/numbers";
 import { Timestamp } from "../../ui/Timestamp";
-import { type BatchSummary, batchKindLabel, batchTitle } from "./review-queue";
+import {
+  type ReviewTaskSummary,
+  reviewTaskKindLabel,
+  reviewTaskTitle,
+} from "./review-queue";
 
 const STATES = {
   pending: { tone: "warning", label: m.batch_state_pending },
@@ -33,15 +37,15 @@ const STATES = {
   { tone: StatusTone; label: () => string }
 >;
 
-export function BatchList({
+export function ReviewTaskList({
   modelId,
-  batches,
+  tasks,
   selectedTask,
   detail,
   empty,
 }: {
   modelId: string;
-  batches: readonly BatchSummary[];
+  tasks: readonly ReviewTaskSummary[];
   selectedTask?: string;
   detail: ReactNode;
   empty: ReactNode;
@@ -50,7 +54,7 @@ export function BatchList({
     <Table
       aria-label={m.ai_suggestions_label()}
       narrow="cards"
-      empty={batches.length === 0 ? empty : undefined}
+      empty={tasks.length === 0 ? empty : undefined}
     >
       <TableHeader>
         <tr>
@@ -62,10 +66,10 @@ export function BatchList({
         </tr>
       </TableHeader>
       <TableBody>
-        {sortBatches(batches).map((batch) => {
-          const state = STATES[batchState(batch)];
+        {sortBatches(tasks).map((task) => {
+          const state = STATES[batchState(task)];
           return (
-            <Fragment key={batch.id}>
+            <Fragment key={task.id}>
               <TableRow clickable>
                 <TableCell cellSlot="title">
                   <Flexbox horizontal align="center" gap={8} wrap="wrap">
@@ -75,41 +79,41 @@ export function BatchList({
                         <Link
                           to="/models/$model"
                           params={{ model: modelId }}
-                          aria-expanded={selectedTask === batch.id}
+                          aria-expanded={selectedTask === task.id}
                           search={{
                             tab: "review",
                             task:
-                              selectedTask === batch.id ? undefined : batch.id,
+                              selectedTask === task.id ? undefined : task.id,
                           }}
                         />
                       }
                     >
-                      {batchTitle(batch)}
+                      {reviewTaskTitle(task)}
                     </TextLink>
-                    <Tag size="small">{batchKindLabel(batch)}</Tag>
+                    <Tag size="small">{reviewTaskKindLabel(task)}</Tag>
                   </Flexbox>
                 </TableCell>
                 <TableCell cellLabel={m.batch_column_progress()}>
-                  <Progress batch={batch} />
+                  <Progress task={task} />
                 </TableCell>
                 <TableCell cellLabel={m.corpus_images()} numeric>
                   <Flexbox horizontal align="center" gap={8} justify="flex-end">
-                    {batch.valImages > 0 ? (
+                    {task.valImages > 0 ? (
                       <Tag size="small" color="warning">
-                        {m.batch_validation_images({ count: batch.valImages })}
+                        {m.batch_validation_images({ count: task.valImages })}
                       </Tag>
                     ) : null}
-                    {formatCount(batch.images)}
+                    {formatCount(task.images)}
                   </Flexbox>
                 </TableCell>
                 <TableCell cellLabel={m.batch_column_created()}>
-                  <Timestamp value={batch.createdAt} />
+                  <Timestamp value={task.createdAt} />
                 </TableCell>
                 <TableCell cellLabel={m.status_label()}>
                   <Status tone={state.tone}>{state.label()}</Status>
                 </TableCell>
               </TableRow>
-              {selectedTask === batch.id && (
+              {selectedTask === task.id && (
                 <TableRow>
                   <TableCell colSpan={5}>{detail}</TableCell>
                 </TableRow>
@@ -122,22 +126,22 @@ export function BatchList({
   );
 }
 
-function Progress({ batch }: { batch: BatchSummary }) {
-  if (batch.pending > 0) {
+function Progress({ task }: { task: ReviewTaskSummary }) {
+  if (task.pending > 0) {
     return (
       <Text>
         {m.batch_progress_open({
-          checks: batch.pendingCheck,
-          certain: batch.pending - batch.pendingCheck,
+          checks: task.pendingCheck,
+          certain: task.pending - task.pendingCheck,
         })}
       </Text>
     );
   }
-  if (batch.unconfirmedScans > 0) return <Text>{m.batch_progress_scan()}</Text>;
+  if (task.unconfirmedScans > 0) return <Text>{m.batch_progress_scan()}</Text>;
   return (
     <Text type="secondary">
       {m.batch_progress_done({
-        count: batch.applied + batch.rejected + batch.reverted,
+        count: task.applied + task.rejected + task.reverted,
       })}
     </Text>
   );

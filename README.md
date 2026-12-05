@@ -2,14 +2,14 @@
 
 English · [简体中文](README.zh-CN.md)
 
-SeedBuddy is a workbench for seed germination experiments. It counts seeds in culture-dish photographs with object detection, lets researchers review and correct annotations to build training datasets, and computes per-treatment germination statistics over time.
+SeedBuddy is a workbench for seed germination experiments. It counts seeds in culture-dish photographs with object detection, lets researchers review and correct annotations to build model corpora, and computes per-treatment germination statistics over time.
 
 ## Features
 
 - **Experiment records**: Treatments, replicate units (dishes), and observation days with photos and counts tracked per unit and day.
 - **Automatic counting**: Built-in seed model classifies seeds as `germinated`, `ungerminated`, `empty`, or `dead`.
 - **Image annotation**: Review and edit boxes starting from detector outputs or AI agent proposals; confirmed reviews supply experiment counts and training data.
-- **Model training**: Train new YOLO26 versions from reviewed datasets and compare validation accuracy before switching.
+- **Model training**: Train new YOLO26 versions from reviewed samples from the model corpus and compare validation accuracy before switching.
 - **Manual counts & exclusions**: Record bench counts and exclude unclear photos or contaminated/discarded units from statistics.
 - **Statistics & export**: Per-treatment, per-day germination rate, mean, SD, and SE exported to `.xlsx`.
 - **Desktop app**: macOS (Apple Silicon) and Windows x64 Electron app that automatically hosts a personal Worker while running. [Releases](https://github.com/i-richardwang/SeedBuddy/releases).

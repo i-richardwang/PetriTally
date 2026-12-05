@@ -8,7 +8,7 @@
   {
     "model": "seed-detector",
     "tag": "AZaz09!'()*~-_. /",
-    "path": "corpora/seed-detector/tags/AZaz09!'()*~-_.%20%2F.json",
+    "path": "corpora/seed-detector/tags/azaz09!'()*~-_.%20%2F.json",
     "filename": "seed-detector-AZaz09!'()*~-_.%20%2F.zip"
   },
   {
@@ -22,5 +22,41 @@
     "tag": "seed-detector",
     "path": "corpora/seed-detector/tags/seed-detector.json",
     "filename": "seed-detector-seed-detector.zip"
+  },
+  {
+    "model": "seed-detector",
+    "tag": "Spring",
+    "path": "corpora/seed-detector/tags/spring.json",
+    "filename": "seed-detector-Spring.zip"
+  },
+  {
+    "model": "seed-detector",
+    "tag": "spring",
+    "path": "corpora/seed-detector/tags/spring.json",
+    "filename": "seed-detector-spring.zip"
+  },
+  {
+    "model": "seed-detector",
+    "tag": "CON",
+    "path": "corpora/seed-detector/tags/%63on.json",
+    "filename": "seed-detector-CON.zip"
+  },
+  {
+    "model": "seed-detector",
+    "tag": "NUL",
+    "path": "corpora/seed-detector/tags/%6Eul.json",
+    "filename": "seed-detector-NUL.zip"
+  },
+  {
+    "model": "seed-detector",
+    "tag": "CoN.txt",
+    "path": "corpora/seed-detector/tags/%63on.txt.json",
+    "filename": "seed-detector-CoN.txt.zip"
+  },
+  {
+    "model": "CON",
+    "tag": null,
+    "path": "corpora/%43ON/corpus.json",
+    "filename": "%43ON.zip"
   }
 ]

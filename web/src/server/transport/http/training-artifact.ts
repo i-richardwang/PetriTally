@@ -17,7 +17,6 @@ import {
   parseWorkerValue,
   WorkerRequestError,
   workerErrorResponse,
-  workerFailure,
 } from "./worker";
 
 export async function serveTrainingArtifactPart(
@@ -41,7 +40,7 @@ export async function serveTrainingArtifactPart(
     );
     const size = artifactPartSize(upload, part);
     if (!size) throw new WorkerRequestError("Part is outside the artifact");
-    const bytes = await exactLengthBody(request, size, workerFailure);
+    const bytes = await exactLengthBody(request, size);
     if (bytes instanceof Response) return bytes;
     if (bytes.byteLength !== size)
       throw new WorkerRequestError("Artifact part length does not match");
@@ -62,11 +61,7 @@ export async function serveTrainingArtifact(
   workerId: string,
 ): Promise<Response> {
   try {
-    const bytes = await exactLengthBody(
-      request,
-      MAX_MODEL_MANIFEST_BYTES,
-      workerFailure,
-    );
+    const bytes = await exactLengthBody(request, MAX_MODEL_MANIFEST_BYTES);
     if (bytes instanceof Response) return bytes;
     const owner = parseAttemptOwner(request, workerId);
     let value: unknown;

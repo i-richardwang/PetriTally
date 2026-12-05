@@ -16,7 +16,7 @@ import type {
   AnnotationRef,
 } from "../../domain/annotation/schema";
 import { lockImage } from "../images/public";
-import { type Executor, transaction } from "../infra/db/client";
+import { type Executor, inTransaction, transaction } from "../infra/db/client";
 import {
   pendingImageOps,
   pendingImageScans,
@@ -125,6 +125,7 @@ export async function decideImageSuggestions(
   ref: AnnotationRef,
   actor: string,
   decision: ImageDecision,
+  executor?: Executor,
 ) {
   const ids = new Set(decision.ids);
   if (
@@ -136,7 +137,7 @@ export async function decideImageSuggestions(
       decision.scope !== "focused")
   )
     throw new AnnotationConflictError("Select the exact suggestions to review");
-  return transaction(async (db) => {
+  return inTransaction(executor, async (db) => {
     await lockImage(ref.digest, db);
     const current = await canonical(ref, db);
     assertAnnotationRevision(current, decision.expectedRevisionId);

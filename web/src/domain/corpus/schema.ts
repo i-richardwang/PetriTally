@@ -8,7 +8,15 @@ import { imageDigestSchema } from "../images/schema";
 import { modelRefSchema } from "../models/schema";
 import { IMAGE_SPLITS } from "../training/schema";
 
-export const tagNameSchema = z.string().trim().min(1).max(80);
+export const tagNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .refine(
+    (value) => [...value].length <= 80,
+    "Tag must contain at most 80 characters",
+  )
+  .meta({ maxLength: 80 });
 export const tagSchema = z.strictObject({ id: z.uuid(), name: tagNameSchema });
 export type ModelTag = z.infer<typeof tagSchema>;
 export const tagRefSchema = modelRefSchema.extend({ tag: z.uuid() });

@@ -15,7 +15,7 @@ import {
   trainingRunId,
 } from "../../domain/training/schema";
 import type { AttemptOwner, WorkerIdentity } from "../../domain/workers/schema";
-import { lockCorpus, resolveTags } from "../corpus/public";
+import { resolveTags } from "../corpus/public";
 import {
   type Executor,
   operationTime,
@@ -28,6 +28,7 @@ import {
   trainingJobs,
   trainingRecords,
 } from "../infra/db/schema";
+import { lockCorpus } from "../models/public";
 import { leaseIsHeld, lockWorkerSession } from "../workers/public";
 import { finishAttempt } from "./attempts";
 import { latestTrainingEpoch, saveTrainingEpochs } from "./epochs";

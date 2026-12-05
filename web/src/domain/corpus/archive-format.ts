@@ -3,7 +3,10 @@ import { MAX_IMAGE_BYTES } from "../images/canonical";
 import { MAX_CORPUS_IMAGES } from "./limits";
 
 function portableStem(name: string): string {
-  const encoded = encodeURIComponent(name);
+  const encoded = encodeURIComponent(name).replace(
+    /^(?=(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$))./i,
+    (letter) => `%${letter.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
   if (encoded.length + ".json".length <= 200) return encoded;
   const prefix = encoded.slice(0, 160).replace(/%[0-9A-F]?$/, "");
   const suffix = sha256Hex(new TextEncoder().encode(name)).slice(0, 16);
@@ -12,8 +15,8 @@ function portableStem(name: string): string {
 
 export function manifestEntryName(model: string, tag: string | null): string {
   return tag === null
-    ? `corpora/${model}/corpus.json`
-    : `corpora/${model}/tags/${portableStem(tag)}.json`;
+    ? `corpora/${portableStem(model)}/corpus.json`
+    : `corpora/${portableStem(model)}/tags/${portableStem(tag.toLowerCase())}.json`;
 }
 
 export function blobEntryName(digest: string): string {
@@ -21,7 +24,7 @@ export function blobEntryName(digest: string): string {
 }
 
 export function archiveFilename(model: string, tag: string | null): string {
-  return `${tag === null ? model : portableStem(`${model}-${tag}`)}.zip`;
+  return `${portableStem(tag === null ? model : `${model}-${tag}`)}.zip`;
 }
 
 type EntryKind = { kind: "manifest" } | { kind: "blob"; digest: string };

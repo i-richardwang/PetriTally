@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray, or } from "drizzle-orm";
 
 import {
   TrainingArtifactInvalidError,
@@ -8,10 +8,13 @@ import type { TrainingInputs } from "../../domain/training/history";
 import { canonicalJson } from "../../lib/json/canonical";
 import type { Executor } from "../infra/db/client";
 import {
+  modelSamples,
   trainingRecords,
   trainingRecordTrainImages,
+  trainingSnapshotImages,
   trainingSnapshots,
 } from "../infra/db/schema";
+import { lockCorpus } from "./registry";
 
 /** Serializes imports per run, including concurrent first-time declarations. */
 export async function lockOfflineRecord(
@@ -23,6 +26,7 @@ export async function lockOfflineRecord(
 ) {
   if (inputs) {
     const { recipe, corpus } = inputs;
+    await lockCorpus(modelId, db);
     // Only link to a local corpus if the snapshot belongs to this model; otherwise keep external declaration verbatim.
     const [snapshot] = corpus.snapshotId
       ? await db
@@ -49,14 +53,41 @@ export async function lockOfflineRecord(
       })
       .onConflictDoNothing()
       .returning({ id: trainingRecords.id });
-    if (created.length && corpus.trainDigests?.length) {
+    const digests = [...new Set(corpus.trainDigests)];
+    if (created.length && digests.length) {
       await db.insert(trainingRecordTrainImages).values(
-        [...new Set(corpus.trainDigests)].map((imageId) => ({
+        digests.map((imageId) => ({
           recordId: runId,
           modelId,
           imageId,
         })),
       );
+    }
+    if (created.length && (digests.length || snapshot)) {
+      const snapshotTrain =
+        snapshot &&
+        db
+          .select({ id: trainingSnapshotImages.imageId })
+          .from(trainingSnapshotImages)
+          .where(
+            and(
+              eq(trainingSnapshotImages.snapshotId, snapshot.id),
+              eq(trainingSnapshotImages.split, "train"),
+            ),
+          );
+      await db
+        .update(modelSamples)
+        .set({ split: "train" })
+        .where(
+          and(
+            eq(modelSamples.modelId, modelId),
+            eq(modelSamples.split, "val"),
+            or(
+              inArray(modelSamples.imageId, digests),
+              snapshotTrain && inArray(modelSamples.imageId, snapshotTrain),
+            ),
+          ),
+        );
     }
   }
   const [record] = await db

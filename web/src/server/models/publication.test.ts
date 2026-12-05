@@ -210,12 +210,13 @@ test("an unknown upload has its own typed refusal", async () => {
 
 test("comparisons exclude either import's training digests and flag unknown overlap on either side", async () => {
   const { id } = await model("offline-benchmark");
-  const [first, second, heldOut] = await storeTexts([
+  const [first, second, snapshotTrain, heldOut] = await storeTexts([
     "offline-a",
     "offline-b",
+    "offline-snapshot",
     "offline-c",
   ]);
-  for (const digest of [first!, second!, heldOut!]) {
+  for (const digest of [first!, second!, snapshotTrain!, heldOut!]) {
     await addModelSamples({
       model: id,
       images: [{ digest, filename: `${digest}.jpg` }],
@@ -236,8 +237,8 @@ test("comparisons exclude either import's training digests and flag unknown over
     legacy = await imported();
   await setCurrentVersion({ model: id, version: current.id });
   expect(await versionComparisonDetail(id, candidate.id)).toMatchObject({
-    heldOut: 1,
-    images: [{ digest: heldOut }],
+    heldOut: 2,
+    images: [heldOut!, snapshotTrain!].sort().map((digest) => ({ digest })),
     unknownTrainingOverlap: false,
   });
   expect(await versionComparisonDetail(id, legacy.id)).toMatchObject({
@@ -256,11 +257,11 @@ test("comparisons exclude either import's training digests and flag unknown over
   await db.insert(trainingSnapshotImages).values({
     snapshotId: snap,
     modelId: id,
-    imageId: second!,
+    imageId: snapshotTrain!,
     split: "train",
     annotation: {
       schemaVersion: 1,
-      image: { digest: second!, width: 1, height: 1 },
+      image: { digest: snapshotTrain!, width: 1, height: 1 },
       instances: [],
     },
   });
@@ -272,18 +273,19 @@ test("comparisons exclude either import's training digests and flag unknown over
   });
   await setCurrentVersion({ model: id, version: legacy.id });
   expect(await versionComparisonDetail(id, candidate.id)).toMatchObject({
-    heldOut: 2,
+    heldOut: 1,
+    images: [{ digest: heldOut }],
     unknownTrainingOverlap: true,
   });
   for (const tab of ["samples", "experiments"] as const) {
     const detail = await modelDetail(id, "viewer", undefined, tab);
     expect(detail).not.toHaveProperty("versions");
-    expect(detail).toMatchObject({ tab, records: { samples: 3 } });
+    expect(detail).toMatchObject({ tab, records: { samples: 4 } });
     if (tab === "samples")
       expect(detail).toMatchObject({
-        confirmed: 3,
-        confirmedTrain: 0,
-        validation: 3,
+        confirmed: 4,
+        confirmedTrain: 3,
+        validation: 1,
       });
   }
 });

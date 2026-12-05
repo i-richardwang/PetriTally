@@ -33,23 +33,23 @@ seedctl worker list | status | doctor | logs --follow | start | restart | stop <
 
 - `--no-service` skips `launchd` setup (for external supervisors). Tokens save to `~/.seedbuddy/profiles/<profile>/config.toml` (`0600`); LaunchAgent plists contain no credentials.
 - **Protocol & refusals**: Workers make outbound requests only with `SeedBuddy-Worker-Protocol`. `426` (`incompatible`), `401` (`unenrolled`), and `403` (`suspended`) stop the Worker without retrying. Upgrade order: stop Workers → deploy workbench → reinstall wheel → restart Workers.
-- **Hosted mode & cleanup**: `seedctl worker run <profile>` enforces a single-process profile lock. `seedctl worker run --hosted <profile>` uses host protocol 2. It streams one JSON status event per line on stdout and sends diagnostics to stderr. Send `drain\n` on stdin to finish admitted work or close stdin to interrupt. Standalone service runs write `status.json` for CLI status. Child executions run in POSIX process groups or Windows kill-on-close Job Objects; failed tree cleanup retains the profile lock and retries rather than admitting new work. A 30 s shutdown watchdog forces exit after closing execution trees.
+- **Hosted mode & cleanup**: `seedctl worker run <profile>` enforces a single-process profile lock. `seedctl worker run --hosted <profile>` uses host protocol 2. It streams one JSON status event per line on stdout and sends diagnostics to stderr. Send `drain\n` on stdin to finish admitted work or close stdin to interrupt. Both hosted and standalone runs write `status.json` for CLI status. Child executions run in POSIX process groups or Windows kill-on-close Job Objects; failed tree cleanup retains the profile lock and retries rather than admitting new work. A 30 s shutdown watchdog forces exit after closing execution trees.
 - **Cache & checkpoints**: Canonical images cache by digest (LRU past 20 GiB, pinning active tasks; training exports hard-link when on the same filesystem). Training runs bind to their claiming Worker and keep local checkpoints (`weights/last.pt`, `best.pt`, `epochs.jsonl`) until final weight upload (≤8 MiB parts, 512 MiB max). Undelivered attempt bundles stay on disk for retry or `models import`.
 
-Use `seedctl worker probe-device` to verify a CUDA or MPS training device and `seedctl worker set-device <profile> <device>` to update a profile. A `models` API key covers corpus transfers, model uploads, and remote training.
+Use `seedctl worker probe-device` to verify a CUDA or MPS training device and `seedctl worker set-device <profile> <device>` to update a profile. A **Models & training** API key grants the `models` scope for corpus transfers, model uploads and remote training.
 
 ## Corpus transfer
 
-Requires a `Models & training` API key (`SEEDBUDDY_SERVER_URL`, `SEEDBUDDY_API_KEY`; see [Corpus transfer](domain.md#corpus-transfer)):
+For pull and push, set `SEEDBUDDY_SERVER_URL` to the workbench URL and `SEEDBUDDY_API_KEY` to a **Models & training** key. YOLO export reads the local corpus.
 
 ```bash
 seedctl corpus pull --model seed-detector --tag fixtures --data-root data
 seedctl corpus push --model seed-detector --tag fixtures --data-root data
 seedctl corpus export-yolo --model seed-detector --tag fixtures --data-root data \
-  --output output/datasets/fixtures-yolo --validation-fraction 0.2 --seed 42
+  --output output/datasets/fixtures-yolo
 ```
 
-Use `--model` on every command in this group. Omit `--tag` for the whole corpus or pass a tag name for a subset. Pull stores the server’s canonical tag spelling. Use that spelling for subsequent local commands. The data root uses the same bounded manifest filename and content-addressed blob paths as a workbench ZIP. Reads verify blob SHA-256 digests. See [Corpus transfer](domain.md#corpus-transfer).
+Use `--model` on every command in this group. Omit `--tag` for the whole corpus or pass a tag name for a subset. Tag lookup is case-insensitive. The manifest preserves the server’s display spelling and each sample’s assigned split. The data root uses the same bounded manifest filename and content-addressed blob paths as a workbench ZIP. Reads verify blob SHA-256 digests. See [Corpus transfer](domain.md#corpus-transfer).
 
 ## Training and model delivery
 
@@ -75,7 +75,7 @@ Managed training takes a model ID in `model`, optional tag IDs in `tagIds`, and 
 seedctl training local --spec training.json --data-root data --device mps --output output/my-training
 seedctl training local --resume --spec training.json --data-root data --device mps --output output/my-training
 
-# Managed training (requires Experiment records API key)
+# Managed training (requires a Models & training API key with the models scope)
 seedctl training workers
 seedctl training start --spec managed-training.json --worker mac-studio
 seedctl training list --model seed-detector

@@ -456,7 +456,7 @@ export const modelVersions = pgTable(
       sql`case ${table.source}->>'kind'
       when 'retired' then ${table.artifact} is null and ${table.trainingAttempt} is null
       when 'import' then ${table.artifact} is not null and ${table.trainingAttempt} is null
-      when 'training_run' then ${table.artifact} is not null and ${table.trainingAttempt} is not null and ${table.trainingAttempt} > 0 and ${table.trainingRecordId} = ${table.source}->>'trainingRunId' and ${table.trainingAttempt} = (${table.source}->>'trainingAttempt')::int
+      when 'training_run' then coalesce(${table.artifact} is not null and ${table.trainingAttempt} is not null and ${table.trainingAttempt} > 0 and ${table.trainingRecordId} = ${table.source}->>'trainingRunId' and ${table.trainingAttempt} = (${table.source}->>'trainingAttempt')::int, false)
       else false end`,
     ),
     check(
@@ -1273,6 +1273,7 @@ export const trainingRecords = pgTable(
   },
   (t): PgTableExtraConfigValue[] => [
     unique("training_records_id_model").on(t.id, t.modelId),
+    unique("training_records_id_model_kind").on(t.id, t.modelId, t.kind),
     unique("training_records_id_kind").on(t.id, t.kind),
     foreignKey({
       name: "training_records_snapshot_fk",
@@ -1313,6 +1314,7 @@ export const trainingJobs = pgTable(
   {
     id: text("id").primaryKey(),
     modelId: text("model_id").notNull(),
+    recordKind: text("record_kind").generatedAlwaysAs(sql`'managed'`),
     // Distinct tag selections can produce identical content-addressed snapshots.
     scopeLabel: text("scope_label").notNull().default(""),
     attempt: integer("attempt").notNull(),
@@ -1341,8 +1343,12 @@ export const trainingJobs = pgTable(
   (table) => [
     foreignKey({
       name: "training_jobs_record_fk",
-      columns: [table.id, table.modelId],
-      foreignColumns: [trainingRecords.id, trainingRecords.modelId],
+      columns: [table.id, table.modelId, table.recordKind],
+      foreignColumns: [
+        trainingRecords.id,
+        trainingRecords.modelId,
+        trainingRecords.kind,
+      ],
     }),
     foreignKey({
       name: "training_jobs_published_version_fk",

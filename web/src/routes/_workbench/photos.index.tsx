@@ -2,10 +2,10 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { InboxPhotosTable } from "../../features/photos/InboxPhotosTable";
 import { InboxUpload } from "../../features/photos/InboxUpload";
-import { clearPhotos, getInboxPhotos } from "../../functions/photos";
+import { getInboxPhotos, removePhotos } from "../../functions/photos";
 import { m } from "../../paraglide/messages";
+import { useConfirmDestructive } from "../../ui/confirmDestructive";
 import { documentTitle } from "../../ui/documentTitle";
-import { useAsyncAction } from "../../ui/hooks/useAsyncAction";
 import { Button } from "../../ui/kit/Button";
 import { PageHeaderSkeleton, TableSkeleton } from "../../ui/kit/PageSkeleton";
 import { Page, PageColumnSkeleton } from "../../ui/Page";
@@ -27,7 +27,7 @@ export const Route = createFileRoute("/_workbench/photos/")({
 
 function PhotosPage() {
   const photos = Route.useLoaderData();
-  const action = useAsyncAction();
+  const confirm = useConfirmDestructive();
   return (
     <Page
       title={m.photos_label()}
@@ -35,10 +35,15 @@ function PhotosPage() {
       actions={
         photos.length > 0 && (
           <Button
-            disabled={action.busy}
-            onClick={() =>
-              void action.run(() => clearPhotos(), m.inbox_remove_failed())
-            }
+            onClick={() => {
+              const digests = photos.map((photo) => photo.digest);
+              confirm({
+                title: m.inbox_clear_confirm({ count: digests.length }),
+                confirmLabel: m.inbox_clear(),
+                failure: m.inbox_remove_failed(),
+                onConfirm: () => removePhotos({ data: { digests } }),
+              });
+            }}
           >
             {m.inbox_clear()}
           </Button>

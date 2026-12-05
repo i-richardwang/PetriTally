@@ -6,9 +6,11 @@ export type ModelReviewData = Extract<
   NonNullable<Awaited<ReturnType<typeof getModelDetail>>>,
   { tab: "review" }
 >;
-export type BatchSummary = ModelReviewData["batches"][number];
-export type BatchView = NonNullable<ModelReviewData["task"]>;
-export function batchKindLabel(batch: Pick<BatchSummary, "kind">): string {
+export type ReviewTaskSummary = ModelReviewData["tasks"][number];
+export type ReviewTaskView = NonNullable<ModelReviewData["task"]>;
+export function reviewTaskKindLabel(
+  batch: Pick<ReviewTaskSummary, "kind">,
+): string {
   switch (batch.kind) {
     case "initial":
       return m.batch_kind_initial();
@@ -19,9 +21,9 @@ export function batchKindLabel(batch: Pick<BatchSummary, "kind">): string {
   }
 }
 
-export function batchTitle(batch: BatchSummary): string {
+export function reviewTaskTitle(batch: ReviewTaskSummary): string {
   if (batch.title) return batch.title;
-  const kind = batchKindLabel(batch);
+  const kind = reviewTaskKindLabel(batch);
   return batch.images === 1 && batch.filename
     ? m.batch_untitled_file({ kind, file: batch.filename })
     : m.batch_untitled_images({ kind, count: batch.images });

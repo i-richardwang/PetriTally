@@ -1,6 +1,9 @@
 import { eq } from "drizzle-orm";
 
-import { ExperimentArchivedPinError } from "../../domain/experiments/errors";
+import {
+  ExperimentArchivedPinError,
+  ExperimentRetiredPinError,
+} from "../../domain/experiments/errors";
 import type {
   ExperimentRef,
   ExperimentVersionPin,
@@ -82,13 +85,18 @@ export function setExperimentVersionPin(
       throw new ExperimentArchivedPinError(
         "Reopen an archived experiment before following the model default",
       );
-    if (
-      versionId !== null &&
-      (await readModelVersion(versionId, tx))?.modelId !== current.modelId
-    )
-      throw new ModelVersionNotFoundError(
-        `Unknown version for ${current.modelId}: ${versionId}`,
-      );
+    if (current.pinnedVersionId === versionId) return current;
+    if (versionId !== null) {
+      const version = await readModelVersion(versionId, tx);
+      if (version?.modelId !== current.modelId)
+        throw new ModelVersionNotFoundError(
+          `Unknown version for ${current.modelId}: ${versionId}`,
+        );
+      if (!version.artifact)
+        throw new ExperimentRetiredPinError(
+          `Cannot pin a retired version: ${versionId}`,
+        );
+    }
     return writeLifecycle(experiment, { pinnedVersionId: versionId }, tx);
   });
 }

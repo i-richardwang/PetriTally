@@ -93,7 +93,7 @@
   "annotation_not_discarded": "修改未放弃",
   "annotation_not_reloaded": "复核未重新加载",
   "annotation_not_saved": "复核未保存",
-  "annotation_queued_patches": "另有 {count} 条校准建议等待扫描审核后处理",
+  "annotation_queued_patches": "另有 {count} 条校准建议等待扫描审阅后处理",
   "annotation_redo": "重做",
   "annotation_reload": "重新载入",
   "annotation_save_confirm": "保存并确认整图",

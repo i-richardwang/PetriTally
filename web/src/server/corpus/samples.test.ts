@@ -8,8 +8,12 @@ import {
 } from "../annotations/documents";
 import { storeImage } from "../images/store";
 import { transaction } from "../infra/db/client";
-import { createModel, deleteModel } from "../models/public";
-import { contendedTest } from "../testing/contention";
+import { createModel, deleteModel, lockCorpus } from "../models/public";
+import {
+  contendedTest,
+  testDatabaseUrl,
+  waitForLockContention,
+} from "../testing/contention";
 import { observeSamples, reviewedCorpus } from "../testing/corpus";
 import { FIXTURE_EDGE, resultFor, storeTexts } from "../testing/images";
 import { seedDetectionResult } from "../testing/inference";
@@ -19,16 +23,12 @@ import {
   readImageRecord,
   storedDetection,
 } from "../testing/records";
-import { freezeSamples } from "../testing/training";
+import { freezeSamples, recipe } from "../testing/training";
 import { testHeartbeat } from "../testing/workers";
+import { importTrainingRecord } from "../training/import";
 import { listCorpusSamples } from "./records";
 import { addModelSamples, removeModelSamples, setSampleSplit } from "./samples";
-import {
-  createModelTag,
-  deleteModelTag,
-  lockCorpus,
-  renameModelTag,
-} from "./tags";
+import { createModelTag, deleteModelTag, renameModelTag } from "./tags";
 
 const worker = testHeartbeat("corpus-worker");
 test("a source that is not an image is not stored", async () => {
@@ -214,3 +214,88 @@ test("incremental uploads fill both splits and snapshots respect an explicit all
     [digests[1]!]: "train",
   });
 });
+
+function importOfflineImages(model: string, digests: string[]) {
+  return transaction((db) =>
+    importTrainingRecord(
+      {
+        model,
+        epochs: [],
+        target: {
+          kind: "record",
+          runId: `offline-${model}`,
+          inputs: {
+            recipe,
+            corpus: {
+              description: "Offline training",
+              fingerprint: null,
+              snapshotId: null,
+              trainDigests: digests,
+            },
+          },
+        },
+      },
+      db,
+    ),
+  );
+}
+
+test("offline training membership locks existing validation samples and later additions to train", async () => {
+  const { id: model } = await createModel({
+    id: "offline-splits",
+    name: "Offline splits",
+    classes: ["seed"],
+  });
+  const [existing, later] = await storeTexts([
+    "already-validation",
+    "added-after-import",
+  ]);
+  const add = (digest: string) =>
+    addModelSamples({ model, images: [{ digest, filename: digest }] });
+  await add(existing!);
+  await setSampleSplit({ model, digest: existing!, split: "val" });
+  await importOfflineImages(model, [existing!, later!]);
+  await add(later!);
+  expect(
+    (await listCorpusSamples(model)).map(({ split, splitLocked }) => ({
+      split,
+      splitLocked,
+    })),
+  ).toEqual([
+    { split: "train", splitLocked: true },
+    { split: "train", splitLocked: true },
+  ]);
+});
+
+contendedTest(
+  "offline import waits for a split edit and reconciles the committed split",
+  async () => {
+    const { id: model } = await createModel({
+      id: "offline-split-race",
+      name: "Concurrent split",
+      classes: ["seed"],
+    });
+    const [digest] = await storeTexts(["concurrent-offline-split"]);
+    await addModelSamples({
+      model,
+      images: [{ digest: digest!, filename: "photo.jpg" }],
+    });
+    let importing: Promise<unknown> | undefined;
+    try {
+      await transaction(async (writer) => {
+        await setSampleSplit({ model, digest: digest!, split: "val" }, writer);
+        importing = importOfflineImages(model, [digest!]);
+        await waitForLockContention(testDatabaseUrl!);
+      });
+    } finally {
+      await importing;
+    }
+    expect((await listCorpusSamples(model))[0]).toMatchObject({
+      split: "train",
+      splitLocked: true,
+    });
+    await expect(
+      setSampleSplit({ model, digest: digest!, split: "val" }),
+    ).rejects.toMatchObject({ category: "conflict" });
+  },
+);

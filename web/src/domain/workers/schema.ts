@@ -11,7 +11,7 @@ export const workerSessionSchema = z.strictObject({
 });
 
 export const attemptClaimSchema = workerSessionSchema.extend({
-  attempt: z.number().int().positive(),
+  attempt: z.int().positive(),
 });
 type AttemptClaim = z.infer<typeof attemptClaimSchema>;
 export type AttemptOwner = WorkerIdentity & AttemptClaim;

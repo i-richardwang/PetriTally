@@ -1,11 +1,11 @@
 import { snapshot } from "../infra/db/client";
-import { pendingImageQueue } from "./changeset-queries";
+import { pendingImageDigests } from "./changeset-queries";
 import { adoptClearImageSuggestions } from "./image-decisions";
 
 export async function adoptClearSuggestions(modelId: string, actor: string) {
-  const queue = await snapshot((db) => pendingImageQueue(modelId, db));
+  const queue = await snapshot((db) => pendingImageDigests(modelId, db));
   const counts = { accepted: 0, skipped: 0 };
-  for (const { digest } of queue) {
+  for (const digest of queue) {
     const { accepted, skipped } = await adoptClearImageSuggestions(
       { modelId, digest },
       actor,

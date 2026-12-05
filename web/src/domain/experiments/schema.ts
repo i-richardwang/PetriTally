@@ -125,7 +125,6 @@ export const experimentSchema = z.strictObject({
 export type Experiment = z.infer<typeof experimentSchema>;
 
 const replicateCountSchema = z
-  .number()
   .int()
   .min(1, "A treatment needs at least one replicate")
   .max(200, "A treatment can have at most 200 replicates");
@@ -198,7 +197,7 @@ export const treatmentSchema = z.strictObject({
   name: treatmentNameSchema,
   factor: treatmentFactorSchema.nullable(),
   note: treatmentNoteSchema,
-  position: z.number().int().min(1),
+  position: z.int().min(1),
 });
 
 export type Treatment = z.infer<typeof treatmentSchema>;
@@ -267,7 +266,7 @@ export const unitSelectionSchema = z.union([
   namedUnitsSchema,
   z.strictObject({
     treatment: treatmentIdSchema.nullable(),
-    expected: z.number().int().min(1),
+    expected: z.int().min(1),
   }),
 ]);
 
@@ -282,7 +281,7 @@ export const unitBaselinesUpdateSchema = z.strictObject({
 export type UnitBaselinesUpdate = z.infer<typeof unitBaselinesUpdateSchema>;
 
 export const unitsReachedSchema = z.strictObject({
-  units: z.number().int().min(0),
+  units: z.int().min(0),
 });
 
 export type UnitsReached = z.infer<typeof unitsReachedSchema>;
@@ -327,7 +326,7 @@ export type ManualReadingsRequest = z.infer<typeof manualReadingsRequestSchema>;
 
 export const experimentObservationSchema = z.strictObject({
   id: observationIdSchema,
-  ordinal: z.number().int().min(1),
+  ordinal: z.int().min(1),
   observedOn: calendarDaySchema,
   note: observationNoteSchema,
   countedClasses: classListSchema,
@@ -405,7 +404,7 @@ export type ObservationImageAssignment = z.infer<
 
 export const observationImageAssignmentResultSchema = z.strictObject({
   observation: experimentObservationSchema,
-  assigned: z.number().int().min(0),
+  assigned: z.int().min(0),
 });
 
 export type ObservationImageAssignmentResult = z.infer<

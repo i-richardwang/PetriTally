@@ -222,9 +222,13 @@ UPDATE annotation_runs r SET
   ),
   changeset_id = coalesce(
     (SELECT id FROM annotation_changesets WHERE id::text = lower(r.result->>'changesetId')),
-    (SELECT id FROM annotation_changesets WHERE r.status = 'succeeded' AND id::text = lower(r.id)),
-    (SELECT id FROM annotation_changesets WHERE r.status = 'succeeded' AND id = md5('legacy-annotation-run:' || r.id)::uuid)
+    (SELECT id FROM annotation_changesets WHERE r.status = 'succeeded' AND id::text = lower(r.id))
   );
+--> statement-breakpoint
+-- Match the legacy 0021 digest before normalizing identifiers and their references.
+UPDATE annotation_runs r SET changeset_id=b.id FROM annotation_changesets b
+WHERE r.status='succeeded' AND r.changeset_id IS NULL
+  AND md5('legacy-annotation-run:' || r.id)=replace(b.id::text,'-','');
 --> statement-breakpoint
 DELETE FROM annotation_previews p USING annotation_runs r WHERE r.id = p.run_id AND r.status <> 'running';
 --> statement-breakpoint
@@ -235,9 +239,13 @@ ALTER TABLE "annotation_previews" DROP CONSTRAINT "annotation_previews_run_id_ta
 ALTER TABLE "annotation_tasks" DROP CONSTRAINT "annotation_tasks_run_id_annotation_runs_id_fk";
 --> statement-breakpoint
 -- Historical task identifiers are opaque and stay unchanged. Normalize only the run keys.
+CREATE FUNCTION pg_temp.rfc4122_uuid(seed text) RETURNS uuid LANGUAGE sql IMMUTABLE STRICT AS $$
+  SELECT overlay(overlay(md5(seed) placing '5' from 13 for 1) placing '8' from 17 for 1)::uuid
+$$;
+--> statement-breakpoint
 CREATE FUNCTION pg_temp.annotation_run_uuid(value text) RETURNS uuid LANGUAGE sql IMMUTABLE STRICT AS $$
-  SELECT CASE WHEN value ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-    THEN value::uuid ELSE md5('annotation-run:' || value)::uuid END
+  SELECT CASE WHEN value ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+    THEN value::uuid ELSE pg_temp.rfc4122_uuid('annotation-run:' || value) END
 $$;
 --> statement-breakpoint
 ALTER TABLE "annotation_previews" ALTER COLUMN "run_id" SET DATA TYPE uuid USING pg_temp.annotation_run_uuid("run_id");
@@ -280,6 +288,25 @@ ALTER TABLE "training_jobs" DROP COLUMN "legacy_trial_config";
 --> statement-breakpoint
 ALTER TABLE annotation_revisions DISABLE TRIGGER immutable_annotation_revision;
 --> statement-breakpoint
+-- Update the full FK graph in one statement. PostgreSQL checks the keys after
+-- all data-modifying CTEs finish, including the composite op-to-image key.
+WITH remap AS (
+  SELECT id, pg_temp.rfc4122_uuid('changeset:' || id) AS replacement
+  FROM annotation_changesets WHERE id::text !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+), sets AS (
+  UPDATE annotation_changesets s SET id=m.replacement FROM remap m WHERE s.id=m.id
+), members AS (
+  UPDATE annotation_changeset_images i SET changeset_id=m.replacement FROM remap m WHERE i.changeset_id=m.id
+), ops AS (
+  UPDATE annotation_changeset_ops o SET changeset_id=m.replacement FROM remap m WHERE o.changeset_id=m.id
+), revisions AS (
+  UPDATE annotation_revisions r SET changeset_id=m.replacement FROM remap m WHERE r.changeset_id=m.id
+)
+UPDATE annotation_runs r SET changeset_id=m.replacement FROM remap m WHERE r.changeset_id=m.id;
+--> statement-breakpoint
+UPDATE annotation_changeset_ops SET id=pg_temp.rfc4122_uuid('changeset-op:' || id)
+WHERE id::text !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$';
+--> statement-breakpoint
 UPDATE annotation_revisions SET
   source = CASE WHEN source = 'legacy' THEN 'human' ELSE source END,
   actor = CASE WHEN actor IN ('legacy','dataset-import') THEN 'system' ELSE actor END
@@ -312,8 +339,28 @@ UPDATE inference_attempts a SET status='failed', finished_at=now(),
   failure='{"code":"interrupted","message":"Model version retired"}'
 FROM model_versions v WHERE v.id=a.model_version_id AND a.status='running' AND (v.artifact_kind='traditional' OR v.source->>'kind'='builtin');
 --> statement-breakpoint
+-- A queued retry can coexist with a successful outcome. Closing the retry as
+-- failed would hide that outcome from the experiment reading query.
+UPDATE inference_tasks t SET status='succeeded', finished_at=o.recorded_at, error=NULL
+FROM inference_outcomes o JOIN model_versions v ON v.id=o.model_version_id
+WHERE t.model_version_id=o.model_version_id AND t.image_id=o.image_id
+  AND t.status IN ('queued','running') AND (v.artifact_kind='traditional' OR v.source->>'kind'='builtin');
+--> statement-breakpoint
 UPDATE inference_tasks t SET status='failed', finished_at=now(), error='Model version retired'
 FROM model_versions v WHERE v.id=t.model_version_id AND t.status IN ('queued','running') AND (v.artifact_kind='traditional' OR v.source->>'kind'='builtin');
+--> statement-breakpoint
+-- A detection-only reading must keep resolving to the version that produced it.
+UPDATE experiments e SET pinned_version_id=m.current_version_id
+FROM models m JOIN model_versions v ON v.id=m.current_version_id
+WHERE e.model_id=m.id AND (v.artifact_kind='traditional' OR v.source->>'kind'='builtin')
+  AND EXISTS (
+    SELECT FROM experiment_observation_images i
+    JOIN inference_outcomes o ON o.image_id=i.image_id AND o.model_version_id=v.id
+    WHERE i.experiment_id=e.id
+      AND NOT EXISTS (SELECT FROM annotations a WHERE a.image_id=i.image_id AND a.model_id=m.id AND a.complete)
+      AND NOT EXISTS (SELECT FROM experiment_manual_readings r WHERE
+        (r.experiment_id,r.unit_id,r.observation_id)=(i.experiment_id,i.unit_id,i.observation_id))
+  );
 --> statement-breakpoint
 UPDATE models m SET current_version_id=(
   SELECT v.id FROM model_versions v WHERE v.model_id=m.id AND v.artifact_kind='ultralytics' AND v.source->>'kind'<>'builtin'
@@ -426,6 +473,10 @@ SELECT v.training_record_id,v.model_id,i.digest FROM model_versions v
 CROSS JOIN LATERAL jsonb_array_elements_text(v.source#>'{provenance,corpus,trainDigests}') i(digest)
 WHERE v.source->>'kind'='import';
 --> statement-breakpoint
+UPDATE model_samples s SET split='train' WHERE s.split='val' AND EXISTS (
+  SELECT FROM training_record_train_images t WHERE (t.model_id,t.image_id)=(s.model_id,s.image_id)
+);
+--> statement-breakpoint
 UPDATE training_records r SET train_membership_known=true WHERE NOT r.train_membership_known AND EXISTS (
   SELECT FROM model_versions v WHERE v.training_record_id=r.id
     AND jsonb_typeof(v.source#>'{provenance,corpus,trainDigests}')='array'
@@ -440,7 +491,7 @@ ALTER TABLE "model_versions" ADD CONSTRAINT "model_versions_delivery_check" CHEC
 ALTER TABLE "model_versions" ADD CONSTRAINT "model_versions_source_check" CHECK (case "model_versions"."source"->>'kind'
       when 'retired' then "model_versions"."artifact" is null and "model_versions"."training_attempt" is null
       when 'import' then "model_versions"."artifact" is not null and "model_versions"."training_attempt" is null
-      when 'training_run' then "model_versions"."artifact" is not null and "model_versions"."training_attempt" is not null and "model_versions"."training_attempt" > 0 and "model_versions"."training_record_id" = "model_versions"."source"->>'trainingRunId' and "model_versions"."training_attempt" = ("model_versions"."source"->>'trainingAttempt')::int
+      when 'training_run' then coalesce("model_versions"."artifact" is not null and "model_versions"."training_attempt" is not null and "model_versions"."training_attempt" > 0 and "model_versions"."training_record_id" = "model_versions"."source"->>'trainingRunId' and "model_versions"."training_attempt" = ("model_versions"."source"->>'trainingAttempt')::int, false)
       else false end);
 --> statement-breakpoint
 ALTER TABLE "model_versions" ADD CONSTRAINT "model_versions_artifact_check" CHECK ("model_versions"."artifact" is null or coalesce("model_versions"."artifact"->>'kind' = 'ultralytics' and "model_versions"."artifact"->>'digest' ~ '^[0-9a-f]{64}$' and "model_versions"."artifact"->'weights'->>'digest' ~ '^[0-9a-f]{64}$' and ("model_versions"."artifact"->'weights'->>'bytes')::bigint > 0, false));
@@ -482,7 +533,11 @@ ALTER TABLE "model_versions" ADD CONSTRAINT "model_versions_training_output" UNI
 --> statement-breakpoint
 ALTER TABLE "training_jobs" ADD CONSTRAINT "training_jobs_published_version_fk" FOREIGN KEY ("model_version_id","id","attempt") REFERENCES "public"."model_versions"("id","training_record_id","training_attempt") ON DELETE no action ON UPDATE no action;
 --> statement-breakpoint
-ALTER TABLE "training_jobs" ADD CONSTRAINT "training_jobs_record_fk" FOREIGN KEY ("id","model_id") REFERENCES "public"."training_records"("id","model_id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "training_records" ADD CONSTRAINT "training_records_id_model_kind" UNIQUE("id","model_id","kind");
+--> statement-breakpoint
+ALTER TABLE "training_jobs" ADD COLUMN "record_kind" text GENERATED ALWAYS AS ('managed') STORED;
+--> statement-breakpoint
+ALTER TABLE "training_jobs" ADD CONSTRAINT "training_jobs_record_fk" FOREIGN KEY ("id","model_id","record_kind") REFERENCES "public"."training_records"("id","model_id","kind") ON DELETE no action ON UPDATE no action;
 --> statement-breakpoint
 ALTER TABLE "training_record_train_images" ADD CONSTRAINT "training_record_train_images_record_fk" FOREIGN KEY ("record_id","model_id") REFERENCES "public"."training_records"("id","model_id") ON DELETE cascade ON UPDATE no action;
 --> statement-breakpoint

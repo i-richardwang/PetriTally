@@ -135,6 +135,20 @@ test("review opens the selected task, steps only through its images, and retains
   const task = await createChangeset(modelId, "Two days", "agent");
   const origin = (await annotationImage({ modelId, digest: first! }))!
     .provenance[0]!;
+  await addModelSamples({
+    model: modelId,
+    images: [{ digest: first!, filename: "trial.jpg" }],
+  });
+  expect(await annotationImage({ modelId, digest: first! })).toMatchObject({
+    corpus: { sample: { digest: first } },
+    provenance: [
+      {
+        experiment: experiment.id,
+        observation: observation.id,
+        unit: origin.unit,
+      },
+    ],
+  });
   const later = await createObservation({
     experiment: experiment.id,
     observedOn: "2026-08-10",
@@ -163,7 +177,7 @@ test("review opens the selected task, steps only through its images, and retains
     await modelDetail(modelId, "reviewer", undefined, "review", task.id),
   ).toMatchObject({
     aiReview: { pendingImages: 2 },
-    batches: [{ id: task.id }],
+    tasks: [{ id: task.id }],
     task: { summary: { id: task.id } },
   });
   const order = [first!, second!].sort();
@@ -173,7 +187,6 @@ test("review opens the selected task, steps only through its images, and retains
     task: task.id,
   });
   expect(view).toMatchObject({
-    corpus: null,
     queue: {
       next: order[1],
       nextPending: order[1],

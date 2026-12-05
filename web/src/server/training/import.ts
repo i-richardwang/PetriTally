@@ -11,9 +11,9 @@ import type {
 import { type Executor, operationTime, transaction } from "../infra/db/client";
 import { modelVersions } from "../infra/db/schema";
 import {
+  lockCorpus,
   lockOfflineRecord,
   registerUploadedModel,
-  requireModel,
 } from "../models/public";
 import { saveTrainingEpochs } from "./epochs";
 
@@ -102,7 +102,7 @@ export async function importTrainingRecord(
   { model, target, epochs }: RecordImport,
   db: Executor,
 ) {
-  await requireModel(model, db);
+  await lockCorpus(model, db);
   const { runId, inputs, output } =
     target.kind === "version"
       ? await versionRecord(model, target, db)

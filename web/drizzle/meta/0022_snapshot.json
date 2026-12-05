@@ -3445,7 +3445,7 @@
         },
         "model_versions_source_check": {
           "name": "model_versions_source_check",
-          "value": "case \"model_versions\".\"source\"->>'kind'\n      when 'retired' then \"model_versions\".\"artifact\" is null and \"model_versions\".\"training_attempt\" is null\n      when 'import' then \"model_versions\".\"artifact\" is not null and \"model_versions\".\"training_attempt\" is null\n      when 'training_run' then \"model_versions\".\"artifact\" is not null and \"model_versions\".\"training_attempt\" is not null and \"model_versions\".\"training_attempt\" > 0 and \"model_versions\".\"training_record_id\" = \"model_versions\".\"source\"->>'trainingRunId' and \"model_versions\".\"training_attempt\" = (\"model_versions\".\"source\"->>'trainingAttempt')::int\n      else false end"
+          "value": "case \"model_versions\".\"source\"->>'kind'\n      when 'retired' then \"model_versions\".\"artifact\" is null and \"model_versions\".\"training_attempt\" is null\n      when 'import' then \"model_versions\".\"artifact\" is not null and \"model_versions\".\"training_attempt\" is null\n      when 'training_run' then coalesce(\"model_versions\".\"artifact\" is not null and \"model_versions\".\"training_attempt\" is not null and \"model_versions\".\"training_attempt\" > 0 and \"model_versions\".\"training_record_id\" = \"model_versions\".\"source\"->>'trainingRunId' and \"model_versions\".\"training_attempt\" = (\"model_versions\".\"source\"->>'trainingAttempt')::int, false)\n      else false end"
         },
         "model_versions_artifact_check": {
           "name": "model_versions_artifact_check",
@@ -5140,6 +5140,16 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "record_kind": {
+          "name": "record_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "generated": {
+            "as": "'managed'",
+            "type": "stored"
+          }
         }
       },
       "indexes": {
@@ -5179,12 +5189,14 @@
           "tableFrom": "training_jobs",
           "columnsFrom": [
             "id",
-            "model_id"
+            "model_id",
+            "record_kind"
           ],
           "tableTo": "training_records",
           "columnsTo": [
             "id",
-            "model_id"
+            "model_id",
+            "kind"
           ],
           "onUpdate": "no action",
           "onDelete": "no action"
@@ -5422,6 +5434,15 @@
             "kind"
           ],
           "nullsNotDistinct": false
+        },
+        "training_records_id_model_kind": {
+          "name": "training_records_id_model_kind",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "model_id",
+            "kind"
+          ]
         }
       },
       "policies": {},

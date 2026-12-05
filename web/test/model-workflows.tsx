@@ -39,7 +39,7 @@ await render(
     <ModelReview
       model={SEED_DETECTOR}
       task={null}
-      batches={[]}
+      tasks={[]}
       images={[
         {
           digest: "a".repeat(64),
@@ -119,5 +119,24 @@ assert.equal(runTable!.querySelectorAll("tbody tr").length, 1);
 assert.match(runTable!.textContent, /first/);
 assert.match(runTable!.textContent, /second/);
 assert.ok(versionTable!.textContent.includes(m.version_source_retired()));
+assert.ok(!versionTable!.textContent.includes(m.versions_compare()));
+mock.module("../src/functions/models", () => ({
+  updateCurrentVersion: async () =>
+    assert.fail("Retired version cannot be selected"),
+}));
+const { VersionDialog } = await import("../src/features/models/VersionDialog");
+await render(
+  <VersionDialog
+    model={SEED_DETECTOR}
+    version={versions[0]!.version}
+    comparison={null}
+    trainingRunId={null}
+    onClose={() => {}}
+  />,
+);
+const dialog = byRole("dialog")[0]!;
+assert.ok(dialog.textContent.includes(m.version_source_retired()));
+assert.equal(dialog.querySelector("form"), null);
+assert.ok(!dialog.textContent.includes(m.version_dialog_confirm()));
 await unmount();
 console.log("Model workflows passed");

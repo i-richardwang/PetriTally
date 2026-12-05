@@ -391,9 +391,7 @@ def test_real_checkpoint_resumes_in_a_relocated_run_with_its_frozen_export(
     assert state["epoch"] == 0 and state["optimizer"] is not None
     frozen = file_digest(checkpoint)
     shutil.rmtree(data)
-    dataset = prepare_yolo_dataset(
-        images, SEED_CLASSES, data, exported, area="image", seed=999
-    )
+    dataset = prepare_yolo_dataset(images, SEED_CLASSES, data, exported, area="image")
     moved_dataset = tmp_path / "frozen-dataset"
     shutil.move(dataset.parent, moved_dataset)
     dataset = moved_dataset / "dataset.yaml"

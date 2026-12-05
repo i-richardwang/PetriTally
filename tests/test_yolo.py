@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Literal
 
 import pytest
 from conftest import (
@@ -27,14 +28,11 @@ from seedctl.detectors.ultralytics import (
     export_dataset_images,
     export_yolo_dataset,
 )
-from seedctl.detectors.ultralytics.dataset import (
-    assign_splits,
-)
 from seedctl.image_geometry.window import PixelWindow
 from seedctl.io.image_io import CANONICAL_EXTENSION
 
 
-def _annotated(digest: str, split: str = "train") -> AnnotatedImage:
+def _annotated(digest: str, split: Literal["train", "val"] = "train") -> AnnotatedImage:
     return AnnotatedImage(
         digest=digest,
         width=100,
@@ -52,7 +50,7 @@ def _annotated(digest: str, split: str = "train") -> AnnotatedImage:
 
 
 def _annotated_blobs(
-    data_root: Path, count: int, splits: tuple[str, ...] = ()
+    data_root: Path, count: int, splits: tuple[Literal["train", "val"], ...] = ()
 ) -> list[AnnotatedImage]:
     return [
         _annotated(
@@ -71,7 +69,7 @@ def test_yolo_export_is_deterministic_and_self_contained(tmp_path: Path) -> None
 
     output = tmp_path / "yolo"
     manifest = export_yolo_dataset(
-        annotated, SEED_CLASSES, data_root, output, area="image", seed=7
+        annotated, SEED_CLASSES, data_root, output, area="image"
     )
 
     entries = manifest["images"]
@@ -100,9 +98,7 @@ def test_yolo_export_is_deterministic_and_self_contained(tmp_path: Path) -> None
     ]
 
     with pytest.raises(FileExistsError, match="already exists"):
-        export_yolo_dataset(
-            annotated, SEED_CLASSES, data_root, output, area="image", seed=7
-        )
+        export_yolo_dataset(annotated, SEED_CLASSES, data_root, output, area="image")
 
 
 def test_yolo_export_preserves_the_model_class_order(tmp_path: Path) -> None:
@@ -113,7 +109,7 @@ def test_yolo_export_preserves_the_model_class_order(tmp_path: Path) -> None:
         images.append(
             DatasetImage(
                 digest=digest,
-                split=None,
+                split="train" if variant == 0 else "val",
                 file_path=blob_path(data_root, digest),
                 coverage=None,
                 width=100,
@@ -134,7 +130,6 @@ def test_yolo_export_preserves_the_model_class_order(tmp_path: Path) -> None:
         ("seed", "germinated"),
         output,
         area="image",
-        seed=7,
     )
 
     assert manifest["class_names"] == ["seed", "germinated"]
@@ -156,7 +151,7 @@ def test_yolo_validation_split_is_stable_per_digest(tmp_path: Path) -> None:
     annotated = _annotated_blobs(data_root, 5)
 
     first = export_yolo_dataset(
-        annotated, SEED_CLASSES, data_root, tmp_path / "one", area="image", seed=3
+        annotated, SEED_CLASSES, data_root, tmp_path / "one", area="image"
     )
     second = export_yolo_dataset(
         annotated[::-1],
@@ -164,38 +159,10 @@ def test_yolo_validation_split_is_stable_per_digest(tmp_path: Path) -> None:
         data_root,
         tmp_path / "two",
         area="image",
-        seed=3,
     )
 
     assert first["images"] == second["images"]
     assert sum(entry["split"] == "val" for entry in first["images"]) == 1
-
-
-def test_split_assignment_fills_the_quota_around_recorded_splits() -> None:
-    def image(digest: str, split: str | None = None) -> DatasetImage:
-        return DatasetImage(
-            digest=digest,
-            width=100,
-            height=80,
-            instances=(),
-            split=split,
-            file_path=Path(digest),
-            coverage=None,
-        )
-
-    recorded = [image("1" * 64, "val"), image("2" * 64, "train")]
-    unassigned = [image(f"{index:064x}") for index in range(3, 11)]
-
-    splits = assign_splits(recorded + unassigned, 0.2, seed=1)
-
-    assert splits["1" * 64] == "val" and splits["2" * 64] == "train"
-    assert sum(split == "val" for split in splits.values()) == 2
-    assert assign_splits(recorded + unassigned, 0.2, seed=1) == splits
-
-    only_val = [image("1" * 64, "val"), image("2" * 64)]
-    assert assign_splits(only_val, 0.9, seed=1)["2" * 64] == "train"
-    only_train = [image("1" * 64, "train"), image("2" * 64)]
-    assert assign_splits(only_train, 0.1, seed=1)["2" * 64] == "val"
 
 
 def test_yolo_export_discards_an_invalid_dataset(tmp_path: Path) -> None:
@@ -272,7 +239,7 @@ def test_yolo_export_honours_recorded_splits(tmp_path: Path) -> None:
         assert (output / entry["label"]).is_file()
 
 
-@pytest.mark.parametrize("splits", [(), (None,), ("train", "train"), ("val", "val")])
+@pytest.mark.parametrize("splits", [(), ("train",), ("train", "train"), ("val", "val")])
 def test_export_requires_training_and_validation_images(tmp_path, splits):
     from seedctl.detectors.ultralytics.dataset import DatasetSplitError
 
@@ -344,7 +311,7 @@ def test_dish_export_frames_an_image_and_its_labels_to_the_covered_dish(
         data_root, whole_digest
     ).stat().st_ino
 
-    with pytest.raises(ValueError, match="image export frames no image"):
+    with pytest.raises(ValueError, match="Whole-image export cannot use dish coverage"):
         export_dataset_images(images, SEED_CLASSES, tmp_path / "whole", area="image")
     with pytest.raises(ValueError, match="Unknown inference area"):
         export_dataset_images(images, SEED_CLASSES, tmp_path / "tiled", area="tiled")  # type: ignore[arg-type]

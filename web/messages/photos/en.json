@@ -2,6 +2,7 @@
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "inbox_choose": "Choose from inbox",
   "inbox_clear": "Clear inbox",
+  "inbox_clear_confirm": "Remove all waiting photos ({count})?",
   "inbox_empty": "No photos waiting",
   "inbox_no_matches": "No matching photos",
   "inbox_remove_failed": "Could not remove photos",

@@ -1,3 +1,5 @@
+import json
+
 import httpx
 
 
@@ -17,11 +19,23 @@ def authorized_client(
 
 
 def error_message(response: httpx.Response) -> str:
+    # Streaming errors have no .content yet. Stop after the diagnostic prefix.
+    limit = 64 * 1024
     try:
-        error = response.json()["error"]["message"]
+        body = response.content[:limit]
+    except httpx.ResponseNotRead:
+        prefix = bytearray()
+        for chunk in response.iter_bytes(chunk_size=8192):
+            prefix.extend(chunk[: limit - len(prefix)])
+            if len(prefix) == limit:
+                break
+        body = bytes(prefix)
+    text = body.decode(response.encoding or "utf-8", errors="replace")
+    try:
+        error = json.loads(text)["error"]["message"]
     except (ValueError, TypeError, KeyError):
-        return response.text
-    return error if isinstance(error, str) else response.text
+        return text
+    return error if isinstance(error, str) else text
 
 
 def require_success(response: httpx.Response) -> None:

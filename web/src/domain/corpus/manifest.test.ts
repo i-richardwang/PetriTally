@@ -87,3 +87,12 @@ test("archive paths and download names match the shared layout", () => {
     expect(archiveFilename(item.model, item.tag)).toBe(item.filename);
   }
 });
+
+test("tag length counts Unicode code points", () => {
+  const manifest = corpusManifestSchema.parse(contractFixture());
+  const tag = "𠮷🌱".repeat(40);
+  expect(corpusManifestSchema.parse({ ...manifest, tag }).tag).toBe(tag);
+  expect(
+    corpusManifestSchema.safeParse({ ...manifest, tag: `${tag}春` }).success,
+  ).toBe(false);
+});

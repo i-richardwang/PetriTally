@@ -9,7 +9,7 @@ import { detectionValidationSchema } from "./schema";
 export const TRAINING_ARTIFACT_PART_BYTES = 8 * 1024 * 1024;
 
 export const artifactUploadSchema = z.strictObject({
-  bytes: z.number().int().positive().max(MAX_MODEL_WEIGHTS_BYTES),
+  bytes: z.int().positive().max(MAX_MODEL_WEIGHTS_BYTES),
   digest: sha256Schema,
 });
 

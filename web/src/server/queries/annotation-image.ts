@@ -54,35 +54,33 @@ export function annotationImage({
       db,
       !task && !queue,
     );
-    const provenance = corpus
-      ? []
-      : await db
-          .select({
-            experiment: experiments.id,
-            name: experiments.name,
-            unit: experimentUnits.id,
-            code: experimentUnits.code,
-            observation: experimentObservations.id,
-            observedOn: experimentObservations.observedOn,
-          })
-          .from(experimentObservationImages)
-          .innerJoin(
-            experiments,
-            eq(experiments.id, experimentObservationImages.experimentId),
-          )
-          .innerJoin(experimentUnits, atImageUnit())
-          .innerJoin(experimentObservations, atImageObservation())
-          .where(
-            and(
-              eq(experiments.modelId, modelId),
-              eq(experimentObservationImages.imageId, digest),
-            ),
-          )
-          .orderBy(
-            experiments.name,
-            experimentObservations.observedOn,
-            experimentUnits.code,
-          );
+    const provenance = await db
+      .select({
+        experiment: experiments.id,
+        name: experiments.name,
+        unit: experimentUnits.id,
+        code: experimentUnits.code,
+        observation: experimentObservations.id,
+        observedOn: experimentObservations.observedOn,
+      })
+      .from(experimentObservationImages)
+      .innerJoin(
+        experiments,
+        eq(experiments.id, experimentObservationImages.experimentId),
+      )
+      .innerJoin(experimentUnits, atImageUnit())
+      .innerJoin(experimentObservations, atImageObservation())
+      .where(
+        and(
+          eq(experiments.modelId, modelId),
+          eq(experimentObservationImages.imageId, digest),
+        ),
+      )
+      .orderBy(
+        experiments.name,
+        experimentObservations.observedOn,
+        experimentUnits.code,
+      );
     const filename =
       corpus?.sample.filename ??
       (await annotationImageName(ref.modelId, ref.digest, db));

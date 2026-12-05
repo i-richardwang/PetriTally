@@ -13,7 +13,7 @@ import { resourceIdSchema } from "../../../domain/identifiers/schema";
 import { ModelNotFoundError } from "../../../domain/models/errors";
 import { importCorpus, readCorpusManifest } from "../../corpus/public";
 import { httpFailure } from "./failure";
-import { exactLengthBody, uploadFailure } from "./upload-body";
+import { exactLengthBody } from "./upload-body";
 
 async function manifestBody(request: Request): Promise<unknown | Response> {
   const bytes = await exactLengthBody(request, MAX_CORPUS_MANIFEST_BYTES);
@@ -21,7 +21,7 @@ async function manifestBody(request: Request): Promise<unknown | Response> {
   try {
     return JSON.parse(new TextDecoder().decode(bytes)) as unknown;
   } catch {
-    return uploadFailure("The body is not JSON", 400);
+    return httpFailure("The body is not JSON", 400);
   }
 }
 
@@ -32,7 +32,7 @@ export async function serveCorpusManifest(
   if (!resourceIdSchema.safeParse(model).success)
     return httpFailure("Not found", 404);
   const scope = tagNameSchema.nullable().safeParse(tag);
-  if (!scope.success) return uploadFailure("Invalid tag name", 400);
+  if (!scope.success) return httpFailure("Invalid tag name", 400);
   try {
     const manifest = await readCorpusManifest(model, scope.data ?? undefined);
     if (!manifest) return httpFailure("Not found", 404);
@@ -41,7 +41,7 @@ export async function serveCorpusManifest(
     });
   } catch (error) {
     if (error instanceof CorpusManifestTooLargeError) {
-      return uploadFailure(error.message, 422);
+      return httpFailure(error.message, 422);
     }
     throw error;
   }
@@ -58,7 +58,7 @@ export async function serveCorpusImport(
   if (body instanceof Response) return body;
   const parsed = corpusManifestSchema.safeParse(body);
   if (!parsed.success) {
-    return uploadFailure(
+    return httpFailure(
       `Not a corpus manifest: ${parsed.error.issues
         .map((issue) => `${issue.path.join(".")} ${issue.message}`)
         .join("; ")}`,
@@ -66,19 +66,19 @@ export async function serveCorpusImport(
     );
   }
   if (parsed.data.model.id !== model) {
-    return uploadFailure("The manifest describes another model", 400);
+    return httpFailure("The manifest describes another model", 400);
   }
   try {
     const receipt = await importCorpus(parsed.data, true, actor);
     return Response.json(receipt, { status: 201 });
   } catch (error) {
     if (error instanceof ModelNotFoundError)
-      return uploadFailure(error.message, 404);
+      return httpFailure(error.message, 404);
     if (
       error instanceof CorpusImportInvalidError ||
       error instanceof TagConflictError
     ) {
-      return uploadFailure(error.message, 409);
+      return httpFailure(error.message, 409);
     }
     throw error;
   }

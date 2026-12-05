@@ -10,20 +10,17 @@ from seedctl.cli.connection import connection, connection_options
 from seedctl.cli.models import add_model_commands
 from seedctl.cli.training import add_training_commands
 from seedctl.corpus.manifest import (
-    load_corpus_manifest,
-    manifest_path,
+    load_scoped_corpus_manifest,
 )
 from seedctl.corpus.transfer import pull_corpus, push_corpus
 from seedctl.detectors.ultralytics import (
-    DEFAULT_SEED,
-    DEFAULT_VALIDATION_FRACTION,
     export_yolo_dataset,
 )
 from seedctl.worker.host.command import add_worker_commands
 
 
 def _pull_corpus(args: argparse.Namespace) -> int:
-    server_url, token = connection(args, "transfer")
+    server_url, token = connection(args)
     data_root = Path(args.data_root)
     report = pull_corpus(server_url, token, args.model, data_root, tag=args.tag)
     print(
@@ -35,7 +32,7 @@ def _pull_corpus(args: argparse.Namespace) -> int:
 
 
 def _push_corpus(args: argparse.Namespace) -> int:
-    server_url, token = connection(args, "transfer")
+    server_url, token = connection(args)
     report = push_corpus(
         server_url, token, args.model, Path(args.data_root), tag=args.tag
     )
@@ -45,14 +42,12 @@ def _push_corpus(args: argparse.Namespace) -> int:
 
 def _export_yolo(args: argparse.Namespace) -> int:
     data_root = Path(args.data_root)
-    corpus = load_corpus_manifest(manifest_path(data_root, args.model, args.tag))
+    corpus = load_scoped_corpus_manifest(data_root, args.model, args.tag)
     manifest = export_yolo_dataset(
         corpus.annotated,
         corpus.classes,
         data_root,
         args.output,
-        validation_fraction=args.validation_fraction,
-        seed=args.seed,
         area=corpus.area,
     )
     print(f"exported {len(manifest['images'])} images to {args.output}")
@@ -78,23 +73,19 @@ def _parser() -> argparse.ArgumentParser:
         "pull", help="Download a workbench corpus into a local data directory"
     )
     _add_corpus_options(pull)
-    connection_options(pull, "transfer")
+    connection_options(pull)
     pull.set_defaults(handler=_pull_corpus)
     push = corpus_commands.add_parser(
         "push", help="Upload a local corpus to a workbench"
     )
     _add_corpus_options(push)
-    connection_options(push, "transfer")
+    connection_options(push)
     push.set_defaults(handler=_push_corpus)
     export_yolo = corpus_commands.add_parser(
         "export-yolo", help="Export the annotations as a YOLO dataset"
     )
     _add_corpus_options(export_yolo)
     export_yolo.add_argument("--output", required=True)
-    export_yolo.add_argument(
-        "--validation-fraction", type=float, default=DEFAULT_VALIDATION_FRACTION
-    )
-    export_yolo.add_argument("--seed", type=int, default=DEFAULT_SEED)
     export_yolo.set_defaults(handler=_export_yolo)
 
     add_model_commands(commands)

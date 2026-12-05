@@ -688,6 +688,7 @@ def run(settings, control, *, on_ready, on_training):
     os.write(1, b"native output\\n")
     on_ready()
     on_training(True)
+    assert "training" in operations.profile_summary("stream")
     on_training(False)
 
 operations.run_worker = run

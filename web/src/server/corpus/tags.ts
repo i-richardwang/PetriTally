@@ -6,7 +6,6 @@ import {
   CorpusNotFoundError,
   TagConflictError,
 } from "../../domain/corpus/errors";
-import { ModelNotFoundError } from "../../domain/models/errors";
 import {
   database,
   type Executor,
@@ -18,20 +17,10 @@ import { refusingUnique } from "../infra/db/errors";
 import {
   modelSampleTagItems as items,
   modelSamples,
-  models,
   modelSampleTags as tags,
 } from "../infra/db/schema";
+import { lockCorpus } from "../models/public";
 
-export async function lockCorpus(model: string, db: Executor) {
-  const [row] = await db
-    .select({ id: models.id, classes: models.classes, area: models.area })
-    .from(models)
-    .where(eq(models.id, model))
-    // Serialize corpus writers and model deletion while allowing annotation FK key-share locks.
-    .for("no key update");
-  if (!row) throw new ModelNotFoundError(`Unknown model: ${model}`);
-  return row;
-}
 export async function listModelTags(model: string, db?: Executor) {
   return (db ?? (await database()))
     .select({ id: tags.id, name: tags.name })

@@ -17,6 +17,7 @@ import { database } from "../infra/db/client";
 import { modelSampleTags } from "../infra/db/schema";
 import { contentDigest } from "../infra/digest";
 import { setModelSettings } from "../models/registry";
+import { addInboxPhoto, listInboxPhotos } from "../photos/public";
 import { signInAs } from "../testing/auth";
 import { observeSamples, reviewedCorpus } from "../testing/corpus";
 import {
@@ -93,7 +94,7 @@ describe("canonical images entering by digest", () => {
 });
 
 describe("corpus transfer", () => {
-  test("a full corpus can be imported despite a legacy tag named after its model", async () => {
+  test("a full corpus can be imported despite a tag named after its model", async () => {
     const { modelId } = await singleClassVersion("legacy-corpus-tag", "v1");
     const manifest = (await readCorpusManifest(modelId))!;
     await (await database()).insert(modelSampleTags).values({
@@ -154,7 +155,16 @@ describe("corpus transfer", () => {
         .slice(0, 1),
     };
     const { user } = await signInAs("member");
+    const observer = (await signInAs("member")).user;
+    const photo = {
+      digest: otherRecord.digest,
+      filename: otherRecord.filename,
+    };
+    for (const owner of [user.id, observer.id])
+      await addInboxPhoto(owner, photo);
     const created = await importCorpus(fresh, false, user.id);
+    expect(await listInboxPhotos(user.id)).toEqual([]);
+    expect(await listInboxPhotos(observer.id)).toMatchObject([photo]);
     expect(
       await listAnnotationRevisions(
         { modelId: created.modelId, digest: otherRecord.digest },

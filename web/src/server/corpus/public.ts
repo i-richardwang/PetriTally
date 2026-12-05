@@ -10,7 +10,6 @@ export {
   createModelTag,
   deleteModelTag,
   listModelTags,
-  lockCorpus,
   renameModelTag,
   resolveTags,
   tagModelSamples,

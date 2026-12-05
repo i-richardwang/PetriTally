@@ -109,7 +109,7 @@ def add_model_commands(commands: Any) -> None:
         "--run-id", help="Associate this version with an existing or named offline run"
     )
     upload.add_argument("--model", required=True)
-    connection_options(upload, "experiments")
+    connection_options(upload)
     upload.set_defaults(handler=_import_bundle)
     for name, operation in [
         ("list", "list-model-versions"),
@@ -119,7 +119,7 @@ def add_model_commands(commands: Any) -> None:
         parser.add_argument("--model", required=True)
         if name == "use":
             parser.add_argument("--version", required=True)
-        connection_options(parser, "experiments")
+        connection_options(parser)
         parser.set_defaults(handler=_remote_model, operation=operation)
 
 

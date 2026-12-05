@@ -38,14 +38,6 @@ export function PreviewLayout({
   );
 }
 
-export function PreviewMedia({ src, alt }: { src: string; alt: string }) {
-  return (
-    <div className="ui-preview-media">
-      <img alt={alt} decoding="async" key={src} loading="lazy" src={src} />
-    </div>
-  );
-}
-
 export function PreviewThumb({ src, alt }: { src: string; alt: string }) {
   return (
     <span className="ui-preview-thumb">

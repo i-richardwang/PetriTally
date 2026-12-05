@@ -168,6 +168,10 @@ describe("the experiment workbook", () => {
         { kind: "text", text: "Seed germination" },
       ],
       [
+        { kind: "text", text: "Counted by default", strong: true },
+        { kind: "text", text: "Ungerminated and Germinated" },
+      ],
+      [
         { kind: "text", text: "Version", strong: true },
         { kind: "text", text: "No active version" },
       ],

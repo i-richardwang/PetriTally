@@ -33,6 +33,7 @@
   "error_experiment_archived_pin": "Reopen the experiment before removing its version pin.",
   "error_experiment_has_records": "This experiment has records that prevent this change.",
   "error_experiment_model_locked": "An experiment’s model is fixed once its first observation is recorded.",
+  "error_experiment_retired_pin": "Choose an active model version to pin this experiment.",
   "error_image_already_used": "Already in this experiment: {images}.",
   "error_image_already_used_item": "{file} ({unit}, {day})",
   "error_invalid_request": "The submitted data was rejected. Check it and try again.",

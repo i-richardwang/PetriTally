@@ -106,6 +106,18 @@ function VersionSession({
   const label = identifierLabel(version.id);
   const unfound = unfoundClasses(model.classes, version.classes);
 
+  if (!version.artifact)
+    return (
+      <FormDialog
+        open={open}
+        onClose={onClose}
+        title={m.version_dialog_title({ version: label })}
+        busy={false}
+      >
+        <Text>{m.version_source_retired()}</Text>
+      </FormDialog>
+    );
+
   const submit = () => {
     void run(
       () =>

@@ -5,7 +5,7 @@ import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import quote
 
 from seedctl.contracts.annotation import AnnotationDocument
@@ -32,7 +32,7 @@ class ManifestImage:
     height: int
     filename: str
     bytes: int
-    split: str
+    split: Literal["train", "val"]
     coverage: ImageCoverage | None
     detection: DetectionResult | None
     annotation: AnnotationDocument | None
@@ -158,6 +158,11 @@ def verified_blob(data_root: str | Path, digest: str) -> Path:
 
 def _portable_stem(name: str) -> str:
     encoded = quote(name, safe="!'()*")
+    if re.match(
+        r"^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)", encoded, re.IGNORECASE
+    ):
+        # A literal percent is encoded as %25, so this escape cannot collide.
+        encoded = f"%{ord(encoded[0]):02X}{encoded[1:]}"
     if len(f"{encoded}.json") <= 200:
         return encoded
     prefix = re.sub(r"%[0-9A-F]?$", "", encoded[:160])
@@ -178,7 +183,7 @@ def normalize_tag(tag: str | None) -> str | None:
 
 def archive_filename(model: str, tag: str | None = None) -> str:
     tag = normalize_tag(tag)
-    stem = model if tag is None else _portable_stem(f"{model}-{tag}")
+    stem = _portable_stem(model if tag is None else f"{model}-{tag}")
     return f"{stem}.zip"
 
 
@@ -186,11 +191,11 @@ def manifest_path(data_root: str | Path, model: str, tag: str | None = None) -> 
     if not isinstance(model, str) or not RESOURCE_ID.fullmatch(model):
         raise ValueError(f"Invalid model ID: {model}")
     tag = normalize_tag(tag)
-    root = Path(data_root) / "corpora" / model
+    root = Path(data_root) / "corpora" / _portable_stem(model)
     return (
         root / "corpus.json"
         if tag is None
-        else root / "tags" / f"{_portable_stem(tag)}.json"
+        else root / "tags" / f"{_portable_stem(tag.lower())}.json"
     )
 
 
@@ -231,3 +236,21 @@ def load_corpus_manifest(path: str | Path) -> CorpusManifest:
     return CorpusManifest.from_document(
         json.loads(source.read_text(encoding="utf-8")), str(source)
     )
+
+
+def check_manifest_scope(manifest: CorpusManifest, model: str, tag: str | None) -> None:
+    if manifest.model_id != model:
+        raise ValueError(f"Manifest describes another model: {manifest.model_id}")
+    tag = normalize_tag(tag)
+    if (manifest.tag.lower() if manifest.tag is not None else None) != (
+        tag.lower() if tag is not None else None
+    ):
+        raise ValueError(f"Manifest describes another tag: {manifest.tag}")
+
+
+def load_scoped_corpus_manifest(
+    data_root: str | Path, model: str, tag: str | None
+) -> CorpusManifest:
+    manifest = load_corpus_manifest(manifest_path(data_root, model, tag))
+    check_manifest_scope(manifest, model, tag)
+    return manifest

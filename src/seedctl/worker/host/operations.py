@@ -117,16 +117,15 @@ def run_profile(name: str, *, hosted: bool = False) -> int:
 
     def report(state: str, detail: str | None = None) -> None:
         document = {"state": state, **({"detail": detail} if detail else {})}
+        write_text_atomically(
+            directory / "status.json",
+            json.dumps({**document, "pid": os.getpid()}) + "\n",
+        )
         if events is not None:
             try:
                 print(json.dumps(document), file=events, flush=True)
             except BrokenPipeError:
                 pass  # The supervisor closed its pipe; stdin EOF drives shutdown.
-        else:
-            write_text_atomically(
-                directory / "status.json",
-                json.dumps({**document, "pid": os.getpid()}) + "\n",
-            )
 
     with (
         _status_stream(hosted) as events,

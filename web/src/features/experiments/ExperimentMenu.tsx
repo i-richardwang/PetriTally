@@ -174,6 +174,18 @@ export function ExperimentMenu({
                           })
                         : m.exp_follow(),
                 },
+                ...(experiment.pinnedVersionId &&
+                !versions.some((v) => v.id === experiment.pinnedVersionId)
+                  ? [
+                      {
+                        value: experiment.pinnedVersionId,
+                        disabled: true,
+                        label: m.exp_pinned_version({
+                          version: identifierLabel(experiment.pinnedVersionId),
+                        }),
+                      },
+                    ]
+                  : []),
                 ...versions.map((v) => ({
                   value: v.id,
                   label: m.exp_pinned_version({

@@ -5,7 +5,7 @@ import {
   epochReport,
   recipe,
   trainer,
-  trainingDataset,
+  trainingModel,
 } from "../testing/training";
 import {
   claimTrainingRun,
@@ -19,7 +19,7 @@ import { listTrainingRunOverviews } from "./list-training-run-overviews";
 const account = (await signInAs("member")).user.id;
 
 test("training overviews list the model’s runs", async () => {
-  const modelId = await trainingDataset("overview-runs");
+  const modelId = await trainingModel("overview-runs");
   const owner = await trainer("listing-trainer");
   const first = await createTrainingRun(
     modelId,
@@ -43,7 +43,7 @@ test("training overviews list the model’s runs", async () => {
 });
 
 test("training overviews count epochs only from the current attempt", async () => {
-  const modelId = await trainingDataset("overview-epochs");
+  const modelId = await trainingModel("overview-epochs");
   const owner = await trainer("listing-epoch-trainer");
   const run = await createTrainingRun(
     modelId,

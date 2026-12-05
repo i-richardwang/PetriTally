@@ -4,9 +4,9 @@ import { modelAreaSchema } from "./area";
 import { classListSchema } from "./classes";
 
 export const annotationRegionSchema = z.strictObject({
-  coreSize: z.number().int().min(16).max(2048),
-  halo: z.number().int().min(0).max(2048),
-  displayScale: z.number().int().min(1).max(4),
+  coreSize: z.int().min(16).max(2048),
+  halo: z.int().min(0).max(2048),
+  displayScale: z.int().min(1).max(4),
 });
 
 export const DEFAULT_ANNOTATION_REGION = {

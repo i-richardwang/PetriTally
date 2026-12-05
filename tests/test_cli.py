@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import pytest
@@ -10,6 +11,7 @@ from conftest import (
 )
 
 from seedctl.cli import main
+from seedctl.corpus.manifest import manifest_path
 from seedctl.io.image_io import CANONICAL_EXTENSION
 
 
@@ -87,3 +89,26 @@ def test_export_yolo_reads_the_pulled_corpus_manifest(
     assert exported == sorted(
         f"{image['digest']}{CANONICAL_EXTENSION}" for image in images
     )
+
+
+@pytest.mark.parametrize("command", ["export-yolo", "local"])
+@pytest.mark.parametrize(("model", "tag"), [("other", "Spring"), ("seeds", "Fall")])
+def test_local_commands_reject_misfiled_manifest(
+    command, model, tag, tmp_path, recipe, capsys
+):
+    source = write_manifest(tmp_path, model, [], tag=tag)
+    target = manifest_path(tmp_path, "seeds", "Spring")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(source.read_bytes())
+    output = tmp_path / "output"
+    if command == "local":
+        spec = tmp_path / "spec.json"
+        spec.write_text(
+            json.dumps({"model": "seeds", "tag": "spring", "recipe": recipe})
+        )
+        args = ["training", "local", "--spec", str(spec)]
+    else:
+        args = ["corpus", "export-yolo", "--model", "seeds", "--tag", "spring"]
+    assert main([*args, "--data-root", str(tmp_path), "--output", str(output)]) == 2
+    assert "Manifest describes another" in capsys.readouterr().err
+    assert not output.exists()

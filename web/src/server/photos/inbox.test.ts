@@ -16,12 +16,7 @@ import {
 } from "../testing/contention";
 import { createExperiment, INOCULATED, unitsOf } from "../testing/experiments";
 import { storeTexts } from "../testing/images";
-import {
-  addInboxPhoto,
-  clearInboxPhotos,
-  listInboxPhotos,
-  removeInboxPhoto,
-} from "./inbox";
+import { addInboxPhoto, listInboxPhotos, removeInboxPhotos } from "./inbox";
 
 const account = async () => (await signInAs("member")).user.id;
 test("inbox membership is private and idempotent, sorted by filename, and keeps image blobs alive", async () => {
@@ -38,13 +33,15 @@ test("inbox membership is private and idempotent, sorted by filename, and keeps 
   ]);
   expect(await listInboxPhotos(other)).toEqual([]);
   await addInboxPhoto(other, photo);
-  await removeInboxPhoto(other, two!);
-  await clearInboxPhotos(owner);
+  await removeInboxPhotos(other, [two!]);
+  await removeInboxPhotos(owner, [two!]);
+  expect((await listInboxPhotos(owner)).map((p) => p.digest)).toEqual([one!]);
+  await removeInboxPhotos(owner, [one!]);
   const later = new Date(Date.now() + 25 * 3600000);
   const collected = await collectImages(later);
   expect(collected).toContain(two);
   expect(collected).not.toContain(one);
-  await removeInboxPhoto(other, one!);
+  await removeInboxPhotos(other, [one!]);
   expect(await collectImages(later)).toContain(one);
   await expect(addInboxPhoto(owner, photo)).rejects.toBeInstanceOf(
     ImageNotFoundError,

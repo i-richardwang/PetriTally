@@ -16,13 +16,13 @@ import {
 import { TextLink } from "../../ui/kit/TextLink";
 import { toast } from "../../ui/kit/Toast";
 import { PageSection } from "../../ui/Page";
-import { type BatchView, batchTitle } from "./review-queue";
+import { type ReviewTaskView, reviewTaskTitle } from "./review-queue";
 
 export function ReviewTask({
   modelId,
   summary,
   detail,
-}: BatchView & { modelId: string }) {
+}: ReviewTaskView & { modelId: string }) {
   const confirm = useConfirmDestructive();
   const counts = new Map<string, number>();
   const appliedImages = new Set<string>();
@@ -69,7 +69,7 @@ export function ReviewTask({
     });
   return (
     <PageSection
-      title={batchTitle(summary)}
+      title={reviewTaskTitle(summary)}
       extra={
         canRevert ? (
           <Button icon={RotateCcw} onClick={revert}>

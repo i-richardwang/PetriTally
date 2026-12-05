@@ -5,7 +5,7 @@ from unittest.mock import Mock
 
 import httpx
 import pytest
-from conftest import model_bundle
+from conftest import model_bundle, write_manifest
 
 from seedctl.cli import main
 from seedctl.detectors.ultralytics import YoloTrainingResult
@@ -150,15 +150,7 @@ def test_local_training_produces_a_portable_bundle_once_and_refuses_changed_resu
 
     spec = tmp_path / "training.json"
     spec.write_text(json.dumps({"model": "local", "tag": "Spring", "recipe": recipe}))
-    manifest = SimpleNamespace(
-        model_id="local",
-        tag="Spring",
-        annotated=(),
-        classes=("seed",),
-        area="image",
-        to_dict=lambda: {"images": [], "classes": ["seed"]},
-    )
-    monkeypatch.setattr(training, "load_corpus_manifest", lambda _: manifest)
+    write_manifest(tmp_path, "local", [], classes=["seed"], tag="Spring")
 
     def export(_annotations, _classes, _root, destination, **_options):
         destination.mkdir(parents=True, exist_ok=True)
@@ -217,7 +209,16 @@ def test_local_training_produces_a_portable_bundle_once_and_refuses_changed_resu
 
     monkeypatch.setattr(training, "train_yolo_detector", train)
     output = tmp_path / "run"
-    args = ["training", "local", "--spec", str(spec), "--output", str(output)]
+    args = [
+        "training",
+        "local",
+        "--spec",
+        str(spec),
+        "--output",
+        str(output),
+        "--data-root",
+        str(tmp_path),
+    ]
     assert main(args) == 0
     document, weights = read_bundle(output / "bundle")
     history = json.loads((output / "bundle/history.json").read_text())

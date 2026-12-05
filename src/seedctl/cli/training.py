@@ -10,7 +10,7 @@ from uuid import uuid4
 from seedctl.cli.connection import client, connection_options
 from seedctl.cli.output import json_output
 from seedctl.contracts.validation import outbound
-from seedctl.corpus.manifest import load_corpus_manifest, manifest_path
+from seedctl.corpus.manifest import load_scoped_corpus_manifest
 from seedctl.detectors.ultralytics import train_yolo_detector
 from seedctl.detectors.ultralytics.dataset import prepare_yolo_dataset
 from seedctl.io.files import write_text_atomically
@@ -47,8 +47,7 @@ def _run(args: argparse.Namespace) -> int:
     recipe = TrainingRecipe.from_document(spec["recipe"])
     output = Path(args.output).resolve()
     data_root = args.data_root or Path("data")
-    source = manifest_path(data_root, spec["model"], spec.get("tag"))
-    manifest = load_corpus_manifest(source)
+    manifest = load_scoped_corpus_manifest(data_root, spec["model"], spec.get("tag"))
     identity = {"spec": spec, "corpus": manifest.to_dict()}
     identity_text = json.dumps(identity, sort_keys=True, separators=(",", ":"))
     input_path = output / "input.json"
@@ -69,7 +68,6 @@ def _run(args: argparse.Namespace) -> int:
         manifest.classes,
         data_root,
         output / "dataset",
-        seed=recipe.parameters["seed"],
         area=manifest.area,
     )
     exported = json.loads(dataset.with_name("manifest.json").read_text())
@@ -194,7 +192,7 @@ def add_training_commands(commands: Any) -> None:
     start = sub.add_parser("start", help="Queue a managed training run")
     start.add_argument("--spec", required=True)
     start.add_argument("--worker")
-    connection_options(start, "experiments")
+    connection_options(start)
     start.set_defaults(handler=_run)
     local = sub.add_parser("local", help="Train on a local corpus")
     local.add_argument("--spec", required=True)
@@ -219,7 +217,7 @@ def add_training_commands(commands: Any) -> None:
         type=Path,
         help="Training recipe and corpus provenance for an independent run",
     )
-    connection_options(history, "experiments")
+    connection_options(history)
     history.set_defaults(handler=_import_history)
     for name in ("workers", "list", "get", "pause", "cancel", "resume"):
         command = sub.add_parser(name)
@@ -233,5 +231,5 @@ def add_training_commands(commands: Any) -> None:
         if name == "resume":
             command.add_argument("--worker")
             command.add_argument("--restart", action="store_true")
-        connection_options(command, "experiments")
+        connection_options(command)
         command.set_defaults(handler=_remote)

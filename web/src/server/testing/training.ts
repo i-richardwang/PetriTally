@@ -1,6 +1,6 @@
 import { YOLO26N_WHOLE_RECIPE } from "../../domain/training/recipes";
-import { lockCorpus } from "../corpus/public";
 import { database, operationTime, transaction } from "../infra/db/client";
+import { lockCorpus } from "../models/public";
 import { createTrainingSnapshot } from "../training/snapshots";
 import { reviewedCorpus as reviewed } from "./corpus";
 import { singleClassVersion } from "./models";
@@ -8,7 +8,7 @@ import { recordTestHeartbeat, trainingHeartbeat } from "./workers";
 
 export const CONTENTS = ["first-image", "second-image"];
 
-export async function trainingDataset(name: string) {
+export async function trainingModel(name: string) {
   const { version } = await reviewed(
     `${name}-samples`,
     CONTENTS,

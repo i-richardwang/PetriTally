@@ -1,7 +1,6 @@
 export {
   addInboxPhoto,
-  clearInboxPhotos,
   listInboxPhotos,
   releasePlacedPhotos,
-  removeInboxPhoto,
+  removeInboxPhotos,
 } from "./inbox";

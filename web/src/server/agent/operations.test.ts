@@ -23,7 +23,7 @@ import { signInAs } from "../testing/auth";
 import { observeImagesForModel } from "../testing/experiments";
 import { imageDigest, storeTexts } from "../testing/images";
 import { seedVersion } from "../testing/models";
-import { recipe, trainer, trainingDataset } from "../testing/training";
+import { recipe, trainer, trainingModel } from "../testing/training";
 import { enrollWorker } from "../workers/public";
 import { type AgentCallResult, executeAgentOperation } from "./execution";
 import { agentOperations, describeAgentOperations } from "./operations";
@@ -782,7 +782,7 @@ describe("agent operations", () => {
     ]);
     expect(await offered(other)).toEqual([]);
 
-    const modelId = await trainingDataset("agent-training");
+    const modelId = await trainingModel("agent-training");
     const start = (user: string) =>
       executeAgentOperation(
         "start-training-run",

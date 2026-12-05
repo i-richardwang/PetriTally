@@ -4,7 +4,7 @@ The parent orchestrates workers directly; no coordination-only or reviewer child
 
 ## Visual criteria authority
 
-Visual classification and boxing rules live solely in each model's stored annotation instructions (`model.annotation.instructions`), delivered by the server in `annotation-context` and `annotation-inspect` and pinned by hash on each changeset.
+Visual classification and boxing rules live solely in each model's stored annotation instructions (`model.annotation.instructions`), delivered by the server in `annotation-context` and `annotation-inspect` and frozen in each run definition.
 
 ## Route the task
 

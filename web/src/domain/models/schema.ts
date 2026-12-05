@@ -76,7 +76,7 @@ export const modelArtifactSchema = z.strictObject({
   digest: sha256Schema,
   weights: z.strictObject({
     digest: sha256Schema,
-    bytes: z.number().int().positive(),
+    bytes: z.int().positive(),
   }),
   inference: inferenceSettingsSchema,
   validation: detectionValidationSchema,
@@ -105,7 +105,7 @@ export const modelVersionSchema = z.union([
     source: z.strictObject({
       kind: z.literal("training_run"),
       trainingRunId: resourceIdSchema,
-      trainingAttempt: z.number().int().positive(),
+      trainingAttempt: z.int().positive(),
       snapshotId: resourceIdSchema,
     }),
     artifact: modelArtifactSchema,
@@ -146,12 +146,4 @@ export function sameModelVersion(
   right: ModelVersion,
 ): boolean {
   return canonicalJson(left) === canonicalJson(right);
-}
-
-export function validationMetric(
-  artifact: ModelArtifact | null,
-  name: "map50" | "map50To95",
-): number | null {
-  if (!artifact) return null;
-  return artifact.validation[name];
 }

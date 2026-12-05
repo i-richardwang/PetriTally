@@ -36,7 +36,7 @@ import { listTrainingRunOverviews } from "./list-training-run-overviews";
 import { reviewedSinceLastRun, trainingReadiness } from "./training-readiness";
 
 type LoadedModel = ModelDetail<{
-  batches: Awaited<ReturnType<typeof changesetSummaries>>;
+  tasks: Awaited<ReturnType<typeof changesetSummaries>>;
   images: Awaited<ReturnType<typeof pendingImageQueue>>;
   task: Awaited<ReturnType<typeof changesetTask>>;
 }>;
@@ -79,12 +79,12 @@ export async function modelDetail(
       },
     };
     if (tab === "review") {
-      const [batches, images, task] = await Promise.all([
+      const [tasks, images, task] = await Promise.all([
         changesetSummaries(modelId, db),
         pendingImageQueue(modelId, db),
         taskId ? changesetTask(modelId, taskId, db) : null,
       ]);
-      return { ...header, tab, batches, images, task };
+      return { ...header, tab, tasks, images, task };
     }
     const experimentScope = eq(experiments.modelId, modelId);
     if (tab === "experiments") {

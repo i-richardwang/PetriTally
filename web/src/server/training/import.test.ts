@@ -14,7 +14,7 @@ import {
 } from "../queries/public";
 import { signInAs } from "../testing/auth";
 import { trainingBundle } from "../testing/model-bundle";
-import { publication, recipe, trainingDataset } from "../testing/training";
+import { publication, recipe, trainingModel } from "../testing/training";
 import { controlTrainingRun } from "./control";
 import { importModelUpload, importTrainingRecord } from "./import";
 import { createTrainingRun } from "./runs";
@@ -190,7 +190,7 @@ test("a conflict during combined registration rolls back the version as well as 
 
 test("offline records can reference a local snapshot without acquiring a managed job or overwriting its history", async () => {
   const { user } = await signInAs("member");
-  const modelId = await trainingDataset("shared-snapshot-history");
+  const modelId = await trainingModel("shared-snapshot-history");
   const managed = await createTrainingRun(
     modelId,
     { recipe, targetWorkerId: null },

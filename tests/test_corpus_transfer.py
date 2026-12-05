@@ -392,7 +392,7 @@ def test_model_and_tag_scopes_roundtrip_independently(tmp_path: Path) -> None:
             *args,
             model,
             tmp_path,
-            tag=tag,
+            tag=tag.lower() if tag else None,
             transport=httpx.MockTransport(lambda req: handle(req, destination)),
         ) == PushReport(model, tag, 0)
     assert destination == source
@@ -606,3 +606,29 @@ def test_manifest_frames_images_to_the_dish_only_for_a_dish_model() -> None:
     document["model"]["area"] = "plate"
     with pytest.raises(ValueError, match=r"manifest.model.area"):
         CorpusManifest.from_document(document)
+
+
+@pytest.mark.parametrize(
+    ("status", "body", "message"),
+    [
+        (401, b'{"error":{"message":"Models key required"}}', "Models key required"),
+        (404, b"Corpus unavailable", "Corpus unavailable"),
+        (404, b"", ""),
+    ],
+)
+def test_pull_reports_streaming_http_error(tmp_path, status, body, message):
+    def handle(request):
+        return httpx.Response(status, stream=httpx.ByteStream(body))
+
+    with pytest.raises(httpx.HTTPStatusError) as error:
+        _pull(tmp_path, handle)
+    assert str(status) in str(error.value)
+    assert message in str(error.value)
+
+
+def test_manifest_tag_limit_counts_unicode_code_points():
+    tag = "𠮷🌱" * 40
+    document = manifest_document("seeds", [], tag=tag)
+    assert CorpusManifest.from_document(document).tag == tag
+    with pytest.raises(ValueError):
+        CorpusManifest.from_document({**document, "tag": tag + "春"})

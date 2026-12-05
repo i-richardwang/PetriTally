@@ -25,10 +25,11 @@ import {
   modelSampleTags,
   models,
 } from "../infra/db/schema";
-import { requireModel } from "../models/public";
+import { lockCorpus, requireModel } from "../models/public";
+import { releasePlacedPhotos } from "../photos/public";
 import { listManifestRecords } from "./records";
 import { insertLockedSamples, withTags } from "./samples";
-import { insertModelTag, lockCorpus, resolveTags } from "./tags";
+import { insertModelTag, resolveTags } from "./tags";
 
 export async function readCorpusManifest(
   modelId: string,
@@ -207,6 +208,8 @@ export async function importCorpus(
       addedAt,
       db,
     );
+    if (actor && actor !== "system")
+      await releasePlacedPhotos(actor, digests, db);
     await markImagesUnclear(
       manifest.images
         .filter((image) => image.unclear)

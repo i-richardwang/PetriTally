@@ -73,17 +73,21 @@ export const Route = createFileRoute("/_workbench/models/$model")({
     tab: search.tab ?? "versions",
   }),
   loader: async ({ params, deps }) => {
-    const [overview, comparison] = await Promise.all([
-      getModelDetail({
-        data: { model: params.model, tab: deps.tab, task: deps.task },
-      }),
-      deps.tab === "versions" && deps.version
-        ? getVersionComparison({
-            data: { model: params.model, version: deps.version },
-          })
-        : null,
-    ]);
+    const overview = await getModelDetail({
+      data: { model: params.model, tab: deps.tab, task: deps.task },
+    });
     if (!overview) throw notFound();
+    const candidate =
+      overview.tab === "versions" &&
+      overview.versions.find(
+        ({ version, current }) =>
+          version.id === deps.version && version.artifact && !current,
+      );
+    const comparison = candidate
+      ? await getVersionComparison({
+          data: { model: params.model, version: candidate.version.id },
+        })
+      : null;
     return { ...overview, comparison };
   },
   staticData: {

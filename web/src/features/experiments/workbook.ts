@@ -39,7 +39,7 @@ import {
 import { m } from "../../paraglide/messages";
 import { formatDay } from "../../ui/Day";
 import { formatList } from "../../ui/lists";
-import { modelName } from "../../ui/model-names";
+import { countedClassesLabel, modelName } from "../../ui/model-names";
 import { observationQuestion } from "./copy";
 import { exclusionLabel, summaryMeasureLabel } from "./labels";
 
@@ -255,6 +255,10 @@ function provenance(
 ): WorkbookCell[][] {
   const fields: [label: string, value: WorkbookCell][] = [
     [m.model_label(), textCell(modelName(model))],
+    [
+      m.model_counted_classes_label(),
+      textCell(countedClassesLabel(model.countedClasses, model.id)),
+    ],
     [m.version_label(), textCell(effectiveVersionId ?? m.exp_no_version())],
     [m.experiment_field_plant_material(), fieldCell(experiment.plantMaterial)],
     [m.explant_type_label(), fieldCell(experiment.explantType)],

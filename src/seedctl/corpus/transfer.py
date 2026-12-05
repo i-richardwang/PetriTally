@@ -17,6 +17,7 @@ from seedctl.corpus.manifest import (
     CorpusManifest,
     ManifestImage,
     blob_path,
+    check_manifest_scope,
     encode_corpus_manifest,
     manifest_path,
     normalize_tag,
@@ -66,17 +67,6 @@ def _clean_tag(tag: str | None) -> str | None:
         return normalize_tag(tag)
     except (TypeError, ValueError) as error:
         raise CorpusTransferError(str(error)) from error
-
-
-def _check_scope(manifest: CorpusManifest, model: str, tag: str | None) -> None:
-    if manifest.model_id != model:
-        raise CorpusTransferError(
-            f"Manifest describes another model: {manifest.model_id}"
-        )
-    if (manifest.tag.casefold() if manifest.tag is not None else None) != (
-        tag.casefold() if tag is not None else None
-    ):
-        raise CorpusTransferError(f"Manifest describes another tag: {manifest.tag}")
 
 
 def _image_url(digest: str) -> str:
@@ -151,9 +141,9 @@ def _fetch_manifest(
     )
     try:
         manifest = CorpusManifest.from_document(json.loads(contents))
+        check_manifest_scope(manifest, model, tag)
     except (TypeError, ValueError) as error:
         raise CorpusTransferError(str(error)) from error
-    _check_scope(manifest, model, tag)
     return manifest
 
 
@@ -218,6 +208,7 @@ def push_corpus(
             "corpus-manifest", json.loads(source.read_text(encoding="utf-8"))
         )
         manifest = CorpusManifest.decode(document, "manifest")
+        check_manifest_scope(manifest, model, tag)
         manifest_bytes = encode_corpus_manifest(document)
     except FileNotFoundError as error:
         raise CorpusTransferError(
@@ -225,7 +216,6 @@ def push_corpus(
         ) from error
     except (TypeError, ValueError) as error:
         raise CorpusTransferError(str(error)) from error
-    _check_scope(manifest, model, tag)
     blobs = [_manifest_blob(root, image) for image in manifest.images]
     with authorized_client(
         server_url, token, timeout=TRANSFER_TIMEOUT, transport=transport

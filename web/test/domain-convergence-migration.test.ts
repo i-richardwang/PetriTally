@@ -2,18 +2,36 @@ import { expect, test } from "bun:test";
 import { PGlite } from "@electric-sql/pglite";
 import { sql } from "drizzle-orm";
 import postgres from "postgres";
+import { z } from "zod";
 
 import journal from "../drizzle/meta/_journal.json";
 import { detectionResultSchema } from "../src/domain/detection/schema";
-import { modelVersionSchema } from "../src/domain/models/schema";
+import { sheetRows } from "../src/domain/experiments/sheet";
+import {
+  DEFAULT_MODEL_ANNOTATION,
+  modelVersionSchema,
+} from "../src/domain/models/schema";
 import { YOLO26N_WHOLE_RECIPE } from "../src/domain/training/recipes";
+import { experimentWorkbook } from "../src/features/experiments/workbook";
+import {
+  changesetDetail,
+  decideImageSuggestions,
+} from "../src/server/annotations/public";
 import { addModelSamples, setSampleSplit } from "../src/server/corpus/samples";
+import { setExperimentVersionPin } from "../src/server/experiments/lifecycle";
+import type { Executor } from "../src/server/infra/db/client";
 import { connect } from "../src/server/infra/db/connection";
+import { experimentDesign } from "../src/server/queries/experiment-design";
+import { experimentRecords } from "../src/server/queries/experiment-records";
+import { versionOptions } from "../src/server/queries/model-options";
 
 const MIGRATION = "0022_domain_model_convergence";
 
-async function applyUpTo0021(exec: (statement: string) => Promise<unknown>) {
-  for (const { tag } of journal.entries.filter((e) => e.tag < MIGRATION)) {
+async function applyUpTo0021(
+  exec: (statement: string) => Promise<unknown>,
+  before = MIGRATION,
+) {
+  for (const { tag } of journal.entries.filter((e) => e.tag < before)) {
     for (const statement of (await Bun.file(`drizzle/${tag}.sql`).text()).split(
       "--> statement-breakpoint",
     )) {
@@ -313,6 +331,14 @@ test("0022 collapses legacy datasets into non-null model samples, tags, and scop
   }
 });
 
+async function historicalReading(experiment: string, db: Executor) {
+  const design = await experimentDesign(experiment, db);
+  const records = await experimentRecords(design!, db);
+  const cell = sheetRows(records)[0]!.cells[0]!;
+  const workbook = experimentWorkbook(records, "2026-01-03");
+  return { reading: cell.reading, workbook };
+}
+
 async function verifyFullUpgrade(url: string, populated: boolean) {
   const connection = await connect(url);
   const db = connection.db;
@@ -326,6 +352,11 @@ async function verifyFullUpgrade(url: string, populated: boolean) {
   const finishedRun = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
   const revision = crypto.randomUUID();
   const datasetId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+  const oldChangeset = "ffffffff-ffff-ffff-ffff-000000000001";
+  const legacySweep = "00000000-0000-0000-0000-000000000001";
+  const treatment = crypto.randomUUID();
+  const unit = crypto.randomUUID();
+  const day = crypto.randomUUID();
   const recipe = YOLO26N_WHOLE_RECIPE;
   const producer = {
     modelVersionId: "traditional-v1",
@@ -334,7 +365,7 @@ async function verifyFullUpgrade(url: string, populated: boolean) {
   };
   const outcome = {
     schemaVersion: 1 as const,
-    image: { digest: image, width: 10, height: 10 },
+    image: { digest: other, width: 10, height: 10 },
     producer,
     instances: [
       {
@@ -347,13 +378,14 @@ async function verifyFullUpgrade(url: string, populated: boolean) {
   };
 
   try {
-    await applyUpTo0021(run);
+    const unified = "0021_unified_annotation";
+    await applyUpTo0021(run, unified);
     if (populated) {
       const corpus = {
         description: "Field trial",
         snapshotId: null,
         fingerprint: null,
-        trainDigests: [future],
+        trainDigests: [future, other],
       };
       const artifact = {
         kind: "ultralytics",
@@ -402,26 +434,32 @@ async function verifyFullUpgrade(url: string, populated: boolean) {
 
       for (const statement of [
         "insert into users(id,name,email,email_verified,role,created_at,updated_at) values ('owner','Owner','owner@test',true,'member',now(),now())",
-        "insert into models(id,name,task,classes,counted_classes,area,annotation) values ('m','Model','object_detection','[\"seed\"]','[\"seed\"]','image','{}')",
+        `insert into models(id,name,task,classes,counted_classes,area,annotation) values ('m','Model','object_detection','["seed"]','["seed"]','image','${JSON.stringify(DEFAULT_MODEL_ANNOTATION)}')`,
         `insert into images(id,width,height,bytes,received_at) values ('${image}',10,10,1,now()),('${other}',10,10,1,now())`,
         `insert into unclear_images values ('${image}')`,
         `insert into datasets(id,name,model_id,created_at) values ('${datasetId}','Spring','m',now())`,
         `insert into dataset_images(dataset_id,image_id,filename,added_at) values ('${datasetId}','${image}','A.jpg',now()),('${datasetId}','${other}','B.jpg',now())`,
         `insert into photo_batches values ('${batch}','owner','Old','2020-01-01'),('${finishedRun}','owner','New','2021-01-01')`,
         `insert into photo_batch_photos values ('${batch}','${image}','earliest.jpg'),('${finishedRun}','${image}','later.jpg'),('${finishedRun}','${other}','other.jpg')`,
-        `insert into annotation_changesets(id,model_id,title,actor,instructions_hash,created_at) values ('${batch}','m','','agent','x',now())`,
-        `insert into annotation_changeset_images(changeset_id,image_id,full_scan,scan_status) values ('${batch}','${image}',true,'confirmed')`,
-        `insert into annotation_revisions(id,image_id,model_id,actor,source,before_complete,complete,ops,delta,created_at) values ('${revision}','${image}','m','legacy','legacy',false,true,'[]','{"before":[],"after":[]}',now())`,
+        `insert into annotation_changesets(id,model_id,title,actor,instructions_hash,created_at) values ('${oldChangeset}','m','','agent','x',now())`,
+        `insert into annotation_changeset_images(changeset_id,image_id,full_scan) values ('${oldChangeset}','${image}',true)`,
+        `insert into annotation_revisions(id,image_id,model_id,changeset_id,actor,source,before_complete,complete,ops,delta,created_at) values ('${revision}','${image}','m','${oldChangeset}','legacy','legacy',false,true,'[]','{"before":[],"after":[]}',now())`,
         `insert into annotations(image_id,model_id,revision_id,document,updated_at,complete) values ('${image}','m','${revision}','{"image":{"digest":"${image}"},"instances":[]}',now(),true)`,
-        `insert into annotation_runs(id,image_id,model_id,definition,status,completed,total,created_at,updated_at,result) values ('${finishedRun}','${image}','m','{}','succeeded',1,1,now(),now(),'{"changesetId":"${batch}","document":{"instances":[]}}'),('historical-run','${other}','m','{"baseRevisionId":"${revision}","inputUncertainIds":null,"config":{"rules":"Box every seed","halo":4}}','running',0,1,now(),now(),null)`,
+        `insert into annotation_runs(id,image_id,model_id,definition,status,completed,total,created_at,updated_at,result) values ('${finishedRun}','${image}','m','{}','succeeded',1,1,now(),now(),'{"changesetId":"${oldChangeset}","document":{"instances":[]}}'),('historical-run','${other}','m','{"baseRevisionId":"${revision}","inputUncertainIds":null,"config":{"rules":"Box every seed","halo":4}}','running',0,1,now(),now(),null)`,
+        `insert into annotation_runs(id,image_id,model_id,definition,status,completed,total,created_at,updated_at,result)
+          values ('${legacySweep}','${other}','m','{"scope":[{"x":0,"y":0,"width":10,"height":10}]}','succeeded',1,1,now(),now(),
+          '{"document":{"instances":[{"id":"old-box","class":"seed","bbox":{"x":1,"y":1,"width":2,"height":2}}]}}')`,
         `insert into annotation_tasks(run_id,task_id,region) values ('${finishedRun}','finished','{}'),('historical-run','active','{}')`,
         `insert into annotation_previews(run_id,task_id,proposal_id,response) values ('${finishedRun}','finished','p','{}'),('historical-run','active','q','{}')`,
         `insert into model_versions(id,model_id,created_at,classes,source,artifact) values ('traditional-v1','m',now(),'["seed"]','{"kind":"builtin","definition":"traditional-v1"}','{"kind":"traditional","digest":"${digest}"}')`,
         "update models set current_version_id='traditional-v1'",
         `insert into experiments(id,name,inoculated_on,created_at,plant_material,explant_type,base_medium,notes) values ('${exp}','Legacy','2026-01-01',now(),'','','','')`,
-        `insert into experiment_observations(experiment_id,id,inoculated_on,observed_on,note,model_id,counted_classes,created_at) values ('${exp}','${crypto.randomUUID()}','2026-01-01','2026-01-02','','m','["seed"]',now())`,
-        `insert into inference_tasks(image_id,model_version_id,status,created_at,available_at) values ('${image}','traditional-v1','queued',now(),now())`,
-        `insert into inference_outcomes(image_id,model_version_id,recorded_at,document) values ('${image}','traditional-v1',now(),'${JSON.stringify(oldOutcome)}')`,
+        `insert into experiment_observations(experiment_id,id,inoculated_on,observed_on,note,model_id,counted_classes,created_at) values ('${exp}','${day}','2026-01-01','2026-01-02','','m','["seed"]',now())`,
+        `insert into experiment_treatments(experiment_id,id,name,note,position) values ('${exp}','${treatment}','T','',1)`,
+        `insert into experiment_units(experiment_id,id,code,treatment_id) values ('${exp}','${unit}','T-1','${treatment}')`,
+        `insert into experiment_observation_images(experiment_id,id,unit_id,observation_id,image_id,filename) values ('${exp}','${crypto.randomUUID()}','${unit}','${day}','${other}','only-detection.jpg')`,
+        `insert into inference_tasks(image_id,model_version_id,status,created_at,available_at) values ('${image}','traditional-v1','queued',now(),now()), ('${other}','traditional-v1','queued',now(),now())`,
+        `insert into inference_outcomes(image_id,model_version_id,recorded_at,document) values ('${other}','traditional-v1',now(),'${JSON.stringify(oldOutcome)}')`,
         `insert into model_versions(id,model_id,created_at,classes,source,artifact,weights_key,selected_epoch) values ('yolo','m',now(),'["seed"]','${JSON.stringify(source)}','${JSON.stringify(artifact)}','existing/object-key',1)`,
         `insert into dataset_snapshots(id,dataset_id,model_id,created_at,classes,area) values ('snapshot','${datasetId}','m',now(),'["seed"]','image')`,
         `insert into dataset_snapshot_images(snapshot_id,model_id,image_id,split,annotation) values ('snapshot','m','${image}','train','{"image":{"digest":"${image}"}}')`,
@@ -447,7 +485,37 @@ async function verifyFullUpgrade(url: string, populated: boolean) {
       }
     }
 
-    await applyConvergence(run);
+    for (const statement of (
+      await Bun.file(`drizzle/${unified}.sql`).text()
+    ).split("--> statement-breakpoint")) {
+      if (statement.trim()) await run(statement);
+    }
+    const before =
+      populated &&
+      (await db.transaction(async (tx) => {
+        // Expose 0021's observation binding and unclear membership to the production
+        // reader. There is no pin or archive state in 0021.
+        await tx.execute(sql`create temp view experiments as select e.*,
+        (select o.model_id from public.experiment_observations o where o.experiment_id=e.id limit 1) as model_id,
+        null::text as pinned_version_id, null::timestamptz as archived_at from public.experiments e`);
+        await tx.execute(sql`create temp view images as select i.*,
+        exists(select from public.unclear_images u where u.image_id=i.id) as unclear from public.images i`);
+        const reading = await historicalReading(exp, tx);
+        await tx.execute(sql`drop view pg_temp.experiments, pg_temp.images`);
+        expect(reading.reading).toMatchObject({
+          source: "detection",
+          count: 1,
+        });
+        const sheet = reading.workbook.sheets[0]!;
+        expect(sheet.rows[sheet.stickyRows]!.at(-1)).toEqual({
+          kind: "count",
+          count: 1,
+        });
+        return reading;
+      }));
+    await db.transaction((tx) =>
+      applyConvergence((s) => tx.execute(sql.raw(s))),
+    );
 
     const { installBuiltinModels, toModelVersion } =
       await import("../src/server/models/registry");
@@ -482,7 +550,7 @@ async function verifyFullUpgrade(url: string, populated: boolean) {
       allModels.find((m) => m.id === "seed-detector")?.currentVersionId,
     ).toBeNull();
     const versions = await db.select().from(modelVersions);
-    if (!populated) {
+    if (!before) {
       expect(versions).toEqual([]);
       return;
     }
@@ -509,7 +577,7 @@ async function verifyFullUpgrade(url: string, populated: boolean) {
         .sort((a, b) => a.id.localeCompare(b.id)),
     ).toEqual([
       { id: image, split: "train" },
-      { id: other, split: "val" },
+      { id: other, split: "train" },
     ]);
     expect((await db.select().from(trainingJobs))[0]?.scopeLabel).toBe(
       "Spring",
@@ -521,7 +589,21 @@ async function verifyFullUpgrade(url: string, populated: boolean) {
       { id: revision, actor: "system", source: "human" },
     ]);
     const runs = await db.select().from(annotationRuns);
-    expect(runs.find((r) => r.id === finishedRun)?.changesetId).toBe(batch);
+    const normalizedChangeset = z.uuid().parse(revs[0]!.changesetId);
+    expect(normalizedChangeset).not.toBe(oldChangeset);
+    expect(runs.find((r) => r.id === finishedRun)?.changesetId).toBe(
+      normalizedChangeset,
+    );
+    for (const row of runs) expect(z.uuid().parse(row.id)).toBe(row.id);
+    const migrated = runs.find(
+      (r) => r.status === "succeeded" && r.id !== finishedRun,
+    )!;
+    const changeset = await changesetDetail(
+      z.uuid().parse(migrated.changesetId),
+      db,
+    );
+    const opId = z.uuid().parse(changeset.ops[0]!.id);
+    expect(changeset.images[0]?.imageId).toBe(other);
     const activeRun = runs.find((r) => r.status === "running")!;
     expect(activeRun.definition).toMatchObject({
       baseRevisionId: revision,
@@ -533,6 +615,10 @@ async function verifyFullUpgrade(url: string, populated: boolean) {
       (await db.select().from(annotationPreviews)).map((p) => p.taskId),
     ).toEqual(["active"]);
     expect(await db.select().from(annotationTasks)).toHaveLength(2);
+
+    expect((await db.select().from(annotationPreviews))[0]?.runId).toBe(
+      activeRun.id,
+    );
 
     // Retired traditional-v1, YOLO provenance, epochs, and future split lock
     expect(allModels.find((m) => m.id === "m")?.currentVersionId).toBe("yolo");
@@ -546,11 +632,43 @@ async function verifyFullUpgrade(url: string, populated: boolean) {
       "retired",
     );
     expect(await db.select().from(experiments)).toMatchObject([
-      { id: exp, modelId: "m", pinnedVersionId: null, archivedAt: null },
+      {
+        id: exp,
+        modelId: "m",
+        pinnedVersionId: "traditional-v1",
+        archivedAt: null,
+      },
     ]);
-    expect(await db.select().from(inferenceTasks)).toMatchObject([
-      { status: "failed" },
-    ]);
+    expect(
+      (await db.select().from(inferenceTasks)).map((t) => t.status).sort(),
+    ).toEqual(["failed", "succeeded"]);
+    expect(await historicalReading(exp, db)).toEqual(before);
+    expect(await versionOptions("m", db)).toEqual([{ id: "yolo" }]);
+    await setExperimentVersionPin(
+      { experiment: exp, versionId: "traditional-v1" },
+      db,
+    );
+    await setExperimentVersionPin({ experiment: exp, versionId: null }, db);
+    await expect(
+      setExperimentVersionPin(
+        { experiment: exp, versionId: "traditional-v1" },
+        db,
+      ),
+    ).rejects.toThrow(/retired/);
+    const decision = await db.transaction((tx) =>
+      decideImageSuggestions(
+        { modelId: "m", digest: other },
+        "owner",
+        {
+          ids: [opId],
+          kind: "reject",
+          scope: "focused",
+          expectedRevisionId: null,
+        },
+        tx,
+      ),
+    );
+    expect(decision).toMatchObject({ skippedCount: 0, remaining: 0 });
     const [reading] = await db.select().from(inferenceOutcomes);
     expect(detectionResultSchema.parse(reading!.document)).toEqual(outcome);
     expect(reading!.tally).toEqual({ seed: 1 });
@@ -574,9 +692,35 @@ async function verifyFullUpgrade(url: string, populated: boolean) {
       trainMembershipKnown: true,
       recipe,
     });
-    expect(await db.select().from(trainingRecordTrainImages)).toEqual([
+    expect(
+      await db
+        .select()
+        .from(trainingRecordTrainImages)
+        .orderBy(trainingRecordTrainImages.imageId),
+    ).toEqual([
+      { recordId: yolo.trainingRecordId!, modelId: "m", imageId: other },
       { recordId: yolo.trainingRecordId!, modelId: "m", imageId: future },
     ]);
+    await expect(
+      run(
+        `insert into training_jobs(id,model_id,attempt,status) values ('${yolo.trainingRecordId}','m',0,'queued')`,
+      ),
+    ).rejects.toMatchObject({
+      cause: {
+        code: "23503",
+        message: expect.stringContaining("training_jobs_record_fk"),
+      },
+    });
+    await expect(
+      run(
+        `update model_versions set source='{"kind":"training_run"}', training_attempt=1 where id='yolo'`,
+      ),
+    ).rejects.toMatchObject({
+      cause: {
+        code: "23514",
+        message: expect.stringContaining("model_versions_source_check"),
+      },
+    });
     expect(await db.select().from(trainingEpochs)).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ runId: "managed", attempt: 1, fitness: 0.8 }),

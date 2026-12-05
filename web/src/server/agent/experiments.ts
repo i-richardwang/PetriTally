@@ -182,8 +182,8 @@ export const experimentOperations = [
       .omit({ modelId: true })
       .extend({ model: experimentRequestSchema.shape.modelId }),
     output: experimentSchema,
-    handler: (input, db) =>
-      createExperiment({ ...input, modelId: input.model }, db),
+    handler: ({ model: modelId, ...input }, db) =>
+      createExperiment({ ...input, modelId }, db),
   }),
   command({
     scopes: ["experiments"],
@@ -196,8 +196,8 @@ export const experimentOperations = [
       .omit({ modelId: true })
       .extend({ model: experimentUpdateSchema.shape.modelId }),
     output: experimentSchema,
-    handler: (input, db) =>
-      updateExperiment({ ...input, modelId: input.model }, db),
+    handler: ({ model: modelId, ...input }, db) =>
+      updateExperiment({ ...input, modelId }, db),
   }),
   command({
     scopes: ["experiments"],

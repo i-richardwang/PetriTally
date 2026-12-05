@@ -11,7 +11,7 @@ import {
   publication,
   recipe,
   trainer,
-  trainingDataset,
+  trainingModel,
 } from "../testing/training";
 import { saveTrainingArtifactPart } from "./artifacts";
 import { controlTrainingRun } from "./control";
@@ -22,7 +22,7 @@ import { readTrainingSnapshot } from "./snapshots";
 const account = (await signInAs("member")).user.id;
 
 async function preparedPublication(name: string) {
-  const modelId = await trainingDataset(name);
+  const modelId = await trainingModel(name);
   const owner = await trainer(`${name}-worker`);
   const run = await createTrainingRun(
     modelId,

@@ -50,16 +50,8 @@ export async function releasePlacedPhotos(
       );
 }
 
-export async function removeInboxPhoto(owner: string, digest: string) {
-  await releasePlacedPhotos(owner, [digest], await database());
-}
-
-export async function clearInboxPhotos(owner: string) {
-  await (
-    await database()
-  )
-    .delete(photoInbox)
-    .where(eq(photoInbox.ownerId, owner));
+export async function removeInboxPhotos(owner: string, digests: string[]) {
+  await releasePlacedPhotos(owner, digests, await database());
 }
 
 const byFilename = new Intl.Collator("en", { numeric: true });

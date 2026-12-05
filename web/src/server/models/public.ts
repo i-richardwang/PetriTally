@@ -14,6 +14,7 @@ export {
   deleteModel,
   listModels,
   listModelVersions,
+  lockCorpus,
   readModelVersion,
   registerModelVersion,
   requireModel,

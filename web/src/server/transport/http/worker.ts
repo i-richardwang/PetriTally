@@ -18,8 +18,6 @@ import { bearerToken } from "../../auth/public";
 import { authenticateWorker } from "../../workers/public";
 import { httpFailure } from "./failure";
 
-export const workerFailure = httpFailure;
-
 export class WorkerRequestError extends Error {
   constructor(
     message: string,
@@ -32,7 +30,7 @@ export class WorkerRequestError extends Error {
 function refuseOtherProtocol(request: Request): Response | null {
   const stated = request.headers.get(WORKER_PROTOCOL_HEADER);
   if (stated === String(WORKER_PROTOCOL)) return null;
-  return workerFailure(
+  return httpFailure(
     `This workbench speaks worker protocol ${WORKER_PROTOCOL}, not ${stated ?? "none"}; install the worker package it ships`,
     426,
     { Upgrade: `seedbuddy-worker/${WORKER_PROTOCOL}` },
@@ -46,9 +44,9 @@ export const requireEnrolledWorker = createMiddleware().server(
     try {
       const token = bearerToken(request);
       const worker = token ? await authenticateWorker(token) : null;
-      if (!worker) return workerFailure("Unknown worker token", 401);
+      if (!worker) return httpFailure("Unknown worker token", 401);
       if (worker.suspended)
-        return workerFailure(
+        return httpFailure(
           "The account this worker belongs to is suspended; start the worker again once the account is reinstated",
           403,
         );
@@ -107,9 +105,9 @@ export function workerErrorResponse(
 ): Response {
   const message = error instanceof Error ? error.message : String(error);
   const status = statusOf(error);
-  if (status !== null) return workerFailure(message, status);
+  if (status !== null) return httpFailure(message, status);
   console.error(`${operation}: ${message}`);
-  return workerFailure(operation, 500);
+  return httpFailure(operation, 500);
 }
 
 export function parseAttemptOwner(

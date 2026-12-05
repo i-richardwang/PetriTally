@@ -23,7 +23,7 @@ import {
   freezeSamples,
   recipe,
   trainer,
-  trainingDataset,
+  trainingModel,
 } from "../testing/training";
 import { controlTrainingRun } from "./control";
 import { createTrainingRun } from "./runs";
@@ -36,7 +36,7 @@ test("snapshot access distinguishes a missing run from a run the worker does not
   await expect(
     snapshotForRun("missing-snapshot-run", owner),
   ).rejects.toBeInstanceOf(TrainingRunNotFoundError);
-  const modelId = await trainingDataset("snapshot-access-dataset");
+  const modelId = await trainingModel("snapshot-access-dataset");
   const run = await createTrainingRun(
     modelId,
     { recipe, targetWorkerId: owner.workerId },

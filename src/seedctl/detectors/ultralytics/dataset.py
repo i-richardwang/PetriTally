@@ -1,13 +1,12 @@
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import shutil
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TypedDict
+from typing import Literal, TypedDict
 
 from seedctl.contracts.annotation import AnnotationInstance
 from seedctl.contracts.coverage import MODEL_AREAS, ImageCoverage, ModelArea
@@ -16,9 +15,6 @@ from seedctl.corpus.manifest import AnnotatedImage, verified_blob
 from seedctl.image_geometry.window import PixelWindow, coverage_window
 from seedctl.io.files import atomic_directory
 from seedctl.io.image_io import CANONICAL_EXTENSION, image_shape
-
-DEFAULT_VALIDATION_FRACTION = 0.2
-DEFAULT_SEED = 0
 
 
 class DatasetSplitError(ValueError):
@@ -37,8 +33,6 @@ class YoloManifestImage(TypedDict):
 class YoloDatasetManifest(TypedDict):
     class_names: list[str]
     area: ModelArea
-    seed: int
-    validation_fraction: float
     images: list[YoloManifestImage]
 
 
@@ -49,7 +43,7 @@ class DatasetImage:
     height: int
     instances: tuple[AnnotationInstance, ...]
     file_path: Path
-    split: str | None
+    split: Literal["train", "val"]
     coverage: ImageCoverage | None
 
 
@@ -79,53 +73,28 @@ def _link_or_copy(source: Path, destination: Path) -> None:
         shutil.copy2(source, destination)
 
 
-def assign_splits(
-    images: Sequence[DatasetImage], validation_fraction: float, seed: int
-) -> dict[str, str]:
-    """Preserve recorded splits; deterministically assign the rest to fill the validation quota."""
-    splits = {image.digest: image.split for image in images if image.split}
-    unassigned = sorted(
-        (image for image in images if image.split is None),
-        key=lambda image: hashlib.sha256(f"{seed}:{image.digest}".encode()).hexdigest(),
-    )
-    if unassigned:
-        recorded_val = sum(split == "val" for split in splits.values())
-        recorded_train = len(splits) - recorded_val
-        quota = round(len(images) * validation_fraction) - recorded_val
-        quota = max(quota, 1 - recorded_val)
-        quota = min(quota, len(unassigned) - (1 - min(recorded_train, 1)))
-        for index, image in enumerate(unassigned):
-            splits[image.digest] = "val" if index < quota else "train"
-    return splits
-
-
 def export_dataset_images(
     images: Sequence[DatasetImage],
     class_names: Sequence[str],
     output_dir: str | Path,
     *,
     area: ModelArea,
-    validation_fraction: float = DEFAULT_VALIDATION_FRACTION,
-    seed: int = DEFAULT_SEED,
     link_images: bool = False,
 ) -> YoloDatasetManifest:
     classes = tuple(class_names)
     class_indices = {name: index for index, name in enumerate(classes)}
-    if not 0.0 < validation_fraction < 1.0:
-        raise ValueError("Validation fraction must be between zero and one")
     if area not in MODEL_AREAS:
         raise ValueError(f"Unknown inference area: {area!r}")
     if area == "image" and any(image.coverage for image in images):
-        raise ValueError("A image export frames no image to a dish")
+        raise ValueError("Whole-image export cannot use dish coverage")
 
-    splits = assign_splits(images, validation_fraction, seed)
-    if set(splits.values()) != {"train", "val"}:
+    if {image.split for image in images} != {"train", "val"}:
         raise DatasetSplitError("YOLO dataset requires both train and val images")
     manifest_images: list[YoloManifestImage] = []
 
     with atomic_directory(output_dir) as working:
         for image in sorted(images, key=lambda item: item.digest):
-            split = splits[image.digest]
+            split = image.split
             source = image.file_path
             require_image_dimensions(
                 image_shape(source), image.width, image.height, image.digest
@@ -164,8 +133,6 @@ def export_dataset_images(
         manifest = YoloDatasetManifest(
             class_names=list(classes),
             area=area,
-            seed=seed,
-            validation_fraction=validation_fraction,
             images=manifest_images,
         )
         (working / "manifest.json").write_text(
@@ -201,8 +168,6 @@ def export_yolo_dataset(
     output_dir: str | Path,
     *,
     area: ModelArea,
-    validation_fraction: float = DEFAULT_VALIDATION_FRACTION,
-    seed: int = DEFAULT_SEED,
 ) -> YoloDatasetManifest:
     images = [
         DatasetImage(
@@ -220,8 +185,6 @@ def export_yolo_dataset(
         images,
         class_names,
         output_dir,
-        validation_fraction=validation_fraction,
-        seed=seed,
         area=area,
     )
 
@@ -233,12 +196,9 @@ def prepare_yolo_dataset(
     output_dir: Path,
     *,
     area: ModelArea,
-    seed: int,
 ) -> Path:
     if (output_dir / "manifest.json").is_file():
         read_export(output_dir)
     else:
-        export_yolo_dataset(
-            annotated, class_names, data_root, output_dir, area=area, seed=seed
-        )
+        export_yolo_dataset(annotated, class_names, data_root, output_dir, area=area)
     return output_dir / "dataset.yaml"
