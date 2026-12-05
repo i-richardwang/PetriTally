@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 
 import { and, asc, desc, eq, gt, inArray, not, or } from "drizzle-orm";
 
-import { DatasetNotFoundError } from "../../domain/datasets/errors";
 import {
   TrainingRunConflictError,
   TrainingRunNotFoundError,
@@ -20,7 +19,7 @@ import {
   canTrain,
   type WorkerIdentity,
 } from "../../domain/workers/schema";
-import { readDataset } from "../datasets/public";
+import { lockCorpus } from "../corpus/public";
 import {
   type Executor,
   operationTime,
@@ -28,7 +27,6 @@ import {
   transaction,
 } from "../infra/db/client";
 import {
-  datasetSnapshots,
   inferenceAttempts,
   trainingAttempts,
   trainingJobs,
@@ -44,7 +42,7 @@ import {
   toTrainingRun,
 } from "./records";
 import { ownershipConflict, requireTrainingRun } from "./runs-access";
-import { createDatasetSnapshot } from "./snapshots";
+import { createDatasetSnapshot, snapshotScopeLabel } from "./snapshots";
 import { sentToWorker, validateTrainingTarget } from "./targets";
 
 const MESSAGE_LIMIT = 2000;
@@ -194,15 +192,11 @@ export async function trainingLeaseIsHeld(
 }
 
 export async function latestTrainingRun(
-  datasetId: string,
+  modelId: string,
   db: Executor,
 ): Promise<TrainingRun | null> {
   const [row] = await selectTrainingJob(db)
-    .innerJoin(
-      datasetSnapshots,
-      eq(datasetSnapshots.id, trainingJobs.datasetSnapshotId),
-    )
-    .where(eq(datasetSnapshots.datasetId, datasetId))
+    .where(eq(trainingJobs.modelId, modelId))
     .orderBy(desc(trainingRecords.createdAt), desc(trainingJobs.id))
     .limit(1);
   return row ? toTrainingRun(row) : null;
@@ -222,24 +216,30 @@ export async function activeTrainingRun(
 }
 
 export async function createTrainingRun(
-  datasetId: string,
-  recipe: TrainingRecipe,
-  targetWorkerId: string | null,
+  modelId: string,
+  {
+    tagIds,
+    recipe,
+    targetWorkerId,
+  }: {
+    tagIds?: string[];
+    recipe: TrainingRecipe;
+    targetWorkerId: string | null;
+  },
   user: string,
 ): Promise<TrainingRun> {
   return transaction(async (db) => {
     await validateTrainingTarget(targetWorkerId, user, db);
-    const dataset = await readDataset(datasetId, db);
-    if (!dataset)
-      throw new DatasetNotFoundError(`Unknown dataset: ${datasetId}`);
-    const active = await activeTrainingRun(dataset.modelId, db);
+    await lockCorpus(modelId, db);
+    const active = await activeTrainingRun(modelId, db);
     if (active) {
       throw new TrainingRunConflictError(
-        `Training run ${active.id} is still active for ${dataset.modelId}`,
+        `Training run ${active.id} is still active for ${modelId}`,
       );
     }
     const at = await operationTime(db);
-    const snapshot = await createDatasetSnapshot(datasetId, at, db);
+    const snapshot = await createDatasetSnapshot(modelId, { tagIds }, at, db);
+    const scopeLabel = await snapshotScopeLabel(modelId, tagIds, db);
     const runId = trainingRunId(randomUUID());
     await db.insert(trainingRecords).values({
       id: runId,
@@ -253,6 +253,7 @@ export async function createTrainingRun(
         .insert(trainingJobs)
         .values({
           id: runId,
+          scopeLabel,
           modelId: snapshot.modelId,
           datasetSnapshotId: snapshot.id,
           attempt: 0,

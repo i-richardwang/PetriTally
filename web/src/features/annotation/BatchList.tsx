@@ -52,7 +52,7 @@ export function BatchList({
         <tr>
           <TableHead>{m.batch_column_batch()}</TableHead>
           <TableHead>{m.batch_column_progress()}</TableHead>
-          <TableHead numeric>{m.dataset_images()}</TableHead>
+          <TableHead numeric>{m.corpus_images()}</TableHead>
           <TableHead>{m.batch_column_created()}</TableHead>
           <TableHead>{m.status_label()}</TableHead>
         </tr>
@@ -81,7 +81,7 @@ export function BatchList({
               <TableCell cellLabel={m.batch_column_progress()}>
                 <Progress batch={batch} />
               </TableCell>
-              <TableCell cellLabel={m.dataset_images()} numeric>
+              <TableCell cellLabel={m.corpus_images()} numeric>
                 <Flexbox horizontal align="center" gap={8} justify="flex-end">
                   {batch.valImages > 0 ? (
                     <Tag size="small" color="warning">

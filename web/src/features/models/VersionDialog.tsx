@@ -264,6 +264,7 @@ function Comparison({
         <Text type="tertiary">{m.version_dialog_waiting()}</Text>
       )}
       <ImageTable
+        model={model.id}
         classes={model.classes}
         currentLabel={currentLabel}
         images={comparison.images}
@@ -346,12 +347,14 @@ function errorOf(
 }
 
 function ImageTable({
+  model,
   classes,
   currentLabel,
   images,
 }: {
   classes: readonly string[];
   currentLabel: string | null;
+  model: string;
   images: readonly ComparedImage[];
 }) {
   const sorted = [...images].sort(
@@ -400,7 +403,7 @@ function ImageTable({
           {sorted.map((image) => (
             <TableRow key={image.digest}>
               <TableCell cellSlot="title">
-                <ImageName image={image} />
+                <ImageName model={model} image={image} />
               </TableCell>
               {classes.map((name) => (
                 <TableCell
@@ -439,8 +442,8 @@ function ImageTable({
   );
 }
 
-function ImageName({ image }: { image: ComparedImage }) {
-  if (!image.dataset) {
+function ImageName({ model, image }: { model: string; image: ComparedImage }) {
+  if (!image.filename) {
     return (
       <Text as="span" type="tertiary">
         <IdentifierName id={image.digest} />
@@ -451,12 +454,13 @@ function ImageName({ image }: { image: ComparedImage }) {
     <TextLink
       render={
         <Link
-          to="/datasets/$dataset/$digest"
-          params={{ dataset: image.dataset.id, digest: image.digest }}
+          to="/models/$model/images/$digest"
+          params={{ model, digest: image.digest }}
+          search={{ show: "detection" }}
         />
       }
     >
-      {image.dataset.filename}
+      {image.filename}
     </TextLink>
   );
 }

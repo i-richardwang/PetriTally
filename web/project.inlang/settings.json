@@ -12,7 +12,7 @@
       "./messages/models/{locale}.json",
       "./messages/auth/{locale}.json",
       "./messages/experiments/{locale}.json",
-      "./messages/datasets/{locale}.json",
+      "./messages/corpus/{locale}.json",
       "./messages/annotation/{locale}.json",
       "./messages/training/{locale}.json",
       "./messages/users/{locale}.json",

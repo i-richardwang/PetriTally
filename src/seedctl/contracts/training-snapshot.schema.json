@@ -11,10 +11,6 @@
       "type": "string",
       "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
     },
-    "datasetId": {
-      "type": "string",
-      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
-    },
     "modelId": {
       "type": "string",
       "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
@@ -222,7 +218,6 @@
   "required": [
     "schemaVersion",
     "id",
-    "datasetId",
     "modelId",
     "classes",
     "area",

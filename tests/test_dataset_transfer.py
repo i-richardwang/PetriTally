@@ -315,7 +315,11 @@ def _receiver(*, existing: bool = False, refusal: str | None = None):
         received.append((request.method, request.url.path, request.content))
         if request.url.path == "/api/transfer/datasets/seeds":
             if request.method == "GET":
-                return httpx.Response(200 if existing else 404)
+                return (
+                    httpx.Response(200, json=_manifest())
+                    if existing
+                    else httpx.Response(404)
+                )
             if refusal is not None:
                 return httpx.Response(409, json={"error": refusal})
             return httpx.Response(201, json={"dataset": {"id": "seeds"}})

@@ -26,8 +26,7 @@ async function preparedPublication(name: string) {
   const owner = await trainer(`${name}-worker`);
   const run = await createTrainingRun(
     dataset.id,
-    recipe,
-    owner.workerId,
+    { recipe, targetWorkerId: owner.workerId },
     account,
   );
   expect((await claimTrainingRun(owner))?.id).toBe(run.id);

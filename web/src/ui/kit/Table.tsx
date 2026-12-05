@@ -146,7 +146,7 @@ export function TableBody({ className, ...props }: ComponentProps<"tbody">) {
 
 // Interactive descendants and selection cells excluded from whole-row click forwarding.
 const CONTROLS =
-  "a, button, input, select, textarea, label, [role='button'], [role='checkbox'], [role='switch'], [role='menuitem'], .ui-table-selection-column";
+  "a, button, input, select, textarea, label, [role='button'], [role='checkbox'], [role='combobox'], [role='switch'], [role='menuitem'], .ui-table-selection-column";
 
 // Forward row clicks to the title anchor with modifiers intact, keeping a single keyboard tab stop.
 function clickTitleLink(event: MouseEvent<HTMLTableRowElement>) {

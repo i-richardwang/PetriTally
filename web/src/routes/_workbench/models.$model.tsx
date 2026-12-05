@@ -1,24 +1,43 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { Beaker, ChartLine, Images, Network, Upload } from "lucide-react";
+import {
+  Beaker,
+  Download,
+  FileArchive,
+  Images,
+  Network,
+  Tags,
+  Upload,
+} from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
 
+import { identifierLabel } from "../../domain/identifiers/schema";
 import type { ModelDetail } from "../../domain/models/read-model";
-import { DatasetsGrid } from "../../features/datasets/DatasetsGrid";
-import { ImportDatasetDialog } from "../../features/datasets/ImportDatasetDialog";
+import {
+  DEFAULT_TRAINING_PRESET_ID,
+  TRAINING_PRESETS,
+} from "../../domain/training/recipes";
+import { AddSamplesDialog } from "../../features/corpus/AddSamplesDialog";
+import { CorpusTable } from "../../features/corpus/CorpusTable";
+import { ImportCorpusDialog } from "../../features/corpus/ImportCorpusDialog";
+import { ManageTagsDialog } from "../../features/corpus/ManageTagsDialog";
 import { bindingLabel } from "../../features/experiments/copy";
 import { AiReviewNotice } from "../../features/models/AiReviewNotice";
 import { modelCrumbs } from "../../features/models/crumbs";
+import { IterationsTable } from "../../features/models/IterationsTable";
+import { versionSourceLabel } from "../../features/models/labels";
 import { ModelMenu } from "../../features/models/ModelMenu";
 import { VersionDialog } from "../../features/models/VersionDialog";
-import { VersionsTable } from "../../features/models/VersionsTable";
-import { TrainingRunsTable } from "../../features/training/TrainingRunsTable";
+import { TrainButton } from "../../features/training/TrainButton";
+import { TrainDialog } from "../../features/training/TrainDialog";
 import { getModelDetail, getVersionComparison } from "../../functions/models";
 import { m } from "../../paraglide/messages";
 import { documentTitle } from "../../ui/documentTitle";
 import { Button } from "../../ui/kit/Button";
 import { Empty } from "../../ui/kit/Empty";
+import { Flexbox } from "../../ui/kit/Flex";
 import { PageHeaderSkeleton, TableSkeleton } from "../../ui/kit/PageSkeleton";
+import { StatisticHero } from "../../ui/kit/Statistic";
 import { Status } from "../../ui/kit/Status";
 import { CardGridSkeleton } from "../../ui/kit/SummaryCard";
 import {
@@ -29,6 +48,7 @@ import {
   TableHeader,
   TableRow,
 } from "../../ui/kit/Table";
+import { Tabs } from "../../ui/kit/Tabs";
 import { TextLink } from "../../ui/kit/TextLink";
 import { formatList } from "../../ui/lists";
 import { classLabel, modelName } from "../../ui/model-names";
@@ -41,6 +61,11 @@ import {
 } from "../../ui/Page";
 
 const modelSearchSchema = z.object({
+  tag: z.uuid().optional().catch(undefined),
+  tab: z
+    .enum(["versions", "samples", "experiments"])
+    .optional()
+    .catch(undefined),
   version: z.string().optional().catch(undefined),
 });
 
@@ -89,34 +114,34 @@ function ModelPage() {
     versions,
     experiments,
     currentVersionId,
-    datasets,
+    samples,
+    tags,
+    training,
+    confirmed,
+    validation,
+    activeExperimentsCount,
     runs,
     comparison,
     aiReview,
   } = Route.useLoaderData();
-  const { version: selectedVersion } = Route.useSearch();
+  const {
+    version: selectedVersion,
+    tab = "versions",
+    tag: requestedTag,
+  } = Route.useSearch();
+  const tag = tags.find((t) => t.id === requestedTag)?.id;
   const navigate = Route.useNavigate();
-  const [importing, setImporting] = useState(false);
+  const [dialog, setDialog] = useState<
+    "train" | "upload" | "experiment" | "tags" | "archive" | null
+  >(null);
+  const close = () => setDialog(null);
   const compared = versions.find(
     ({ version, current }) => version.id === selectedVersion && !current,
   );
 
-  const train = datasets[0] ? (
-    <Button
-      render={
-        <Link
-          to="/datasets/$dataset"
-          params={{ dataset: datasets[0].dataset.id }}
-        />
-      }
-    >
-      {m.model_open_training_dataset()}
-    </Button>
-  ) : (
-    <Button render={<Link to="/experiments" />}>
-      {m.dataset_open_experiments()}
-    </Button>
-  );
+  const current = versions.find((v) => v.current)?.version;
+  const setTag = (tag: string | undefined) =>
+    void navigate({ search: { tab: "samples", tag }, replace: true });
   return (
     <Page
       title={modelName(model)}
@@ -130,139 +155,219 @@ function ModelPage() {
         />
       }
     >
-      <AiReviewNotice model={model} summary={aiReview} />
-      <PageSection title={m.exp_linked()}>
-        <Table
-          aria-label={m.exp_linked()}
-          size="small"
-          narrow="cards"
-          empty={
-            experiments.length === 0 ? (
-              <Empty icon={Beaker} title={m.exp_none_linked()} />
-            ) : undefined
-          }
-        >
-          <TableHeader>
-            <tr>
-              <TableHead>{m.experiment_column_experiment()}</TableHead>
-              <TableHead>{m.exp_version_column()}</TableHead>
-              <TableHead className="w-28">{m.status_label()}</TableHead>
-              <TableHead className="w-24" numeric>
-                {m.units_label()}
-              </TableHead>
-              <TableHead className="w-24" numeric>
-                {m.experiment_column_observations()}
-              </TableHead>
-            </tr>
-          </TableHeader>
-          <TableBody>
-            {experiments.map((experiment) => (
-              <TableRow key={experiment.id} clickable>
-                <TableCell cellSlot="title">
-                  <TextLink
-                    className="block max-w-80 truncate"
-                    render={
-                      <Link
-                        to="/experiments/$experiment"
-                        params={{ experiment: experiment.id }}
-                      />
-                    }
-                  >
-                    {experiment.name}
-                  </TextLink>
-                </TableCell>
-                <TableCell cellLabel={m.exp_version_column()}>
-                  {bindingLabel(
-                    experiment.pinnedVersionId,
-                    experiment.pinnedVersionId ?? currentVersionId,
-                  )}
-                </TableCell>
-                <TableCell cellLabel={m.status_label()}>
-                  <Status tone={experiment.archivedAt ? "neutral" : "success"}>
-                    {experiment.archivedAt ? m.exp_archived() : m.exp_active()}
-                  </Status>
-                </TableCell>
-                <TableCell cellLabel={m.units_label()} numeric>
-                  {formatCount(experiment.units)}
-                </TableCell>
-                <TableCell
-                  cellLabel={m.experiment_column_observations()}
-                  numeric
+      <Tabs
+        activeKey={tab}
+        items={[
+          { key: "versions", label: m.corpus_versions_tab() },
+          { key: "samples", label: m.corpus_samples_tab() },
+          { key: "experiments", label: m.exp_linked() },
+        ]}
+        onChange={(tab) => void navigate({ search: { tab, tag } })}
+      />
+      {tab === "versions" && (
+        <>
+          <StatisticHero
+            title={m.versions_current()}
+            value={current ? identifierLabel(current.id) : m.exp_no_version()}
+            facts={[
+              current ? versionSourceLabel(current.source) : null,
+              m.corpus_linked_count({ count: activeExperimentsCount }),
+            ]}
+            aside={
+              <TrainButton
+                reviewed={confirmed}
+                training={training}
+                onClick={() => setDialog("train")}
+              />
+            }
+          />
+          <AiReviewNotice model={model} summary={aiReview} />
+          <PageSection title={m.corpus_iterations()}>
+            <IterationsTable
+              runs={runs}
+              versions={versions}
+              training={training}
+            />
+          </PageSection>
+        </>
+      )}
+      {tab === "samples" && (
+        <>
+          <StatisticHero
+            title={m.corpus_hero_reviewed()}
+            value={formatCount(confirmed)}
+            facts={[
+              m.corpus_train_count({
+                count: samples.filter((s) => s.split === "train").length,
+              }),
+              m.corpus_validation_count({ count: validation }),
+              m.corpus_new_count({ count: training.reviewedSinceLastRun }),
+              m.corpus_hero_images({ count: samples.length }),
+            ]}
+          />
+          <PageSection
+            title={m.corpus_samples()}
+            extra={
+              <Flexbox horizontal gap={6} wrap="wrap">
+                <Button
+                  type="primary"
+                  icon={Upload}
+                  onClick={() => setDialog("upload")}
                 >
-                  {formatCount(experiment.observations)}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </PageSection>
-      <PageSection title={m.model_versions()}>
-        <VersionsTable
-          versions={versions}
-          empty={
-            <Empty
-              icon={Network}
-              title={m.versions_empty()}
-              description={m.versions_empty_description()}
-              action={train}
-            />
-          }
-        />
-      </PageSection>
-
-      <PageSection
-        title={m.model_datasets()}
-        extra={
-          <Button size="small" icon={Upload} onClick={() => setImporting(true)}>
-            {m.dataset_import()}
-          </Button>
-        }
-      >
-        <DatasetsGrid
-          datasets={datasets}
-          empty={
-            <Empty
-              icon={Images}
-              title={m.datasets_empty()}
-              description={m.datasets_empty_description()}
-              action={
-                <Button render={<Link to="/experiments" />}>
-                  {m.dataset_open_experiments()}
+                  {m.corpus_upload()}
                 </Button>
-              }
+                <Button
+                  icon={Beaker}
+                  disabled={!experiments.length}
+                  onClick={() => setDialog("experiment")}
+                >
+                  {m.corpus_from_experiment()}
+                </Button>
+                <Button icon={FileArchive} onClick={() => setDialog("archive")}>
+                  {m.corpus_import_heading()}
+                </Button>
+                <Button
+                  icon={Download}
+                  render={
+                    <a
+                      href={`/models/${encodeURIComponent(model.id)}/archive${tag ? `?tag=${encodeURIComponent(tag)}` : ""}`}
+                    />
+                  }
+                >
+                  {m.corpus_export()}
+                </Button>
+                <Button icon={Tags} onClick={() => setDialog("tags")}>
+                  {m.corpus_manage_tags()}
+                </Button>
+              </Flexbox>
+            }
+          >
+            <CorpusTable
+              model={model.id}
+              tags={tags}
+              tag={tag}
+              setTag={setTag}
+              images={samples}
+              empty={<Empty icon={Images} title={m.corpus_empty_images()} />}
             />
-          }
-        />
-      </PageSection>
-
-      <PageSection title={m.training_runs()}>
-        <TrainingRunsTable
-          runs={runs}
-          datasetColumn
-          empty={
-            <Empty
-              icon={ChartLine}
-              title={m.run_empty_title()}
-              description={m.run_empty_description()}
-              action={train}
-            />
-          }
-        />
-      </PageSection>
-
+          </PageSection>
+        </>
+      )}
+      {tab === "experiments" && (
+        <PageSection title={m.exp_linked()}>
+          <Table
+            aria-label={m.exp_linked()}
+            size="small"
+            narrow="cards"
+            empty={
+              experiments.length === 0 ? (
+                <Empty icon={Beaker} title={m.exp_none_linked()} />
+              ) : undefined
+            }
+          >
+            <TableHeader>
+              <tr>
+                <TableHead>{m.experiment_column_experiment()}</TableHead>
+                <TableHead>{m.exp_version_column()}</TableHead>
+                <TableHead className="w-28">{m.status_label()}</TableHead>
+                <TableHead className="w-24" numeric>
+                  {m.units_label()}
+                </TableHead>
+                <TableHead className="w-24" numeric>
+                  {m.experiment_column_observations()}
+                </TableHead>
+              </tr>
+            </TableHeader>
+            <TableBody>
+              {experiments.map((experiment) => (
+                <TableRow key={experiment.id} clickable>
+                  <TableCell cellSlot="title">
+                    <TextLink
+                      className="block max-w-80 truncate"
+                      render={
+                        <Link
+                          to="/experiments/$experiment"
+                          params={{ experiment: experiment.id }}
+                        />
+                      }
+                    >
+                      {experiment.name}
+                    </TextLink>
+                  </TableCell>
+                  <TableCell cellLabel={m.exp_version_column()}>
+                    {bindingLabel(
+                      experiment.pinnedVersionId,
+                      experiment.pinnedVersionId ?? currentVersionId,
+                    )}
+                  </TableCell>
+                  <TableCell cellLabel={m.status_label()}>
+                    <Status
+                      tone={experiment.archivedAt ? "neutral" : "success"}
+                    >
+                      {experiment.archivedAt
+                        ? m.exp_archived()
+                        : m.exp_active()}
+                    </Status>
+                  </TableCell>
+                  <TableCell cellLabel={m.units_label()} numeric>
+                    {formatCount(experiment.units)}
+                  </TableCell>
+                  <TableCell
+                    cellLabel={m.experiment_column_observations()}
+                    numeric
+                  >
+                    {formatCount(experiment.observations)}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </PageSection>
+      )}
       <VersionDialog
         model={model}
         version={compared?.version ?? null}
         trainingRunId={compared?.training?.runId ?? null}
         comparison={comparison}
         onClose={() =>
-          void navigate({ search: {}, replace: true, resetScroll: false })
+          void navigate({
+            search: { tab, tag },
+            replace: true,
+            resetScroll: false,
+          })
         }
       />
 
-      <ImportDatasetDialog
-        open={importing}
-        onClose={() => setImporting(false)}
+      {dialog === "tags" && (
+        <ManageTagsDialog model={model.id} tags={tags} onClose={close} />
+      )}
+      {dialog === "archive" && (
+        <ImportCorpusDialog model={model.id} open onClose={close} />
+      )}
+      {(dialog === "upload" || dialog === "experiment") && (
+        <AddSamplesDialog
+          open
+          model={model.id}
+          tags={tags}
+          experiments={dialog === "experiment" ? experiments : undefined}
+          heading={
+            dialog === "experiment"
+              ? m.corpus_from_experiment()
+              : m.corpus_upload()
+          }
+          onClose={close}
+        />
+      )}
+      <TrainDialog
+        set={{
+          model: model.id,
+          tags,
+          training,
+          trainingPresets: TRAINING_PRESETS,
+          defaultTrainingPresetId: DEFAULT_TRAINING_PRESET_ID,
+        }}
+        open={dialog === "train"}
+        onClose={close}
       />
     </Page>
   );

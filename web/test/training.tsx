@@ -25,7 +25,8 @@ try {
       open
       onClose={() => {}}
       set={{
-        dataset: "test",
+        model: "test",
+        tags: [],
         trainingPresets: TRAINING_PRESETS,
         defaultTrainingPresetId: DEFAULT_TRAINING_PRESET_ID,
         training: {
@@ -145,7 +146,8 @@ try {
   assert.deepEqual(submissions, [
     {
       data: {
-        dataset: "test",
+        model: "test",
+        tags: [],
         presetId: "yolo26s-whole-2048-v1",
         overrides: { nbs: 65, lr0: 0.00001 },
         targetWorkerId: null,
@@ -158,7 +160,8 @@ try {
       open
       onClose={() => {}}
       set={{
-        dataset: "personal-test",
+        model: "personal-test",
+        tags: [],
         trainingPresets: TRAINING_PRESETS,
         defaultTrainingPresetId: DEFAULT_TRAINING_PRESET_ID,
         training: {

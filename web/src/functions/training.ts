@@ -1,8 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import { datasetRefSchema } from "../domain/datasets/schema";
 import { resourceIdSchema } from "../domain/identifiers/schema";
+import { modelRefSchema } from "../domain/models/schema";
 import { trainingOverridesSchema } from "../domain/training/parameters";
 import {
   resolveTrainingRecipe,
@@ -26,7 +26,8 @@ export const getTrainingRecord = createServerFn({ method: "GET" })
 
 export const createTrainingRun = createServerFn({ method: "POST" })
   .validator(
-    datasetRefSchema.extend({
+    modelRefSchema.extend({
+      tags: z.array(z.uuid()).optional(),
       presetId: trainingPresetIdSchema,
       overrides: trainingOverridesSchema,
       targetWorkerId: resourceIdSchema.nullable(),
@@ -34,16 +35,19 @@ export const createTrainingRun = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) =>
     createTrainingRunService(
-      data.dataset,
-      resolveTrainingRecipe(data.presetId, data.overrides),
-      data.targetWorkerId,
+      data.model,
+      {
+        tagIds: data.tags,
+        recipe: resolveTrainingRecipe(data.presetId, data.overrides),
+        targetWorkerId: data.targetWorkerId,
+      },
       (await requireAccount()).id,
     ),
   );
 
 export const updateTrainingRun = createServerFn({ method: "POST" })
   .validator(
-    datasetRefSchema.extend({
+    modelRefSchema.extend({
       runId: resourceIdSchema,
       attempt: z.int().nonnegative(),
       control: trainingControlSchema,
@@ -51,7 +55,7 @@ export const updateTrainingRun = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) =>
     controlTrainingRun(
-      data.dataset,
+      data.model,
       data.runId,
       data.attempt,
       data.control,

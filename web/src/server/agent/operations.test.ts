@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import type { Dataset } from "../../domain/datasets/schema";
+import type { ModelTag } from "../../domain/corpus/schema";
 import type { CultureEventsResult } from "../../domain/experiments/culture-events";
 import type {
   ExperimentSheetDetail,
@@ -85,8 +85,9 @@ describe("agent operations", () => {
       "get-experiment",
       "get-experiment-summary",
       "get-unit",
-      "list-datasets",
-      "get-dataset",
+      "list-model-samples",
+      "find-images",
+      "list-model-tags",
       "list-models",
       "list-model-versions",
       "list-training-workers",
@@ -101,8 +102,9 @@ describe("agent operations", () => {
       "create-observation",
       "assign-images-to-observation",
       "record-culture-events",
-      "create-dataset",
-      "add-images-to-dataset",
+      "create-model-tag",
+      "tag-model-samples",
+      "add-model-samples",
       "create-model",
       "prepare-model-upload",
       "register-model-upload",
@@ -129,8 +131,11 @@ describe("agent operations", () => {
       "clear-image-unclear",
       "enter-manual-readings",
       "delete-culture-event",
-      "update-dataset",
-      "remove-images-from-dataset",
+      "rename-model-tag",
+      "delete-model-tag",
+      "untag-model-samples",
+      "set-sample-split",
+      "remove-model-samples",
       "update-model-settings",
       "delete-model",
       "use-model-version",
@@ -722,220 +727,44 @@ describe("agent operations", () => {
       true,
     );
 
-    const train = output(
-      await executeAgentOperation(
-        "create-dataset",
-        {
-          name: "agent-train",
-          modelId: model.id,
-        },
-        account,
-      ),
-    ) as Dataset;
-    expect(train).toEqual({
-      id: expect.any(String),
-      name: "agent-train",
-      modelId: model.id,
+    const invoke = async (name: string, args: Record<string, unknown>) =>
+      output(
+        await executeAgentOperation(
+          name,
+          { model: model.id, ...args },
+          account,
+        ),
+      );
+    const tag = (await invoke("create-model-tag", {
+      name: "Seedlings",
+    })) as ModelTag;
+    expect(
+      await invoke("add-model-samples", { images, tags: [tag.id] }),
+    ).toEqual({ added: 3, existing: 0 });
+    expect(await invoke("add-model-samples", { images })).toEqual({
+      added: 0,
+      existing: 3,
     });
-    expect(
-      output(
-        await executeAgentOperation(
-          "add-images-to-dataset",
-          {
-            dataset: train.id,
-            images: images.slice(0, 2),
-          },
-          account,
-        ),
-      ),
-    ).toEqual({
-      dataset: train,
-      added: 2,
-      existing: 0,
-    });
-    expect(
-      output(
-        await executeAgentOperation(
-          "add-images-to-dataset",
-          {
-            dataset: train.id,
-            images,
-          },
-          account,
-        ),
-      ),
-    ).toMatchObject({ added: 1, existing: 2 });
-
-    expect(
-      output(
-        await executeAgentOperation(
-          "list-datasets",
-          { modelId: model.id },
-          account,
-        ),
-      ),
-    ).toEqual([{ dataset: train, imageCount: 3, reviewedCount: 1 }]);
-
-    const [a, b, c] = await Promise.all(
-      ["agent-a", "agent-b", "agent-c"].map(imageDigest),
-    );
-    const contents = output(
-      await executeAgentOperation(
-        "get-dataset",
-        { dataset: train.id },
-        account,
-      ),
-    ) as { images: { digest: string; reviewed: boolean }[] };
-    expect(
-      contents.images
-        .map(({ digest, reviewed }) => ({ digest, reviewed }))
-        .sort((x, y) => x.digest.localeCompare(y.digest)),
-    ).toEqual(
-      [
-        { digest: a, reviewed: false },
-        { digest: b, reviewed: true },
-        { digest: c, reviewed: false },
-      ].sort((x, y) => x.digest.localeCompare(y.digest)),
-    );
-
-    expect(
-      output(
-        await executeAgentOperation(
-          "remove-images-from-dataset",
-          {
-            dataset: train.id,
-            digests: [b, b, "0".repeat(64)],
-          },
-          account,
-        ),
-      ),
-    ).toEqual({
-      dataset: train,
-      removed: 1,
-      absent: 1,
-    });
-    expect(
-      output(
-        await executeAgentOperation(
-          "list-datasets",
-          { modelId: model.id },
-          account,
-        ),
-      ),
-    ).toMatchObject([{ imageCount: 2, reviewedCount: 0 }]);
-    await executeAgentOperation(
-      "add-images-to-dataset",
-      {
-        dataset: train.id,
-        images,
-      },
-      account,
-    );
-    expect(
-      output(
-        await executeAgentOperation(
-          "list-datasets",
-          { modelId: model.id },
-          account,
-        ),
-      ),
-    ).toMatchObject([{ imageCount: 3, reviewedCount: 1 }]);
-
-    expect(
-      output(
-        await executeAgentOperation(
-          "update-dataset",
-          {
-            dataset: train.id,
-            name: "agent-trained",
-          },
-          account,
-        ),
-      ),
-    ).toEqual({ ...train, name: "agent-trained" });
-    expect(
-      output(
-        await executeAgentOperation(
-          "list-datasets",
-          { modelId: model.id },
-          account,
-        ),
-      ),
-    ).toEqual([
-      {
-        dataset: { ...train, name: "agent-trained" },
-        imageCount: 3,
-        reviewedCount: 1,
-      },
+    const samples = (await invoke("list-model-samples", { tag: tag.id })) as {
+      digest: string;
+      confirmed: boolean;
+    }[];
+    expect(samples.filter((s) => s.confirmed)).toHaveLength(1);
+    const digests = samples.map((s) => s.digest);
+    await invoke("set-sample-split", { digest: digests[0], split: "val" });
+    await invoke("untag-model-samples", { tag: tag.id, digests });
+    expect(await invoke("list-model-samples", { tag: tag.id })).toEqual([]);
+    await invoke("tag-model-samples", { tag: tag.id, digests });
+    await invoke("rename-model-tag", { tag: tag.id, name: "Winter" });
+    expect(await invoke("list-model-tags", {})).toEqual([
+      { id: tag.id, name: "Winter" },
     ]);
-    const taken = await executeAgentOperation(
-      "create-dataset",
-      {
-        name: "Agent-Trained",
-        modelId: model.id,
-      },
-      account,
-    );
-    expect(failure(taken).code).toBe("conflict");
-    const spare = output(
-      await executeAgentOperation(
-        "create-dataset",
-        {
-          name: "agent-spare",
-          modelId: model.id,
-        },
-        account,
-      ),
-    ) as Dataset;
-    const renamedOnto = await executeAgentOperation(
-      "update-dataset",
-      {
-        dataset: spare.id,
-        name: "AGENT-TRAINED",
-      },
-      account,
-    );
-    expect(failure(renamedOnto).code).toBe("conflict");
-
-    const none = crypto.randomUUID();
-    for (const missing of [
-      await executeAgentOperation("get-dataset", { dataset: none }, account),
-      await executeAgentOperation(
-        "remove-images-from-dataset",
-        {
-          dataset: none,
-          digests: [a],
-        },
-        account,
-      ),
-      await executeAgentOperation(
-        "add-images-to-dataset",
-        {
-          dataset: none,
-          images,
-        },
-        account,
-      ),
-    ]) {
-      expect(failure(missing).code).toBe("not_found");
-    }
-
-    const version = await baselineVersion();
-    const mismatch = await executeAgentOperation(
-      "add-images-to-dataset",
-      {
-        dataset: train.id,
-        images: (
-          await observeImagesForModel(
-            "Agent dataset other model",
-            ["agent-d"],
-            version.modelId,
-          )
-        ).images,
-      },
-      account,
-    );
-    expect(failure(mismatch).code).toBe("invalid_request");
+    await invoke("delete-model-tag", { tag: tag.id });
+    expect(await invoke("list-model-samples", {})).toHaveLength(3);
+    expect(await invoke("remove-model-samples", { digests })).toEqual({
+      removed: 3,
+      absent: 0,
+    });
   });
 
   test("training is sent to workers as the account the call acts for", async () => {
@@ -957,7 +786,7 @@ describe("agent operations", () => {
     const start = (user: string) =>
       executeAgentOperation(
         "start-training-run",
-        { dataset: dataset.id, recipe, targetWorkerId: "agent-laptop" },
+        { model: dataset.id, recipe, targetWorkerId: "agent-laptop" },
         user,
       );
     expect(failure(await start(other)).code).toBe("conflict");
@@ -966,7 +795,7 @@ describe("agent operations", () => {
     await executeAgentOperation(
       "control-training-run",
       {
-        dataset: dataset.id,
+        model: dataset.id,
         runId: run.id,
         attempt: run.attempt,
         control: { action: "cancel" },

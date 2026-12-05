@@ -1,6 +1,5 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 
-import { DatasetNotFoundError } from "../../domain/datasets/errors";
 import type { ModelArea } from "../../domain/models/area";
 import { TrainingRunConflictError } from "../../domain/training/errors";
 import {
@@ -13,15 +12,16 @@ import {
 import type { AttemptOwner } from "../../domain/workers/schema";
 import {
   listReviewedRecords,
+  lockCorpus,
   type ReviewedRecord,
-  readDataset,
-} from "../datasets/public";
+  resolveTags,
+} from "../corpus/public";
 import { type Executor, snapshot } from "../infra/db/client";
 import {
-  datasetImages,
   datasetSnapshotImages,
   datasetSnapshots,
   images,
+  modelSamples,
 } from "../infra/db/schema";
 import { contentDigest, documentDigest } from "../infra/digest";
 import { requireModel } from "../models/public";
@@ -29,7 +29,7 @@ import { requireOwnedRunningRun, requireTrainingRun } from "./runs-access";
 
 // Preserve prior split assignments across snapshots and ensure both train and val are non-empty.
 async function assignSplits(
-  datasetId: string,
+  modelId: string,
   reviewed: ReviewedRecord[],
   db: Executor,
 ): Promise<Map<string, ImageSplit>> {
@@ -58,7 +58,7 @@ async function assignSplits(
     if ([...splits.values()].includes(split)) continue;
     const record = extreme(split === "val" ? 1 : -1);
     if (!record) {
-      throw new Error(
+      throw new TrainingRunConflictError(
         `Stable split has no ${split === "val" ? "validation" : "training"} image; add another reviewed image`,
       );
     }
@@ -70,12 +70,12 @@ async function assignSplits(
       .map((record) => record.image.digest);
     if (digests.length === 0) continue;
     await db
-      .update(datasetImages)
+      .update(modelSamples)
       .set({ split })
       .where(
         and(
-          eq(datasetImages.datasetId, datasetId),
-          inArray(datasetImages.imageId, digests),
+          eq(modelSamples.modelId, modelId),
+          inArray(modelSamples.imageId, digests),
         ),
       );
   }
@@ -110,7 +110,6 @@ export async function readDatasetSnapshot(
   return datasetSnapshotSchema.parse({
     schemaVersion: 1,
     id: row.id,
-    datasetId: row.datasetId,
     modelId: row.modelId,
     classes: row.classes,
     area: row.area,
@@ -131,22 +130,35 @@ export async function readSnapshotTask(
   return row;
 }
 
+export async function snapshotScopeLabel(
+  modelId: string,
+  tagIds: string[] | undefined,
+  db: Executor,
+) {
+  const tags = await resolveTags(modelId, tagIds ?? [], db);
+  return tags
+    .map((t) => t.name)
+    .sort()
+    .join(", ");
+}
+
 /** Creates or reuses a content-addressed snapshot; snapshot rows reference images directly to root their blobs against GC. */
 export async function createDatasetSnapshot(
-  datasetId: string,
+  modelId: string,
+  { tagIds }: { tagIds?: string[] },
   at: Date,
   db: Executor,
 ): Promise<DatasetSnapshot> {
-  const dataset = await readDataset(datasetId, db);
-  if (!dataset) throw new DatasetNotFoundError(`Unknown dataset: ${datasetId}`);
-  const { classes, area } = await requireModel(dataset.modelId, db);
-  const reviewed = await listReviewedRecords(datasetId, db);
+  await lockCorpus(modelId, db);
+  const scopeLabel = await snapshotScopeLabel(modelId, tagIds, db);
+  const { classes, area } = await requireModel(modelId, db);
+  const reviewed = await listReviewedRecords(modelId, db, tagIds);
   if (reviewed.length < MIN_SNAPSHOT_IMAGES) {
     throw new TrainingRunConflictError(
       `Training requires at least ${MIN_SNAPSHOT_IMAGES} reviewed images`,
     );
   }
-  const splits = await assignSplits(datasetId, reviewed, db);
+  const splits = await assignSplits(modelId, reviewed, db);
   const members = reviewed
     .map(({ image, annotation, dish }) => {
       const split = splits.get(image.digest);
@@ -155,13 +167,13 @@ export async function createDatasetSnapshot(
       return { digest: image.digest, split, coverage, annotation };
     })
     .sort((a, b) => a.digest.localeCompare(b.digest));
-  const snapshotId = `snapshot-${documentDigest({ datasetId, modelId: dataset.modelId, classes, area, members })}`;
+  const snapshotId = `snapshot-${documentDigest({ modelId, classes, area, members })}`;
   const existing = await readDatasetSnapshot(snapshotId, db);
   if (existing) return existing;
   await db.insert(datasetSnapshots).values({
     id: snapshotId,
-    datasetId,
-    modelId: dataset.modelId,
+    modelId,
+    scopeLabel,
     classes,
     area,
     createdAt: at,
@@ -169,7 +181,7 @@ export async function createDatasetSnapshot(
   await db.insert(datasetSnapshotImages).values(
     members.map(({ digest, split, coverage, annotation }) => ({
       snapshotId,
-      modelId: dataset.modelId,
+      modelId,
       imageId: digest,
       split,
       coverage,

@@ -4,6 +4,7 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from seedctl.contracts.annotation import AnnotationDocument
 from seedctl.contracts.annotation_set import ImageDocuments, validate_annotation_set
@@ -154,7 +155,8 @@ def verified_blob(data_root: str | Path, digest: str) -> Path:
 
 
 def manifest_path(data_root: str | Path, dataset: str) -> Path:
-    return Path(data_root) / "datasets" / f"{dataset}.json"
+    name = quote(dataset, safe="!'()*")
+    return Path(data_root) / "datasets" / f"{name}.json"
 
 
 def _image(value: Any, context: str) -> ManifestImage:

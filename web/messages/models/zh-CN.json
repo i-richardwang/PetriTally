@@ -5,7 +5,6 @@
   "builtin_class_germinated": "已萌发",
   "builtin_class_ungerminated": "未萌发",
   "builtin_model_seed_detector": "种子萌发",
-  "model_active_experiments": "进行中实验",
   "model_annotation_label": "标注说明",
   "model_annotation_placeholder": "描述每个类别下 AI 应圈出的个体，以及应排除的内容。",
   "model_area_dish_description": "自动识别每张照片中的培养皿，AI 标注、训练和识别都只处理培养皿及其边缘；识别不到培养皿的照片按整图处理。",
@@ -14,7 +13,6 @@
   "model_classes_placeholder": "seed\ngerminated",
   "model_counted_classes_description": "新建观测日默认计这些类别，每个观测日可以另选；已有观测日不受影响。",
   "model_counted_classes_label": "默认计数类别",
-  "model_datasets": "训练集",
   "model_id_label": "标识",
   "model_id_placeholder": "germination-detector",
   "model_menu_delete": "删除模型…",
@@ -23,7 +21,6 @@
   "model_not_created": "模型未创建",
   "model_not_deleted": "模型未删除",
   "model_open": "打开模型",
-  "model_open_training_dataset": "打开数据集以训练",
   "model_pending_images": "待审 AI 建议 · {count}",
   "model_settings_not_saved": "设置未保存",
   "model_settings_title": "{name}的设置",
@@ -33,9 +30,6 @@
   "models_empty_description": "新建模型，定义它要数的类别。",
   "version_column_comparison": "计数误差（当前 → 本版本）",
   "version_column_published": "发布时间",
-  "version_column_source": "来源",
-  "version_column_trained_on": "训练图片",
-  "version_copy_id": "复制版本 ID",
   "version_dialog_cell_label": "{column} · {class}",
   "version_dialog_column_candidate": "本版本",
   "version_dialog_column_current": "当前 {version}",
@@ -133,7 +127,6 @@
   "versions_comparison_error": "{current} → {candidate}",
   "versions_current": "当前版本",
   "versions_empty": "还没有版本",
-  "versions_empty_description": "训练成功后，新版本会出现在这里。",
   "versions_image_count": [
     {
       "declarations": [

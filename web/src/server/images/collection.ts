@@ -8,10 +8,10 @@ import {
   annotationRuns,
   annotations,
   changesetImages,
-  datasetImages,
   datasetSnapshotImages,
   experimentObservationImages,
   images,
+  modelSamples,
   photoBatchPhotos,
 } from "../infra/db/schema";
 import { imageBlobKey, imagePreviewKey, imageRegionsPrefix } from "./keys";
@@ -23,7 +23,7 @@ const GRACE_PERIOD_MS = 24 * 60 * 60 * 1000;
 function unclaimed() {
   return sql`not exists (select 1 from ${experimentObservationImages} where ${experimentObservationImages.imageId} = ${images.id})
     and not exists (select 1 from ${photoBatchPhotos} where ${photoBatchPhotos.imageId} = ${images.id})
-    and not exists (select 1 from ${datasetImages} where ${datasetImages.imageId} = ${images.id})
+    and not exists (select 1 from ${modelSamples} where ${modelSamples.imageId} = ${images.id})
     and not exists (select 1 from ${datasetSnapshotImages} where ${datasetSnapshotImages.imageId} = ${images.id})
     and not exists (select 1 from ${changesetImages} where ${changesetImages.imageId} = ${images.id})
     and not exists (select 1 from ${annotationRuns} where ${annotationRuns.imageId} = ${images.id})

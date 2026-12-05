@@ -1,10 +1,13 @@
 import { expect, test } from "bun:test";
+import { and, eq } from "drizzle-orm";
 
 import { storeAnnotation } from "../annotations/public";
 import { archiveExperiment } from "../experiments/public";
+import { database } from "../infra/db/client";
+import { modelSamples } from "../infra/db/schema";
 import { setCurrentVersion } from "../models/public";
 import { agentProposal } from "../testing/annotation";
-import { snapshotImages } from "../testing/datasets";
+import { snapshotImages } from "../testing/corpus";
 import { observeImages } from "../testing/experiments";
 import { countedResult } from "../testing/images";
 import { seedDetectionResult } from "../testing/inference";
@@ -58,6 +61,18 @@ test("a candidate is scored against the reviewers' counts on the held-out images
   await read(baseline, "compare-a", exactForCandidate!, { ungerminated: 8 });
   await read(baseline, "compare-b", exactForCurrent!, { ungerminated: 2 });
 
+  // Exercise both sides of the legacy guard even if membership no longer matches the frozen split.
+  await (
+    await database()
+  )
+    .update(modelSamples)
+    .set({ split: "val" })
+    .where(
+      and(
+        eq(modelSamples.modelId, candidate.modelId),
+        eq(modelSamples.imageId, trained!),
+      ),
+    );
   const comparison = await versionComparisonDetail(
     candidate.modelId,
     candidate.id,
@@ -81,7 +96,7 @@ test("a candidate is scored against the reviewers' counts on the held-out images
       ?.current,
   ).toBeNull();
 
-  const versions = (await modelDetail(candidate.modelId))!.versions;
+  const versions = (await modelDetail(candidate.modelId, "viewer"))!.versions;
   expect(
     versions.map(({ version, training, current, comparison }) => ({
       id: version.id,
@@ -103,6 +118,15 @@ test("a candidate is scored against the reviewers' counts on the held-out images
   ]);
 
   await setCurrentVersion({ model: candidate.modelId, version: candidate.id });
+  const reversed = await versionComparisonDetail(
+    candidate.modelId,
+    baseline.id,
+  );
+  expect(reversed?.heldOut).toBe(3);
+  expect(reversed?.images.map((i) => i.digest)).not.toContain(trained);
+  expect(
+    reversed?.images.find((i) => i.digest === exactForCurrent)?.filename,
+  ).toBe("compare-b.jpg");
   expect(
     await versionComparisonDetail(candidate.modelId, candidate.id),
   ).toBeNull();
@@ -163,7 +187,7 @@ test("following and archived experiments resolve and report independent versions
     currentVersionId: candidate.id,
     records: { experiments: 2 },
   });
-  expect(await modelDetail(first.modelId)).toMatchObject({
+  expect(await modelDetail(first.modelId, "viewer")).toMatchObject({
     activeExperimentsCount: 1,
     pendingAiImages: 1,
     experiments: expect.arrayContaining([

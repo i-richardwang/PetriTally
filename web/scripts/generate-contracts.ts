@@ -4,7 +4,7 @@ import path from "node:path";
 import { type ZodType, z } from "zod";
 
 import { annotationSchema } from "../src/domain/annotation/schema";
-import { datasetManifestSchema } from "../src/domain/datasets/manifest";
+import { datasetManifestSchema } from "../src/domain/corpus/manifest";
 import { detectionResultSchema } from "../src/domain/detection/schema";
 import { dishRecipeSchema } from "../src/domain/images/coverage";
 import {

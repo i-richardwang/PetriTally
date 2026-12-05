@@ -10,7 +10,7 @@ import { database } from "../infra/db/client";
 import { inferenceTasks } from "../infra/db/schema";
 import { setCurrentVersion } from "../models/registry";
 import { workerPresenceDetail } from "../queries/public";
-import { snapshotImages } from "../testing/datasets";
+import { snapshotImages } from "../testing/corpus";
 import { observeImages } from "../testing/experiments";
 import {
   analyzedWithDish,

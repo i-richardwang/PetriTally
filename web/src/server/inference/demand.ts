@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 
 import type { Executor } from "../infra/db/client";
+import { validationBenchmark } from "./benchmark";
 
 export async function materializeInferenceDemand(
   at: Date,
@@ -15,11 +16,8 @@ export async function materializeInferenceDemand(
       where coalesce(e.pinned_version_id,m.current_version_id) is not null
       and not exists (select 1 from annotations a where a.image_id=i.image_id and a.model_id=e.model_id and a.complete)
       union
-      select distinct i.image_id, v.id
-      from model_versions c join models m on m.id=c.model_id
-      join dataset_snapshot_images i on i.snapshot_id=c.source_dataset_snapshot_id and i.split='val'
-      join model_versions v on v.id=c.id or v.id=m.current_version_id
-      where m.current_version_id is distinct from c.id
+      select b.image_id, v.id from (${validationBenchmark}) b
+      join model_versions v on v.id=b.candidate_id or v.id=b.current_version_id
     )
     insert into inference_tasks (image_id, model_version_id, status, created_at, available_at)
     select d.image_id, d.model_version_id, 'queued', ${at.toISOString()}::timestamptz, ${at.toISOString()}::timestamptz

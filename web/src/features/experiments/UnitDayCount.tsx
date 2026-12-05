@@ -12,7 +12,7 @@ import { Tooltip } from "../../ui/kit/Tooltip";
 import { formatList } from "../../ui/lists";
 import { classLabel } from "../../ui/model-names";
 import { formatCount } from "../../ui/numbers";
-import { datasetImageStateLabel } from "../datasets/labels";
+import { sampleStateLabel } from "../corpus/labels";
 import { exclusionNote } from "./labels";
 
 export function UnitDayCount({
@@ -103,7 +103,7 @@ export function UnitDayCount({
   }
   const waiting =
     image.state === "unread"
-      ? datasetImageStateLabel("unread")
+      ? sampleStateLabel("unread")
       : m.experiment_cell_waiting();
   return explain(
     [...notes, waiting],

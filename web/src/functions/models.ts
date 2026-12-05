@@ -18,6 +18,7 @@ import {
   modelOptions,
   versionComparisonDetail,
 } from "../server/queries/public";
+import { requireAccount } from "./access";
 
 export const getModels = createServerFn({ method: "GET" }).handler(() =>
   listModelOverviews(),
@@ -25,7 +26,9 @@ export const getModels = createServerFn({ method: "GET" }).handler(() =>
 
 export const getModelDetail = createServerFn({ method: "GET" })
   .validator(modelRefSchema)
-  .handler(({ data }) => modelDetail(data.model));
+  .handler(async ({ data }) =>
+    modelDetail(data.model, (await requireAccount()).id),
+  );
 
 export const getVersionComparison = createServerFn({ method: "GET" })
   .validator(modelVersionRefSchema)

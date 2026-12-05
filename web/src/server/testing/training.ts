@@ -1,18 +1,18 @@
 import { YOLO26N_WHOLE_RECIPE } from "../../domain/training/recipes";
 import { database, operationTime } from "../infra/db/client";
-import { reviewedDataset as reviewed } from "./datasets";
+import { reviewedCorpus as reviewed } from "./corpus";
 import { traditionalVersion } from "./models";
 import { recordTestHeartbeat, trainingHeartbeat } from "./workers";
 
 export const CONTENTS = ["first-image", "second-image"];
 
 export async function trainingDataset(name: string) {
-  const { dataset } = await reviewed(
+  const { version } = await reviewed(
     name,
     CONTENTS,
-    await traditionalVersion("training-detector", "training-v1"),
+    await traditionalVersion(name, "training-v1"),
   );
-  return dataset;
+  return { id: version.modelId, modelId: version.modelId };
 }
 
 export function owner(

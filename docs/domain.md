@@ -1,4 +1,4 @@
-# Records, models and datasets
+# Records, models and sample corpora
 
 See [Readings](readings.md) for count precedence, baselines, exclusions, and summaries.
 
@@ -26,13 +26,19 @@ Owner-private staging batches (inaccessible even to admins; cascade-deleted with
 
 ## Models and versions
 
-- Model IDs are unique; classes (≤6) are fixed at creation (only built-in releases append classes via migration). Versions, experiments, reviews, datasets, and runs block model deletion.
+- Model IDs are unique; classes (≤6) are fixed at creation (only built-in releases append classes via migration). Versions, experiments, reviews, samples, and runs block model deletion.
 - Built-in `seed-detector` defaults to `area: "dish"` and `countedClasses: ["ungerminated", "germinated", "dead"]`; new models default to `area: "image"` and all classes.
 - **Freezing rule**: Settings changes apply only to future artifacts—existing observations, AI runs, training snapshots, and trained versions (`inference.mode`) keep their frozen settings. Missing dish detection falls back to full-image coverage (logged).
 - **Version selection**: Training publishes candidates without auto-selecting them; comparison scores held-out validation images read by both versions. Switching versions queues detections and reuses existing ones when switching back; experiments with a pin retain their selected version. Archiving captures the current default if available and preserves existing pins. Reopening retains the pin. Clearing it resumes following the default.
 
+## Model samples and validation
+
+Each model owns one sample for each canonical image digest. A sample records the original filename, addition time and split. Local uploads and photos from a linked experiment enter the same corpus. Tags are optional, unique by case-insensitive name within the model, and can be renamed or deleted independently of samples.
+
+Training freezes confirmed annotations for all samples or the union of selected tags. The first snapshot assigns deterministic train and validation splits to unassigned members. Each snapshot needs both splits. Once a snapshot uses an image for training, that model can never use it for validation, including after removal and reimport. Review edits affect future snapshots. The live benchmark uses confirmed validation samples and excludes training members of either compared version's source snapshot.
+
 ## Dataset transfer
 
-- **Import rules**: Target model must declare the manifest's classes in the same order (trailing extra classes allowed). Requires all referenced images, a unique filename-safe dataset name, and no existing canonical annotations for those `(image, model)` pairs. Import adds `unclear` marks without clearing existing ones and ignores detections.
-- **Limits**: Max 10,000 images, 16 MiB manifest JSON, 64 MiB per canonical image; ZIP archives match the `seedctl` data-root layout (`blobs/<xx>/<sha256>` + `datasets/<name>.json`).
-- Only completely reviewed images enter training snapshots and YOLO exports; removing an image from a dataset preserves its review and frozen snapshots.
+The dataset manifest is the interchange format for a whole model corpus or one tag. A model ID resolves first. A case-insensitive tag name must identify a single model. Import requires compatible classes in the same order, all referenced blobs and compatible canonical annotations. Repeated imports preserve filenames, splits and existing reviews. Import adds unclear marks and ignores detections. A manifest named differently from its model assigns all its images to that tag.
+
+Limits are 10,000 images, 16 MiB manifest JSON and 64 MiB per canonical image. ZIP archives match the local data-root layout with blobs under `blobs/<xx>/<sha256>` and the manifest under `datasets/<encoded-name>.json`.

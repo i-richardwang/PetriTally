@@ -13,10 +13,12 @@ import { formatCount } from "../../ui/numbers";
 
 export function ModelCard({
   model,
+  confirmed,
+  validation,
+  activeTraining,
   records,
   currentVersionId,
   pendingAiImages,
-  activeExperimentsCount,
 }: ModelOverview) {
   return (
     <SummaryCard
@@ -30,6 +32,13 @@ export function ModelCard({
               ? identifierLabel(currentVersionId)
               : m.exp_no_version()}
           </span>
+          {activeTraining && (
+            <Tag size="small">
+              {activeTraining === "queued"
+                ? m.run_state_queued()
+                : m.run_state_training()}
+            </Tag>
+          )}
           {pendingAiImages > 0 ? (
             <Tag size="small" color="warning">
               {m.model_pending_images({ count: pendingAiImages })}
@@ -42,20 +51,20 @@ export function ModelCard({
         <SummaryCardStats
           items={[
             {
-              label: m.model_active_experiments(),
-              value: formatCount(activeExperimentsCount),
+              label: m.exp_linked(),
+              value: formatCount(records.experiments),
             },
             {
               label: m.model_versions(),
               value: formatCount(records.versions),
             },
             {
-              label: m.model_datasets(),
-              value: formatCount(records.datasets),
+              label: m.corpus_samples(),
+              value: `${formatCount(confirmed)} / ${formatCount(records.samples)}`,
             },
             {
-              label: m.training_runs(),
-              value: formatCount(records.trainingRuns),
+              label: m.corpus_validation(),
+              value: formatCount(validation),
             },
           ]}
         />

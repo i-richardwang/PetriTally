@@ -69,7 +69,6 @@ export const datasetSnapshotSchema = z
   .strictObject({
     schemaVersion: z.literal(1),
     id: resourceIdSchema,
-    datasetId: resourceIdSchema,
     modelId: resourceIdSchema,
     classes: classListSchema,
     /** Model `area` captured at snapshot creation; fixes inference mode for trained versions. */

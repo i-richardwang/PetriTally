@@ -12,8 +12,8 @@ import {
   annotationChangesets,
   annotationRevisions,
   annotations,
-  datasets,
   experiments,
+  modelSamples,
   modelUploads,
   modelVersions,
   trainingRecords,
@@ -27,7 +27,7 @@ const MODEL_RECORD_COLUMNS: Record<ModelRecordKind, PgColumn> = {
   annotations: annotations.modelId,
   revisions: annotationRevisions.modelId,
   changesets: annotationChangesets.modelId,
-  datasets: datasets.modelId,
+  samples: modelSamples.modelId,
   trainingRuns: trainingRecords.modelId,
 };
 
@@ -73,7 +73,7 @@ function buildModelRecords<T>(
     annotations: value("annotations"),
     revisions: value("revisions"),
     changesets: value("changesets"),
-    datasets: value("datasets"),
+    samples: value("samples"),
     trainingRuns: value("trainingRuns"),
     uploads: value("uploads"),
   };

@@ -5,10 +5,11 @@ import json
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import quote
 
 import httpx
 
-from seedctl.contracts.identifiers import DATASET_NAME
+from seedctl.contracts.identifiers import RESOURCE_ID
 from seedctl.contracts.validation import outbound
 from seedctl.datasets.manifest import (
     MAX_DATASET_MANIFEST_BYTES,
@@ -51,9 +52,11 @@ class PushReport:
 
 
 def _dataset_url(dataset: str) -> str:
-    if not DATASET_NAME.fullmatch(dataset):
+    if not RESOURCE_ID.fullmatch(dataset) and not (
+        dataset == dataset.strip() and 1 <= len(dataset) <= 80
+    ):
         raise DatasetTransferError(f"Invalid dataset name: {dataset}")
-    return f"api/transfer/datasets/{dataset}"
+    return f"api/transfer/datasets/{quote(dataset, safe='')}"
 
 
 def _image_url(digest: str) -> str:
@@ -128,7 +131,7 @@ def _fetch_manifest(client: httpx.Client, dataset: str) -> DatasetManifest:
         manifest = DatasetManifest.from_document(json.loads(contents))
     except (TypeError, ValueError) as error:
         raise DatasetTransferError(str(error)) from error
-    if manifest.dataset != dataset:
+    if manifest.dataset.casefold() != dataset.casefold():
         raise DatasetTransferError(
             f"Manifest describes another dataset: {manifest.dataset}"
         )
@@ -194,7 +197,7 @@ def push_dataset(
         raise DatasetTransferError(f"No manifest for {dataset} in {root}") from error
     except (TypeError, ValueError) as error:
         raise DatasetTransferError(str(error)) from error
-    if manifest.dataset != dataset:
+    if manifest.dataset.casefold() != dataset.casefold():
         raise DatasetTransferError(
             f"Manifest describes another dataset: {manifest.dataset}"
         )
@@ -202,11 +205,15 @@ def push_dataset(
     with authorized_client(
         server_url, token, timeout=TRANSFER_TIMEOUT, transport=transport
     ) as client:
-        existing = client.get(_dataset_url(dataset))
-        if existing.status_code == 200:
-            raise DatasetTransferError(f"Dataset {dataset} already exists there")
-        if existing.status_code != 404:
-            existing.raise_for_status()
+        if manifest.dataset.casefold() != manifest.model_id.casefold():
+            existing = client.get(_dataset_url(dataset))
+            if (
+                existing.status_code == 200
+                and existing.json()["model"]["id"] == manifest.model_id
+            ):
+                raise DatasetTransferError(f"Tag {dataset} already exists there")
+            if existing.status_code not in (200, 404, 409):
+                existing.raise_for_status()
         for image, path in zip(manifest.images, blobs, strict=True):
             response = client.put(
                 _image_url(image.digest),
@@ -217,7 +224,7 @@ def push_dataset(
                 raise _refused(response)
             response.raise_for_status()
         response = client.put(
-            _dataset_url(dataset),
+            _dataset_url(manifest.dataset),
             content=manifest_bytes,
             headers={"Content-Type": "application/json"},
         )

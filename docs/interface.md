@@ -34,3 +34,9 @@ Conventions:
   - Chinese copy: 姓名 (person) vs 名称 (resource), 训练划分 (training split) vs 训练子集 (training subset), 培养状态 (culture status), 已确认 (confirmed), 草稿 (draft), AI 建议 (pending suggestions).
 
 Verify UI changes with `make check-web`, light/dark themes, mobile width, and pending/empty/error states (SSR markup must match the first client frame; reduced motion preserves spinners).
+
+## Model page
+
+The Versions and training tab combines managed runs, offline runs and published versions in one timeline. The Samples and annotations tab accepts photo uploads, linked experiments and ZIP archives. Tags filter the table, archive export and image navigation. The Linked experiments tab shows version bindings and lifecycle status.
+
+Open a sample at `/models/$model/images/$digest`. The inspector edits tags and splits. An image used for training stays locked to training. The `tag` parameter limits navigation, `show=detection` opens the overlay and `queue=pending` steps through pending AI reviews.

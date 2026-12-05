@@ -1,14 +1,15 @@
 import {
   DatasetImportInvalidError,
   DatasetManifestTooLargeError,
-} from "../../../domain/datasets/errors";
+  TagConflictError,
+} from "../../../domain/corpus/errors";
 import {
   datasetManifestSchema,
   encodeDatasetManifest,
   MAX_DATASET_MANIFEST_BYTES,
-} from "../../../domain/datasets/manifest";
+} from "../../../domain/corpus/manifest";
 import { ModelNotFoundError } from "../../../domain/models/errors";
-import { importDataset, readDatasetManifest } from "../../datasets/public";
+import { importDataset, readDatasetManifest } from "../../corpus/public";
 import { exactLengthBody, uploadFailure } from "./upload-body";
 
 async function manifestBody(request: Request): Promise<unknown | Response> {
@@ -22,13 +23,15 @@ async function manifestBody(request: Request): Promise<unknown | Response> {
 }
 
 export async function serveDatasetManifest(name: string): Promise<Response> {
-  const manifest = await readDatasetManifest(name);
-  if (!manifest) return new Response("Not found", { status: 404 });
   try {
+    const manifest = await readDatasetManifest(name);
+    if (!manifest) return new Response("Not found", { status: 404 });
     return new Response(encodeDatasetManifest(manifest), {
       headers: { "content-type": "application/json" },
     });
   } catch (error) {
+    if (error instanceof TagConflictError)
+      return uploadFailure(error.message, 409);
     if (error instanceof DatasetManifestTooLargeError) {
       return uploadFailure(error.message, 422);
     }
@@ -55,12 +58,15 @@ export async function serveDatasetImport(
     return uploadFailure("The manifest describes another dataset", 400);
   }
   try {
-    const dataset = await importDataset(parsed.data);
+    const dataset = await importDataset(parsed.data, true);
     return Response.json({ dataset }, { status: 201 });
   } catch (error) {
     if (error instanceof ModelNotFoundError)
       return uploadFailure(error.message, 404);
-    if (error instanceof DatasetImportInvalidError) {
+    if (
+      error instanceof DatasetImportInvalidError ||
+      error instanceof TagConflictError
+    ) {
       return uploadFailure(error.message, 409);
     }
     throw error;

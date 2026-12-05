@@ -11,6 +11,11 @@ export function listModelOverviews(): Promise<ModelOverview[]> {
     const rows = await db
       .select({
         model: models,
+        confirmed: sql<number>`(select count(*)::int from model_samples s join annotations a using(model_id,image_id) where s.model_id=models.id and a.complete)`,
+        validation: sql<number>`(select count(*)::int from model_samples s join annotations a using(model_id,image_id) where s.model_id=models.id and s.split='val' and a.complete)`,
+        activeTraining: sql<
+          ModelOverview["activeTraining"]
+        >`(select status from training_jobs where model_id=models.id and status in ('queued','running') limit 1)`,
         activeExperimentsCount: db.$count(
           experiments,
           and(
@@ -27,6 +32,9 @@ export function listModelOverviews(): Promise<ModelOverview[]> {
       currentVersionId: row.model.currentVersionId,
       activeExperimentsCount: row.activeExperimentsCount,
       pendingAiImages: row.pendingAiImages,
+      confirmed: row.confirmed,
+      validation: row.validation,
+      activeTraining: row.activeTraining,
       model: toModel(row.model),
       records: toModelRecords(row),
     }));

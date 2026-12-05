@@ -34,7 +34,6 @@ const paused: Run = {
   state: { status: "paused" },
 };
 const detail = (run: Run, workerId = "gpu-1") => ({
-  dataset: { id: "test", name: "Test", modelId: run.modelId },
   run,
   workers: [{ workerId, online: true, personal: false }],
 });
@@ -114,7 +113,7 @@ try {
     targetWorkerId: string | null = "gpu-1",
   ) => ({
     data: {
-      dataset: "test",
+      model: paused.modelId,
       runId: "train-run",
       attempt: 2,
       control: { action: "resume", targetWorkerId, restart },

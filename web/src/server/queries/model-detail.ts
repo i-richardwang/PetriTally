@@ -10,8 +10,12 @@ import {
   countFrozenChangesets,
   pendingImageDigests,
 } from "../annotations/public";
-import { listDatasetOverviews } from "../datasets/public";
-import { type Executor, snapshot } from "../infra/db/client";
+import {
+  listImageRecords,
+  listModelTags,
+  summarizeSample,
+} from "../corpus/public";
+import { type Executor, operationTime, snapshot } from "../infra/db/client";
 import {
   datasetSnapshotImages,
   experimentObservations,
@@ -31,9 +35,12 @@ import {
 import { findVersionComparisons } from "./find-version-comparisons";
 import { experimentChildCount } from "./list-experiment-overviews";
 import { listTrainingRunOverviews } from "./list-training-run-overviews";
+import { trainingReadiness } from "./training-readiness";
 
 export async function modelDetail(
   modelId: string,
+  user: string,
+  suppliedAt?: Date,
 ): Promise<ModelDetail | null> {
   return snapshot(async (db) => {
     const [row] = await db
@@ -42,10 +49,11 @@ export async function modelDetail(
       .where(eq(models.id, modelId));
     if (!row) return null;
     const entry = { model: toModel(row.model), records: toModelRecords(row) };
-    const [versions, datasets, runs, batches, queue, linked] =
+    const [versions, records, tags, runs, batches, queue, linked] =
       await Promise.all([
         listVersionOverviews(modelId, db),
-        listDatasetOverviews(modelId, db),
+        listImageRecords(modelId, db),
+        listModelTags(modelId, db),
         listTrainingRunOverviews({ modelId }, db),
         countFrozenChangesets(modelId, db),
         pendingImageDigests(modelId, db),
@@ -62,6 +70,13 @@ export async function modelDetail(
           .where(eq(experiments.modelId, modelId))
           .orderBy(experiments.name),
       ]);
+    const training = await trainingReadiness(
+      modelId,
+      user,
+      await operationTime(db, suppliedAt),
+      db,
+    );
+    const active = training.active?.state.status;
     return {
       ...entry,
       currentVersionId: row.model.currentVersionId,
@@ -72,7 +87,14 @@ export async function modelDetail(
         archivedAt: e.archivedAt?.toISOString() ?? null,
       })),
       versions,
-      datasets,
+      samples: records.map(summarizeSample),
+      tags,
+      training,
+      confirmed: records.filter((r) => r.complete).length,
+      validation: records.filter((r) => r.complete && r.image.split === "val")
+        .length,
+      activeTraining:
+        active === "running" || active === "queued" ? active : null,
       runs,
       aiReview: {
         batches,

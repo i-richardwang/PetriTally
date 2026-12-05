@@ -31,8 +31,15 @@ def _run(args: argparse.Namespace) -> int:
             "--resume, --output, --device and --data-root apply only to --local; use training resume for managed tasks"
         )
     spec = json.loads(Path(args.spec).read_text())
-    if not isinstance(spec, dict) or set(spec) != {"dataset", "recipe"}:
-        raise ValueError("Training spec must contain dataset and recipe")
+    required = {"dataset", "recipe"} if args.local else {"model", "recipe"}
+    allowed = required if args.local else required | {"tags"}
+    if not isinstance(spec, dict) or not required <= spec.keys() <= allowed:
+        raise ValueError(f"Training spec requires {', '.join(sorted(required))}")
+    if "tags" in spec and not (
+        isinstance(spec["tags"], list)
+        and all(isinstance(tag, str) for tag in spec["tags"])
+    ):
+        raise ValueError("Training tags must be a list of tag IDs")
     if not args.local:
         json_output(
             client(args).call(
@@ -180,7 +187,7 @@ def _remote(args: argparse.Namespace) -> int:
         operation, arguments = (
             "control-training-run",
             {
-                "dataset": args.dataset,
+                "model": args.model,
                 "runId": args.run,
                 "attempt": args.attempt,
                 "control": control,
@@ -199,7 +206,7 @@ def add_training_commands(commands: Any) -> None:
     start.add_argument(
         "--spec",
         required=True,
-        help="JSON with dataset and complete recipe; local mode uses a pulled dataset name, remote mode its workbench id",
+        help="JSON with model, optional tags and recipe; local mode uses dataset and recipe",
     )
     start.add_argument("--local", action="store_true")
     start.add_argument("--worker")
@@ -234,7 +241,7 @@ def add_training_commands(commands: Any) -> None:
         elif name != "workers":
             command.add_argument("run")
         if name in {"pause", "cancel", "resume"}:
-            command.add_argument("--dataset", required=True)
+            command.add_argument("--model", required=True)
             command.add_argument("--attempt", type=int, required=True)
         if name == "resume":
             command.add_argument("--worker")

@@ -24,12 +24,11 @@ import {
   annotationChangesets as batches,
   changesetImages,
   changesetOps,
-  datasetImages,
-  datasets,
   experimentObservationImages,
   experiments,
   images,
   inferenceOutcomes,
+  modelSamples,
   models,
 } from "../infra/db/schema";
 import { requireBatch } from "./changesets";
@@ -38,10 +37,9 @@ import { requireBatch } from "./changesets";
 function imageFilename(imageId: SQLWrapper, modelId: string) {
   const cell = experimentObservationImages;
   return sql<string | null>`coalesce(
-    (select ${datasetImages.filename} from ${datasetImages}
-      inner join ${datasets} on ${datasets.id} = ${datasetImages.datasetId}
-      where ${datasetImages.imageId} = ${imageId} and ${datasets.modelId} = ${modelId}
-      order by ${datasetImages.filename} limit 1),
+    (select ${modelSamples.filename} from ${modelSamples}
+      where ${modelSamples.imageId} = ${imageId} and ${modelSamples.modelId} = ${modelId}
+      order by ${modelSamples.filename} limit 1),
     (select ${cell.filename} from ${cell}
       inner join ${experiments} on ${experiments.id} = ${cell.experimentId}
       where ${cell.imageId} = ${imageId} and ${experiments.modelId} = ${modelId}
@@ -88,13 +86,12 @@ async function summarizeChangesets(modelId: string, db: Executor, id?: string) {
   );
   const valMember = db
     .select({ one: sql`1` })
-    .from(datasetImages)
-    .innerJoin(datasets, eq(datasets.id, datasetImages.datasetId))
+    .from(modelSamples)
     .where(
       and(
-        eq(datasetImages.imageId, changesetImages.imageId),
-        eq(datasets.modelId, modelId),
-        eq(datasetImages.split, "val"),
+        eq(modelSamples.imageId, changesetImages.imageId),
+        eq(modelSamples.modelId, modelId),
+        eq(modelSamples.split, "val"),
       ),
     );
   const pendingOfImage = db
@@ -242,22 +239,16 @@ async function changesetMemberships(
   const { id } = batch;
   return db
     .select({
-      imageId: datasetImages.imageId,
-      datasetId: datasets.id,
-      name: datasets.name,
-      split: datasetImages.split,
-      filename: datasetImages.filename,
+      imageId: modelSamples.imageId,
+      split: modelSamples.split,
+      filename: modelSamples.filename,
     })
     .from(changesetImages)
-    .innerJoin(
-      datasetImages,
-      eq(datasetImages.imageId, changesetImages.imageId),
-    )
-    .innerJoin(datasets, eq(datasets.id, datasetImages.datasetId))
+    .innerJoin(modelSamples, eq(modelSamples.imageId, changesetImages.imageId))
     .where(
       and(
         eq(changesetImages.changesetId, id),
-        eq(datasets.modelId, batch.modelId),
+        eq(modelSamples.modelId, batch.modelId),
       ),
     );
 }

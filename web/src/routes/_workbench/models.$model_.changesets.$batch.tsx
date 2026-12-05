@@ -119,7 +119,7 @@ function BatchPage() {
         ) : undefined
       }
     >
-      <Table aria-label={m.dataset_images()} narrow="cards">
+      <Table aria-label={m.corpus_images()} narrow="cards">
         <TableHeader>
           <tr>
             <TableHead>{m.image_label()}</TableHead>

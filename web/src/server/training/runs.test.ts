@@ -13,7 +13,7 @@ import { openModelWeights } from "../models/publication";
 import { readModelVersion } from "../models/registry";
 import { readTrainingHistory } from "../queries/public";
 import { signInAs } from "../testing/auth";
-import { reviewedDataset as reviewed } from "../testing/datasets";
+import { reviewedCorpus as reviewed } from "../testing/corpus";
 import { imageDigest } from "../testing/images";
 import { trainingBundle } from "../testing/model-bundle";
 import { traditionalVersion } from "../testing/models";
@@ -97,21 +97,29 @@ const account = (await signInAs("member")).user.id;
 
 test("a model has at most one active training run", async () => {
   const dataset = await trainingDataset("exclusive-run");
-  const run = await createTrainingRun(dataset.id, recipe, null, account);
+  const run = await createTrainingRun(
+    dataset.id,
+    { recipe, targetWorkerId: null },
+    account,
+  );
   expect((await activeTrainingRun(run.modelId, await database()))?.id).toBe(
     run.id,
   );
   await expect(
-    createTrainingRun(dataset.id, recipe, null, account),
+    createTrainingRun(dataset.id, { recipe, targetWorkerId: null }, account),
   ).rejects.toThrow(/still active/);
   const trainerOwner = await trainer("exclusive-trainer");
   expect((await claimTrainingRun(trainerOwner))?.id).toBe(run.id);
   await expect(
-    createTrainingRun(dataset.id, recipe, null, account),
+    createTrainingRun(dataset.id, { recipe, targetWorkerId: null }, account),
   ).rejects.toThrow(/still active/);
   await failTrainingRun(run.id, "stopped", trainerOwner);
   expect(await activeTrainingRun(run.modelId, await database())).toBeNull();
-  const next = await createTrainingRun(dataset.id, recipe, null, account);
+  const next = await createTrainingRun(
+    dataset.id,
+    { recipe, targetWorkerId: null },
+    account,
+  );
   expect(next.id).not.toBe(run.id);
   expect((await claimTrainingRun(trainerOwner))?.id).toBe(next.id);
   await failTrainingRun(next.id, "stopped", trainerOwner);
@@ -119,7 +127,11 @@ test("a model has at most one active training run", async () => {
 
 test("concurrent claims lease a run to exactly one worker", async () => {
   const dataset = await trainingDataset("contended-run");
-  const run = await createTrainingRun(dataset.id, recipe, null, account);
+  const run = await createTrainingRun(
+    dataset.id,
+    { recipe, targetWorkerId: null },
+    account,
+  );
   const workers = ["contender-1", "contender-2", "contender-3"];
   const owners = await Promise.all(workers.map(trainer));
   const claims = await Promise.all(
@@ -139,7 +151,11 @@ test("concurrent claims lease a run to exactly one worker", async () => {
 
 test("a training run owns an immutable self-contained snapshot", async () => {
   const dataset = await trainingDataset("snapshot-contract");
-  const run = await createTrainingRun(dataset.id, recipe, null, account);
+  const run = await createTrainingRun(
+    dataset.id,
+    { recipe, targetWorkerId: null },
+    account,
+  );
   await trainer("snapshot-trainer");
   const claimed = await claimTrainingRun(owner("snapshot-trainer"));
   expect(claimed?.id).toBe(run.id);
@@ -171,7 +187,7 @@ test("a training run owns an immutable self-contained snapshot", async () => {
 
 test("a snapshot takes an unclear photograph like any other", async () => {
   const contents = ["clear-image", "fogged-image"];
-  const { dataset } = await reviewed(
+  const { version: dataset } = await reviewed(
     "unclear-snapshot",
     contents,
     await traditionalVersion("training-detector", "training-v1"),
@@ -179,7 +195,11 @@ test("a snapshot takes an unclear photograph like any other", async () => {
   const [clear, fogged] = await Promise.all(contents.map(imageDigest));
   await markImageUnclear({ digest: fogged! });
 
-  const run = await createTrainingRun(dataset.id, recipe, null, account);
+  const run = await createTrainingRun(
+    dataset.modelId,
+    { recipe, targetWorkerId: null },
+    account,
+  );
   await trainer("unclear-trainer");
   const claimed = await claimTrainingRun(owner("unclear-trainer"));
   if (!claimed) throw new Error("run was not claimed");
@@ -195,7 +215,11 @@ test("a snapshot takes an unclear photograph like any other", async () => {
 
 test("publication registers one immutable version per training run", async () => {
   const dataset = await trainingDataset("publish-contract");
-  const run = await createTrainingRun(dataset.id, recipe, null, account);
+  const run = await createTrainingRun(
+    dataset.id,
+    { recipe, targetWorkerId: null },
+    account,
+  );
   await trainer("publisher");
   expect((await claimTrainingRun(owner("publisher")))?.id).toBe(run.id);
   await enterTrainingPhase(run.id, "training", owner("publisher"));
@@ -271,7 +295,11 @@ test("publication registers one immutable version per training run", async () =>
 
 test("epochs carry the run's progress and a reclaimed attempt draws its own curve", async () => {
   const dataset = await trainingDataset("epoch-history");
-  const run = await createTrainingRun(dataset.id, recipe, null, account);
+  const run = await createTrainingRun(
+    dataset.id,
+    { recipe, targetWorkerId: null },
+    account,
+  );
   await trainer("epoch-trainer");
   await trainer("epoch-successor");
   const start = new Date();
@@ -397,7 +425,11 @@ test("epochs carry the run's progress and a reclaimed attempt draws its own curv
 
 test("an expired attempt cannot report after the same worker reclaims its run", async () => {
   const dataset = await trainingDataset("missing-lease");
-  const run = await createTrainingRun(dataset.id, recipe, null, account);
+  const run = await createTrainingRun(
+    dataset.id,
+    { recipe, targetWorkerId: null },
+    account,
+  );
   await trainer("slow-trainer");
   await trainer("fast-trainer");
   const start = new Date();
@@ -420,7 +452,11 @@ test("an expired attempt cannot report after the same worker reclaims its run", 
 
 test("a restarted worker reclaims its run as a new fenced attempt", async () => {
   const dataset = await trainingDataset("restarted-worker");
-  const run = await createTrainingRun(dataset.id, recipe, null, account);
+  const run = await createTrainingRun(
+    dataset.id,
+    { recipe, targetWorkerId: null },
+    account,
+  );
   const oldSession = owner("restarting-trainer", "session-old");
   const newSession = {
     ...owner("restarting-trainer", "session-new"),
@@ -456,8 +492,7 @@ test("a removed worker requires explicit restart before its run can move", async
   await trainer("remaining-trainer");
   const run = await createTrainingRun(
     dataset.id,
-    recipe,
-    "removed-trainer",
+    { recipe, targetWorkerId: "removed-trainer" },
     account,
   );
   const at = new Date();
@@ -504,7 +539,11 @@ test("pause releases the model and fences the previous attempt even on the same 
   const dataset = await trainingDataset("controlled-training");
   const a = await trainer("controlled-a");
   const b = await trainer("controlled-b");
-  const run = await createTrainingRun(dataset.id, recipe, a.workerId, account);
+  const run = await createTrainingRun(
+    dataset.id,
+    { recipe, targetWorkerId: a.workerId },
+    account,
+  );
   expect(await claimTrainingRun(b)).toBeNull();
   expect((await claimTrainingRun(a))?.id).toBe(run.id);
   await enterTrainingPhase(run.id, "training", a);
@@ -585,7 +624,11 @@ test("local progress pins resume to its worker, while explicit restart can move"
   const dataset = await trainingDataset("local-training");
   const a = await trainer("local-a");
   const b = await trainer("local-b");
-  const run = await createTrainingRun(dataset.id, recipe, null, account);
+  const run = await createTrainingRun(
+    dataset.id,
+    { recipe, targetWorkerId: null },
+    account,
+  );
   await claimTrainingRun(a);
   await enterTrainingPhase(run.id, "training", a);
   const reported = await recordTrainingEpoch(run.id, epochReport(1), a);
@@ -657,8 +700,7 @@ test("a personal worker trains only the runs its owner sends it", async () => {
 
   const unaddressed = await createTrainingRun(
     dataset.id,
-    recipe,
-    null,
+    { recipe, targetWorkerId: null },
     account,
   );
   expect(await claimTrainingRun(laptop)).toBeNull();
@@ -672,12 +714,15 @@ test("a personal worker trains only the runs its owner sends it", async () => {
   );
 
   await expect(
-    createTrainingRun(dataset.id, recipe, laptop.workerId, other.id),
+    createTrainingRun(
+      dataset.id,
+      { recipe, targetWorkerId: laptop.workerId },
+      other.id,
+    ),
   ).rejects.toBeInstanceOf(WorkerOwnerConflictError);
   const sent = await createTrainingRun(
     dataset.id,
-    recipe,
-    laptop.workerId,
+    { recipe, targetWorkerId: laptop.workerId },
     laptopOwner.id,
   );
   expect(await claimTrainingRun(shared)).toBeNull();
@@ -753,7 +798,11 @@ test("a run sent to a worker stays with its sender when the worker's name change
   ] as const) {
     await enrollWorker(name, owner);
     await trainer(name);
-    const run = await createTrainingRun(dataset.id, recipe, name, first.id);
+    const run = await createTrainingRun(
+      dataset.id,
+      { recipe, targetWorkerId: name },
+      first.id,
+    );
     await removeWorker(name);
     await enrollWorker(name, second.id);
     expect(await claimTrainingRun(await trainer(name))).toBeNull();
@@ -762,8 +811,7 @@ test("a run sent to a worker stays with its sender when the worker's name change
 
   const sent = await createTrainingRun(
     dataset.id,
-    recipe,
-    "handed-laptop",
+    { recipe, targetWorkerId: "handed-laptop" },
     second.id,
   );
   const claimed = await claimTrainingRun(await trainer("handed-laptop"));
@@ -774,7 +822,11 @@ test("a run sent to a worker stays with its sender when the worker's name change
 test("final artifact parts verify size and integrity before assembly and expire with the attempt", async () => {
   const dataset = await trainingDataset("artifact-parts");
   const a = await trainer("artifact-parts-a");
-  const run = await createTrainingRun(dataset.id, recipe, a.workerId, account);
+  const run = await createTrainingRun(
+    dataset.id,
+    { recipe, targetWorkerId: a.workerId },
+    account,
+  );
   await claimTrainingRun(a);
   const bytes = new Uint8Array(TRAINING_ARTIFACT_PART_BYTES + 3).fill(42);
   const upload = { bytes: bytes.length, digest: contentDigest(bytes) };
@@ -810,7 +862,11 @@ test("final artifact parts verify size and integrity before assembly and expire 
 test("an expired lease cannot be renewed or publish before another worker claims it", async () => {
   const dataset = await trainingDataset("expired-authority");
   const a = await trainer("expired-authority-worker");
-  const run = await createTrainingRun(dataset.id, recipe, null, account);
+  const run = await createTrainingRun(
+    dataset.id,
+    { recipe, targetWorkerId: null },
+    account,
+  );
   await claimTrainingRun(a, new Date(Date.now() - 6 * 60_000));
   await expect(renewTrainingRun(run.id, a)).rejects.toThrow(/not owned/);
   await expect(
@@ -828,7 +884,11 @@ test("an expired lease cannot be renewed or publish before another worker claims
 test("pausing and model publication serialize to one consistent outcome", async () => {
   const dataset = await trainingDataset("pause-publication");
   const a = await trainer("pause-publication-worker");
-  const run = await createTrainingRun(dataset.id, recipe, null, account);
+  const run = await createTrainingRun(
+    dataset.id,
+    { recipe, targetWorkerId: null },
+    account,
+  );
   await claimTrainingRun(a);
   const results = await Promise.allSettled([
     controlTrainingRun(dataset.id, run.id, 1, { action: "pause" }, account),
@@ -872,8 +932,7 @@ test.each([-1, 1])(
     const worker = await trainer(`clock-worker-${direction}`);
     const run = await createTrainingRun(
       dataset.id,
-      recipe,
-      worker.workerId,
+      { recipe, targetWorkerId: worker.workerId },
       account,
     );
     const at = new Date(Date.now() + direction * 24 * 60 * 60_000);

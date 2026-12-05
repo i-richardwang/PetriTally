@@ -1,6 +1,5 @@
 import { z } from "zod";
 
-import { datasetRefSchema } from "../../domain/datasets/schema";
 import { resourceIdSchema } from "../../domain/identifiers/schema";
 import { modelRefSchema } from "../../domain/models/schema";
 import { TrainingRunNotFoundError } from "../../domain/training/errors";
@@ -45,15 +44,16 @@ export const trainingOperations = [
     transaction: "service",
     name: "start-training-run",
     description:
-      "Freeze reviewed dataset images and queue a training run on any shared Worker or an eligible `targetWorkerId` from `list-training-workers`. Returns immediately with the run ID.",
+      "Freeze confirmed corpus samples in the optional tag scope and queue a training run on any shared Worker or an eligible `targetWorkerId` from `list-training-workers`. Returns immediately with the run ID.",
     destructive: false,
-    input: datasetRefSchema.extend({
+    input: modelRefSchema.extend({
+      tags: z.array(z.uuid()).optional(),
       recipe: trainingRecipeSchema,
       targetWorkerId: resourceIdSchema.nullable(),
     }),
     output: trainingRunSchema,
-    handler: ({ dataset, recipe, targetWorkerId }, user) =>
-      createTrainingRun(dataset, recipe, targetWorkerId, user),
+    handler: ({ model, tags, recipe, targetWorkerId }, user) =>
+      createTrainingRun(model, { tagIds: tags, recipe, targetWorkerId }, user),
   }),
   command({
     transaction: "operation",
@@ -72,7 +72,7 @@ export const trainingOperations = [
     input: z.strictObject({ runId: resourceIdSchema }),
     output: z.strictObject({
       run: z.union([trainingRunSchema, offlineRunSchema]),
-      datasetId: resourceIdSchema.nullable(),
+      scopeLabel: z.string().nullable(),
       epochs: z.array(observedEpochSchema),
       outputs: z.array(
         z.strictObject({
@@ -85,8 +85,8 @@ export const trainingOperations = [
       const history = await readTrainingHistory({ runId });
       if (!history)
         throw new TrainingRunNotFoundError(`Unknown training run: ${runId}`);
-      const { run, dataset, epochs, outputs } = history;
-      return { run, datasetId: dataset?.id ?? null, epochs, outputs };
+      const { run, scopeLabel, epochs, outputs } = history;
+      return { run, scopeLabel, epochs, outputs };
     },
   }),
   query({
@@ -102,13 +102,13 @@ export const trainingOperations = [
     description:
       "Pause, cancel, or resume a training run against its current attempt number. Resume can target another eligible Worker or pass restart to discard local checkpoints.",
     destructive: true,
-    input: datasetRefSchema.extend({
+    input: modelRefSchema.extend({
       runId: resourceIdSchema,
       attempt: z.int().nonnegative(),
       control: trainingControlSchema,
     }),
     output: trainingRunSchema,
-    handler: ({ dataset, runId, attempt, control }, user) =>
-      controlTrainingRun(dataset, runId, attempt, control, user),
+    handler: ({ model, runId, attempt, control }, user) =>
+      controlTrainingRun(model, runId, attempt, control, user),
   }),
 ];

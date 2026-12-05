@@ -1,5 +1,3 @@
-export { datasetDetail } from "./dataset-detail";
-export { datasetImageDetail } from "./dataset-image-detail";
 export { experimentPage } from "./experiment-page";
 export { experimentProgressDetail } from "./experiment-progress-detail";
 export { experimentRecordsDetail } from "./experiment-records-detail";
@@ -12,7 +10,6 @@ export { listExperimentOverviews } from "./list-experiment-overviews";
 export { listModelOverviews } from "./list-model-overviews";
 export { listTrainingWorkerOverviews } from "./list-training-worker-overviews";
 export { manualEntryDetail } from "./manual-entry-detail";
-export { modelDatasetsDetail } from "./model-datasets-detail";
 export { modelDetail } from "./model-detail";
 export { modelOptions } from "./model-options";
 export { pendingAnnotationsDetail } from "./pending-annotations-detail";

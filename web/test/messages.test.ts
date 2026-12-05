@@ -96,9 +96,7 @@ test("image and photo counts use locale numbers and singular English grammar", a
   expect<string>(m.observation_record_count({ count: 1 }, en)).not.toContain(
     "photos",
   );
-  expect<string>(m.dataset_hero_images({ count: 1 }, en)).toBe(
-    "1 image in all",
-  );
+  expect<string>(m.corpus_hero_images({ count: 1 }, en)).toBe("1 image in all");
   expect<string>(m.version_dialog_failed({ count: 1 }, en)).toContain(
     "image could not be read and is",
   );

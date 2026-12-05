@@ -1,6 +1,6 @@
 # Agent API
 
-Exposes workbench operations for experiments, datasets, models, training, and inference over HTTP and MCP from a single registry (`web/src/server/agent/operations.ts`). Query `GET /api/agent/operations` for the live operation list, flags, and JSON Schemas.
+Exposes workbench operations for experiments, model corpora, models, training, and inference over HTTP and MCP from a single registry (`web/src/server/agent/operations.ts`). Query `GET /api/agent/operations` for the live operation list, flags, and JSON Schemas.
 
 ## Authentication
 
@@ -40,13 +40,21 @@ codex mcp add seedbuddy-experiments --url 'https://<workbench>/api/experiments/m
 ## Transfer surface
 
 Requires a `Dataset transfer` API key (see [Dataset transfer](domain.md#dataset-transfer) for rules and limits):
-- `GET / PUT /api/transfer/datasets/:dataset` — download or import dataset manifest JSON.
+- `GET / PUT /api/transfer/datasets/:dataset` — download a full corpus by model ID or a uniquely named tag. Ambiguous tag names return 409. PUT imports the manifest into its declared model and returns 409 for an existing tag on that model.
 - `GET / PUT /api/transfer/images/:digest` — download or store canonical AVIF bytes.
 
 ## Experiment lifecycle
 
 `create-experiment` requires `modelId`. `update-experiment` accepts a different model while the experiment has zero observations. Observation operations inherit the experiment model and accept per-day `countedClasses`. `set-experiment-version-pin` takes `{experiment, versionId}`, with null following the model default. `archive-experiment` records the archive time and captures the default version when available. `unarchive-experiment` retains the pin. Both take `{experiment}`.
 
+## Model corpus operations
+
+Use `list-model-samples`, `add-model-samples`, `remove-model-samples` and `set-sample-split` with a model ID. Add stored digests and filenames, or select photographs from a linked experiment. `find-images` accepts a filename or workbench link and optional model and tag filters.
+
+Use `list-model-tags`, `create-model-tag`, `rename-model-tag` and `delete-model-tag` to manage labels. `tag-model-samples` and `untag-model-samples` take a model ID, tag ID and image digests.
+
 ## Training and model delivery
+
+`start-training-run` takes `model`, optional `tags` (tag IDs), `recipe` and a nullable `targetWorkerId`. `control-training-run` takes the model, run ID, expected attempt and control action.
 
 Training and model operations execute under the authenticated account (`list-training-workers` returns shared Workers + caller's personal Workers; targeting another user's personal Worker returns `conflict`). `import-training-record` accepts up to 300 epoch observations per batch and rejects conflicting duplicate metrics. See [`seedctl`](seedctl.md#training-and-model-delivery) for recipes and local delivery.

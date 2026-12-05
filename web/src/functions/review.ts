@@ -13,6 +13,7 @@ import {
   revisionAt,
   storeAnnotation,
 } from "../server/annotations/public";
+import { corpusNavigation } from "../server/corpus/public";
 import { readUnclearImages } from "../server/images/public";
 import { snapshot } from "../server/infra/db/client";
 import { requireModel } from "../server/models/public";
@@ -44,19 +45,30 @@ export const updateAnnotation = createServerFn({ method: "POST" })
   });
 
 export const getAnnotationImage = createServerFn({ method: "GET" })
-  .validator(annotationRefSchema.extend({ queue: z.boolean().optional() }))
-  .handler(async ({ data: { queue, ...ref } }) => {
+  .validator(
+    annotationRefSchema.extend({
+      queue: z.boolean().optional(),
+      tag: z.uuid().optional(),
+    }),
+  )
+  .handler(async ({ data: { queue, tag, ...ref } }) => {
     await requireAccount();
     return snapshot(async (db) => {
       const pending = queue ? await pendingImageDigests(ref.modelId, db) : [];
       const before = pending.filter((item) => item < ref.digest);
       const after = pending.filter((item) => item > ref.digest);
       const own = pending.includes(ref.digest);
-      const filename = await annotationImageName(ref.modelId, ref.digest, db);
+      const corpus = queue
+        ? null
+        : await corpusNavigation(ref.modelId, ref.digest, tag, db);
+      const filename =
+        corpus?.sample.filename ??
+        (await annotationImageName(ref.modelId, ref.digest, db));
       const review = await readReview(ref, filename, db);
       if (!review) return null;
       return {
         review,
+        corpus,
         model: await requireModel(ref.modelId, db),
         unclear: (await readUnclearImages([ref.digest], db)).has(ref.digest),
         queue: queue

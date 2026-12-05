@@ -39,3 +39,7 @@ See [Backend architecture](backend-architecture.md) for server rules.
 ## Database schema
 
 Startup applies forward migrations in `web/drizzle/` via [database bootstrap](backend-architecture.md#persistence-and-startup). Applied migrations are immutable.
+
+## Model corpus
+
+The web corpus module owns sample membership, tags and archive transfer. Training freezes corpus contents into immutable snapshots. Inference scheduling and version comparison share one live validation benchmark query.

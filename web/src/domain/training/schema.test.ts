@@ -66,7 +66,6 @@ test("snapshot dimensions describe the canonical images", () => {
   const snapshot = {
     schemaVersion: 1 as const,
     id: "snapshot-seeds",
-    datasetId: "seeds",
     modelId: "seeds",
     classes: ["seed"],
     area: "image" as const,
@@ -100,7 +99,6 @@ test("snapshot annotations use only the model's classes", () => {
     datasetSnapshotSchema.parse({
       schemaVersion: 1,
       id: "snapshot-seeds",
-      datasetId: "seeds",
       modelId: "seeds",
       classes: ["seed"],
       area: "image",

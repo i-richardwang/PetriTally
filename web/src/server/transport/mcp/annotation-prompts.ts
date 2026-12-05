@@ -38,7 +38,7 @@ function initialAnnotationPrompt(args: {
       .join(" "),
     [
       "1. Discover and inspect the target:",
-      "   - If an image filename or workbench URL was given, locate it with `annotation-find`; never ask for a digest or model ID, and if several places match, ask which experiment/unit/day or dataset is meant.",
+      "   - If an image filename or workbench URL was given, locate it with `annotation-find`; never ask for a digest or model ID, and if several places match, ask which experiment/unit/day or model is meant.",
       "   - Otherwise call `annotation-pending` (narrowing by `modelId` if given) and continue any run already in progress before starting new images.",
       "   - Call `annotation-read` before starting to inspect `revisionId`, `complete`, `review`, `pendingAi`, and active run progress.",
     ].join("\n"),
@@ -125,7 +125,7 @@ function calibratePrompt(args: {
     [
       "6. Handle conflicts and reporting:",
       "   - After `changeset-submit`, inspect the batch with `changeset-read`. Never retry to force-overwrite conflicts.",
-      "   - Summarize operations grouped by (a) pending human review vs conflicted (naming exact reasons such as `source-changed`, `pending-overlap`, `site-occupied`, `id-occupied`, `class-unavailable`), and (b) dataset and Train vs Validation split impact.",
+      "   - Summarize operations grouped by (a) pending human review vs conflicted (naming exact reasons such as `source-changed`, `pending-overlap`, `site-occupied`, `id-occupied`, `class-unavailable`), and (b) model corpus and train or validation split impact.",
       "   - Direct the user to AI suggestions in the image workbench or to the model's AI suggestions queue. Confirmed annotations supply photographic readings and new training snapshots.",
     ].join("\n"),
   ]);

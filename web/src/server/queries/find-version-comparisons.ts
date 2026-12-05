@@ -1,5 +1,4 @@
-import { and, asc, eq, sql } from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 import type { Tally } from "../../domain/models/classes";
 import { compareVersions } from "../../domain/models/comparison";
@@ -8,17 +7,8 @@ import type {
   ComparedReading,
   VersionComparisonImages,
 } from "../../domain/models/read-model";
+import { validationBenchmark } from "../inference/public";
 import type { Executor } from "../infra/db/client";
-import {
-  datasetImages,
-  datasetSnapshotImages,
-  datasetSnapshots,
-  inferenceOutcomes,
-  inferenceTasks,
-  models,
-  modelVersions,
-} from "../infra/db/schema";
-import { documentTally } from "../readings/public";
 
 function reading(failed: boolean, counted: Tally | null): ComparedReading {
   return failed ? "failed" : counted;
@@ -29,83 +19,24 @@ function heldOutImages(
   modelId: string,
   versionId: string | undefined,
 ) {
-  const candidateTask = alias(inferenceTasks, "candidate_task");
-  const currentTask = alias(inferenceTasks, "current_task");
-  const candidateOutcome = alias(inferenceOutcomes, "candidate_outcome");
-  const currentOutcome = alias(inferenceOutcomes, "current_outcome");
-  return db
-    .select({
-      versionId: modelVersions.id,
-      currentVersionId: models.currentVersionId,
-      classes: models.classes,
-      digest: datasetSnapshotImages.imageId,
-      datasetId: datasetImages.datasetId,
-      filename: datasetImages.filename,
-      reviewed: documentTally(datasetSnapshotImages.annotation),
-      candidateFailed: sql<boolean>`${candidateTask.status} is not distinct from 'failed'`,
-      candidateTally: candidateOutcome.tally,
-      currentFailed: sql<boolean>`${currentTask.status} is not distinct from 'failed'`,
-      currentTally: currentOutcome.tally,
-    })
-    .from(modelVersions)
-    .innerJoin(models, eq(models.id, modelVersions.modelId))
-    .innerJoin(
-      datasetSnapshotImages,
-      and(
-        eq(
-          datasetSnapshotImages.snapshotId,
-          modelVersions.sourceDatasetSnapshotId,
-        ),
-        eq(datasetSnapshotImages.split, "val"),
-      ),
-    )
-    .innerJoin(
-      datasetSnapshots,
-      eq(datasetSnapshots.id, datasetSnapshotImages.snapshotId),
-    )
-    .leftJoin(
-      datasetImages,
-      and(
-        eq(datasetImages.datasetId, datasetSnapshots.datasetId),
-        eq(datasetImages.imageId, datasetSnapshotImages.imageId),
-      ),
-    )
-    .leftJoin(
-      candidateOutcome,
-      and(
-        eq(candidateOutcome.imageId, datasetSnapshotImages.imageId),
-        eq(candidateOutcome.modelVersionId, modelVersions.id),
-      ),
-    )
-    .leftJoin(
-      currentOutcome,
-      and(
-        eq(currentOutcome.imageId, datasetSnapshotImages.imageId),
-        eq(currentOutcome.modelVersionId, models.currentVersionId),
-      ),
-    )
-    .leftJoin(
-      candidateTask,
-      and(
-        eq(candidateTask.imageId, datasetSnapshotImages.imageId),
-        eq(candidateTask.modelVersionId, modelVersions.id),
-      ),
-    )
-    .leftJoin(
-      currentTask,
-      and(
-        eq(currentTask.imageId, datasetSnapshotImages.imageId),
-        eq(currentTask.modelVersionId, models.currentVersionId),
-      ),
-    )
-    .where(
-      and(
-        eq(modelVersions.modelId, modelId),
-        versionId === undefined ? undefined : eq(modelVersions.id, versionId),
-        sql`${models.currentVersionId} is distinct from ${modelVersions.id}`,
-      ),
-    )
-    .orderBy(asc(modelVersions.id), asc(datasetSnapshotImages.imageId));
+  return db.select({
+    versionId: sql<string>`b.candidate_id`,
+    currentVersionId: sql<string | null>`b.current_version_id`,
+    classes: sql<string[]>`b.classes`,
+    digest: sql<string>`b.image_id`,
+    filename: sql<string>`b.filename`,
+    reviewed: sql<Tally>`b.tally`,
+    candidateFailed: sql<boolean>`ct.status is not distinct from 'failed'`,
+    candidateTally: sql<Tally | null>`co.tally`,
+    currentFailed: sql<boolean>`rt.status is not distinct from 'failed'`,
+    currentTally: sql<Tally | null>`ro.tally`,
+  }).from(sql`(${validationBenchmark}) b
+    left join inference_tasks ct on ct.image_id=b.image_id and ct.model_version_id=b.candidate_id
+    left join inference_tasks rt on rt.image_id=b.image_id and rt.model_version_id=b.current_version_id
+    left join inference_outcomes co on co.image_id=b.image_id and co.model_version_id=b.candidate_id
+    left join inference_outcomes ro on ro.image_id=b.image_id and ro.model_version_id=b.current_version_id
+    where b.model_id=${modelId} ${versionId === undefined ? sql`` : sql`and b.candidate_id=${versionId}`}
+    order by b.candidate_id,b.image_id`);
 }
 
 export async function findVersionComparisons(
@@ -125,10 +56,7 @@ export async function findVersionComparisons(
     };
     entry.images.push({
       digest: row.digest,
-      dataset:
-        row.datasetId && row.filename
-          ? { id: row.datasetId, filename: row.filename }
-          : null,
+      filename: row.filename,
       reviewed: row.reviewed,
       candidate: reading(row.candidateFailed, row.candidateTally),
       current: reading(row.currentFailed, row.currentTally),

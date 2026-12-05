@@ -145,7 +145,7 @@ function registerAnnotationTools(server: McpServer, actor: string) {
   );
   register(
     "changeset-read",
-    "Read a batch, per-op receipts (applied, pending, rejected, reverted, conflicts) and affected dataset/experiment memberships.",
+    "Read a batch, per-op receipts (applied, pending, rejected, reverted, conflicts) and affected corpus/experiment memberships.",
     identifier,
     { readOnlyHint: true },
     async (a) => ({
@@ -168,7 +168,7 @@ function registerAnnotationTools(server: McpServer, actor: string) {
   );
   register(
     "annotation-pending",
-    "List up to 100 dataset/observation images awaiting AI annotation (active runs first to resume via annotation-next, then incomplete canonical coverage on models with instructions). Filter optionally by modelId.",
+    "List up to 100 corpus/observation images awaiting AI annotation (active runs first to resume via annotation-next, then incomplete canonical coverage on models with instructions). Filter optionally by modelId.",
     z.strictObject({ modelId: resourceIdSchema.optional() }),
     { readOnlyHint: true },
     async (args) => ({
@@ -177,11 +177,19 @@ function registerAnnotationTools(server: McpServer, actor: string) {
   );
   register(
     "annotation-find",
-    "Resolve a filename (with or without extension) or workbench page URL to `{digest, modelId}` refs and their experiment/dataset locations. Ask the user to disambiguate when multiple images match.",
-    z.strictObject({ image: z.string().min(1) }),
+    "Resolve a filename (with or without extension) or workbench page URL to `{digest, modelId}` refs and their experiment/corpus locations. Ask the user to disambiguate when multiple images match.",
+    z.strictObject({
+      image: z.string().min(1),
+      model: resourceIdSchema.optional(),
+      tag: z.uuid().optional(),
+    }),
     { readOnlyHint: true },
     async (args) => ({
-      content: [textContent({ images: await findImages(args.image) })],
+      content: [
+        textContent({
+          images: await findImages(args.image, args.model, args.tag),
+        }),
+      ],
     }),
   );
   register(

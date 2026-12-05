@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 
 import { YOLO26N_WHOLE_RECIPE } from "../../domain/training/recipes";
 import { signInAs } from "../testing/auth";
-import { reviewedDataset } from "../testing/datasets";
+import { reviewedCorpus } from "../testing/corpus";
 import { traditionalVersion } from "../testing/models";
 import {
   recordTestHeartbeat,
@@ -27,15 +27,16 @@ async function managedDetail(modelId: string, runId: string, at?: Date) {
 }
 
 test("a run's detail judges whether it has stalled as of its reading", async () => {
-  const { dataset } = await reviewedDataset(
+  const {
+    version: { modelId },
+  } = await reviewedCorpus(
     "stalling",
     ["stalling-a", "stalling-b"],
     await traditionalVersion("stalling-detector", "stalling-v1"),
   );
   const run = await createTrainingRun(
-    dataset.id,
-    YOLO26N_WHOLE_RECIPE,
-    null,
+    modelId,
+    { recipe: YOLO26N_WHOLE_RECIPE, targetWorkerId: null },
     account,
   );
   const heartbeat = {
@@ -49,7 +50,7 @@ test("a run's detail judges whether it has stalled as of its reading", async () 
   expect((await claimTrainingRun(worker, start))?.id).toBe(run.id);
 
   const stall = async (at: Date) =>
-    (await managedDetail(dataset.modelId, run.id, at)).stall;
+    (await managedDetail(modelId, run.id, at)).stall;
   expect(await stall(after(1))).toBeNull();
   expect(await stall(after(16))).toBe("worker-lost");
   for (const minute of [4, 8, 12, 14])
@@ -66,52 +67,38 @@ test("a run's detail judges whether it has stalled as of its reading", async () 
   );
   expect(await stall(after(17))).toBe("worker-lost");
 
-  await controlTrainingRun(
-    dataset.id,
-    run.id,
-    1,
-    { action: "cancel" },
-    account,
-  );
+  await controlTrainingRun(modelId, run.id, 1, { action: "cancel" }, account);
   expect(await stall(after(16))).toBeNull();
 });
 
 test("a paused run names the run of its model it waits for", async () => {
-  const { dataset } = await reviewedDataset(
+  const {
+    version: { modelId },
+  } = await reviewedCorpus(
     "waiting",
     ["waiting-a", "waiting-b"],
     await traditionalVersion("waiting-detector", "waiting-v1"),
   );
   const paused = await createTrainingRun(
-    dataset.id,
-    YOLO26N_WHOLE_RECIPE,
-    null,
+    modelId,
+    { recipe: YOLO26N_WHOLE_RECIPE, targetWorkerId: null },
     account,
   );
-  await controlTrainingRun(
-    dataset.id,
-    paused.id,
-    0,
-    { action: "pause" },
-    account,
-  );
+  await controlTrainingRun(modelId, paused.id, 0, { action: "pause" }, account);
   const blockedBy = async () =>
-    (await managedDetail(dataset.modelId, paused.id)).blockedByRunId;
+    (await managedDetail(modelId, paused.id)).blockedByRunId;
   expect(await blockedBy()).toBeNull();
 
   const active = await createTrainingRun(
-    dataset.id,
-    YOLO26N_WHOLE_RECIPE,
-    null,
+    modelId,
+    { recipe: YOLO26N_WHOLE_RECIPE, targetWorkerId: null },
     account,
   );
   expect(await blockedBy()).toBe(active.id);
-  expect(
-    (await managedDetail(dataset.modelId, active.id)).blockedByRunId,
-  ).toBeNull();
+  expect((await managedDetail(modelId, active.id)).blockedByRunId).toBeNull();
 
   await controlTrainingRun(
-    dataset.id,
+    modelId,
     active.id,
     0,
     { action: "cancel" },

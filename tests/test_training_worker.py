@@ -80,7 +80,6 @@ def _snapshot(images: list[dict[str, object]]) -> dict[str, object]:
     return {
         "schemaVersion": 1,
         "id": "snapshot-one",
-        "datasetId": "set",
         "modelId": "set",
         "classes": ["ungerminated", "germinated"],
         "area": "image",

@@ -17,4 +17,4 @@ export {
   renewTrainingRun,
   trainingLeaseIsHeld,
 } from "./runs";
-export { readDatasetSnapshot, snapshotForRun } from "./snapshots";
+export { snapshotForRun } from "./snapshots";

@@ -10,7 +10,7 @@ import {
   submitProposal,
 } from "../annotation-runs/public";
 import { savePreview } from "../annotation-runs/tasks";
-import { listImageRecords, summarizeDatasetImage } from "../datasets/public";
+import { listImageRecords, summarizeSample } from "../corpus/public";
 import { database, transaction } from "../infra/db/client";
 import {
   annotationRevisions,
@@ -18,7 +18,7 @@ import {
   models,
 } from "../infra/db/schema";
 import { readReadings } from "../readings/public";
-import { observeTextsIntoDataset } from "../testing/datasets";
+import { observeSamples } from "../testing/corpus";
 import { traditionalVersion } from "../testing/models";
 import { createDatasetSnapshot } from "../training/snapshots";
 import { revertChangeset, submitChangeset } from "./adoption";
@@ -46,7 +46,7 @@ const box = (id: string, x: number) => ({
 async function fixture(name: string) {
   const version = await traditionalVersion(name, "v1");
   const { modelId } = version;
-  const seeded = await observeTextsIntoDataset(
+  const seeded = await observeSamples(
     name,
     [`${name}a`, `${name}b`, `${name}c`],
     version,
@@ -230,7 +230,7 @@ test("revert preserves later edits even after the human restores identical coord
   ]);
 });
 test("training snapshots exclude pending corrections and unconfirmed drafts", async () => {
-  const { ref, db, digests, dataset, draft, apply } =
+  const { ref, db, digests, tag, draft, apply } =
     await fixture("revision-trial");
   for (const digest of digests.slice(0, 2))
     await storeAnnotation(
@@ -247,7 +247,7 @@ test("training snapshots exclude pending corrections and unconfirmed drafts", as
   await submitChangeset(partial.id, "agent");
   await apply(partial);
   const baseline = await transaction((db) =>
-    createDatasetSnapshot(dataset.id, new Date(), db),
+    createDatasetSnapshot(ref.modelId, { tagIds: [tag.id] }, new Date(), db),
   );
   expect(baseline.images).toHaveLength(2);
   const batch = await createChangeset(ref.modelId, "trial", "agent");
@@ -261,7 +261,9 @@ test("training snapshots exclude pending corrections and unconfirmed drafts", as
     );
   await submitChangeset(batch.id, "agent");
   const snapshot = () =>
-    transaction((tx) => createDatasetSnapshot(dataset.id, new Date(), tx));
+    transaction((tx) =>
+      createDatasetSnapshot(ref.modelId, { tagIds: [tag.id] }, new Date(), tx),
+    );
   expect((await snapshot()).id).toBe(baseline.id);
   const trainImage = baseline.images.find((image) => image.split === "train")!;
   const target = { ...ref, digest: trainImage.digest };
@@ -436,13 +438,18 @@ test("bulk adoption leaves a move into an occupied site pending", async () => {
 });
 
 test("training includes a new human draft only after whole-image confirmation", async () => {
-  const { ref, dataset, digests } = await fixture("training-coverage");
+  const { ref, tag, digests } = await fixture("training-coverage");
   for (const digest of digests.slice(1))
     await storeAnnotation({ ...ref, digest }, [], null, "reviewer", true);
   const eligible = async () =>
     (
       await transaction((tx) =>
-        createDatasetSnapshot(dataset.id, new Date(), tx),
+        createDatasetSnapshot(
+          ref.modelId,
+          { tagIds: [tag.id] },
+          new Date(),
+          tx,
+        ),
       )
     ).images.map((image) => image.digest);
   const instances = [box("first", 3)];
@@ -917,7 +924,7 @@ test.each([
 });
 
 test("empty scans count as pending with zero operations and can confirm an unchanged empty draft", async () => {
-  const { ref, db, scan, dataset } = await fixture("auto-empty-scan");
+  const { ref, db, scan, tag } = await fixture("auto-empty-scan");
   await storeAnnotation(ref, [], null);
   const current = (await canonical(ref, db))!;
   const batch = await scan([]);
@@ -933,10 +940,10 @@ test("empty scans count as pending with zero operations and can confirm an uncha
       needsCheck: 0,
     },
   ]);
-  const row = (await listImageRecords(dataset.id, db)).find(
+  const row = (await listImageRecords(ref.modelId, db, [tag.id])).find(
     ({ image }) => image.digest === ref.digest,
   );
-  expect(summarizeDatasetImage(row!)).toMatchObject({
+  expect(summarizeSample(row!)).toMatchObject({
     pendingAiCount: 0,
     hasPendingScan: true,
     hasPendingAi: true,

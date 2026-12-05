@@ -36,7 +36,7 @@ seedctl worker list | status | doctor | logs --follow | start | restart | stop <
 - **Hosted mode & cleanup**: `seedctl worker run <profile>` enforces a single-process profile lock. `--hosted` reads host protocol 1 on stdin (`drain\n` finishes admitted work; `stop\n` or EOF interrupts) and stamps every `status.json` write with PID and `SEEDBUDDY_HOST_RUN`. Child executions run in POSIX process groups or Windows kill-on-close Job Objects; failed tree cleanup retains the profile lock and retries rather than admitting new work. A 30 s shutdown watchdog forces exit after closing execution trees.
 - **Cache & checkpoints**: Canonical images cache by digest (LRU past 20 GiB, pinning active tasks; training exports hard-link when on the same filesystem). Training runs bind to their claiming Worker and keep local checkpoints (`weights/last.pt`, `best.pt`, `epochs.jsonl`) until final weight upload (≤8 MiB parts, 512 MiB max). Undelivered attempt bundles stay on disk for retry or `models import`.
 
-## Datasets
+## Corpus transfer
 
 Requires a `Dataset transfer` API key (`SEEDBUDDY_SERVER_URL`, `SEEDBUDDY_API_KEY`; see [Dataset transfer](domain.md#dataset-transfer)):
 
@@ -47,7 +47,7 @@ seedctl dataset export-yolo --dataset fixtures --data-root data \
   --output output/datasets/fixtures-yolo --validation-fraction 0.2 --seed 42
 ```
 
-Local data root stores content-addressed blobs (`blobs/<xx>/<sha256>`) and `datasets/<dataset>.json`, verifying SHA-256 on read.
+Use a model ID to pull its full corpus or a unique tag name to pull a subset. Local data root stores content-addressed blobs (`blobs/<xx>/<sha256>`) and `datasets/<encoded-name>.json`, verifying SHA-256 on read.
 
 ## Local detection and traditional training
 
@@ -74,6 +74,8 @@ Frames scale their longer edge to `imgsz` and slice into `tile × tile` windows 
 
 ### CLI commands
 
+A managed spec has `model`, optional `tags` containing tag IDs, and a complete `recipe`. A local spec has `dataset` naming a pulled manifest and the same recipe. Managed snapshots use worker protocol revision 3.
+
 ```bash
 # Local training & resume (input.json must match canonical spec + manifest)
 seedctl training run --local --spec training.json --data-root data --device mps --output output/my-training
@@ -84,7 +86,7 @@ seedctl training workers
 seedctl training run --spec managed-training.json --worker mac-studio
 seedctl training list --model seed-detector
 seedctl training get <run-id>
-seedctl training pause|resume|cancel <run-id> --dataset <dataset-id> --attempt <n>
+seedctl training pause|resume|cancel <run-id> --model <model-id> --attempt <n>
 
 # Model import, external packing, and offline history
 seedctl models import output/my-training/bundle --model seed-detector

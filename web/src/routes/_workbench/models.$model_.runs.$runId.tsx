@@ -165,18 +165,23 @@ function History({
   const datasetLabel =
     detail.kind === "offline"
       ? detail.run.externalDataset.description
-      : detail.dataset.name;
-  const dataset = detail.dataset ? (
-    <TextLink
-      render={
-        <Link to="/datasets/$dataset" params={{ dataset: detail.dataset.id }} />
-      }
-    >
-      {datasetLabel}
-    </TextLink>
-  ) : (
-    datasetLabel
-  );
+      : detail.scopeLabel || m.corpus_all();
+  const dataset =
+    detail.kind === "managed" ? (
+      <TextLink
+        render={
+          <Link
+            to="/models/$model"
+            params={{ model: detail.model.id }}
+            search={{ tab: "samples" }}
+          />
+        }
+      >
+        {datasetLabel}
+      </TextLink>
+    ) : (
+      datasetLabel
+    );
   return (
     <Page
       title={identifierLabel(run.id)}
@@ -184,7 +189,6 @@ function History({
       status={status}
       actions={
         output &&
-        detail.currentVersionId &&
         output.id !== detail.currentVersionId && (
           <Button
             render={

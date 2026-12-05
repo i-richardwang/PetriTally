@@ -1,10 +1,14 @@
-import type { DatasetOverview } from "../datasets/read-model";
+import type { SampleOverview, TrainingReadiness } from "../corpus/read-model";
+import type { ModelTag } from "../corpus/schema";
 import type { TrainingRunOverview } from "../training/read-model";
 import type { Tally } from "./classes";
 import type { ModelRecords } from "./contracts";
 import type { Model, ModelVersion } from "./schema";
 
 export interface ModelOverview {
+  confirmed: number;
+  validation: number;
+  activeTraining: "queued" | "running" | null;
   model: Model;
   records: ModelRecords;
   currentVersionId: string | null;
@@ -21,7 +25,9 @@ export interface ModelDetail extends ModelOverview {
     units: number;
   }[];
   versions: VersionOverview[];
-  datasets: DatasetOverview[];
+  samples: SampleOverview[];
+  tags: ModelTag[];
+  training: TrainingReadiness;
   runs: TrainingRunOverview[];
   aiReview: AiReviewSummary;
 }
@@ -47,8 +53,7 @@ export type ComparedReading = Tally | "failed" | null;
 
 export interface ComparedImage {
   digest: string;
-  /** Null if the image was removed from its source dataset. */
-  dataset: { id: string; filename: string } | null;
+  filename: string | null;
   reviewed: Tally;
   candidate: ComparedReading;
   /** Always null when the model has no current version. */

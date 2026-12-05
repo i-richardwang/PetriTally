@@ -7,20 +7,17 @@ import {
   annotationChangesets as batches,
   changesetImages,
   changesetOps,
-  datasetImages,
-  datasets,
+  modelSamples,
 } from "./schema";
 
 export function validationImage(
   imageId: SQLWrapper,
   modelId: SQLWrapper | string,
 ) {
-  const membership = alias(datasetImages, "val_membership");
-  const dataset = alias(datasets, "val_dataset");
-  return sql<boolean>`exists (select 1 from ${datasetImages} as ${membership}
-    join ${datasets} as ${dataset} on ${dataset.id} = ${membership.datasetId}
+  const membership = alias(modelSamples, "val_membership");
+  return sql<boolean>`exists (select 1 from ${modelSamples} as ${membership}
     where ${membership.imageId} = ${imageId} and ${membership.split} = 'val'
-      and ${dataset.modelId} = ${modelId})`;
+      and ${membership.modelId} = ${modelId})`;
 }
 
 export function pendingImageStats(

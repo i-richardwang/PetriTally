@@ -1,12 +1,17 @@
 import { expect, test } from "bun:test";
 
+import { createModelTag } from "../../corpus/public";
 import { createModel } from "../../models/public";
-import { serveDatasetImport } from "./dataset-transfer";
+import { serveDatasetImport, serveDatasetManifest } from "./dataset-transfer";
 
-function request(model: string, classes: string[]) {
+function request(
+  model: string,
+  classes: string[],
+  dataset = "Transfer-refusal",
+) {
   const body = JSON.stringify({
     schemaVersion: 1,
-    dataset: "Transfer-refusal",
+    dataset,
     model: { id: model, classes, area: "image" },
     images: [],
   });
@@ -41,4 +46,35 @@ test("transfer retains string refusals and 409 for invalid imports, with 404 for
   expect(await missing.json()).toEqual({
     error: "Unknown model: unknown-transfer-model",
   });
+});
+
+test("transfer resolves model ids first and requires a unique tag across models", async () => {
+  const ids = ["transfer-alpha", "transfer-beta"];
+  for (const id of ids) {
+    await createModel({ id, name: id, classes: ["seed"] });
+    expect(
+      (await serveDatasetImport("Spring 2", request(id, ["seed"], "Spring 2")))
+        .status,
+    ).toBe(201);
+  }
+  expect((await serveDatasetManifest("spring 2")).status).toBe(409);
+  expect(
+    (
+      await serveDatasetImport(
+        "SPRING 2",
+        request(ids[0]!, ["seed"], "SPRING 2"),
+      )
+    ).status,
+  ).toBe(409);
+  await createModelTag({ model: ids[1]!, name: ids[0]! });
+  const full = await serveDatasetManifest(ids[0]!);
+  expect(await full.json()).toMatchObject({
+    dataset: ids[0],
+    model: { id: ids[0] },
+  });
+  for (let n = 0; n < 2; n++)
+    expect(
+      (await serveDatasetImport(ids[0]!, request(ids[0]!, ["seed"], ids[0]!)))
+        .status,
+    ).toBe(201);
 });

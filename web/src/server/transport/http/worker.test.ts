@@ -55,16 +55,14 @@ import { database } from "../../infra/db/client";
 import { contentDigest } from "../../infra/digest";
 import { readReview } from "../../readings/public";
 import { signInAs } from "../../testing/auth";
-import { reviewedDataset } from "../../testing/datasets";
+import { reviewedCorpus } from "../../testing/corpus";
 import { FIXTURE_EDGE, imageBytes, imageDigest } from "../../testing/images";
 import { trainingBundle } from "../../testing/model-bundle";
 import { baselineVersion } from "../../testing/models";
 import { ULTRALYTICS_RUNTIME } from "../../testing/workers";
-import {
-  collectTrainingArtifactParts,
-  readDatasetSnapshot,
-} from "../../training/public";
+import { collectTrainingArtifactParts } from "../../training/public";
 import { createTrainingRun } from "../../training/runs";
+import { readDatasetSnapshot } from "../../training/snapshots";
 import { enrollWorker } from "../../workers/public";
 import { routeHandler, workerRequest, workerRoute } from "./testing";
 import { WorkerRequestError, workerErrorResponse } from "./worker";
@@ -423,7 +421,12 @@ test("a request stating another protocol revision is refused before its token is
     [WORKER_PROTOCOL_HEADER]: String(revision),
   });
   expect((await ready(stating(WORKER_PROTOCOL))).status).toBe(200);
-  for (const headers of [{}, stating(WORKER_PROTOCOL + 1), stating("latest")]) {
+  for (const headers of [
+    {},
+    stating(WORKER_PROTOCOL - 1),
+    stating(WORKER_PROTOCOL + 1),
+    stating("latest"),
+  ]) {
     const refused = await ready(headers);
     expect(refused.status).toBe(426);
     expect(refused.headers.get("Upgrade")).toBe(
@@ -470,12 +473,16 @@ test.each([...TRAINING_PRESETS])(
   "training HTTP routes publish $id and serve its weights idempotently",
   async (preset) => {
     const recipe = resolveTrainingRecipe(preset.id, {});
-    const { version: sourceVersion, dataset } = await reviewedDataset(
+    const { version: sourceVersion, tag } = await reviewedCorpus(
       `training-api-${preset.id}`,
       ["first", "second"],
     );
 
-    const created = await createTrainingRun(dataset.id, recipe, null, account);
+    const created = await createTrainingRun(
+      sourceVersion.modelId,
+      { tagIds: [tag.id], recipe, targetWorkerId: null },
+      account,
+    );
     const { token } = await enrollWorker(`api-trainer-${preset.id}`, null);
     const authorization = `Bearer ${token}`;
 

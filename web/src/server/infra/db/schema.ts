@@ -514,23 +514,25 @@ export const modelUploads = pgTable("model_uploads", {
   versionId: text("version_id").references(() => modelVersions.id),
 });
 
-export const datasets = pgTable(
-  "datasets",
+export const modelSampleTags = pgTable(
+  "model_sample_tags",
   {
     id: uuid("id").primaryKey(),
     name: text("name").notNull(),
     modelId: text("model_id")
       .notNull()
-      .references(() => models.id),
+      .references(() => models.id, { onDelete: "cascade" }),
     createdAt: instant("created_at"),
   },
   (table) => [
-    unique("datasets_id_model").on(table.id, table.modelId),
-    // Case-insensitive uniqueness so dataset names map safely to filesystem directories.
-    uniqueIndex("datasets_name").on(sql`lower(${table.name})`),
+    unique("model_sample_tags_id_model").on(table.id, table.modelId),
+    uniqueIndex("model_sample_tags_name").on(
+      table.modelId,
+      sql`lower(${table.name})`,
+    ),
     check(
-      "datasets_name_check",
-      sql`${table.name} ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$'`,
+      "model_sample_tags_name_check",
+      sql`${table.name} = btrim(${table.name}) and length(${table.name}) between 1 and 80`,
     ),
   ],
 );
@@ -589,27 +591,50 @@ export const unclearImages = pgTable("unclear_images", {
     .references(() => images.id, { onDelete: "cascade" }),
 });
 
-export const datasetImages = pgTable(
-  "dataset_images",
+export const modelSamples = pgTable(
+  "model_samples",
   {
-    datasetId: uuid("dataset_id")
+    modelId: text("model_id")
       .notNull()
-      .references(() => datasets.id, { onDelete: "cascade" }),
+      .references(() => models.id),
     imageId: text("image_id")
       .notNull()
       .references(() => images.id),
     filename: text("filename").notNull(),
     addedAt: instant("added_at"),
-    // Assigned on first snapshot entry and immutable thereafter.
     split: text("split", { enum: IMAGE_SPLITS }),
   },
   (table) => [
-    primaryKey({ columns: [table.datasetId, table.imageId] }),
-    index("dataset_images_image_idx").on(table.imageId),
+    primaryKey({ columns: [table.modelId, table.imageId] }),
+    index("model_samples_image_idx").on(table.imageId),
+    index("model_samples_split_idx").on(table.modelId, table.split),
     check(
-      "dataset_images_split_check",
+      "model_samples_split_check",
       sql`${table.split} is null or ${table.split} in ('train', 'val')`,
     ),
+  ],
+);
+
+export const modelSampleTagItems = pgTable(
+  "model_sample_tag_items",
+  {
+    tagId: uuid("tag_id").notNull(),
+    modelId: text("model_id").notNull(),
+    imageId: text("image_id").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.tagId, table.imageId] }),
+    foreignKey({
+      name: "tag_items_tag_fk",
+      columns: [table.tagId, table.modelId],
+      foreignColumns: [modelSampleTags.id, modelSampleTags.modelId],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "tag_items_sample_fk",
+      columns: [table.modelId, table.imageId],
+      foreignColumns: [modelSamples.modelId, modelSamples.imageId],
+    }).onDelete("cascade"),
+    index("tag_items_sample_idx").on(table.modelId, table.imageId),
   ],
 );
 
@@ -1252,19 +1277,17 @@ export const datasetSnapshots = pgTable(
   "dataset_snapshots",
   {
     id: text("id").primaryKey(),
-    datasetId: uuid("dataset_id").notNull(),
-    modelId: text("model_id").notNull(),
+    scopeLabel: text("scope_label").notNull().default(""),
+    modelId: text("model_id")
+      .notNull()
+      .references(() => models.id),
     classes: jsonb("classes").$type<string[]>().notNull(),
     area: text("area", { enum: MODEL_AREAS }).notNull(),
     createdAt: instant("created_at"),
   },
   (table) => [
-    foreignKey({
-      columns: [table.datasetId, table.modelId],
-      foreignColumns: [datasets.id, datasets.modelId],
-    }),
     unique("dataset_snapshots_id_model").on(table.id, table.modelId),
-    index("dataset_snapshots_dataset_idx").on(table.datasetId),
+    index("dataset_snapshots_model_idx").on(table.modelId),
     check(
       "dataset_snapshots_area_check",
       sql`${table.area} in ('image', 'dish')`,
@@ -1340,6 +1363,8 @@ export const trainingJobs = pgTable(
     id: text("id").primaryKey(),
     modelId: text("model_id").notNull(),
     datasetSnapshotId: text("dataset_snapshot_id").notNull(),
+    // Distinct tag selections can produce identical content-addressed snapshots.
+    scopeLabel: text("scope_label").notNull().default(""),
     // Retains provenance for training jobs created before trial training was removed.
     legacyTrialConfig: jsonb("legacy_trial_config"),
     attempt: integer("attempt").notNull(),

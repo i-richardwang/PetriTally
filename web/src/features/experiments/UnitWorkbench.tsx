@@ -2,7 +2,7 @@ import { Link, linkOptions } from "@tanstack/react-router";
 import { Columns2, ImageOff } from "lucide-react";
 import { useCallback, useEffect, useEffectEvent } from "react";
 
-import type { NamedDataset } from "../../domain/datasets/schema";
+import type { ModelTag } from "../../domain/corpus/schema";
 import {
   analysisFrame,
   baselineDays,
@@ -67,14 +67,14 @@ import { UnitMenu } from "./UnitMenu";
 
 export function UnitWorkbench({
   series,
-  datasets,
+  tags,
   table,
   compare,
   compareDetection,
   onCompareChange,
 }: {
   series: UnitDetail;
-  datasets: NamedDataset[];
+  tags: ModelTag[];
   table: UnitPageRequest;
   compare?: string;
   compareDetection?: boolean;
@@ -195,7 +195,7 @@ export function UnitWorkbench({
       baselineDays={baselineDays(unit.events, series.observations, frame)}
       canRemove={series.removable}
       image={shown}
-      datasets={datasets}
+      tags={tags}
       table={table}
     />
   );

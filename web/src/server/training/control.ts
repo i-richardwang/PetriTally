@@ -9,7 +9,6 @@ import {
   type TrainingControl,
   type TrainingRun,
 } from "../../domain/training/schema";
-import { readDataset } from "../datasets/public";
 import { operationTime, transaction } from "../infra/db/client";
 import { trainingJobs } from "../infra/db/schema";
 import {
@@ -17,12 +16,11 @@ import {
   lockTrainingRun,
   transitionTrainingRun,
 } from "./runs";
-import { readDatasetSnapshot } from "./snapshots";
 import { validateTrainingTarget } from "./targets";
 
 /** Serializes control transitions with worker writes on the job lock so revocation takes effect immediately. */
 export async function controlTrainingRun(
-  datasetId: string,
+  modelId: string,
   runId: string,
   expectedAttempt: number,
   control: TrainingControl,
@@ -31,9 +29,7 @@ export async function controlTrainingRun(
   return transaction(async (db) => {
     const run = await lockTrainingRun(runId, db);
     const at = await operationTime(db);
-    const dataset = await readDataset(datasetId, db);
-    const snapshot = await readDatasetSnapshot(run.datasetSnapshotId, db);
-    if (!dataset || snapshot?.datasetId !== dataset.id)
+    if (run.modelId !== modelId)
       throw new TrainingRunNotFoundError(`Training run not found: ${runId}`);
     if (run.attempt !== expectedAttempt)
       throw new TrainingRunConflictError(

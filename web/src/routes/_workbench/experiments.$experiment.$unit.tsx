@@ -112,14 +112,14 @@ export const Route = createFileRoute(
 });
 
 function UnitPage() {
-  const { datasets, ...series } = Route.useLoaderData();
+  const { tags, ...series } = Route.useLoaderData();
   const { compare, size, show } = Route.useSearch();
   const navigate = Route.useNavigate();
 
   return (
     <UnitWorkbench
       series={series}
-      datasets={datasets}
+      tags={tags}
       table={unitPageHolding(series.navigation, size)}
       compare={compare}
       compareDetection={show === "detection"}

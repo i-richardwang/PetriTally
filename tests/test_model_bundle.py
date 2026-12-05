@@ -99,12 +99,16 @@ def test_cli_routes_remote_training_and_version_selection_to_shared_operations(
 
     monkeypatch.setattr(WorkbenchClient, "call", call)
     spec = tmp_path / "spec.json"
-    spec.write_text(json.dumps({"dataset": "dataset-id", "recipe": recipe}))
+    spec.write_text(json.dumps({"model": "seed", "recipe": recipe}))
     assert main(["training", "run", "--spec", str(spec), "--worker", "local-gpu"]) == 0
     assert operations[-1] == (
         "start-training-run",
-        {"dataset": "dataset-id", "recipe": recipe, "targetWorkerId": "local-gpu"},
+        {"model": "seed", "recipe": recipe, "targetWorkerId": "local-gpu"},
     )
+    tags = ["0a77fb5e-578b-4d64-b160-f9a729557b3d"]
+    spec.write_text(json.dumps({"model": "seed", "tags": tags, "recipe": recipe}))
+    assert main(["training", "run", "--spec", str(spec)]) == 0
+    assert operations[-1][1]["tags"] == tags
     assert main(["training", "workers"]) == 0
     assert operations[-1] == ("list-training-workers", {})
     assert main(["models", "use", "--model", "seed", "--version", "version-123"]) == 0
@@ -118,8 +122,8 @@ def test_cli_routes_remote_training_and_version_selection_to_shared_operations(
                 "training",
                 "resume",
                 "train-id",
-                "--dataset",
-                "dataset-id",
+                "--model",
+                "seed",
                 "--attempt",
                 "2",
                 "--worker",
@@ -299,7 +303,7 @@ def test_remote_training_rejects_invalid_recipe_before_send(
     monkeypatch.setattr(WorkbenchClient, "call", lambda *args: calls.append(args))
     recipe["parameters"]["epochs"] = 0
     spec = tmp_path / "spec.json"
-    spec.write_text(json.dumps({"dataset": "dataset-id", "recipe": recipe}))
+    spec.write_text(json.dumps({"model": "seed", "recipe": recipe}))
     assert main(["training", "run", "--spec", str(spec)]) == 2
     assert calls == []
 

@@ -4,10 +4,10 @@ import { z } from "zod";
 
 import { BatchList } from "../../features/annotation/BatchList";
 import {
-  datasetImageStateLabel,
-  datasetImageStateTone,
+  sampleStateLabel,
+  sampleStateTone,
   splitLabel,
-} from "../../features/datasets/labels";
+} from "../../features/corpus/labels";
 import { modelCrumbs } from "../../features/models/crumbs";
 import {
   acceptClearSuggestions,
@@ -160,8 +160,8 @@ function BatchesPage() {
                 </TableCell>
                 <TableCell cellLabel={m.status_label()}>
                   <Flexbox horizontal align="center" gap={6} wrap="wrap">
-                    <Status tone={datasetImageStateTone(image.state)}>
-                      {datasetImageStateLabel(image.state)}
+                    <Status tone={sampleStateTone(image.state)}>
+                      {sampleStateLabel(image.state)}
                     </Status>
                     {image.validation ? (
                       <Tag size="small" color="warning">

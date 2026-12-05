@@ -1,31 +1,31 @@
 import { and, eq, or, type SQLWrapper, sql } from "drizzle-orm";
 
-import { datasetIdSchema } from "../../domain/datasets/schema";
 import {
   experimentIdSchema,
   observationIdSchema,
   unitIdSchema,
 } from "../../domain/experiments/schema";
+import { resourceIdSchema } from "../../domain/identifiers/schema";
 import type {
   ImagePlace,
   ImageSearchOverview,
 } from "../../domain/images/read-model";
 import { imageDigestSchema } from "../../domain/images/schema";
+import { withTags } from "../corpus/public";
 import { atImageObservation, atImageUnit } from "../experiments/public";
 import { snapshot } from "../infra/db/client";
 import {
-  datasetImages,
-  datasets,
   experimentObservationImages,
   experimentObservations,
   experiments,
   experimentUnits,
+  modelSamples,
 } from "../infra/db/schema";
 
 type Wanted =
   | { kind: "filename"; name: string }
   | { kind: "unit"; experiment: string; unit: string; observation?: string }
-  | { kind: "dataset"; dataset: string; digest: string };
+  | { kind: "sample"; model: string; digest: string };
 
 function wanted(image: string): Wanted | null {
   const text = image.trim();
@@ -45,11 +45,15 @@ function wanted(image: string): Wanted | null {
       observation: observation.success ? observation.data : undefined,
     };
   }
-  if (segments[0] === "datasets" && segments.length === 3) {
-    const dataset = datasetIdSchema.safeParse(segments[1]);
-    const digest = imageDigestSchema.safeParse(segments[2]);
-    if (!dataset.success || !digest.success) return null;
-    return { kind: "dataset", dataset: dataset.data, digest: digest.data };
+  if (
+    segments[0] === "models" &&
+    segments[2] === "images" &&
+    segments.length === 4
+  ) {
+    const model = resourceIdSchema.safeParse(segments[1]);
+    const digest = imageDigestSchema.safeParse(segments[3]);
+    if (!model.success || !digest.success) return null;
+    return { kind: "sample", model: model.data, digest: digest.data };
   }
   return text ? { kind: "filename", name: text.toLowerCase() } : null;
 }
@@ -63,12 +67,14 @@ function named(filename: SQLWrapper, name: string) {
 
 export async function findImages(
   image: string,
+  model?: string,
+  tag?: string,
 ): Promise<ImageSearchOverview[]> {
   const want = wanted(image);
   if (!want) return [];
   return snapshot(async (db) => {
-    const [inExperiments, inDatasets] = await Promise.all([
-      want.kind === "dataset"
+    const [inExperiments, inCorpus] = await Promise.all([
+      want.kind === "sample" || tag
         ? []
         : db
             .select({
@@ -87,21 +93,24 @@ export async function findImages(
             .innerJoin(experimentObservations, atImageObservation())
             .innerJoin(experimentUnits, atImageUnit())
             .where(
-              want.kind === "unit"
-                ? and(
-                    eq(
-                      experimentObservationImages.experimentId,
-                      want.experiment,
-                    ),
-                    eq(experimentObservationImages.unitId, want.unit),
-                    want.observation
-                      ? eq(
-                          experimentObservationImages.observationId,
-                          want.observation,
-                        )
-                      : undefined,
-                  )
-                : named(experimentObservationImages.filename, want.name),
+              and(
+                model ? eq(experiments.modelId, model) : undefined,
+                want.kind === "unit"
+                  ? and(
+                      eq(
+                        experimentObservationImages.experimentId,
+                        want.experiment,
+                      ),
+                      eq(experimentObservationImages.unitId, want.unit),
+                      want.observation
+                        ? eq(
+                            experimentObservationImages.observationId,
+                            want.observation,
+                          )
+                        : undefined,
+                    )
+                  : named(experimentObservationImages.filename, want.name),
+              ),
             )
             .orderBy(
               experimentObservations.observedOn,
@@ -112,22 +121,24 @@ export async function findImages(
         ? []
         : db
             .select({
-              digest: datasetImages.imageId,
-              modelId: datasets.modelId,
-              filename: datasetImages.filename,
-              dataset: datasets.name,
+              digest: modelSamples.imageId,
+              modelId: modelSamples.modelId,
+              filename: modelSamples.filename,
             })
-            .from(datasetImages)
-            .innerJoin(datasets, eq(datasets.id, datasetImages.datasetId))
+            .from(modelSamples)
             .where(
-              want.kind === "dataset"
-                ? and(
-                    eq(datasetImages.datasetId, want.dataset),
-                    eq(datasetImages.imageId, want.digest),
-                  )
-                : named(datasetImages.filename, want.name),
+              and(
+                model ? eq(modelSamples.modelId, model) : undefined,
+                withTags(tag ? [tag] : []),
+                want.kind === "sample"
+                  ? and(
+                      eq(modelSamples.modelId, want.model),
+                      eq(modelSamples.imageId, want.digest),
+                    )
+                  : named(modelSamples.filename, want.name),
+              ),
             )
-            .orderBy(datasets.name),
+            .orderBy(modelSamples.modelId),
     ]);
     // A unit link without an observation defaults to its latest photographed observation.
     const experimentRows =
@@ -150,7 +161,7 @@ export async function findImages(
     };
     for (const { experiment, unit, observedOn, ...row } of experimentRows)
       place(row, { experiment, unit, observedOn });
-    for (const { dataset, ...row } of inDatasets) place(row, { dataset });
+    for (const row of inCorpus) place(row, { model: row.modelId });
     return [...found.values()];
   });
 }

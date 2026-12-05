@@ -4,7 +4,6 @@ import type { TrainingRunOverview } from "../../domain/training/read-model";
 import { database, type Executor } from "../infra/db/client";
 import {
   datasetSnapshots,
-  datasets,
   modelVersions,
   trainingEpochs,
   trainingJobs,
@@ -13,7 +12,7 @@ import {
 import { toTrainingRecord } from "../training/public";
 
 export async function listTrainingRunOverviews(
-  of: { datasetId: string } | { modelId: string },
+  of: { modelId: string },
   db?: Executor,
 ): Promise<TrainingRunOverview[]> {
   db ??= await database();
@@ -30,7 +29,9 @@ export async function listTrainingRunOverviews(
     .as("best_epoch");
   const rows = await db
     .select({
-      dataset: { id: datasets.id, name: datasets.name },
+      scopeLabel: sql<
+        string | null
+      >`coalesce(${trainingJobs.scopeLabel},${datasetSnapshots.scopeLabel})`,
       record: trainingRecords,
       job: trainingJobs,
       versionId: sql<
@@ -47,17 +48,11 @@ export async function listTrainingRunOverviews(
       datasetSnapshots,
       eq(datasetSnapshots.id, trainingRecords.datasetSnapshotId),
     )
-    .leftJoin(datasets, eq(datasets.id, datasetSnapshots.datasetId))
-    .where(
-      "datasetId" in of
-        ? eq(datasets.id, of.datasetId)
-        : eq(trainingRecords.modelId, of.modelId),
-    )
-    .orderBy(desc(trainingRecords.createdAt), desc(trainingRecords.id))
-    .limit(100);
+    .where(eq(trainingRecords.modelId, of.modelId))
+    .orderBy(desc(trainingRecords.createdAt), desc(trainingRecords.id));
   return rows.map(
     ({
-      dataset,
+      scopeLabel,
       record,
       job,
       versionId,
@@ -65,7 +60,7 @@ export async function listTrainingRunOverviews(
       bestMap50,
       bestMap50To95,
     }) => ({
-      dataset,
+      scopeLabel,
       ...toTrainingRecord(record, job),
       completed,
       versionId,

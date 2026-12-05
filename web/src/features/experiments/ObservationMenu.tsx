@@ -1,14 +1,14 @@
 import { FolderPlus, Images, Pencil, PencilLine, Trash2 } from "lucide-react";
 import { useState } from "react";
 
-import type { NamedDataset } from "../../domain/datasets/schema";
+import type { ModelTag } from "../../domain/corpus/schema";
 import type { ObservationFrame } from "../../domain/experiments/read-model";
 import type {
   ExperimentObservation,
   Treatment,
 } from "../../domain/experiments/schema";
 import type { Model } from "../../domain/models/schema";
-import { getModelDatasets } from "../../functions/datasets";
+import { getModelTags } from "../../functions/corpus";
 import { removeObservation } from "../../functions/experiments";
 import { m } from "../../paraglide/messages";
 import { useConfirmDestructive } from "../../ui/confirmDestructive";
@@ -18,7 +18,7 @@ import type { DropdownItem } from "../../ui/kit/DropdownMenu";
 import { TableHeadMenu } from "../../ui/kit/Table";
 import { Text } from "../../ui/kit/Text";
 import { toast } from "../../ui/kit/Toast";
-import { AddToDatasetDialog } from "../datasets/AddToDatasetDialog";
+import { AddSamplesDialog } from "../corpus/AddSamplesDialog";
 import { AddPhotosDialog } from "./AddPhotosDialog";
 import { observationQuestion } from "./copy";
 import {
@@ -33,7 +33,7 @@ import { type PhotoPlacing, readPhotoPlacing } from "./observation-photos";
 type DayReads = {
   images: PhotoPlacing;
   readings: ManualEntry;
-  dataset: NamedDataset[];
+  dataset: ModelTag[];
 };
 
 export function ObservationMenu({
@@ -73,7 +73,7 @@ export function ObservationMenu({
   const addToDataset = () =>
     day.show(
       "dataset",
-      () => getModelDatasets({ data: { model: model.id } }),
+      () => getModelTags({ data: { model: model.id } }),
       m.observation_not_loaded(),
     );
 
@@ -98,7 +98,7 @@ export function ObservationMenu({
     items.push({
       key: "dataset",
       icon: FolderPlus,
-      label: m.observation_menu_add_to_dataset(),
+      label: m.corpus_add_menu(),
       onClick: addToDataset,
     });
   }
@@ -157,6 +157,7 @@ export function ObservationMenu({
 
       {day.last ? (
         <ObservationDayDialog
+          model={model.id}
           experiment={experiment}
           observation={observation}
           treatments={treatments}
@@ -180,6 +181,7 @@ export function ObservationMenu({
 }
 
 function ObservationDayDialog({
+  model,
   experiment,
   observation,
   treatments,
@@ -190,6 +192,7 @@ function ObservationDayDialog({
   experiment: string;
   observation: ExperimentObservation;
   treatments: readonly Treatment[];
+  model: string;
   dialog: ShownDialog<DayReads>;
   open: boolean;
   onClose: () => void;
@@ -218,11 +221,11 @@ function ObservationDayDialog({
       );
     case "dataset":
       return (
-        <AddToDatasetDialog
+        <AddSamplesDialog
+          model={model}
           open={open}
           images={{ experiment, observation: observation.id }}
-          datasets={dialog.value}
-          heading={m.observation_add_to_dataset()}
+          tags={dialog.value}
           onClose={onClose}
         />
       );

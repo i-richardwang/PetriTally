@@ -47,7 +47,6 @@ def _fixture(name: str):
             {
                 "schemaVersion": 1,
                 "id": "snapshot-one",
-                "datasetId": "dataset-one",
                 "modelId": "model-one",
                 "createdAt": "2026-08-27T00:00:00.000Z",
                 "classes": ["seed"],
@@ -104,7 +103,6 @@ def test_snapshot_semantic_errors_preserve_nested_caller_context():
     document = {
         "schemaVersion": 1,
         "id": "snapshot-one",
-        "datasetId": "dataset-one",
         "modelId": "model-one",
         "createdAt": "2026-08-27T00:00:00.000Z",
         "classes": ["seed"],

@@ -23,22 +23,20 @@ test("training overviews list the dataset's runs and bound the requested page", 
   const owner = await trainer("listing-trainer");
   const first = await createTrainingRun(
     dataset.id,
-    recipe,
-    owner.workerId,
+    { recipe, targetWorkerId: owner.workerId },
     account,
   );
   expect((await claimTrainingRun(owner))?.id).toBe(first.id);
   await failTrainingRun(first.id, "stopped", owner);
   const next = await createTrainingRun(
     dataset.id,
-    recipe,
-    owner.workerId,
+    { recipe, targetWorkerId: owner.workerId },
     account,
   );
   expect((await claimTrainingRun(owner))?.id).toBe(next.id);
   await failTrainingRun(next.id, "stopped", owner);
   expect(
-    (await listTrainingRunOverviews({ datasetId: dataset.id }))
+    (await listTrainingRunOverviews({ modelId: dataset.id }))
       .map(({ run }) => run.id)
       .sort(),
   ).toEqual([first.id, next.id].sort());
@@ -49,8 +47,7 @@ test("training overviews count epochs and select metrics only from the current a
   const owner = await trainer("listing-epoch-trainer");
   const run = await createTrainingRun(
     dataset.id,
-    recipe,
-    owner.workerId,
+    { recipe, targetWorkerId: owner.workerId },
     account,
   );
   const start = new Date();
@@ -63,15 +60,15 @@ test("training overviews count epochs and select metrics only from the current a
   expect((await claimTrainingRun(nextOwner, expired))?.id).toBe(run.id);
   await enterTrainingPhase(run.id, "training", nextOwner, expired);
   await recordTrainingEpoch(run.id, epochReport(1), nextOwner, expired);
-  expect(
-    await listTrainingRunOverviews({ datasetId: dataset.id }),
-  ).toMatchObject([
-    {
-      dataset: { id: dataset.id, name: "overview-epochs" },
-      run: { id: run.id },
-      completed: 1,
-      best: { map50: 0.3, map50To95: 0.1 },
-    },
-  ]);
+  expect(await listTrainingRunOverviews({ modelId: dataset.id })).toMatchObject(
+    [
+      {
+        scopeLabel: "",
+        run: { id: run.id },
+        completed: 1,
+        best: { map50: 0.3, map50To95: 0.1 },
+      },
+    ],
+  );
   await failTrainingRun(run.id, "stopped", nextOwner);
 });

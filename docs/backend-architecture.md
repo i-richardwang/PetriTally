@@ -9,7 +9,7 @@ Routes / Server Functions / HTTP & MCP adapters
      Agent operations & Worker control planes
                       │
                       ▼
-    Domain services (experiments, datasets, models,
+    Domain services (experiments, corpus, models,
     annotations, annotation-runs, readings, photos,
     images, inference, training, workers, auth)
                       │
@@ -21,7 +21,7 @@ Routes / Server Functions / HTTP & MCP adapters
 
 Enforced by `web/scripts/architecture.ts` (`bun run architecture:check`):
 - **Public entries**: Domain modules and `queries/` expose a minimal `public.ts` for cross-module callers; internal siblings import directly.
-- **Queries**: Cross-module read models live in `queries/` and compose domain modules; domain modules never import `queries/`. Filenames belong to observation/dataset memberships, never the global `images` table.
+- **Queries**: Cross-module read models live in `queries/` and compose domain modules; domain modules never import `queries/`. Observations and model samples own filenames. Corpus mutations serialize on the model row before locking image digests in order.
 - **Time & transactions**: Write paths and lease-sensitive reads sample DB wall clock once via `operationTime(tx)` and reuse it for ownership and expiry fences. Multi-module writes share a transaction executor and follow consistent lock ordering.
 
 ## Agent control plane
@@ -41,7 +41,7 @@ Enforced by `web/scripts/architecture.ts` (`bun run architecture:check`):
 - **Training**:
   - **Target auth**: Shared Workers accept runs from any user; personal Workers only from their owner (`takesTrainingFrom`, enforced at both submission and claim so runs never follow a reused Worker name across owners). Unpinned runs claim only on shared Workers.
   - **Fencing**: Phase updates, epoch reports, lease renewals, and artifact publication use `fencedUpdate` checking Worker, active session, attempt, and unexpired lease in SQL.
-  - **Snapshots**: Freeze dataset images, splits, classes, model area, and per-image dish coverage via canonical JSON digest; publication rejects bundles whose `inference.mode` mismatches the snapshot area.
+  - **Snapshots**: Freeze confirmed model samples in the selected tag scope, model-level splits, classes, model area, and per-image dish coverage via canonical JSON digest; publication rejects bundles whose `inference.mode` mismatches the snapshot area.
 
 ## Annotation and batch locking
 

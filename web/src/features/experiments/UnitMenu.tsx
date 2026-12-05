@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
-import type { NamedDataset } from "../../domain/datasets/schema";
+import type { ModelTag } from "../../domain/corpus/schema";
 import type {
   BaselineDay,
   ExperimentObservationImageDetail,
@@ -29,7 +29,7 @@ import { useConfirmDestructive } from "../../ui/confirmDestructive";
 import { useNavigateAfterWrite } from "../../ui/hooks/useNavigateAfterWrite";
 import type { DropdownItem } from "../../ui/kit/DropdownMenu";
 import { toast } from "../../ui/kit/Toast";
-import { AddToDatasetDialog } from "../datasets/AddToDatasetDialog";
+import { AddSamplesDialog } from "../corpus/AddSamplesDialog";
 import { ReplaceObservationImageDialog } from "./ReplaceObservationImageDialog";
 import { UnitBaselineDialog } from "./UnitBaselineDialog";
 import { UnitDialog } from "./UnitDialog";
@@ -45,7 +45,7 @@ export function UnitMenu({
   baselineDays,
   canRemove,
   image,
-  datasets,
+  tags,
   table,
 }: {
   experiment: string;
@@ -55,7 +55,7 @@ export function UnitMenu({
   baselineDays: ReadonlyMap<string, BaselineDay>;
   canRemove: boolean;
   image: ExperimentObservationImageDetail | null;
-  datasets: NamedDataset[];
+  tags: ModelTag[];
   table: UnitPageRequest;
 }) {
   const confirmDestructive = useConfirmDestructive();
@@ -74,7 +74,7 @@ export function UnitMenu({
     items.push({
       key: "dataset",
       icon: FolderPlus,
-      label: m.dataset_add_menu(),
+      label: m.corpus_add_menu(),
       onClick: () => setOpen("dataset"),
     });
   }
@@ -173,10 +173,11 @@ export function UnitMenu({
             open={open === "replace"}
             onClose={close}
           />
-          <AddToDatasetDialog
+          <AddSamplesDialog
+            model={image.model.id}
             open={open === "dataset"}
             images={[image.ref]}
-            datasets={datasets}
+            tags={tags}
             onClose={close}
           />
         </>

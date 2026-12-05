@@ -12,7 +12,8 @@ const BUSINESS_ERROR_LABELS: ReadonlyMap<string, Label> = new Map<
 >([
   ["training_run_conflict", () => m.error_training_conflict()],
   ["training_artifact_invalid", () => m.error_training_artifact()],
-  ["dataset_model_mismatch", () => m.error_dataset_model()],
+  ["sample_split_locked", () => m.corpus_split_locked()],
+  ["sample_model_mismatch", () => m.error_sample_model()],
   ["model_name_taken", () => m.error_model_id_taken()],
   ["model_usage_conflict", () => m.error_model_in_use()],
   ["experiment_observation_image_conflict", imageAlreadyUsed],

@@ -15,7 +15,6 @@ import {
   DEFAULT_MODEL_AREA,
 } from "../../domain/models/schema";
 import { YOLO26N_WHOLE_RECIPE } from "../../domain/training/recipes";
-import { createDataset, readDatasetByName } from "../datasets/datasets";
 import { database, operationTime, transaction } from "../infra/db/client";
 import {
   datasetSnapshots,
@@ -82,7 +81,6 @@ export async function registerTrainedVersion(
   slug = "yolo-v1",
   area: ModelArea = "image",
 ): Promise<ModelVersion> {
-  const datasetName = `${modelId}.${slug}.dataset`;
   const snapshotId = `${modelId}.${slug}.snapshot`;
   const runId = `${modelId}.${slug}.run`;
   const { classes } = await requireModel(modelId, await database());
@@ -120,14 +118,11 @@ export async function registerTrainedVersion(
     },
   };
   return transaction(async (db) => {
-    const { id: datasetId } =
-      (await readDatasetByName(datasetName, db)) ??
-      (await createDataset({ name: datasetName, modelId }, db));
     await db
       .insert(datasetSnapshots)
       .values({
         id: snapshotId,
-        datasetId,
+
         modelId,
         classes,
         area,

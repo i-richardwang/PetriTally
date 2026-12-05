@@ -10,7 +10,6 @@
   "ai_adopt_confirm": "采纳并确认整图",
   "ai_close_focus": "退出聚焦",
   "ai_confirm_next": "确认本图并下一张",
-  "ai_continuous": "连续审阅",
   "ai_continuous_count": "连续审阅（{count} 张）",
   "ai_decision_failed": "未能保存 AI 建议的处理结果",
   "ai_dismiss_flag": "忽略疑点",

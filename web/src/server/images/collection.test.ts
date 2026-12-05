@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
+import { addModelSamples, removeModelSamples } from "../corpus/public";
 import { createObservation } from "../experiments/observations";
 import { blobExists, listBlobs, putImmutableBlob } from "../infra/blobs/store";
 import {
@@ -110,4 +111,17 @@ test("an experiment observation image is a garbage-collection root", async () =>
   expect(collected).toContain(loose!);
   expect(collected).not.toContain(kept);
   expect(await blobExists(imageBlobKey(kept))).toBeTrue();
+});
+
+test("a directly uploaded sample roots its image until removed from the model corpus", async () => {
+  const [digest] = await storeTexts(["gc-corpus-only"]);
+  const model = "seed-detector";
+  await addModelSamples({
+    model,
+    images: [{ digest: digest!, filename: "gc.jpg" }],
+  });
+  const later = new Date(Date.now() + 25 * 60 * 60 * 1000);
+  expect(await collectImages(later)).not.toContain(digest);
+  await removeModelSamples({ model, digests: [digest!] });
+  expect(await collectImages(later)).toContain(digest!);
 });

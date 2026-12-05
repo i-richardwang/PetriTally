@@ -18,7 +18,7 @@ import { countedClassesLabel } from "../../ui/model-names";
 import { formatCount, formatNumber } from "../../ui/numbers";
 import { Stepper } from "../../ui/Stepper";
 import { WorkbenchSection } from "../../ui/shell/Workbench";
-import { qualityWarningLabels } from "../datasets/labels";
+import { qualityWarningLabels } from "../corpus/labels";
 import { ClassLabel } from "./ClassLabel";
 
 export function CountsSection({

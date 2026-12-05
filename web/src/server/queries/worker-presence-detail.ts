@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 
 import type { WorkbenchUser } from "../../domain/auth/schema";
 import { workerPresence } from "../../domain/workers/presence";
@@ -9,12 +9,7 @@ import {
 } from "../../domain/workers/schema";
 import { attemptIsActive } from "../inference/public";
 import { type Executor, operationTime, snapshot } from "../infra/db/client";
-import {
-  datasetSnapshots,
-  datasets,
-  inferenceAttempts,
-  trainingJobs,
-} from "../infra/db/schema";
+import { inferenceAttempts, trainingJobs } from "../infra/db/schema";
 import {
   leaseIsHeld,
   listEnrolledWorkers,
@@ -61,14 +56,10 @@ async function trainingActivity(
       workerId: trainingJobs.workerId,
       runId: trainingJobs.id,
       modelId: trainingJobs.modelId,
-      datasetName: datasets.name,
+      scopeLabel: sql<string>`coalesce(nullif(${trainingJobs.scopeLabel},''),${trainingJobs.modelId})`,
     })
     .from(trainingJobs)
-    .innerJoin(
-      datasetSnapshots,
-      eq(datasetSnapshots.id, trainingJobs.datasetSnapshotId),
-    )
-    .innerJoin(datasets, eq(datasets.id, datasetSnapshots.datasetId))
+
     .where(leaseIsHeld(trainingJobs, at));
   return new Map(
     rows.flatMap((row) =>
@@ -81,7 +72,7 @@ async function trainingActivity(
                 subject: {
                   runId: row.runId,
                   modelId: row.modelId,
-                  datasetName: row.datasetName,
+                  scopeLabel: row.scopeLabel,
                 },
               },
             ] as const,

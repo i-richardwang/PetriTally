@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { addExperimentObservationImagesToNewDataset } from "../datasets/datasets";
+import { addModelSamples } from "../corpus/samples";
 import { createObservation } from "../experiments/observations";
 import { assignObservationImages } from "../experiments/public";
 import { createModel } from "../models/public";
@@ -34,8 +34,9 @@ test("a person's filename or page link finds the image, once per model, with eve
     observation: later.id,
     images: [{ unit, digest: laterDigest!, filename: "FIND-IMAGE-C.JPG" }],
   });
-  const { dataset } = await addExperimentObservationImagesToNewDataset({
-    name: "find-image-set",
+  await addModelSamples({
+    model: model.id,
+    newTag: "find-image-set",
     images: [observed.images[0]!],
   });
   const [first] = observed.digests;
@@ -47,7 +48,7 @@ test("a person's filename or page link finds the image, once per model, with eve
       filename: "find-image-a.jpg",
       places: [
         { experiment: "find-images", unit: "Test-1", observedOn: "2026-08-08" },
-        { dataset: "find-image-set" },
+        { model: model.id },
       ],
     },
   ]);
@@ -58,11 +59,11 @@ test("a person's filename or page link finds the image, once per model, with eve
   expect(
     await digests(`${page}?observation=${observed.observation.id}`),
   ).toEqual([first!]);
-  expect(await findImages(`/datasets/${dataset.id}/${first}`)).toEqual([
+  expect(await findImages(`/models/${model.id}/images/${first}`)).toEqual([
     {
       ref: ref(first!),
       filename: "find-image-a.jpg",
-      places: [{ dataset: "find-image-set" }],
+      places: [{ model: model.id }],
     },
   ]);
   expect(await findImages("find-images")).toEqual([]);

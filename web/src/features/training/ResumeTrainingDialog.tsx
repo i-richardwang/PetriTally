@@ -18,7 +18,7 @@ import {
   trainingWorkerHint,
 } from "./TrainingWorkerSelect";
 
-type ResumeDetail = Pick<ManagedTrainingDetail, "run" | "dataset" | "workers">;
+type ResumeDetail = Pick<ManagedTrainingDetail, "run" | "workers">;
 
 const FORM_ID = "resume-training";
 

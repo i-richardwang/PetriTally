@@ -7,7 +7,6 @@ import {
   uploadModelWeights,
 } from "../models/public";
 import {
-  datasetDetail,
   listModelTrainingRuns,
   modelDetail,
   readTrainingHistory,
@@ -123,10 +122,10 @@ test("offline observations can precede a version, merge missing cells and relink
     { ...history.epochs[1], train: { box: 0 } },
     { epoch: 3, precision: 0.8 },
   ]);
-  const detail = await modelDetail(model.id);
+  const detail = await modelDetail(model.id, "viewer");
   expect(detail?.runs).toHaveLength(1);
   expect(detail?.runs[0]).toMatchObject({
-    dataset: null,
+    scopeLabel: null,
     completed: 3,
     best: null,
     versionId: version.id,
@@ -165,13 +164,13 @@ test("a conflict during combined registration rolls back the version as well as 
   await expect(
     importModelUpload(uploadId, { epochs: [row, { ...row, precision: 0 }] }),
   ).rejects.toThrow(/Conflicting/);
-  const detail = await modelDetail(model.id);
+  const detail = await modelDetail(model.id, "viewer");
   expect(detail?.runs).toEqual([]);
   expect(detail?.versions).toEqual([]);
   const version = await importModelUpload(uploadId, { epochs: [row] });
   const repeated = await importModelUpload(uploadId, { epochs: [row] });
   expect(repeated.id).toBe(version.id);
-  expect((await modelDetail(model.id))?.runs).toHaveLength(1);
+  expect((await modelDetail(model.id, "viewer"))?.runs).toHaveLength(1);
   const selectEpoch = (selectedEpoch: number) =>
     transaction((db) =>
       importTrainingRecord(
@@ -196,7 +195,11 @@ test("a conflict during combined registration rolls back the version as well as 
 test("offline records can reference a local snapshot without acquiring a managed job or overwriting its history", async () => {
   const { user } = await signInAs("member");
   const dataset = await trainingDataset("shared-snapshot-history");
-  const managed = await createTrainingRun(dataset.id, recipe, null, user.id);
+  const managed = await createTrainingRun(
+    dataset.id,
+    { recipe, targetWorkerId: null },
+    user.id,
+  );
   try {
     const input = {
       model: dataset.modelId,
@@ -216,11 +219,11 @@ test("offline records can reference a local snapshot without acquiring a managed
     };
     await transaction((db) => importTrainingRecord(input, db));
     expect(
-      (await datasetDetail(dataset.id, user.id))?.runs.map((row) => row.run.id),
+      (await modelDetail(dataset.id, user.id))?.runs.map((row) => row.run.id),
     ).toContain(input.target.runId);
     expect(
-      (await readTrainingHistory({ runId: input.target.runId }))?.dataset?.id,
-    ).toBe(dataset.id);
+      (await readTrainingHistory({ runId: input.target.runId }))?.scopeLabel,
+    ).toBe("");
     await expect(
       transaction((db) =>
         importTrainingRecord(
@@ -231,8 +234,8 @@ test("offline records can reference a local snapshot without acquiring a managed
     ).rejects.toThrow(/different training inputs/);
     expect(
       (await trainingRecordDetail(dataset.modelId, input.target.runId, user.id))
-        ?.dataset?.id,
-    ).toBe(dataset.id);
+        ?.scopeLabel,
+    ).toBe("");
     expect((await readTrainingHistory({ runId: managed.id }))?.epochs).toEqual(
       [],
     );
@@ -252,7 +255,7 @@ test("offline records can reference a local snapshot without acquiring a managed
       runId: input.target.runId,
       epochs: [],
     });
-    const overview = await modelDetail(dataset.modelId);
+    const overview = await modelDetail(dataset.modelId, "viewer");
     expect(
       overview?.versions.find((item) => item.version.id === version.id)
         ?.training,

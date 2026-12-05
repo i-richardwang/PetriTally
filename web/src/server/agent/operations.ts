@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { datasetOperations } from "./datasets";
+import { corpusOperations } from "./corpus";
 import type { AgentOperation } from "./definition";
 import { experimentOperations } from "./experiments";
 import { inferenceOperations } from "./inference";
@@ -10,7 +10,7 @@ import { trainingOperations } from "./training";
 // Operation names are part of the public HTTP and MCP contract.
 const operations: readonly AgentOperation[] = [
   ...experimentOperations,
-  ...datasetOperations,
+  ...corpusOperations,
   ...modelOperations,
   ...trainingOperations,
   ...inferenceOperations,

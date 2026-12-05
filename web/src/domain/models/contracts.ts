@@ -9,7 +9,7 @@ const modelRecordsSchema = z.strictObject({
   annotations: count,
   revisions: count,
   changesets: count,
-  datasets: count,
+  samples: count,
   trainingRuns: count,
   uploads: count,
 });

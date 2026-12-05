@@ -1,0 +1,197 @@
+import { Check, Pencil, Plus, Tag as TagIcon, Trash2, X } from "lucide-react";
+import { useState } from "react";
+
+import type { ModelTag } from "../../domain/corpus/schema";
+import {
+  createModelTagAction,
+  deleteModelTagAction,
+  renameModelTagAction,
+} from "../../functions/corpus";
+import { m } from "../../paraglide/messages";
+import { useAsyncAction } from "../../ui/hooks/useAsyncAction";
+import { ActionIcon } from "../../ui/kit/ActionIcon";
+import { Block } from "../../ui/kit/Block";
+import { Button } from "../../ui/kit/Button";
+import { Empty } from "../../ui/kit/Empty";
+import { Flexbox } from "../../ui/kit/Flex";
+import { Input } from "../../ui/kit/Input";
+import { Modal } from "../../ui/kit/Modal";
+import { Text } from "../../ui/kit/Text";
+import { toast } from "../../ui/kit/Toast";
+
+export function ManageTagsDialog({
+  model,
+  tags,
+  onClose,
+}: {
+  model: string;
+  tags: ModelTag[];
+  onClose: () => void;
+}) {
+  const [creating, setCreating] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingName, setEditingName] = useState("");
+  const { busy, run } = useAsyncAction();
+
+  const create = () => {
+    const trimmed = creating.trim();
+    if (!trimmed) return;
+    void run(
+      () => createModelTagAction({ data: { model, name: trimmed } }),
+      m.corpus_update_failed(),
+      {
+        onSuccess: () => setCreating(""),
+      },
+    );
+  };
+
+  const rename = (tag: string) => {
+    const trimmed = editingName.trim();
+    if (!trimmed) return;
+    void run(
+      () => renameModelTagAction({ data: { model, tag, name: trimmed } }),
+      m.corpus_update_failed(),
+      {
+        onSuccess: () => {
+          setEditingId(null);
+          setEditingName("");
+        },
+      },
+    );
+  };
+
+  const remove = (tag: string) => {
+    void run(
+      () => deleteModelTagAction({ data: { model, tag } }),
+      m.corpus_update_failed(),
+      {
+        onSuccess: () => {
+          if (editingId === tag) {
+            setEditingId(null);
+            setEditingName("");
+          }
+          toast.success(m.corpus_tag_deleted());
+        },
+      },
+    );
+  };
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={m.corpus_manage_tags()}
+      busy={busy}
+      footer={
+        <Button onClick={onClose} disabled={busy}>
+          {m.ui_close()}
+        </Button>
+      }
+    >
+      <Flexbox gap={12}>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            create();
+          }}
+        >
+          <Flexbox horizontal gap={8} align="center">
+            <Input
+              aria-label={m.corpus_new_tag()}
+              placeholder={m.corpus_tag_placeholder()}
+              value={creating}
+              onValueChange={setCreating}
+              maxLength={80}
+              disabled={busy}
+            />
+            <Button
+              type="primary"
+              htmlType="submit"
+              icon={Plus}
+              disabled={busy || !creating.trim()}
+            >
+              {m.add_action()}
+            </Button>
+          </Flexbox>
+        </form>
+        {tags.length === 0 ? (
+          <Empty icon={TagIcon} title={m.corpus_tag_empty()} />
+        ) : (
+          <Flexbox gap={6}>
+            {tags.map((item) => {
+              const editing = editingId === item.id;
+              return (
+                <Block key={item.id} variant="outlined" padding={10}>
+                  {editing ? (
+                    <form
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        rename(item.id);
+                      }}
+                    >
+                      <Flexbox horizontal gap={6} align="center">
+                        <Input
+                          aria-label={m.corpus_tag_rename()}
+                          size="small"
+                          value={editingName}
+                          onValueChange={setEditingName}
+                          maxLength={80}
+                          disabled={busy}
+                        />
+                        <ActionIcon
+                          icon={Check}
+                          size="small"
+                          title={m.save_action()}
+                          disabled={busy || !editingName.trim()}
+                          onClick={() => rename(item.id)}
+                        />
+                        <ActionIcon
+                          icon={X}
+                          size="small"
+                          title={m.ui_cancel()}
+                          disabled={busy}
+                          onClick={() => {
+                            setEditingId(null);
+                            setEditingName("");
+                          }}
+                        />
+                      </Flexbox>
+                    </form>
+                  ) : (
+                    <Flexbox
+                      horizontal
+                      align="center"
+                      justify="space-between"
+                      gap={8}
+                    >
+                      <Text ellipsis>{item.name}</Text>
+                      <Flexbox horizontal gap={4} align="center">
+                        <ActionIcon
+                          icon={Pencil}
+                          size="small"
+                          title={m.corpus_tag_rename()}
+                          disabled={busy}
+                          onClick={() => {
+                            setEditingId(item.id);
+                            setEditingName(item.name);
+                          }}
+                        />
+                        <ActionIcon
+                          icon={Trash2}
+                          size="small"
+                          title={m.delete_action()}
+                          disabled={busy}
+                          onClick={() => remove(item.id)}
+                        />
+                      </Flexbox>
+                    </Flexbox>
+                  )}
+                </Block>
+              );
+            })}
+          </Flexbox>
+        )}
+      </Flexbox>
+    </Modal>
+  );
+}
