@@ -3,16 +3,19 @@ import type { ReactNode } from "react";
 
 interface TabsItem<Key extends string> {
   key: Key;
+  disabled?: boolean;
   label: ReactNode;
 }
 
 interface TabsProps<Key extends string> {
   activeKey: Key;
+  "aria-label"?: string;
   items: TabsItem<Key>[];
   onChange: (key: Key) => void;
 }
 
 export function Tabs<Key extends string>({
+  "aria-label": label,
   activeKey,
   items,
   onChange,
@@ -25,13 +28,18 @@ export function Tabs<Key extends string>({
         if (next != null) onChange(next);
       }}
     >
-      <BaseTabs.List className="ui-tabs-list">
+      <BaseTabs.List aria-label={label} className="ui-tabs-list">
         <BaseTabs.Indicator
           renderBeforeHydration
           className="ui-tabs-indicator"
         />
         {items.map((item) => (
-          <BaseTabs.Tab key={item.key} className="ui-tabs-tab" value={item.key}>
+          <BaseTabs.Tab
+            key={item.key}
+            className="ui-tabs-tab"
+            value={item.key}
+            disabled={item.disabled}
+          >
             {item.label}
           </BaseTabs.Tab>
         ))}

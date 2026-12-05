@@ -160,7 +160,9 @@ function VersionSession({
           {unfound.length > 0 ? (
             <Text type="secondary">
               {m.version_dialog_unfound_classes({
-                classes: formatList(unfound.map(classLabel)),
+                classes: formatList(
+                  unfound.map((name) => classLabel(name, model.id)),
+                ),
               })}
             </Text>
           ) : null}
@@ -248,9 +250,6 @@ function Comparison({
             hasCurrent: currentVersionId === null ? "no" : "yes",
           })}
         </Text>
-        {!comparison.unknownTrainingOverlap ? (
-          <Text type="secondary">{m.version_dialog_verified_exclusion()}</Text>
-        ) : null}
       </Flexbox>
       {isReading(comparison) ? (
         <Text type="tertiary">
@@ -271,6 +270,7 @@ function Comparison({
       ) : null}
       {accuracy ? (
         <AccuracyTable
+          model={model.id}
           classes={model.classes}
           candidate={accuracy.candidate}
           current={
@@ -294,10 +294,12 @@ function Comparison({
 }
 
 function AccuracyTable({
+  model,
   classes,
   candidate,
   current,
 }: {
+  model: string;
   classes: readonly string[];
   candidate: CountAccuracy;
   current: { label: string; accuracy: CountAccuracy } | null;
@@ -305,7 +307,7 @@ function AccuracyTable({
   const rows = [
     ...classes.map((name) => ({
       key: name,
-      label: m.version_dialog_mean_error({ class: classLabel(name) }),
+      label: m.version_dialog_mean_error({ class: classLabel(name, model) }),
       error: (accuracy: CountAccuracy) => accuracy.meanError[name] ?? 0,
     })),
     {
@@ -415,7 +417,7 @@ function ImageTable({
             {groups.flatMap((group) =>
               classes.map((name) => (
                 <TableHead key={`${group}:${name}`} numeric>
-                  {classLabel(name)}
+                  {classLabel(name, model)}
                 </TableHead>
               )),
             )}
@@ -432,7 +434,7 @@ function ImageTable({
                   key={name}
                   cellLabel={m.version_dialog_cell_label({
                     column: reviewedLabel,
-                    class: classLabel(name),
+                    class: classLabel(name, model),
                   })}
                   numeric
                 >
@@ -441,6 +443,7 @@ function ImageTable({
               ))}
               {currentLabel ? (
                 <ReadingCells
+                  model={model}
                   classes={classes}
                   column={currentLabel}
                   reviewed={image.reviewed}
@@ -448,6 +451,7 @@ function ImageTable({
                 />
               ) : null}
               <ReadingCells
+                model={model}
                 classes={classes}
                 column={candidateLabel}
                 reviewed={image.reviewed}
@@ -489,11 +493,13 @@ function ImageName({
 }
 
 function ReadingCells({
+  model,
   classes,
   column,
   reviewed,
   reading,
 }: {
+  model: string;
   classes: readonly string[];
   column: string;
   reviewed: Tally;
@@ -521,7 +527,7 @@ function ReadingCells({
         key={name}
         cellLabel={m.version_dialog_cell_label({
           column,
-          class: classLabel(name),
+          class: classLabel(name, model),
         })}
         numeric
       >

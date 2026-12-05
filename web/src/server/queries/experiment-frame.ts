@@ -1,4 +1,4 @@
-import { and, count, eq, lt, sql } from "drizzle-orm";
+import { and, count, eq, lt, or, sql } from "drizzle-orm";
 
 import type {
   ExperimentDesign,
@@ -31,27 +31,7 @@ export async function experimentFrame(
     countUnitsByTreatment(experiment.id, db),
     countPhotographs(experiment.id, db),
     countLeftBefore(experiment.id, db),
-    db
-      .select({
-        unit: experimentObservationImages.unitId,
-        observation: experimentObservationImages.observationId,
-        total: sql<number>`count(*) over ()`.mapWith(Number),
-      })
-      .from(experimentObservationImages)
-      .innerJoin(experimentObservations, atImageObservation())
-      .innerJoin(experimentUnits, atImageUnit())
-      .innerJoin(experimentTreatments, atUnitTreatment())
-      .where(
-        and(
-          eq(experimentObservationImages.experimentId, experiment.id),
-          pendingImageStats(
-            experimentObservationImages.imageId,
-            experiment.modelId,
-          ).hasPendingAi,
-        ),
-      )
-      .orderBy(experimentObservations.observedOn, ...UNIT_ORDER)
-      .limit(1),
+    pendingExperimentPhotos(experiment, db).limit(1),
   ]);
   const units = [...sizes.values()].reduce((sum, size) => sum + size, 0);
   return {
@@ -93,4 +73,37 @@ async function countLeftBefore(
     .where(eq(experimentObservations.experimentId, experimentId))
     .groupBy(experimentObservations.id);
   return new Map(rows.map((row) => [row.observation, row.left]));
+}
+
+export function pendingExperimentPhotos(
+  experiment: ExperimentDesign["experiment"],
+  db: Executor,
+  currentDigest?: string,
+) {
+  return db
+    .select({
+      unit: experimentObservationImages.unitId,
+      observation: experimentObservationImages.observationId,
+      digest: experimentObservationImages.imageId,
+      total: sql<number>`count(*) over ()`.mapWith(Number),
+    })
+    .from(experimentObservationImages)
+    .innerJoin(experimentObservations, atImageObservation())
+    .innerJoin(experimentUnits, atImageUnit())
+    .innerJoin(experimentTreatments, atUnitTreatment())
+    .where(
+      and(
+        eq(experimentObservationImages.experimentId, experiment.id),
+        or(
+          pendingImageStats(
+            experimentObservationImages.imageId,
+            experiment.modelId,
+          ).hasPendingAi,
+          currentDigest
+            ? eq(experimentObservationImages.imageId, currentDigest)
+            : undefined,
+        ),
+      ),
+    )
+    .orderBy(experimentObservations.observedOn, ...UNIT_ORDER);
 }

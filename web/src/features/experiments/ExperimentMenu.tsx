@@ -31,12 +31,14 @@ import type { ModelOption } from "./ModelField";
 
 export function ExperimentMenu({
   experiment,
+  modelFixed,
   hasRecords,
   models,
   versions,
   defaultVersionId,
 }: {
   experiment: Experiment;
+  modelFixed: boolean;
   hasRecords: boolean;
   models: ModelOption[];
   versions: { id: string }[];
@@ -184,6 +186,7 @@ export function ExperimentMenu({
         </Form>
       </FormDialog>
       <ExperimentDialog
+        modelFixed={modelFixed}
         models={models}
         experiment={experiment}
         open={editing}

@@ -164,6 +164,14 @@ describe("the experiment workbook", () => {
     expect(describes(trial())).toEqual([
       [{ kind: "text", text: "Germination trial", strong: true }],
       [
+        { kind: "text", text: "Recognition model", strong: true },
+        { kind: "text", text: "Seed germination" },
+      ],
+      [
+        { kind: "text", text: "Version", strong: true },
+        { kind: "text", text: "No active version" },
+      ],
+      [
         { kind: "text", text: "Plant material", strong: true },
         { kind: "text", text: "Chrysanthemum 'Jinba'" },
       ],
@@ -183,15 +191,24 @@ describe("the experiment workbook", () => {
     ]);
   });
 
-  test("heads every day with its date, and names its model underneath", () => {
+  test("preserves the full effective version identifier in the exported provenance", () => {
+    const effectiveVersionId = `version-${"ab".repeat(32)}`;
+    const sheet = trial({ effectiveVersionId });
+    expect(describes(sheet).flat()).toContainEqual({
+      kind: "text",
+      text: effectiveVersionId,
+    });
+  });
+
+  test("heads every day with its date, and lists only class overrides underneath", () => {
     const [dates, models] = heading(trial());
     expect(dates?.slice(4)).toEqual([
       { kind: "date", date: new Date(Date.UTC(2026, 8, 1)), strong: true },
       { kind: "date", date: new Date(Date.UTC(2026, 8, 15)), strong: true },
     ]);
     expect(models?.slice(4)).toEqual([
-      { kind: "text", text: "Seed germination" },
-      { kind: "text", text: "Seed germination · Germinated" },
+      { kind: "blank" },
+      { kind: "text", text: "Germinated" },
     ]);
   });
 
@@ -205,8 +222,8 @@ describe("the experiment workbook", () => {
     });
     const [, questions] = heading(workbook);
     expect(questions?.slice(4)).toEqual([
-      { kind: "text", text: "Seed germination" },
-      { kind: "text", text: "Seed germination · Germinated" },
+      { kind: "blank" },
+      { kind: "text", text: "Germinated" },
     ]);
     const [first] = readings(workbook);
     expect(first?.slice(4)).toEqual([
@@ -395,6 +412,15 @@ describe("the summary sheet", () => {
       "Germination trial",
       "Summary",
     ]);
+  });
+
+  test("preserves the full effective version identifier in the exported provenance", () => {
+    const effectiveVersionId = `version-${"ab".repeat(32)}`;
+    const sheet = trial({ effectiveVersionId });
+    expect(describes(sheet).flat()).toContainEqual({
+      kind: "text",
+      text: effectiveVersionId,
+    });
   });
 
   test("heads every day with its date over its measure over n, mean, SD and SE", () => {

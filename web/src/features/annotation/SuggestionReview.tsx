@@ -307,7 +307,11 @@ export function SuggestionReview({
                           </Tag>
                         ) : null}
                       </Flexbox>
-                      <ChangeSummary row={row} classes={classes} />
+                      <ChangeSummary
+                        modelId={review.ref.modelId}
+                        row={row}
+                        classes={classes}
+                      />
                       {row.op.reason ? (
                         <Text size="sm" type="secondary">
                           {row.op.reason}
@@ -364,7 +368,9 @@ export function SuggestionReview({
                 {classes.slice(0, 4).map((name, at) => (
                   <Tooltip
                     key={name}
-                    title={m.ai_accept_as({ name: classLabel(name) })}
+                    title={m.ai_accept_as({
+                      name: classLabel(name, review.ref.modelId),
+                    })}
                   >
                     <Button
                       size="small"
@@ -372,7 +378,11 @@ export function SuggestionReview({
                       aria-pressed={name === proposedClass}
                       onClick={() => reclassify(at)}
                     >
-                      <ClassLabel classes={classes} name={name} />
+                      <ClassLabel
+                        modelId={review.ref.modelId}
+                        classes={classes}
+                        name={name}
+                      />
                       <Hotkey compact keys={String(at + 1)} />
                     </Button>
                   </Tooltip>
@@ -396,15 +406,17 @@ export function SuggestionReview({
 }
 
 function ChangeSummary({
+  modelId,
   row,
   classes,
 }: {
   row: PendingSuggestion;
+  modelId: string;
   classes: readonly string[];
 }) {
   const { op, delta } = row;
   const label = (name: string) => (
-    <ClassLabel key={name} classes={classes} name={name} />
+    <ClassLabel modelId={modelId} key={name} classes={classes} name={name} />
   );
   const arrow = (
     <Text as="span" type="tertiary" className="inline-flex items-center">

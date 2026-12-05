@@ -109,7 +109,4 @@ test("image and photo counts use locale numbers and singular English grammar", a
   expect(
     m.version_dialog_validation_images({ count: 2, hasCurrent: "yes" }, en),
   ).not.toContain("never trained");
-  expect(m.version_dialog_verified_exclusion({}, en)).toContain(
-    "never trained",
-  );
 });

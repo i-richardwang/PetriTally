@@ -39,6 +39,7 @@ import {
 import { m } from "../../paraglide/messages";
 import { formatDay } from "../../ui/Day";
 import { formatList } from "../../ui/lists";
+import { modelName } from "../../ui/model-names";
 import { observationQuestion } from "./copy";
 import { exclusionLabel, summaryMeasureLabel } from "./labels";
 
@@ -89,7 +90,7 @@ export function recordsSheet(
 
   const rows: WorkbookCell[][] = [
     [textCell(experiment.name, { strong: true })],
-    ...provenance(experiment, exportedOn),
+    ...provenance(source, exportedOn),
     [],
   ];
   const stickyRows = rows.length + HEADING_ROWS;
@@ -129,7 +130,7 @@ export function summarySheet(
   );
   const rows: WorkbookCell[][] = [
     [textCell(experiment.name, { strong: true })],
-    ...provenance(experiment, exportedOn),
+    ...provenance(source, exportedOn),
     [],
   ];
   const stickyRows = rows.length + SUMMARY_HEADING_ROWS;
@@ -249,10 +250,12 @@ function fieldCell(value: string): WorkbookCell {
 }
 
 function provenance(
-  experiment: Experiment,
+  { experiment, model, effectiveVersionId }: ExperimentRecords,
   exportedOn: CalendarDay,
 ): WorkbookCell[][] {
   const fields: [label: string, value: WorkbookCell][] = [
+    [m.model_label(), textCell(modelName(model))],
+    [m.version_label(), textCell(effectiveVersionId ?? m.exp_no_version())],
     [m.experiment_field_plant_material(), fieldCell(experiment.plantMaterial)],
     [m.explant_type_label(), fieldCell(experiment.explantType)],
     [m.base_medium_label(), fieldCell(experiment.baseMedium)],
@@ -279,10 +282,7 @@ function heading(
     ],
     [
       ...DESIGN_COLUMNS.map(() => blankCell),
-      // Always include the model name in exported sheets so columns stay self-describing offline.
-      ...days.map((day) =>
-        fieldCell(observationQuestion(day, model, { nameModel: true })),
-      ),
+      ...days.map((day) => fieldCell(observationQuestion(day, model))),
     ],
   ];
 }

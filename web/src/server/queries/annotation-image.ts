@@ -1,34 +1,88 @@
 import { and, eq } from "drizzle-orm";
 
 import type { AnnotationRef } from "../../domain/annotation/schema";
+import type { SampleFilters } from "../../domain/corpus/filters";
+import { imageSteps } from "../../domain/images/steps";
 import {
   annotationImageName,
   pendingImageDigests,
+  taskImageMembers,
 } from "../annotations/public";
 import { corpusNavigation } from "../corpus/public";
+import { atImageObservation, atImageUnit } from "../experiments/public";
 import { snapshot } from "../infra/db/client";
-import { images, models, modelVersions } from "../infra/db/schema";
+import {
+  experimentObservationImages,
+  experimentObservations,
+  experiments,
+  experimentUnits,
+  images,
+  models,
+  modelVersions,
+} from "../infra/db/schema";
 import { toModel } from "../models/public";
 import { readReview } from "../readings/public";
 
 export function annotationImage({
   queue,
-  tag,
+  task,
   version,
-  ...ref
-}: AnnotationRef & { queue?: boolean; tag?: string; version?: string }) {
+  modelId,
+  digest,
+  ...filters
+}: AnnotationRef &
+  SampleFilters & { queue?: "pending"; task?: string; version?: string }) {
+  const ref = { modelId, digest };
   return snapshot(async (db) => {
-    const pending = queue ? await pendingImageDigests(ref.modelId, db) : [];
-    const before = pending.filter((item) => item < ref.digest);
-    const after = pending.filter((item) => item > ref.digest);
-    const own = pending.includes(ref.digest);
+    let steps = null;
+    if (task) {
+      steps = imageSteps(await taskImageMembers(modelId, task, db), digest);
+      if (!steps) return null;
+    } else if (queue) {
+      const members = await pendingImageDigests(modelId, db);
+      // Keep the just-settled image in position until the reviewer steps away.
+      if (!members.includes(digest)) members.push(digest);
+      steps = imageSteps(
+        members.sort().map((digest) => ({ digest, pending: true })),
+        digest,
+      );
+    }
     const corpus = await corpusNavigation(
-      ref.modelId,
-      ref.digest,
-      tag,
+      modelId,
+      digest,
+      filters,
       db,
-      !queue,
+      !task && !queue,
     );
+    const provenance = corpus
+      ? []
+      : await db
+          .select({
+            experiment: experiments.id,
+            name: experiments.name,
+            unit: experimentUnits.id,
+            code: experimentUnits.code,
+            observation: experimentObservations.id,
+            observedOn: experimentObservations.observedOn,
+          })
+          .from(experimentObservationImages)
+          .innerJoin(
+            experiments,
+            eq(experiments.id, experimentObservationImages.experimentId),
+          )
+          .innerJoin(experimentUnits, atImageUnit())
+          .innerJoin(experimentObservations, atImageObservation())
+          .where(
+            and(
+              eq(experiments.modelId, modelId),
+              eq(experimentObservationImages.imageId, digest),
+            ),
+          )
+          .orderBy(
+            experiments.name,
+            experimentObservations.observedOn,
+            experimentUnits.code,
+          );
     const filename =
       corpus?.sample.filename ??
       (await annotationImageName(ref.modelId, ref.digest, db));
@@ -65,17 +119,8 @@ export function annotationImage({
       corpus,
       model: toModel(binding.model),
       unclear: binding.unclear,
-      queue: queue
-        ? {
-            previous: before.at(-1),
-            next: after[0],
-            nextPending: after[0] ?? before[0],
-            position: {
-              index: before.length + 1,
-              total: pending.length + (own ? 0 : 1),
-            },
-          }
-        : null,
+      queue: steps,
+      provenance,
     };
   });
 }

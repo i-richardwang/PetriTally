@@ -19,7 +19,7 @@ export function experimentPage(experimentId: string, view: ExperimentView) {
     // Fetch frame in parallel with the view to avoid serializing the common valid-page path.
     const [frame, models, versions, shown] = await Promise.all([
       experimentFrame(design, db),
-      design.observations.length ? [] : modelOptions(db),
+      modelOptions(db),
       versionOptions(design.experiment.modelId, db),
       readView(design, view, db),
     ]);

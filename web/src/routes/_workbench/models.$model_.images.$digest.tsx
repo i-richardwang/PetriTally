@@ -8,6 +8,7 @@ import { ArrowLeft, Trash2 } from "lucide-react";
 import { useEffect, useEffectEvent } from "react";
 import { z } from "zod";
 
+import { sampleFiltersSchema } from "../../domain/corpus/filters";
 import {
   identifierLabel,
   resourceIdSchema,
@@ -25,6 +26,7 @@ import { modelCrumbs } from "../../features/models/crumbs";
 import { getAnnotationImage } from "../../functions/review";
 import { m } from "../../paraglide/messages";
 import { PageMenu } from "../../ui/ActionsMenu";
+import { Day } from "../../ui/Day";
 import { documentTitle } from "../../ui/documentTitle";
 import { useNavigateAfterWrite } from "../../ui/hooks/useNavigateAfterWrite";
 import { useRouteRefresh } from "../../ui/hooks/useRouteRefresh";
@@ -32,6 +34,7 @@ import { useStep } from "../../ui/hooks/useStep";
 import { Alert } from "../../ui/kit/Alert";
 import { Button } from "../../ui/kit/Button";
 import { DescriptionsItem } from "../../ui/kit/Descriptions";
+import { TextLink } from "../../ui/kit/TextLink";
 import { Stepper } from "../../ui/Stepper";
 import { WorkbenchFooter } from "../../ui/shell/Workbench";
 
@@ -45,15 +48,19 @@ export const Route = createFileRoute(
   "/_workbench/models/$model_/images/$digest",
 )({
   validateSearch: z.object({
-    tag: z.uuid().optional().catch(undefined),
+    ...sampleFiltersSchema.shape,
     version: resourceIdSchema.optional().catch(undefined),
     show: z.literal("detection").optional().catch(undefined),
-    fromBatch: z.uuid().optional().catch(undefined),
+    task: z.uuid().optional().catch(undefined),
     queue: z.literal("pending").optional().catch(undefined),
   }),
   loaderDeps: ({ search }) => ({
     queue: search.queue,
+    task: search.task,
     tag: search.tag,
+    split: search.split,
+    filter: search.filter,
+    q: search.q,
     version: search.version,
   }),
   loader: async ({ params, deps }) => {
@@ -62,9 +69,7 @@ export const Route = createFileRoute(
       data: {
         modelId: params.model,
         digest: params.digest,
-        tag: deps.tag,
-        version: deps.version,
-        queue: deps.queue === "pending",
+        ...deps,
       },
     });
     if (!view) throw notFound();
@@ -176,7 +181,7 @@ function AnnotationImage() {
         ),
         queue: !!view.queue,
         menu: removeMenu,
-        facts: view.corpus ? (
+        facts: (
           <>
             <DescriptionsItem label={m.image_dimensions_label()}>
               {m.image_dimensions_value({
@@ -184,32 +189,66 @@ function AnnotationImage() {
                 height: view.review.height,
               })}
             </DescriptionsItem>
-            <DescriptionsItem label={m.corpus_dish_label()}>
-              {view.corpus.sample.dish
-                ? m.corpus_dish()
-                : m.corpus_dish_absent()}
-            </DescriptionsItem>
-            <DescriptionsItem label={m.image_split()}>
-              <SplitControl model={view.model.id} sample={view.corpus.sample} />
-            </DescriptionsItem>
-            {view.corpus.tags.length > 0 ? (
-              <DescriptionsItem label={m.corpus_tags()}>
-                <SampleTags
-                  model={view.model.id}
-                  tags={view.corpus.tags}
-                  sample={view.corpus.sample}
-                />
+            {view.corpus && (
+              <>
+                {view.model.area === "dish" && (
+                  <DescriptionsItem label={m.corpus_dish_label()}>
+                    {view.corpus.sample.dish
+                      ? m.corpus_dish()
+                      : m.corpus_dish_absent()}
+                  </DescriptionsItem>
+                )}
+                <DescriptionsItem label={m.image_split()}>
+                  <SplitControl
+                    model={view.model.id}
+                    sample={view.corpus.sample}
+                  />
+                </DescriptionsItem>
+                {view.corpus.tags.length > 0 ? (
+                  <DescriptionsItem label={m.corpus_tags()}>
+                    <SampleTags
+                      model={view.model.id}
+                      tags={view.corpus.tags}
+                      sample={view.corpus.sample}
+                    />
+                  </DescriptionsItem>
+                ) : null}
+              </>
+            )}
+            {view.provenance.map((origin) => (
+              <DescriptionsItem
+                key={`${origin.experiment}:${origin.unit}:${origin.observation}`}
+                label={m.experiment_column_experiment()}
+              >
+                <TextLink
+                  render={
+                    <Link
+                      to="/experiments/$experiment/$unit"
+                      params={{
+                        experiment: origin.experiment,
+                        unit: origin.unit,
+                      }}
+                      search={{
+                        observation: origin.observation,
+                        treatment: undefined,
+                      }}
+                    />
+                  }
+                >
+                  {origin.name} · {origin.code} ·{" "}
+                  <Day value={origin.observedOn} />
+                </TextLink>
               </DescriptionsItem>
-            ) : null}
+            ))}
           </>
-        ) : undefined,
+        ),
         actions: (
           <Button
             type="text"
             icon={ArrowLeft}
             render={<Link {...returnTarget} />}
           >
-            {search.fromBatch
+            {search.task
               ? m.batch_return_review()
               : view.queue
                 ? m.ai_pending_images_tab()
@@ -218,7 +257,13 @@ function AnnotationImage() {
         ),
         steps: navigation && (
           <WorkbenchFooter
-            label={view.queue ? m.ai_pending_images_tab() : m.corpus_samples()}
+            label={
+              search.task
+                ? m.ai_tasks_tab()
+                : view.queue
+                  ? m.ai_pending_images_tab()
+                  : m.corpus_samples()
+            }
           >
             <Stepper
               previous={{ label: m.image_previous(), onClick: previous }}

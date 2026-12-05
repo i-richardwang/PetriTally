@@ -10,22 +10,7 @@ import {
   rejectImageScan,
   revertChangeset as revertBatch,
 } from "../server/annotations/public";
-import { changesetForReview, changesetList } from "../server/queries/public";
 import { requireAccount } from "./access";
-
-export const getChangesetList = createServerFn({ method: "GET" })
-  .validator(z.strictObject({ modelId: resourceIdSchema }))
-  .handler(async ({ data }) => {
-    await requireAccount();
-    return changesetList(data.modelId);
-  });
-
-export const getChangeset = createServerFn({ method: "GET" })
-  .validator(z.strictObject({ modelId: resourceIdSchema, id: z.uuid() }))
-  .handler(async ({ data }) => {
-    await requireAccount();
-    return changesetForReview(data.modelId, data.id);
-  });
 
 export const revertChangeset = createServerFn({ method: "POST" })
   .validator(z.strictObject({ id: z.uuid() }))

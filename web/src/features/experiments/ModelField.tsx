@@ -9,18 +9,20 @@ export type ModelOption = Pick<Model, "id" | "name"> & {
 };
 
 export function ModelField({
+  desc,
   disabled,
   models,
   value,
   onChange,
 }: {
+  desc?: string;
   disabled: boolean;
   models: readonly ModelOption[];
   value: string;
   onChange: (modelId: string) => void;
 }) {
   return (
-    <Form.Field label={m.observation_model_label()} required>
+    <Form.Field desc={desc} label={m.model_label()} required>
       <Select
         disabled={disabled}
         options={models.map((model) => ({

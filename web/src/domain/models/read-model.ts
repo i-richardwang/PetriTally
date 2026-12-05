@@ -14,23 +14,28 @@ export interface ModelOverview {
   currentVersionId: string | null;
   pendingAiImages: number;
 }
-export const MODEL_TABS = ["versions", "samples", "experiments"] as const;
+export const MODEL_TABS = [
+  "versions",
+  "samples",
+  "review",
+  "experiments",
+] as const;
 export type ModelTab = (typeof MODEL_TABS)[number];
 
 interface ModelHeader {
   model: Model;
   records: ModelRecords;
-  batches: number;
+  aiReview: { pendingImages: number };
 }
-export type ModelDetail = ModelHeader &
+export type ModelDetail<Review = unknown> = ModelHeader &
   (
+    | ({ tab: "review" } & Review)
     | {
         tab: "versions";
         versions: VersionOverview[];
         tags: ModelTag[];
         training: TrainingReadiness;
         runs: TrainingRunOverview[];
-        aiReview: AiReviewSummary;
         confirmed: number;
         activeExperimentsCount: number;
       }
@@ -58,11 +63,6 @@ export type ModelDetail = ModelHeader &
         }[];
       }
   );
-
-export interface AiReviewSummary {
-  pendingImages: number;
-  firstPendingImage: string | null;
-}
 
 export interface VersionOverview {
   version: ModelVersion;

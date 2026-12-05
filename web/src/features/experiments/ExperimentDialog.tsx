@@ -16,11 +16,13 @@ const FORM_ID = "edit-experiment";
 
 export function ExperimentDialog({
   experiment,
+  modelFixed,
   models,
   open,
   onClose,
 }: {
   experiment: Experiment;
+  modelFixed: boolean;
   models: ModelOption[];
   open: boolean;
   onClose: () => void;
@@ -36,6 +38,7 @@ export function ExperimentDialog({
       busy={action.busy}
     >
       <EditExperimentForm
+        modelFixed={modelFixed}
         experiment={experiment}
         models={models}
         action={action}
@@ -47,11 +50,13 @@ export function ExperimentDialog({
 
 function EditExperimentForm({
   experiment,
+  modelFixed,
   models,
   action,
   onDone,
 }: {
   experiment: Experiment;
+  modelFixed: boolean;
   models: ModelOption[];
   action: AsyncAction;
   onDone: () => void;
@@ -71,7 +76,7 @@ function EditExperimentForm({
               data: {
                 experiment: experiment.id,
                 ...fields,
-                ...(models.length > 0 && { modelId }),
+                ...(!modelFixed && { modelId }),
                 inoculatedOn,
                 countsUnclear,
               },
@@ -83,14 +88,13 @@ function EditExperimentForm({
         );
       }}
     >
-      {models.length > 0 && (
-        <ModelField
-          models={models}
-          value={modelId}
-          onChange={setModelId}
-          disabled={action.busy}
-        />
-      )}
+      <ModelField
+        desc={modelFixed ? m.experiment_model_fixed() : undefined}
+        models={models}
+        value={modelId}
+        onChange={setModelId}
+        disabled={action.busy || modelFixed}
+      />
       <ExperimentFields
         disabled={action.busy}
         defaults={experiment}

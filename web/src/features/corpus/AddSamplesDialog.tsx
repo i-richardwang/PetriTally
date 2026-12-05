@@ -8,10 +8,12 @@ import { useAsyncAction } from "../../ui/hooks/useAsyncAction";
 import { Form } from "../../ui/kit/Form";
 import { Input } from "../../ui/kit/Input";
 import { Select } from "../../ui/kit/Select";
+import { Tabs } from "../../ui/kit/Tabs";
 import { toast } from "../../ui/kit/Toast";
 import { LoadInboxPicker } from "../photos/InboxPicker";
 import { ImageDropZone } from "../upload/ImageDropZone";
 import { usePhotosOnHand } from "../upload/usePhotosOnHand";
+import { ImportArchiveForm } from "./ImportArchiveForm";
 
 export function AddSamplesDialog({
   model,
@@ -20,7 +22,7 @@ export function AddSamplesDialog({
   experiments,
   open,
   onClose,
-  heading,
+  name: modelLabel,
 }: {
   model: string;
   tags: ModelTag[];
@@ -28,16 +30,19 @@ export function AddSamplesDialog({
   experiments?: { id: string; name: string }[];
   open: boolean;
   onClose: () => void;
-  heading?: string;
+  name?: string;
 }) {
   const [tag, setTag] = useState("");
   const [name, setName] = useState("");
   const [experiment, setExperiment] = useState(experiments?.[0]?.id ?? "");
+  const [sourceTab, setSourceTab] = useState<
+    "upload" | "experiment" | "archive"
+  >("upload");
   const photos = usePhotosOnHand();
   const action = useAsyncAction();
   const source =
     images ??
-    (experiments
+    (sourceTab === "experiment"
       ? { experiment }
       : photos.photos.flatMap((p) =>
           p.state.status === "stored"
@@ -46,84 +51,123 @@ export function AddSamplesDialog({
         ));
   const ready =
     (Array.isArray(source) ? source.length > 0 : !!source.experiment) &&
-    !photos.storing &&
-    !photos.failed &&
+    (sourceTab !== "upload" || (!photos.storing && !photos.failed)) &&
     (tag !== "new" || !!name.trim());
   return (
     <FormDialog
       open={open}
       onClose={onClose}
-      title={heading ?? m.corpus_add_menu()}
+      title={images ? m.corpus_add_menu() : m.corpus_add_samples()}
       busy={action.busy}
-      formId="add-samples"
-      okText={m.add_action()}
-      okDisabled={!ready}
+      {...(sourceTab === "archive"
+        ? { formId: undefined }
+        : {
+            formId: "add-samples",
+            okText: m.add_action(),
+            okDisabled: !ready,
+          })}
     >
-      <Form
-        id="add-samples"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void action.run(
-            () =>
-              addModelSamples({
-                data: {
-                  model,
-                  images: source,
-                  tags: tag && tag !== "new" ? [tag] : [],
-                  newTag: tag === "new" ? name : undefined,
-                },
-              }),
-            m.corpus_add_nothing_added(),
+      {!images && (
+        <Tabs
+          aria-label={m.corpus_sample_source()}
+          activeKey={sourceTab}
+          onChange={setSourceTab}
+          items={[
             {
-              onSuccess: (result) => {
-                onClose();
-                toast.success(
-                  result.added > 0
-                    ? m.corpus_added_toast({ added: result.added })
-                    : m.corpus_already_present_toast(),
-                );
-              },
+              key: "upload",
+              label: m.corpus_upload(),
+              disabled: action.busy,
             },
-          );
-        }}
-      >
-        {open && !images && !experiments && (
-          <LoadInboxPicker onHand={photos} disabled={action.busy} />
-        )}
-        {!images && !experiments && (
-          <ImageDropZone
-            photos={photos.photos}
-            onUpload={photos.upload}
-            onRemove={photos.remove}
-            disabled={action.busy}
-          />
-        )}
-        {experiments && (
-          <Form.Field label={m.experiment_column_experiment()}>
+            {
+              key: "experiment",
+              label: m.corpus_from_experiment(),
+              disabled: action.busy || !experiments?.length,
+            },
+            {
+              key: "archive",
+              label: m.corpus_import_heading(),
+              disabled: action.busy,
+            },
+          ]}
+        />
+      )}
+      {sourceTab === "archive" ? (
+        <ImportArchiveForm
+          model={model}
+          name={modelLabel ?? model}
+          action={action}
+          onDone={onClose}
+        />
+      ) : (
+        <Form
+          id="add-samples"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void action.run(
+              () =>
+                addModelSamples({
+                  data: {
+                    model,
+                    images: source,
+                    tags: tag && tag !== "new" ? [tag] : [],
+                    newTag: tag === "new" ? name : undefined,
+                  },
+                }),
+              m.corpus_add_nothing_added(),
+              {
+                onSuccess: (result) => {
+                  onClose();
+                  toast.success(
+                    result.added > 0
+                      ? m.corpus_added_toast({ added: result.added })
+                      : m.corpus_already_present_toast(),
+                  );
+                },
+              },
+            );
+          }}
+        >
+          {open && !images && sourceTab === "upload" && (
+            <LoadInboxPicker onHand={photos} disabled={action.busy} />
+          )}
+          {!images && sourceTab === "upload" && (
+            <ImageDropZone
+              photos={photos.photos}
+              onUpload={photos.upload}
+              onRemove={photos.remove}
+              disabled={action.busy}
+            />
+          )}
+          {sourceTab === "experiment" && experiments && (
+            <Form.Field label={m.experiment_column_experiment()}>
+              <Select
+                value={experiment}
+                onChange={setExperiment}
+                options={experiments.map((e) => ({
+                  value: e.id,
+                  label: e.name,
+                }))}
+              />
+            </Form.Field>
+          )}
+          <Form.Field label={m.corpus_tags()}>
             <Select
-              value={experiment}
-              onChange={setExperiment}
-              options={experiments.map((e) => ({ value: e.id, label: e.name }))}
+              value={tag}
+              onChange={setTag}
+              options={[
+                { value: "", label: m.corpus_no_tag() },
+                ...tags.map((t) => ({ value: t.id, label: t.name })),
+                { value: "new", label: m.corpus_new_tag() },
+              ]}
             />
           </Form.Field>
-        )}
-        <Form.Field label={m.corpus_tags()}>
-          <Select
-            value={tag}
-            onChange={setTag}
-            options={[
-              { value: "", label: m.corpus_no_tag() },
-              ...tags.map((t) => ({ value: t.id, label: t.name })),
-              { value: "new", label: m.corpus_new_tag() },
-            ]}
-          />
-        </Form.Field>
-        {tag === "new" && (
-          <Form.Field label={m.corpus_new_tag()}>
-            <Input maxLength={80} value={name} onValueChange={setName} />
-          </Form.Field>
-        )}
-      </Form>
+          {tag === "new" && (
+            <Form.Field label={m.corpus_new_tag()}>
+              <Input maxLength={80} value={name} onValueChange={setName} />
+            </Form.Field>
+          )}
+        </Form>
+      )}
     </FormDialog>
   );
 }

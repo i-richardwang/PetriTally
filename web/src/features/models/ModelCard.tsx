@@ -27,7 +27,10 @@ export function ModelCard({
       description={
         <Flexbox horizontal align="center" gap={6} wrap="wrap">
           <span>
-            {formatList(model.classes.map(classLabel))} ·{" "}
+            {formatList(
+              model.classes.map((name) => classLabel(name, model.id)),
+            )}{" "}
+            ·{" "}
             {currentVersionId
               ? identifierLabel(currentVersionId)
               : m.exp_no_version()}
@@ -46,7 +49,13 @@ export function ModelCard({
           ) : null}
         </Flexbox>
       }
-      render={<Link to="/models/$model" params={{ model: model.id }} />}
+      render={
+        <Link
+          to="/models/$model"
+          params={{ model: model.id }}
+          search={pendingAiImages ? { tab: "review" } : {}}
+        />
+      }
       footer={
         <SummaryCardStats
           items={[

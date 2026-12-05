@@ -1,21 +1,18 @@
 import type { ExperimentObservation } from "../../domain/experiments/schema";
 import { identifierLabel } from "../../domain/identifiers/schema";
-import { countsEveryClass } from "../../domain/models/classes";
 import type { Model } from "../../domain/models/schema";
 import { m } from "../../paraglide/messages";
-import { countedClassesLabel, modelName } from "../../ui/model-names";
+import { countedClassesLabel } from "../../ui/model-names";
 
 export function observationQuestion(
   observation: ExperimentObservation,
   model: Model,
-  { nameModel }: { nameModel: boolean },
 ): string {
-  return joinFacts([
-    ...(nameModel ? [modelName(model)] : []),
-    ...(countsEveryClass(observation.countedClasses, model.classes)
-      ? []
-      : [countedClassesLabel(observation.countedClasses)]),
-  ]);
+  const counted = observation.countedClasses;
+  return counted.length === model.countedClasses.length &&
+    counted.every((name, index) => name === model.countedClasses[index])
+    ? ""
+    : countedClassesLabel(counted, model.id);
 }
 
 export function joinFacts(facts: readonly string[]): string {

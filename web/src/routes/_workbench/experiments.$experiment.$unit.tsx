@@ -33,7 +33,7 @@ const unitSearchSchema = z.object({
   compare: observationIdSchema.optional().catch(undefined),
   treatment: treatmentIdSchema.optional().catch(undefined),
   size: unitTableSizeSchema,
-  show: z.literal("detection").optional().catch(undefined),
+  queue: z.literal("pending").optional().catch(undefined),
 });
 
 export const Route = createFileRoute(
@@ -50,6 +50,7 @@ export const Route = createFileRoute(
   },
   loaderDeps: ({ search }) => ({
     observation: search.observation,
+    queue: search.queue,
     treatment: search.treatment,
   }),
   loader: async ({ params, deps }) => {
@@ -112,8 +113,8 @@ export const Route = createFileRoute(
 });
 
 function UnitPage() {
-  const { tags, ...series } = Route.useLoaderData();
-  const { compare, size, show } = Route.useSearch();
+  const { tags, pendingQueue, ...series } = Route.useLoaderData();
+  const { compare, size } = Route.useSearch();
   const navigate = Route.useNavigate();
 
   return (
@@ -122,7 +123,7 @@ function UnitPage() {
       tags={tags}
       table={unitPageHolding(series.navigation, size)}
       compare={compare}
-      compareDetection={show === "detection"}
+      pendingQueue={pendingQueue}
       onCompareChange={(compare) =>
         void navigate({ search: (previous) => ({ ...previous, compare }) })
       }

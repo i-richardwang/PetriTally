@@ -229,6 +229,7 @@ export function UnitsTable({
                 {cells.map((cell) => (
                   <TableCell key={cell.observation}>
                     <UnitDayCount
+                      modelId={frame.model.id}
                       cell={cell}
                       link={(content) => (
                         <TextLink

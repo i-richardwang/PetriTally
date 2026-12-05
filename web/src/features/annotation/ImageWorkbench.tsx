@@ -431,6 +431,7 @@ export function ImageSubject({
           <>
             <ToolbarSeparator />
             <EditTools
+              modelId={model.id}
               classes={model.classes}
               tally={tally(instances)}
               boxClass={session.boxClass}
@@ -446,6 +447,7 @@ export function ImageSubject({
       </WorkbenchToolbar>
       <WorkbenchInspector>
         <CountsSection
+          modelId={model.id}
           classes={model.classes}
           counted={context.counted ?? model.classes}
           counts={tally(shownInstances)}

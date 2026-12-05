@@ -2,9 +2,22 @@ import { expect, test } from "bun:test";
 import type { z } from "zod";
 
 import { imageReturnTarget } from "../../src/features/annotation/return-to-review";
+import { Route as ModelRoute } from "../../src/routes/_workbench/models.$model";
 import { Route as ModelImageRoute } from "../../src/routes/_workbench/models.$model_.images.$digest";
+import {
+  appendChanges,
+  createChangeset,
+  submitChangeset,
+} from "../../src/server/annotations/public";
 import { addModelSamples, listModelTags } from "../../src/server/corpus/public";
-import { annotationImage } from "../../src/server/queries/public";
+import { createObservation } from "../../src/server/experiments/observations";
+import { assignObservationImages } from "../../src/server/experiments/public";
+import {
+  annotationImage,
+  modelDetail,
+  unitWorkbench,
+} from "../../src/server/queries/public";
+import { observeImages } from "../../src/server/testing/experiments";
 import { resultFor, storeTexts } from "../../src/server/testing/images";
 import { seedDetectionResult } from "../../src/server/testing/inference";
 import { singleClassVersion } from "../../src/server/testing/models";
@@ -60,7 +73,7 @@ test("a comparison image selects the requested model version and ignores unknown
     });
 });
 
-test("sample controls follow membership while batch return and queue steps follow the link", async () => {
+test("sample controls follow membership while task return and queue steps follow the link", async () => {
   const version = await singleClassVersion("sample-review-navigation", "first");
   const model = version.modelId;
   const [digest] = await storeTexts(["queue-member"]);
@@ -73,7 +86,7 @@ test("sample controls follow membership while batch return and queue steps follo
   const view = await annotationImage({
     modelId: model,
     digest: digest!,
-    queue: true,
+    queue: "pending",
   });
   expect(view).toMatchObject({
     corpus: {
@@ -88,17 +101,102 @@ test("sample controls follow membership while batch return and queue steps follo
     },
     queue: { position: { index: 1, total: 1 } },
   });
-  const fromBatch = crypto.randomUUID();
-  expect(
-    imageReturnTarget(model, { fromBatch, queue: "pending" }),
-  ).toMatchObject({
-    to: "/models/$model/changesets/$batch",
-    params: { model, batch: fromBatch },
+  const task = crypto.randomUUID();
+  expect(imageReturnTarget(model, { task, queue: "pending" })).toMatchObject({
+    to: "/models/$model",
+    params: { model },
+    search: { tab: "review", task },
   });
-  expect(imageReturnTarget(model, { queue: "pending" }).to).toBe(
-    "/models/$model/changesets",
-  );
+  expect(imageReturnTarget(model, { queue: "pending" }).search).toMatchObject({
+    tab: "review",
+  });
   expect(imageReturnTarget(model, { tag: tags[0]!.id })).toMatchObject({
     search: { tab: "samples", tag: tags[0]!.id },
+  });
+});
+
+test("review opens the selected task, steps only through its images, and retains experiment provenance", async () => {
+  const version = await singleClassVersion("task-navigation", "version");
+  const { modelId } = version;
+  const { experiment, observation, digests } = await observeImages(
+    "Review trial",
+    ["task-photo"],
+    version,
+  );
+  const [first] = digests;
+  const [second, unrelated] = await storeTexts([
+    "task-day-two",
+    "outside-task",
+  ]);
+  await addModelSamples({
+    model: modelId,
+    images: [{ digest: unrelated!, filename: "unrelated.jpg" }],
+  });
+  const task = await createChangeset(modelId, "Two days", "agent");
+  const origin = (await annotationImage({ modelId, digest: first! }))!
+    .provenance[0]!;
+  const later = await createObservation({
+    experiment: experiment.id,
+    observedOn: "2026-08-10",
+    note: "",
+  });
+  await assignObservationImages({
+    experiment: experiment.id,
+    observation: later.id,
+    images: [{ unit: origin.unit, digest: second!, filename: "second.jpg" }],
+  });
+  for (const digest of [first!, second!])
+    await appendChanges(
+      task.id,
+      digest,
+      null,
+      [{ type: "flag", point: { x: 1, y: 1 } }],
+      "agent",
+    );
+  await submitChangeset(task.id, "agent");
+
+  const search = { tab: "review", task: task.id };
+  expect(
+    (ModelRoute.options.validateSearch as z.ZodType).parse(search),
+  ).toEqual(search);
+  expect(
+    await modelDetail(modelId, "reviewer", undefined, "review", task.id),
+  ).toMatchObject({
+    aiReview: { pendingImages: 2 },
+    batches: [{ id: task.id }],
+    task: { summary: { id: task.id } },
+  });
+  const order = [first!, second!].sort();
+  const view = await annotationImage({
+    modelId,
+    digest: order[0]!,
+    task: task.id,
+  });
+  expect(view).toMatchObject({
+    corpus: null,
+    queue: {
+      next: order[1],
+      nextPending: order[1],
+      position: { index: 1, total: 2 },
+    },
+  });
+  expect(view?.provenance[0]).toMatchObject({
+    experiment: experiment.id,
+    unit: origin.unit,
+    observation: order[0] === first ? observation.id : later.id,
+  });
+  expect(
+    await annotationImage({ modelId, digest: unrelated!, task: task.id }),
+  ).toBeNull();
+  expect(
+    await unitWorkbench(
+      { experiment: experiment.id, unit: origin.unit },
+      { observation: observation.id, queue: "pending" },
+    ),
+  ).toMatchObject({
+    pendingQueue: {
+      position: { index: 1, total: 2 },
+      nextPending: { unit: origin.unit, observation: later.id },
+    },
   });
 });

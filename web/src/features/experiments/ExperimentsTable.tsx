@@ -81,7 +81,7 @@ export function ExperimentsTable({
       <TableHeader>
         <tr>
           <TableHead>{m.experiment_column_experiment()}</TableHead>
-          <TableHead>{m.observation_model_label()}</TableHead>
+          <TableHead>{m.model_label()}</TableHead>
           <TableHead>{m.experiment_column_material()}</TableHead>
           <TableHead>{m.base_medium_label()}</TableHead>
           <TableHead>{m.inoculated_label()}</TableHead>
@@ -128,7 +128,7 @@ export function ExperimentsTable({
                     {experiment.name}
                   </TextLink>
                 </TableCell>
-                <TableCell cellLabel={m.observation_model_label()}>
+                <TableCell cellLabel={m.model_label()}>
                   {joinFacts([
                     modelName(model),
                     bindingLabel(

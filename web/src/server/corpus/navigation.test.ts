@@ -14,7 +14,7 @@ test("sample workbench steps through the selected tag and finds the next unconfi
   const middle = await corpusNavigation(
     version.modelId,
     digests[1]!,
-    tag.id,
+    { tag: tag.id },
     db,
   );
   expect(middle).toMatchObject({
@@ -26,7 +26,19 @@ test("sample workbench steps through the selected tag and finds the next unconfi
       position: { index: 2, total: 3 },
     },
   });
+  const filtered = await corpusNavigation(
+    version.modelId,
+    digests[1]!,
+    { q: " NAV-B ", tag: tag.id, filter: "unreviewed" },
+    db,
+  );
+  expect(filtered?.steps).toEqual({
+    position: { index: 1, total: 1 },
+    previous: undefined,
+    next: undefined,
+    nextPending: undefined,
+  });
   expect(
-    await corpusNavigation(version.modelId, "0".repeat(64), undefined, db),
+    await corpusNavigation(version.modelId, "0".repeat(64), {}, db),
   ).toBeNull();
 });

@@ -1,7 +1,13 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, or } from "drizzle-orm";
 
+import {
+  matchesSampleReview,
+  type SampleFilters,
+} from "../../domain/corpus/filters";
+import { imageSteps } from "../../domain/images/steps";
 import { resolveDishCoverage } from "../images/public";
 import type { Executor } from "../infra/db/client";
+import { pendingImageStats } from "../infra/db/pending-annotations";
 import {
   annotations,
   images,
@@ -14,7 +20,7 @@ import { listModelTags } from "./tags";
 export async function corpusNavigation(
   model: string,
   digest: string,
-  tag: string | undefined,
+  filters: SampleFilters,
   db: Executor,
   includeSteps = true,
 ) {
@@ -34,11 +40,17 @@ export async function corpusNavigation(
       and(eq(modelSamples.modelId, model), eq(modelSamples.imageId, digest)),
     );
   if (!sample) return null;
-  const members = includeSteps
+  const slice = and(
+    filters.split ? eq(modelSamples.split, filters.split) : undefined,
+    withTags(filters.tag ? [filters.tag] : []),
+  );
+  const rows = includeSteps
     ? await db
         .select({
           digest: modelSamples.imageId,
-          confirmed: sql<boolean>`coalesce(${annotations.complete},false)`,
+          filename: modelSamples.filename,
+          complete: annotations.complete,
+          pending: pendingImageStats(modelSamples.imageId, model).hasPendingAi,
         })
         .from(modelSamples)
         .leftJoin(
@@ -48,10 +60,24 @@ export async function corpusNavigation(
             eq(annotations.imageId, modelSamples.imageId),
           ),
         )
-        .where(and(eq(modelSamples.modelId, model), withTags(tag ? [tag] : [])))
+        .where(
+          and(
+            eq(modelSamples.modelId, model),
+            slice ? or(eq(modelSamples.imageId, digest), slice) : undefined,
+          ),
+        )
         .orderBy(...sampleOrder())
     : [];
-  const index = members.findIndex((row) => row.digest === digest);
+  const members = rows
+    .filter(
+      (row) =>
+        row.digest === digest ||
+        matchesSampleReview(row.filename, !!row.complete, row.pending, filters),
+    )
+    .map((row) => ({
+      digest: row.digest,
+      pending: !row.complete || row.pending,
+    }));
   const assigned = await db
     .select({ id: modelSampleTagItems.tagId })
     .from(modelSampleTagItems)
@@ -71,17 +97,6 @@ export async function corpusNavigation(
       tags: assigned.map((t) => t.id),
     },
     tags: await listModelTags(model, db),
-    steps:
-      index < 0
-        ? null
-        : {
-            previous: members[index - 1]?.digest,
-            next: members[index + 1]?.digest,
-            nextPending: [
-              ...members.slice(index + 1),
-              ...members.slice(0, index),
-            ].find((r) => !r.confirmed)?.digest,
-            position: { index: index + 1, total: members.length },
-          },
+    steps: imageSteps(members, digest),
   };
 }

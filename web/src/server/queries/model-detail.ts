@@ -8,8 +8,10 @@ import type {
   VersionOverview,
 } from "../../domain/models/read-model";
 import {
-  countFrozenChangesets,
-  pendingImageDigests,
+  changesetSummaries,
+  changesetTask,
+  pendingImageCount,
+  pendingImageQueue,
 } from "../annotations/public";
 import { listModelTags, listSampleOverviews } from "../corpus/public";
 import { effectiveExperimentVersion } from "../inference/public";
@@ -33,35 +35,57 @@ import { confirmedSampleCounts } from "./list-model-overviews";
 import { listTrainingRunOverviews } from "./list-training-run-overviews";
 import { reviewedSinceLastRun, trainingReadiness } from "./training-readiness";
 
+type LoadedModel = ModelDetail<{
+  batches: Awaited<ReturnType<typeof changesetSummaries>>;
+  images: Awaited<ReturnType<typeof pendingImageQueue>>;
+  task: Awaited<ReturnType<typeof changesetTask>>;
+}>;
+
 export function modelDetail(
   modelId: string,
   user: string,
   suppliedAt?: Date,
   tab?: "versions",
-): Promise<Extract<ModelDetail, { tab: "versions" }> | null>;
+): Promise<Extract<LoadedModel, { tab: "versions" }> | null>;
 export function modelDetail<T extends ModelTab>(
   modelId: string,
   user: string,
   suppliedAt: Date | undefined,
   tab: T,
-): Promise<Extract<ModelDetail, { tab: T }> | null>;
+  task?: string,
+): Promise<Extract<LoadedModel, { tab: T }> | null>;
 export async function modelDetail(
   modelId: string,
   user: string,
   suppliedAt?: Date,
   tab: ModelTab = "versions",
-): Promise<ModelDetail | null> {
+  taskId?: string,
+): Promise<LoadedModel | null> {
   return snapshot(async (db) => {
     const [row] = await db
-      .select({ model: models, ...modelRecordCounts(models.id, db) })
+      .select({
+        model: models,
+        pendingImages: pendingImageCount(modelId, db),
+        ...modelRecordCounts(models.id, db),
+      })
       .from(models)
       .where(eq(models.id, modelId));
     if (!row) return null;
     const header = {
       model: toModel(row.model),
       records: toModelRecords(row),
-      batches: await countFrozenChangesets(modelId, db),
+      aiReview: {
+        pendingImages: row.pendingImages,
+      },
     };
+    if (tab === "review") {
+      const [batches, images, task] = await Promise.all([
+        changesetSummaries(modelId, db),
+        pendingImageQueue(modelId, db),
+        taskId ? changesetTask(modelId, taskId, db) : null,
+      ]);
+      return { ...header, tab, batches, images, task };
+    }
     const experimentScope = eq(experiments.modelId, modelId);
     if (tab === "experiments") {
       const linked = await db
@@ -112,11 +136,10 @@ export async function modelDetail(
         reviewedSinceLastRun: newlyConfirmed,
       };
     }
-    const [versions, runs, queue, activeExperimentsCount, training] =
+    const [versions, runs, activeExperimentsCount, training] =
       await Promise.all([
         listVersionOverviews(modelId, row.model.currentVersionId, db),
         listTrainingRunOverviews({ modelId }, db),
-        pendingImageDigests(modelId, db),
         db.$count(
           experiments,
           and(experimentScope, isNull(experiments.archivedAt)),
@@ -137,10 +160,6 @@ export async function modelDetail(
       training,
       confirmed: counts!.confirmed,
       activeExperimentsCount,
-      aiReview: {
-        pendingImages: queue.length,
-        firstPendingImage: queue[0] ?? null,
-      },
     };
   });
 }

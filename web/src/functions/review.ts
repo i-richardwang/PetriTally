@@ -5,6 +5,7 @@ import {
   annotationInstanceSchema,
   annotationRefSchema,
 } from "../domain/annotation/schema";
+import { sampleFiltersSchema } from "../domain/corpus/filters";
 import { resourceIdSchema } from "../domain/identifiers/schema";
 import {
   confirmImageScan,
@@ -61,8 +62,9 @@ export const getAnnotationImage = createServerFn({ method: "GET" })
   .validator(
     annotationRefSchema.extend({
       version: resourceIdSchema.optional().catch(undefined),
-      queue: z.boolean().optional(),
-      tag: z.uuid().optional(),
+      queue: z.literal("pending").optional(),
+      task: z.uuid().optional(),
+      ...sampleFiltersSchema.shape,
     }),
   )
   .handler(async ({ data }) => {

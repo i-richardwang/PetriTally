@@ -103,10 +103,12 @@ export function DayComparison({
 }
 
 export function DayCountsSection({
+  modelId,
   reference,
   inView,
   analysis,
 }: {
+  modelId: string;
   reference: UnitObservation;
   inView: UnitObservation | undefined;
   analysis: (day: UnitObservation) => DayAnalysis;
@@ -126,6 +128,7 @@ export function DayCountsSection({
             label={observationLabel(day.observation)}
           >
             <UnitDayCount
+              modelId={modelId}
               cell={{
                 image: day.image,
                 manual: day.manual,

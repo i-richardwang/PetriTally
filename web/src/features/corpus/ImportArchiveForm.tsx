@@ -1,48 +1,22 @@
 import { FileArchive, LoaderCircle } from "lucide-react";
 import { useState } from "react";
 
-import type { Model } from "../../domain/models/schema";
 import { m } from "../../paraglide/messages";
-import { FormDialog } from "../../ui/FormDialog";
-import {
-  type AsyncAction,
-  useAsyncAction,
-} from "../../ui/hooks/useAsyncAction";
+import type { AsyncAction } from "../../ui/hooks/useAsyncAction";
 import { DropZone } from "../../ui/kit/DropZone";
 import { Icon } from "../../ui/kit/Icon";
 import { Progress } from "../../ui/kit/Progress";
 import { Text } from "../../ui/kit/Text";
-import { modelName } from "../../ui/model-names";
 import { type ImportProgress, importCorpusArchive } from "./import-archive";
 
-export function ImportCorpusDialog({
+export function ImportArchiveForm({
   model,
-  open,
-  onClose,
-}: {
-  model: Model;
-  open: boolean;
-  onClose: () => void;
-}) {
-  const action = useAsyncAction();
-  return (
-    <FormDialog
-      open={open}
-      onClose={onClose}
-      title={m.corpus_import_heading()}
-      busy={action.busy}
-    >
-      <ImportArchiveForm model={model} action={action} onDone={onClose} />
-    </FormDialog>
-  );
-}
-
-function ImportArchiveForm({
-  model,
+  name,
   action: { run },
   onDone,
 }: {
-  model: Model;
+  model: string;
+  name: string;
   action: AsyncAction;
   onDone: () => void;
 }) {
@@ -50,7 +24,7 @@ function ImportArchiveForm({
 
   const importArchive = (file: File) =>
     void run(
-      () => importCorpusArchive(file, model.id, setProgress),
+      () => importCorpusArchive(file, model, setProgress),
       m.corpus_not_imported(),
       {
         onSuccess: onDone,
@@ -62,7 +36,7 @@ function ImportArchiveForm({
     });
 
   return progress ? (
-    <ImportProgressPanel model={model} progress={progress} />
+    <ImportProgressPanel name={name} progress={progress} />
   ) : (
     <DropZone
       accept=".zip,application/zip"
@@ -79,10 +53,10 @@ function ImportArchiveForm({
 }
 
 function ImportProgressPanel({
-  model,
+  name,
   progress,
 }: {
-  model: Model;
+  name: string;
   progress: ImportProgress;
 }) {
   const total =
@@ -102,7 +76,7 @@ function ImportProgressPanel({
           ) : (
             <span className="truncate">
               {m.corpus_import_storing({
-                scope: progress.manifest.tag ?? modelName(model),
+                scope: progress.manifest.tag ?? name,
               })}
             </span>
           )}

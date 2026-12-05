@@ -1,14 +1,13 @@
 import type { SemanticOp } from "../../domain/annotation/changesets";
-import type {
-  getChangeset,
-  getChangesetList,
-} from "../../functions/changesets";
+import type { getModelDetail } from "../../functions/models";
 import { m } from "../../paraglide/messages";
 
-export type BatchSummary = Awaited<
-  ReturnType<typeof getChangesetList>
->["batches"][number];
-export type BatchView = NonNullable<Awaited<ReturnType<typeof getChangeset>>>;
+export type ModelReviewData = Extract<
+  NonNullable<Awaited<ReturnType<typeof getModelDetail>>>,
+  { tab: "review" }
+>;
+export type BatchSummary = ModelReviewData["batches"][number];
+export type BatchView = NonNullable<ModelReviewData["task"]>;
 export function batchKindLabel(batch: Pick<BatchSummary, "kind">): string {
   switch (batch.kind) {
     case "initial":

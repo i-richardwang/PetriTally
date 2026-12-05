@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Beaker, Plus } from "lucide-react";
 import { useState } from "react";
+import { z } from "zod";
 
 import { ExperimentsTable } from "../../features/experiments/ExperimentsTable";
 import { NewExperimentDialog } from "../../features/experiments/NewExperimentDialog";
@@ -16,6 +17,9 @@ import { formatCount } from "../../ui/numbers";
 import { Page, PageColumnSkeleton } from "../../ui/Page";
 
 export const Route = createFileRoute("/_workbench/experiments/")({
+  validateSearch: z.object({
+    tab: z.enum(["active", "archived"]).optional().catch(undefined),
+  }),
   loader: () => Promise.all([getExperiments(), getModelOptions()]),
   staticData: { crumbs: () => [{ label: m.experiments_label() }] },
   head: () => ({
@@ -32,7 +36,8 @@ export const Route = createFileRoute("/_workbench/experiments/")({
 
 function ExperimentsPage() {
   const [experiments, models] = Route.useLoaderData();
-  const [tab, setTab] = useState<"active" | "archived">("active");
+  const { tab = "active" } = Route.useSearch();
+  const navigate = Route.useNavigate();
   const [creating, setCreating] = useState(false);
   const activeExperiments = experiments.filter((e) => !e.experiment.archivedAt);
   const archivedExperiments = experiments.filter(
@@ -54,7 +59,11 @@ function ExperimentsPage() {
       {archivedExperiments.length > 0 ? (
         <Tabs
           activeKey={shownTab}
-          onChange={setTab}
+          onChange={(tab) =>
+            void navigate({
+              search: { tab: tab === "archived" ? tab : undefined },
+            })
+          }
           items={[
             {
               key: "active",

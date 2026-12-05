@@ -59,6 +59,7 @@ export async function readManualEntry(
 }
 
 export function EnterManualReadingsDialog({
+  modelId,
   experiment,
   observation,
   treatments,
@@ -66,6 +67,7 @@ export function EnterManualReadingsDialog({
   open,
   onClose,
 }: {
+  modelId: string;
   experiment: string;
   observation: ExperimentObservation;
   treatments: readonly Treatment[];
@@ -87,6 +89,7 @@ export function EnterManualReadingsDialog({
       width="wide"
     >
       <ManualReadingsForm
+        modelId={modelId}
         experiment={experiment}
         observation={observation}
         treatments={treatments}
@@ -99,6 +102,7 @@ export function EnterManualReadingsDialog({
 }
 
 function ManualReadingsForm({
+  modelId,
   experiment,
   observation,
   treatments,
@@ -106,6 +110,7 @@ function ManualReadingsForm({
   action,
   onDone,
 }: {
+  modelId: string;
   experiment: string;
   observation: ExperimentObservation;
   treatments: readonly Treatment[];
@@ -229,7 +234,7 @@ function ManualReadingsForm({
             </TableHead>
             {classes.map((name) => (
               <TableHead key={name} className="min-w-28">
-                {classLabel(name)}
+                {classLabel(name, modelId)}
               </TableHead>
             ))}
             <TableHead className="min-w-24" align="right">
@@ -248,7 +253,7 @@ function ManualReadingsForm({
                     <InputNumber
                       aria-label={m.manual_readings_field({
                         unit: unit.code,
-                        class: classLabel(name),
+                        class: classLabel(name, modelId),
                       })}
                       className="w-24"
                       min={0}

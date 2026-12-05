@@ -5,7 +5,8 @@ import type { ModelTag } from "../../domain/corpus/schema";
 import { attachTag, detachTag, setSampleSplit } from "../../functions/corpus";
 import { m } from "../../paraglide/messages";
 import { useAsyncAction } from "../../ui/hooks/useAsyncAction";
-import { Flexbox } from "../../ui/kit/Flex";
+import { Button } from "../../ui/kit/Button";
+import { DropdownMenu } from "../../ui/kit/DropdownMenu";
 import { Icon } from "../../ui/kit/Icon";
 import { Select } from "../../ui/kit/Select";
 import { Tag } from "../../ui/kit/Tag";
@@ -70,34 +71,30 @@ export function SampleTags({
   const active = tags.filter((t) => sample.tags.includes(t.id));
   if (!tags.length) return null;
   return (
-    <Flexbox horizontal align="center" gap={4} wrap="wrap">
-      <Select
-        aria-label={m.corpus_tags()}
-        size="small"
-        popupWidth="content"
-        disabled={busy}
-        value=""
-        options={[
-          {
-            value: "",
-            label: active.map((t) => t.name).join(", ") || m.corpus_no_tag(),
-            disabled: true,
-          },
-          ...tags.map((t) => ({
-            value: t.id,
-            label: sample.tags.includes(t.id) ? `✓ ${t.name}` : t.name,
-          })),
-        ]}
-        onChange={(tag) =>
+    <DropdownMenu
+      items={tags.map((tag) => ({
+        type: "checkbox",
+        key: tag.id,
+        label: tag.name,
+        checked: sample.tags.includes(tag.id),
+        disabled: busy,
+        onChange: (checked) =>
           void run(
             () =>
-              (sample.tags.includes(tag) ? detachTag : attachTag)({
-                data: { model, tag, digests: [sample.digest] },
+              (checked ? attachTag : detachTag)({
+                data: { model, tag: tag.id, digests: [sample.digest] },
               }),
             m.corpus_update_failed(),
-          )
-        }
-      />
-    </Flexbox>
+          ),
+      }))}
+    >
+      <Button
+        size="small"
+        type="text"
+        aria-label={m.item_actions({ name: m.corpus_tags() })}
+      >
+        {active.map((tag) => tag.name).join(", ") || m.corpus_no_tag()}
+      </Button>
+    </DropdownMenu>
   );
 }

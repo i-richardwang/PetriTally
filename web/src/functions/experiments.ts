@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 
 import {
   cultureEventRefSchema,
@@ -124,9 +125,11 @@ export const createReplicates = createServerFn({ method: "POST" })
   .handler(({ data }) => addReplicates(data));
 
 export const getUnitDetail = createServerFn({ method: "GET" })
-  .validator(unitRequestSchema)
-  .handler(({ data: { observation, treatment, ...ref } }) =>
-    unitWorkbench(ref, { observation, treatment }),
+  .validator(
+    unitRequestSchema.extend({ queue: z.literal("pending").optional() }),
+  )
+  .handler(({ data: { observation, treatment, queue, ...ref } }) =>
+    unitWorkbench(ref, { observation, treatment, queue }),
   );
 
 export const updateUnit = createServerFn({ method: "POST" })

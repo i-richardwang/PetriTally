@@ -20,11 +20,13 @@ import { WorkbenchSection } from "../../ui/shell/Workbench";
 import { ClassLabel } from "./ClassLabel";
 
 export function CountsSection({
+  modelId,
   classes,
   counted,
   counts,
   children,
 }: {
+  modelId: string;
   classes: string[];
   counted: readonly string[];
   counts: Tally;
@@ -41,7 +43,7 @@ export function CountsSection({
             ? undefined
             : [
                 m.annotation_counted_classes({
-                  classes: countedClassesLabel(counted),
+                  classes: countedClassesLabel(counted, modelId),
                 }),
               ]
         }
@@ -51,7 +53,9 @@ export function CountsSection({
           {classes.map((name) => (
             <DescriptionsItem
               key={name}
-              label={<ClassLabel classes={classes} name={name} />}
+              label={
+                <ClassLabel modelId={modelId} classes={classes} name={name} />
+              }
             >
               {counted.includes(name) ? (
                 formatCount(classCount(counts, name))

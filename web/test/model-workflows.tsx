@@ -1,0 +1,123 @@
+import assert from "node:assert/strict";
+
+import { mock } from "bun:test";
+import type { ReactNode } from "react";
+
+import { SEED_DETECTOR } from "../src/domain/models/builtins";
+import type { VersionOverview } from "../src/domain/models/read-model";
+import { YOLO26N_WHOLE_RECIPE } from "../src/domain/training/recipes";
+import { m } from "../src/paraglide/messages";
+import { ModalHost } from "../src/ui/kit/Modal";
+import { body, button, byRole, press, render, unmount } from "./dom";
+
+const routerModule = await import("@tanstack/react-router");
+const router = { invalidate: async () => {}, state: { isLoading: false } };
+mock.module("@tanstack/react-router", () => ({
+  ...routerModule,
+  useRouter: () => router,
+  Link: ({ children, search }: { children?: ReactNode; search?: unknown }) => (
+    <a href="/models" data-search={JSON.stringify(search)}>
+      {children}
+    </a>
+  ),
+}));
+let receipt: string | undefined;
+mock.module("../src/functions/changesets", () => ({
+  acceptClearSuggestions: async () => ({ accepted: 3, skipped: 2 }),
+  revertChangeset: async () => {},
+}));
+mock.module("../src/ui/kit/Toast", () => ({
+  toast: {
+    success: (message: string) => {
+      receipt = message;
+    },
+  },
+}));
+const { ModelReview } = await import("../src/features/models/ModelReview");
+await render(
+  <>
+    <ModelReview
+      model={SEED_DETECTOR}
+      task={null}
+      batches={[]}
+      images={[
+        {
+          digest: "a".repeat(64),
+          filename: "trial.jpg",
+          state: "unread",
+          pendingAiCount: 2,
+          needsCheck: 1,
+          validation: false,
+          hasPendingAi: true,
+          hasPendingScan: false,
+        },
+      ]}
+    />
+    <ModalHost />
+  </>,
+);
+const start = Array.from(body.querySelectorAll("a")).find(
+  (link) => link.textContent === m.ai_start_review(),
+);
+assert.deepEqual(JSON.parse(start!.dataset.search!), { queue: "pending" });
+await press(button(m.ai_accept_clear()));
+await press(
+  Array.from(byRole("dialog")[0]!.querySelectorAll("button")).find(
+    (b) => b.textContent === m.ai_accept_clear(),
+  ),
+);
+assert.equal(receipt, m.ai_bulk_result({ accepted: 3, skipped: 2 }));
+
+const { VersionsTable } = await import("../src/features/models/VersionsTable");
+const { TrainingRunsTable } =
+  await import("../src/features/models/TrainingRunsTable");
+const modelId = SEED_DETECTOR.id;
+const createdAt = "2026-01-01T00:00:00Z";
+const versions: VersionOverview[] = ["first", "second"].map((id) => ({
+  current: false,
+  comparison: null,
+  trainingRunId: "outside-run",
+  version: {
+    id,
+    modelId,
+    createdAt,
+    classes: ["seed"],
+    source: { kind: "retired", definition: id },
+    artifact: null,
+  },
+}));
+await render(
+  <>
+    <VersionsTable versions={versions} />
+    <TrainingRunsTable
+      versions={versions}
+      training={{ active: null, workers: [] }}
+      runs={[
+        {
+          kind: "offline",
+          completed: 2,
+          run: {
+            id: "outside-run",
+            kind: "offline",
+            modelId,
+            createdAt,
+            recipe: YOLO26N_WHOLE_RECIPE,
+            externalCorpus: {
+              snapshotId: null,
+              fingerprint: null,
+              description: "Winter trial",
+            },
+          },
+        },
+      ]}
+    />
+  </>,
+);
+const [versionTable, runTable] = body.querySelectorAll("table");
+assert.equal(versionTable!.querySelectorAll("tbody tr").length, 2);
+assert.equal(runTable!.querySelectorAll("tbody tr").length, 1);
+assert.match(runTable!.textContent, /first/);
+assert.match(runTable!.textContent, /second/);
+assert.ok(versionTable!.textContent.includes(m.version_source_retired()));
+await unmount();
+console.log("Model workflows passed");

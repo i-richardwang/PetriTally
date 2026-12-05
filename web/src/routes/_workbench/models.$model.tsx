@@ -1,16 +1,12 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import {
-  Beaker,
-  Download,
-  FileArchive,
-  Images,
-  Network,
-  Tags,
-  Upload,
-} from "lucide-react";
+import { Beaker, Download, Images, Network, Tags, Upload } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
 
+import {
+  type SampleFilters,
+  sampleFiltersSchema,
+} from "../../domain/corpus/filters";
 import { identifierLabel } from "../../domain/identifiers/schema";
 import { MODEL_TABS, type ModelDetail } from "../../domain/models/read-model";
 import {
@@ -19,19 +15,20 @@ import {
 } from "../../domain/training/recipes";
 import { AddSamplesDialog } from "../../features/corpus/AddSamplesDialog";
 import { CorpusTable } from "../../features/corpus/CorpusTable";
-import { ImportCorpusDialog } from "../../features/corpus/ImportCorpusDialog";
 import { ManageTagsDialog } from "../../features/corpus/ManageTagsDialog";
 import { bindingLabel } from "../../features/experiments/copy";
-import { AiReviewNotice } from "../../features/models/AiReviewNotice";
 import { modelCrumbs } from "../../features/models/crumbs";
-import { IterationsTable } from "../../features/models/IterationsTable";
 import { versionSourceLabel } from "../../features/models/labels";
 import { ModelMenu } from "../../features/models/ModelMenu";
+import { ModelReview } from "../../features/models/ModelReview";
+import { TrainingRunsTable } from "../../features/models/TrainingRunsTable";
 import { VersionDialog } from "../../features/models/VersionDialog";
+import { VersionsTable } from "../../features/models/VersionsTable";
 import { TrainButton } from "../../features/training/TrainButton";
 import { TrainDialog } from "../../features/training/TrainDialog";
 import { getModelDetail, getVersionComparison } from "../../functions/models";
 import { m } from "../../paraglide/messages";
+import { PageMenu } from "../../ui/ActionsMenu";
 import { documentTitle } from "../../ui/documentTitle";
 import { Button } from "../../ui/kit/Button";
 import { Empty } from "../../ui/kit/Empty";
@@ -49,6 +46,7 @@ import {
   TableRow,
 } from "../../ui/kit/Table";
 import { Tabs } from "../../ui/kit/Tabs";
+import { Tag } from "../../ui/kit/Tag";
 import { TextLink } from "../../ui/kit/TextLink";
 import { formatList } from "../../ui/lists";
 import { classLabel, modelName } from "../../ui/model-names";
@@ -61,20 +59,24 @@ import {
 } from "../../ui/Page";
 
 const modelSearchSchema = z.object({
-  tag: z.uuid().optional().catch(undefined),
+  ...sampleFiltersSchema.shape,
   tab: z.enum(MODEL_TABS).optional().catch(undefined),
+  task: z.uuid().optional().catch(undefined),
   version: z.string().optional().catch(undefined),
 });
 
 export const Route = createFileRoute("/_workbench/models/$model")({
   validateSearch: modelSearchSchema,
   loaderDeps: ({ search }) => ({
+    task: search.tab === "review" ? search.task : undefined,
     version: search.version,
     tab: search.tab ?? "versions",
   }),
   loader: async ({ params, deps }) => {
     const [overview, comparison] = await Promise.all([
-      getModelDetail({ data: { model: params.model, tab: deps.tab } }),
+      getModelDetail({
+        data: { model: params.model, tab: deps.tab, task: deps.task },
+      }),
       deps.tab === "versions" && deps.version
         ? getVersionComparison({
             data: { model: params.model, version: deps.version },
@@ -110,15 +112,21 @@ export const Route = createFileRoute("/_workbench/models/$model")({
 function ModelPage() {
   const detail = Route.useLoaderData();
   const { model, records, tab, comparison } = detail;
-  const { version: selectedVersion, tag: requestedTag } = Route.useSearch();
+  const {
+    version: selectedVersion,
+    tag: requestedTag,
+    split,
+    filter,
+    q,
+  } = Route.useSearch();
   const tag =
     detail.tab === "samples"
       ? detail.tags.find((t) => t.id === requestedTag)?.id
       : undefined;
   const navigate = Route.useNavigate();
-  const [dialog, setDialog] = useState<
-    "train" | "upload" | "experiment" | "tags" | "archive" | null
-  >(null);
+  const [dialog, setDialog] = useState<"train" | "samples" | "tags" | null>(
+    null,
+  );
   const close = () => setDialog(null);
   const versions = detail.tab === "versions" ? detail.versions : [];
   const compared = versions.find(
@@ -126,21 +134,40 @@ function ModelPage() {
   );
 
   const current = versions.find((v) => v.current)?.version;
-  const setTag = (tag: string | undefined) =>
-    void navigate({ search: { tab: "samples", tag }, replace: true });
+  const filters = { tag, split, filter, q };
+  const setFilters = (change: SampleFilters) =>
+    void navigate({
+      search: (previous) => ({ ...previous, tab: "samples", ...change }),
+      replace: true,
+      resetScroll: false,
+    });
   return (
     <Page
       title={modelName(model)}
       icon={Network}
-      meta={[model.id, formatList(model.classes.map(classLabel))]}
-      actions={
-        <ModelMenu model={model} records={records} aiBatches={detail.batches} />
-      }
+      meta={[
+        model.id,
+        formatList(model.classes.map((name) => classLabel(name, model.id))),
+      ]}
+      actions={<ModelMenu model={model} records={records} />}
     >
       <Tabs
         activeKey={tab}
         items={[
           { key: "versions", label: m.corpus_versions_tab() },
+          {
+            key: "review",
+            label: (
+              <>
+                {m.model_review_tab()}{" "}
+                {detail.aiReview.pendingImages > 0 && (
+                  <Tag size="small" color="warning">
+                    {formatCount(detail.aiReview.pendingImages)}
+                  </Tag>
+                )}
+              </>
+            ),
+          },
           { key: "samples", label: m.corpus_samples_tab() },
           { key: "experiments", label: m.exp_linked() },
         ]}
@@ -148,6 +175,7 @@ function ModelPage() {
           void navigate({ search: { tab, ...(tab === "samples" && { tag }) } })
         }
       />
+      {tab === "review" && <ModelReview {...detail} />}
       {tab === "versions" && (
         <>
           <StatisticHero
@@ -165,9 +193,12 @@ function ModelPage() {
               />
             }
           />
-          <AiReviewNotice model={model} summary={detail.aiReview} />
-          <PageSection title={m.corpus_iterations()}>
-            <IterationsTable
+
+          <PageSection title={m.model_versions()}>
+            <VersionsTable versions={versions} />
+          </PageSection>
+          <PageSection title={m.training_runs_title()}>
+            <TrainingRunsTable
               runs={detail.runs}
               versions={versions}
               training={detail.training}
@@ -196,41 +227,35 @@ function ModelPage() {
                 <Button
                   type="primary"
                   icon={Upload}
-                  onClick={() => setDialog("upload")}
+                  onClick={() => setDialog("samples")}
                 >
-                  {m.corpus_upload()}
+                  {m.corpus_add_samples()}
                 </Button>
-                <Button
-                  icon={Beaker}
-                  disabled={!detail.experiments.length}
-                  onClick={() => setDialog("experiment")}
-                >
-                  {m.corpus_from_experiment()}
-                </Button>
-                <Button icon={FileArchive} onClick={() => setDialog("archive")}>
-                  {m.corpus_import_heading()}
-                </Button>
-                <Button
-                  icon={Download}
-                  render={
-                    <a
-                      href={`/models/${encodeURIComponent(model.id)}/archive${tag ? `?tag=${encodeURIComponent(tag)}` : ""}`}
-                    />
-                  }
-                >
-                  {m.corpus_export()}
-                </Button>
-                <Button icon={Tags} onClick={() => setDialog("tags")}>
-                  {m.corpus_manage_tags()}
-                </Button>
+                <PageMenu
+                  label={m.item_actions({ name: m.corpus_samples() })}
+                  items={[
+                    {
+                      key: "archive",
+                      icon: Download,
+                      label: m.corpus_export(),
+                      href: `/models/${encodeURIComponent(model.id)}/archive${tag ? `?tag=${encodeURIComponent(tag)}` : ""}`,
+                    },
+                    {
+                      key: "tags",
+                      icon: Tags,
+                      label: m.corpus_manage_tags(),
+                      onClick: () => setDialog("tags"),
+                    },
+                  ]}
+                />
               </Flexbox>
             }
           >
             <CorpusTable
               model={model}
               tags={detail.tags}
-              tag={tag}
-              setTag={setTag}
+              filters={filters}
+              setFilters={setFilters}
               images={detail.samples}
               hasCurrentVersion={detail.currentVersionId !== null}
               empty={<Empty icon={Images} title={m.corpus_empty_images()} />}
@@ -326,26 +351,16 @@ function ModelPage() {
       {tab === "samples" && dialog === "tags" && (
         <ManageTagsDialog model={model.id} tags={detail.tags} onClose={close} />
       )}
-      {dialog === "archive" && (
-        <ImportCorpusDialog model={model} open onClose={close} />
+      {tab === "samples" && dialog === "samples" && (
+        <AddSamplesDialog
+          open
+          model={model.id}
+          name={modelName(model)}
+          tags={detail.tags}
+          experiments={detail.experiments}
+          onClose={close}
+        />
       )}
-      {tab === "samples" &&
-        (dialog === "upload" || dialog === "experiment") && (
-          <AddSamplesDialog
-            open
-            model={model.id}
-            tags={detail.tags}
-            experiments={
-              dialog === "experiment" ? detail.experiments : undefined
-            }
-            heading={
-              dialog === "experiment"
-                ? m.corpus_from_experiment()
-                : m.corpus_upload()
-            }
-            onClose={close}
-          />
-        )}
       {tab === "versions" && (
         <TrainDialog
           set={{

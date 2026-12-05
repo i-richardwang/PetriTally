@@ -1,17 +1,10 @@
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { ListChecks, RotateCcw } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { RotateCcw } from "lucide-react";
 
-import {
-  type BatchView,
-  batchTitle,
-} from "../../features/annotation/review-queue";
-import { modelCrumbs } from "../../features/models/crumbs";
-import { getChangeset, revertChangeset } from "../../functions/changesets";
+import { revertChangeset } from "../../functions/changesets";
 import { m } from "../../paraglide/messages";
 import { useConfirmDestructive } from "../../ui/confirmDestructive";
-import { documentTitle } from "../../ui/documentTitle";
 import { Button } from "../../ui/kit/Button";
-import { PageHeaderSkeleton, TableSkeleton } from "../../ui/kit/PageSkeleton";
 import {
   Table,
   TableBody,
@@ -22,47 +15,14 @@ import {
 } from "../../ui/kit/Table";
 import { TextLink } from "../../ui/kit/TextLink";
 import { toast } from "../../ui/kit/Toast";
-import { Page, PageColumnSkeleton } from "../../ui/Page";
+import { PageSection } from "../../ui/Page";
+import { type BatchView, batchTitle } from "./review-queue";
 
-export const Route = createFileRoute(
-  "/_workbench/models/$model_/changesets/$batch",
-)({
-  loader: async ({ params }) => {
-    const view = await getChangeset({
-      data: { modelId: params.model, id: params.batch },
-    });
-    if (!view) throw notFound();
-    return view;
-  },
-  staticData: {
-    crumbs: ({ loaderData }) => {
-      const view = loaderData as BatchView;
-      return [
-        ...modelCrumbs(view.model),
-        {
-          label: m.ai_suggestions_label(),
-          href: `/models/${view.model.id}/changesets?tab=tasks`,
-        },
-        { label: batchTitle(view.summary) },
-      ];
-    },
-  },
-  head: ({ loaderData }) => ({
-    meta: [
-      { title: documentTitle(loaderData && batchTitle(loaderData.summary)) },
-    ],
-  }),
-  pendingComponent: () => (
-    <PageColumnSkeleton>
-      <PageHeaderSkeleton icon />
-      <TableSkeleton rows={4} />
-    </PageColumnSkeleton>
-  ),
-  component: BatchPage,
-});
-
-function BatchPage() {
-  const { model, summary, detail } = Route.useLoaderData();
+export function ReviewTask({
+  modelId,
+  summary,
+  detail,
+}: BatchView & { modelId: string }) {
   const confirm = useConfirmDestructive();
   const counts = new Map<string, number>();
   const appliedImages = new Set<string>();
@@ -108,10 +68,9 @@ function BatchPage() {
       },
     });
   return (
-    <Page
+    <PageSection
       title={batchTitle(summary)}
-      icon={ListChecks}
-      actions={
+      extra={
         canRevert ? (
           <Button icon={RotateCcw} onClick={revert}>
             {m.ai_revert_task()}
@@ -136,8 +95,8 @@ function BatchPage() {
                     render={
                       <Link
                         to="/models/$model/images/$digest"
-                        params={{ model: model.id, digest: imageId }}
-                        search={{ fromBatch: summary.id }}
+                        params={{ model: modelId, digest: imageId }}
+                        search={{ task: summary.id }}
                       />
                     }
                   >
@@ -154,6 +113,6 @@ function BatchPage() {
           })}
         </TableBody>
       </Table>
-    </Page>
+    </PageSection>
   );
 }

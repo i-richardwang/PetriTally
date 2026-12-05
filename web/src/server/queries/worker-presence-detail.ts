@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
 import type { WorkbenchUser } from "../../domain/auth/schema";
 import { workerPresence } from "../../domain/workers/presence";
@@ -9,7 +9,7 @@ import {
 } from "../../domain/workers/schema";
 import { attemptIsActive } from "../inference/public";
 import { type Executor, operationTime, snapshot } from "../infra/db/client";
-import { inferenceAttempts, trainingJobs } from "../infra/db/schema";
+import { inferenceAttempts, models, trainingJobs } from "../infra/db/schema";
 import {
   leaseIsHeld,
   listEnrolledWorkers,
@@ -56,9 +56,11 @@ async function trainingActivity(
       workerId: trainingJobs.workerId,
       runId: trainingJobs.id,
       modelId: trainingJobs.modelId,
-      scopeLabel: sql<string>`coalesce(nullif(${trainingJobs.scopeLabel},''),${trainingJobs.modelId})`,
+      scopeLabel: trainingJobs.scopeLabel,
+      modelName: models.name,
     })
     .from(trainingJobs)
+    .innerJoin(models, eq(models.id, trainingJobs.modelId))
 
     .where(leaseIsHeld(trainingJobs, at));
   return new Map(
@@ -73,6 +75,7 @@ async function trainingActivity(
                   runId: row.runId,
                   modelId: row.modelId,
                   scopeLabel: row.scopeLabel,
+                  modelName: row.modelName,
                 },
               },
             ] as const,

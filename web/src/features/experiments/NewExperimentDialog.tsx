@@ -47,10 +47,7 @@ function NewExperimentSession({
   const [design, setDesign] = useState<DesignRow[]>(initialDesign);
   const [modelId, setModelId] = useState(
     () =>
-      models.find((model) => model.id === "seed-detector")?.id ??
-      models.find((model) => model.currentVersionId)?.id ??
-      models[0]?.id ??
-      "",
+      models.find((model) => model.currentVersionId)?.id ?? models[0]?.id ?? "",
   );
   const treatments = submittedDesign(design);
 

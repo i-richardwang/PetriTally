@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 
 import {
   type BatchState,
@@ -36,10 +36,14 @@ const STATES = {
 export function BatchList({
   modelId,
   batches,
+  selectedTask,
+  detail,
   empty,
 }: {
   modelId: string;
   batches: readonly BatchSummary[];
+  selectedTask?: string;
+  detail: ReactNode;
   empty: ReactNode;
 }) {
   return (
@@ -61,43 +65,56 @@ export function BatchList({
         {sortBatches(batches).map((batch) => {
           const state = STATES[batchState(batch)];
           return (
-            <TableRow key={batch.id} clickable>
-              <TableCell cellSlot="title">
-                <Flexbox horizontal align="center" gap={8} wrap="wrap">
-                  <TextLink
-                    className="block max-w-80 truncate"
-                    render={
-                      <Link
-                        to="/models/$model/changesets/$batch"
-                        params={{ model: modelId, batch: batch.id }}
-                      />
-                    }
-                  >
-                    {batchTitle(batch)}
-                  </TextLink>
-                  <Tag size="small">{batchKindLabel(batch)}</Tag>
-                </Flexbox>
-              </TableCell>
-              <TableCell cellLabel={m.batch_column_progress()}>
-                <Progress batch={batch} />
-              </TableCell>
-              <TableCell cellLabel={m.corpus_images()} numeric>
-                <Flexbox horizontal align="center" gap={8} justify="flex-end">
-                  {batch.valImages > 0 ? (
-                    <Tag size="small" color="warning">
-                      {m.batch_validation_images({ count: batch.valImages })}
-                    </Tag>
-                  ) : null}
-                  {formatCount(batch.images)}
-                </Flexbox>
-              </TableCell>
-              <TableCell cellLabel={m.batch_column_created()}>
-                <Timestamp value={batch.createdAt} />
-              </TableCell>
-              <TableCell cellLabel={m.status_label()}>
-                <Status tone={state.tone}>{state.label()}</Status>
-              </TableCell>
-            </TableRow>
+            <Fragment key={batch.id}>
+              <TableRow clickable>
+                <TableCell cellSlot="title">
+                  <Flexbox horizontal align="center" gap={8} wrap="wrap">
+                    <TextLink
+                      className="block max-w-80 truncate"
+                      render={
+                        <Link
+                          to="/models/$model"
+                          params={{ model: modelId }}
+                          aria-expanded={selectedTask === batch.id}
+                          search={{
+                            tab: "review",
+                            task:
+                              selectedTask === batch.id ? undefined : batch.id,
+                          }}
+                        />
+                      }
+                    >
+                      {batchTitle(batch)}
+                    </TextLink>
+                    <Tag size="small">{batchKindLabel(batch)}</Tag>
+                  </Flexbox>
+                </TableCell>
+                <TableCell cellLabel={m.batch_column_progress()}>
+                  <Progress batch={batch} />
+                </TableCell>
+                <TableCell cellLabel={m.corpus_images()} numeric>
+                  <Flexbox horizontal align="center" gap={8} justify="flex-end">
+                    {batch.valImages > 0 ? (
+                      <Tag size="small" color="warning">
+                        {m.batch_validation_images({ count: batch.valImages })}
+                      </Tag>
+                    ) : null}
+                    {formatCount(batch.images)}
+                  </Flexbox>
+                </TableCell>
+                <TableCell cellLabel={m.batch_column_created()}>
+                  <Timestamp value={batch.createdAt} />
+                </TableCell>
+                <TableCell cellLabel={m.status_label()}>
+                  <Status tone={state.tone}>{state.label()}</Status>
+                </TableCell>
+              </TableRow>
+              {selectedTask === batch.id && (
+                <TableRow>
+                  <TableCell colSpan={5}>{detail}</TableCell>
+                </TableRow>
+              )}
+            </Fragment>
           );
         })}
       </TableBody>

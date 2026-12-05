@@ -48,7 +48,12 @@ export type WorkerActivity =
   | { kind: "inference"; subject: { digest: string; filename: string | null } }
   | {
       kind: "training";
-      subject: { runId: string; modelId: string; scopeLabel: string };
+      subject: {
+        runId: string;
+        modelId: string;
+        modelName: string;
+        scopeLabel: string;
+      };
     };
 
 export interface WorkerIdentity {

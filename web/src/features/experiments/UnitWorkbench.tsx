@@ -70,14 +70,19 @@ export function UnitWorkbench({
   tags,
   table,
   compare,
-  compareDetection,
+  pendingQueue,
   onCompareChange,
 }: {
   series: UnitDetail;
   tags: ModelTag[];
   table: UnitPageRequest;
   compare?: string;
-  compareDetection?: boolean;
+  pendingQueue?: {
+    previous: { unit: string; observation: string } | null;
+    next: { unit: string; observation: string } | null;
+    nextPending: { unit: string; observation: string } | null;
+    position: { index: number; total: number };
+  } | null;
   onCompareChange: (observation: string | undefined) => void;
 }) {
   const { experiment, unit, treatments, navigation, shown } = series;
@@ -143,6 +148,24 @@ export function UnitWorkbench({
           },
         })
       : undefined;
+  const photoTarget = (photo: { unit: string; observation: string } | null) =>
+    photo
+      ? linkOptions({
+          to: "/experiments/$experiment/$unit",
+          params: { experiment: experiment.id, unit: photo.unit },
+          search: {
+            queue: "pending",
+            observation: photo.observation,
+            treatment: undefined,
+          },
+        })
+      : undefined;
+  const previousTarget = pendingQueue
+    ? photoTarget(pendingQueue.previous)
+    : unitTarget(navigation.previous);
+  const nextTarget = pendingQueue
+    ? photoTarget(pendingQueue.next)
+    : unitTarget(navigation.next);
   const dayAt = days.findIndex(
     (item) => item.observation.id === series.observation,
   );
@@ -152,11 +175,15 @@ export function UnitWorkbench({
       : linkOptions({
           to: "/experiments/$experiment/$unit",
           params: { experiment: experiment.id, unit: unit.id },
-          search: { observation, compare },
+          search: {
+            observation,
+            compare,
+            queue: pendingQueue ? "pending" : undefined,
+          },
         });
   const neighbors = [
-    unitTarget(navigation.previous),
-    unitTarget(navigation.next),
+    previousTarget,
+    nextTarget,
     dayTarget(days[dayAt - 1]?.observation.id),
     dayTarget(days[dayAt + 1]?.observation.id),
   ];
@@ -170,8 +197,8 @@ export function UnitWorkbench({
     toward(unitTarget(target));
   const toDay = (observation: string | undefined) =>
     toward(dayTarget(observation));
-  const previousUnit = toUnit(navigation.previous);
-  const nextUnit = toUnit(navigation.next);
+  const previousUnit = toward(previousTarget);
+  const nextUnit = toward(nextTarget);
   const toggleCompare =
     reference || photographed.length > 1
       ? () =>
@@ -203,17 +230,27 @@ export function UnitWorkbench({
     />
   );
   const steps = (
-    <WorkbenchFooter label={m.unit_steps()}>
+    <WorkbenchFooter
+      label={pendingQueue ? m.ai_pending_images_tab() : m.unit_steps()}
+    >
       <Stepper
-        previous={{ label: m.unit_previous(), onClick: previousUnit }}
-        next={{ label: m.unit_next(), onClick: nextUnit }}
+        previous={{
+          label: pendingQueue ? m.image_previous() : m.unit_previous(),
+          onClick: previousUnit,
+        }}
+        next={{
+          label: pendingQueue ? m.image_next() : m.unit_next(),
+          onClick: nextUnit,
+        }}
       >
-        {m.ui_step_position({
-          index: navigation.position,
-          total: navigation.total,
-        })}
+        {m.ui_step_position(
+          pendingQueue?.position ?? {
+            index: navigation.position,
+            total: navigation.total,
+          },
+        )}
       </Stepper>
-      {navigation.toReview > 0 ? (
+      {!pendingQueue && navigation.toReview > 0 ? (
         <Text as="span" size="sm" type="tertiary" className="whitespace-nowrap">
           {m.unit_unreviewed_count({ count: navigation.toReview })}
         </Text>
@@ -277,6 +314,7 @@ export function UnitWorkbench({
         <ShellActions>{menu}</ShellActions>
         <WorkbenchInspector>
           <DayCountsSection
+            modelId={experiment.modelId}
             reference={reference}
             inView={inView}
             analysis={(day) => analysis.days[series.observations.indexOf(day)]!}
@@ -346,10 +384,14 @@ export function UnitWorkbench({
         model={shown.model}
         review={shown.review}
         unclear={shown.unclear}
-        compareDetection={compareDetection}
-        onNext={toUnit(navigation.nextToReview)}
+        onNext={
+          pendingQueue
+            ? toward(photoTarget(pendingQueue.nextPending))
+            : toUnit(navigation.nextToReview)
+        }
         stepping={pending}
         context={{
+          queue: !!pendingQueue,
           menu,
           counted: shown.observation.countedClasses,
           alert: shown.failure ? (

@@ -27,13 +27,19 @@ export const getModels = createServerFn({ method: "GET" }).handler(() =>
 );
 
 export const getModelDetail = createServerFn({ method: "GET" })
-  .validator(modelRefSchema.extend({ tab: z.enum(MODEL_TABS).optional() }))
+  .validator(
+    modelRefSchema.extend({
+      tab: z.enum(MODEL_TABS).optional(),
+      task: z.uuid().optional(),
+    }),
+  )
   .handler(async ({ data }) =>
     modelDetail(
       data.model,
       (await requireAccount()).id,
       undefined,
       data.tab ?? "versions",
+      data.task,
     ),
   );
 

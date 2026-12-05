@@ -1,0 +1,165 @@
+import assert from "node:assert/strict";
+
+import { mock } from "bun:test";
+import { type ReactNode, useState } from "react";
+
+import type { SampleFilters } from "../src/domain/corpus/filters";
+import type { SampleOverview } from "../src/domain/corpus/read-model";
+import { SEED_DETECTOR } from "../src/domain/models/builtins";
+import { m } from "../src/paraglide/messages";
+import {
+  body,
+  button,
+  byRole,
+  press,
+  pressKey,
+  render,
+  unmount,
+  waitFor,
+} from "./dom";
+
+const router = { invalidate: async () => {}, state: { isLoading: false } };
+const routerModule = await import("@tanstack/react-router");
+mock.module("@tanstack/react-router", () => ({
+  ...routerModule,
+  useRouter: () => router,
+  Link: ({ children }: { children?: ReactNode }) => (
+    <a href="/models">{children}</a>
+  ),
+}));
+mock.module("../src/functions/photos", () => ({
+  getInboxPhotos: async () => [],
+}));
+const calls: { kind: string; data: unknown }[] = [];
+const remember =
+  (kind: string) =>
+  async ({ data }: { data: unknown }) => {
+    calls.push({ kind, data });
+    return { added: 1 };
+  };
+mock.module("../src/functions/corpus", () => ({
+  addModelSamples: remember("add"),
+  attachTag: remember("attach"),
+  detachTag: remember("detach"),
+  removeModelSamples: remember("remove"),
+  setSampleSplit: remember("split"),
+  importCorpusManifest: remember("archive"),
+}));
+const { AddSamplesDialog } =
+  await import("../src/features/corpus/AddSamplesDialog");
+const { CorpusTable } = await import("../src/features/corpus/CorpusTable");
+const tags = [
+  { id: crypto.randomUUID(), name: "Spring" },
+  { id: crypto.randomUUID(), name: "Summer" },
+];
+const { ModalHost } = await import("../src/ui/kit/Modal");
+const model = SEED_DETECTOR.id;
+await render(
+  <AddSamplesDialog
+    model={model}
+    name={SEED_DETECTOR.name}
+    open
+    tags={tags}
+    experiments={[{ id: "spring", name: "Spring trial" }]}
+    onClose={() => {}}
+  />,
+);
+assert.ok(body.querySelector('input[type="file"]'));
+await press(button(m.corpus_import_heading()));
+assert.equal(
+  body.querySelector('input[type="file"]')?.getAttribute("accept"),
+  ".zip,application/zip",
+);
+await press(button(m.corpus_from_experiment()));
+await press(button(m.add_action()));
+assert.deepEqual(calls.pop(), {
+  kind: "add",
+  data: {
+    model,
+    images: { experiment: "spring" },
+    tags: [],
+    newTag: undefined,
+  },
+});
+
+const images: SampleOverview[] = ["a", "b"].map((name) => ({
+  digest: name.repeat(64),
+  filename: `${name}.jpg`,
+  split: "train",
+  splitLocked: false,
+  dish: false,
+  tags: [],
+  state: "unread",
+  detectionCount: null,
+  pendingAiCount: 0,
+  hasPendingScan: false,
+  hasPendingAi: false,
+  pendingAiInitial: false,
+  reviewCount: null,
+  draftCount: null,
+  unclear: false,
+}));
+function Samples() {
+  const [filters, setFilters] = useState<SampleFilters>({});
+  return (
+    <CorpusTable
+      model={SEED_DETECTOR}
+      tags={tags}
+      filters={filters}
+      setFilters={setFilters}
+      images={images}
+      hasCurrentVersion={false}
+      empty={null}
+    />
+  );
+}
+await render(
+  <>
+    <Samples />
+    <ModalHost />
+  </>,
+);
+for (const image of images)
+  await press(
+    body.querySelector(`[aria-label="${image.filename}"][role="checkbox"]`),
+  );
+const digests = images.map((row) => row.digest);
+const menuTag = () =>
+  byRole("menuitem").find((item) => item.textContent === tags[0]!.name);
+for (const [label, kind] of [
+  [m.corpus_attach_tag(), "attach"],
+  [m.corpus_detach_tag(), "detach"],
+]) {
+  await press(button(label!));
+  await press(await waitFor(menuTag, "tag choices appear"));
+  assert.deepEqual(calls.pop(), {
+    kind,
+    data: { model, tag: tags[0]!.id, digests },
+  });
+}
+await press(button(m.remove_action()));
+await press(
+  await waitFor(
+    () =>
+      byRole("alertdialog")[0]?.querySelector("button.ui-btn-danger") ??
+      Array.from(
+        byRole("dialog").at(-1)?.querySelectorAll("button") ?? [],
+      ).find((b) => b.textContent === m.remove_action()),
+    "remove confirmation appears",
+  ),
+);
+assert.deepEqual(calls.pop(), { kind: "remove", data: { model, digests } });
+await press(button(m.corpus_no_tag()));
+await press(byRole("menuitemcheckbox")[0]);
+await press(byRole("menuitemcheckbox")[1]);
+assert.equal(byRole("menuitemcheckbox").length, 2);
+assert.deepEqual(
+  calls.splice(0),
+  tags.map((tag) => ({
+    kind: "attach",
+    data: { model, tag: tag.id, digests: [digests[0]] },
+  })),
+);
+await pressKey("Escape");
+await unmount();
+console.log("Sample workflows passed");

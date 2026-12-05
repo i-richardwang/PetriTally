@@ -58,9 +58,7 @@ export function ObservationMenu({
   const day = useLoadedDialog<DayReads>();
   const ref = { experiment, observation: observation.id };
   const name = observationLabel(observation);
-  const question = observationQuestion(observation, model, {
-    nameModel: false,
-  });
+  const question = observationQuestion(observation, model);
   const addPhotos = () =>
     day.show("images", () => readPhotoPlacing(ref), m.observation_not_loaded());
   // Only offered when observation.available > 0, so treatments is non-empty.
@@ -211,6 +209,7 @@ function ObservationDayDialog({
     case "readings":
       return (
         <EnterManualReadingsDialog
+          modelId={model}
           experiment={experiment}
           observation={observation}
           treatments={treatments}

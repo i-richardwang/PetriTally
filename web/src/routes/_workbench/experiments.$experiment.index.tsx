@@ -180,6 +180,7 @@ function ExperimentPage() {
             </Button>
           ) : null}
           <ExperimentMenu
+            modelFixed={frame.observations.length > 0}
             experiment={experiment}
             models={models}
             versions={versions}
@@ -206,7 +207,11 @@ function ExperimentPage() {
                       experiment: experiment.id,
                       unit: frame.firstPendingUnit,
                     }}
-                    search={{ observation: frame.firstPendingObservation }}
+                    search={{
+                      observation: frame.firstPendingObservation,
+                      queue: "pending",
+                      treatment: undefined,
+                    }}
                   />
                 }
               >

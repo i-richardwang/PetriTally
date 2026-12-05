@@ -17,7 +17,7 @@ The image workbench has three annotation layers.
 
 - **Model detection** is a read-only reference from the current model version. Compare it on the canvas or explicitly load its boxes into an editable draft.
 - **Canonical annotation** contains the user's draft or confirmed boxes. Each commit adds one revision per image, including a scan or a group of calibration changes. Revision history restores an earlier draft or confirmation by appending a revision.
-- **AI suggestions** are pending changes from completed sweeps and calibrations. Review them on the image or start with the deduplicated model queue at `/models/$model/changesets`. An empty pending scan still appears in the queue with zero suggestions. The task tab groups suggestions by their original batch and supports reverting applied changes.
+- **AI suggestions** are pending changes from completed sweeps and calibrations. Review them on the image or start with the deduplicated model queue at `/models/$model?tab=review`. An empty pending scan still appears in the queue with zero suggestions. Expand an AI task to inspect its images, step through that task, or revert its applied changes. The experiment review banner steps through pending photos across observation dates.
 
 [Experiment readings](readings.md#precedence) use manual tallies, confirmed annotations, and current-version detections in that order. New training snapshots include confirmed annotations.
 

@@ -16,9 +16,11 @@ import { sampleStateLabel } from "../corpus/labels";
 import { exclusionNote } from "./labels";
 
 export function UnitDayCount({
+  modelId,
   cell,
   link = (content) => content,
 }: {
+  modelId: string;
   cell: Pick<SheetCell, "reading" | "exclusion" | "image" | "manual">;
   link?: (content: ReactElement) => ReactElement;
 }) {
@@ -42,7 +44,9 @@ export function UnitDayCount({
     if (reading.unfound.length > 0) {
       notes.push(
         m.experiment_cell_unfound({
-          classes: formatList(reading.unfound.map(classLabel)),
+          classes: formatList(
+            reading.unfound.map((name) => classLabel(name, modelId)),
+          ),
         }),
       );
     }

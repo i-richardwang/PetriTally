@@ -6,11 +6,11 @@ export {
   changesetDetail,
   changesetSummaries,
   changesetTask,
-  countFrozenChangesets,
   listChangesets,
   pendingImageCount,
   pendingImageDigests,
   pendingImageQueue,
+  taskImageMembers,
 } from "./changeset-queries";
 export { appendChanges, createChangeset, recordSweep } from "./changesets";
 export {

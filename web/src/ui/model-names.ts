@@ -17,10 +17,15 @@ export function modelName(model: Pick<Model, "id" | "name">): string {
   return BUILTIN_MODEL_NAMES.get(model.id)?.() ?? model.name;
 }
 
-export function classLabel(name: string): string {
-  return BUILTIN_CLASS_NAMES.get(name)?.() ?? name;
+export function classLabel(name: string, modelId: string): string {
+  return modelId === "seed-detector"
+    ? (BUILTIN_CLASS_NAMES.get(name)?.() ?? name)
+    : name;
 }
 
-export function countedClassesLabel(names: readonly string[]): string {
-  return formatList(names.map(classLabel));
+export function countedClassesLabel(
+  names: readonly string[],
+  modelId: string,
+): string {
+  return formatList(names.map((name) => classLabel(name, modelId)));
 }
