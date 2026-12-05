@@ -69,6 +69,7 @@
   ],
   "version_dialog_images": "Image by image",
   "version_dialog_images_description": "Version columns show the difference from the reviewers' count; the images either version miscounts most come first.",
+  "version_dialog_import_overlap_warning": "An imported version lacks a training image list. Its training images may appear in this comparison.",
   "version_dialog_mean_error": "{class} error per image",
   "version_dialog_metric": "Measure",
   "version_dialog_no_comparison": "This version has no held-out validation images, so it cannot be compared with the current one.",
@@ -105,6 +106,8 @@
   "version_dialog_total_error": "Total error per image",
   "version_dialog_unfound_classes": "This version does not find {classes}; they count zero in what it reads.",
   "version_dialog_waiting": "The comparison appears here once the images are read, which needs a Worker online.",
+  "version_image_inspecting": "Inspecting detections from {version}",
+  "version_image_return": "Return to version comparison",
   "version_impact_follow": "Experiments following the new default: {count}",
   "version_impact_photos": [
     {
@@ -121,7 +124,7 @@
       }
     }
   ],
-  "version_impact_pinned": "Experiments keeping their pinned version: {count}",
+  "version_impact_pinned": "Experiments unaffected by this change: {count}",
   "version_imported_provenance": "External training: {description}",
   "version_not_made_current": "Version not made current",
   "version_source_builtin": "Built in",

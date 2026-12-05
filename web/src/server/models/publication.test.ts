@@ -7,10 +7,14 @@ import {
 } from "../../domain/models/bundle";
 import { ModelUploadNotFoundError } from "../../domain/models/errors";
 import { YOLO26N_WHOLE_RECIPE } from "../../domain/training/recipes";
+import { storeAnnotation } from "../annotations/public";
+import { addModelSamples, setSampleSplit } from "../corpus/public";
 import { blobExists } from "../infra/blobs/store";
 import { database } from "../infra/db/client";
 import { modelUploads, modelVersions } from "../infra/db/schema";
 import { contentDigest } from "../infra/digest";
+import { modelDetail, versionComparisonDetail } from "../queries/public";
+import { storeTexts } from "../testing/images";
 import { importModelUpload } from "../training/public";
 import {
   collectUnreferencedModelWeights,
@@ -194,4 +198,55 @@ test("an unknown upload has its own typed refusal", async () => {
   await expect(importModelUpload("unknown-upload")).rejects.toMatchObject({
     code: "model_upload_not_found",
   });
+});
+
+test("comparisons exclude either import's training digests and flag unknown overlap on either side", async () => {
+  const { id } = await model("offline-benchmark");
+  const [first, second, heldOut] = await storeTexts([
+    "offline-a",
+    "offline-b",
+    "offline-c",
+  ]);
+  for (const digest of [first!, second!, heldOut!]) {
+    await addModelSamples({
+      model: id,
+      images: [{ digest, filename: `${digest}.jpg` }],
+    });
+    await setSampleSplit({ model: id, digest, split: "val" });
+    await storeAnnotation({ digest, modelId: id }, [], null, "reviewer", true);
+  }
+  async function imported(trainDigests?: string[]) {
+    const manifest = bundle();
+    if (trainDigests) manifest.provenance.dataset.trainDigests = trainDigests;
+    const reservation = await prepareModelUpload(id, manifest);
+    await uploadModelWeights(reservation.uploadId, weights);
+    return importModelUpload(reservation.uploadId);
+  }
+  const current = await imported([first!]),
+    candidate = await imported([second!]),
+    legacy = await imported();
+  await setCurrentVersion({ model: id, version: current.id });
+  expect(await versionComparisonDetail(id, candidate.id)).toMatchObject({
+    heldOut: 1,
+    images: [{ digest: heldOut }],
+    unknownTrainingOverlap: false,
+  });
+  expect(await versionComparisonDetail(id, legacy.id)).toMatchObject({
+    heldOut: 2,
+    unknownTrainingOverlap: true,
+  });
+  await setCurrentVersion({ model: id, version: legacy.id });
+  expect(await versionComparisonDetail(id, candidate.id)).toMatchObject({
+    heldOut: 2,
+    unknownTrainingOverlap: true,
+  });
+  for (const tab of ["samples", "experiments"] as const) {
+    const detail = await modelDetail(id, "viewer", undefined, tab);
+    expect(detail?.versions.every((v) => v.comparison === null)).toBeTrue();
+    expect(detail).toMatchObject({
+      samplesTotal: 3,
+      confirmed: 3,
+      validation: 3,
+    });
+  }
 });

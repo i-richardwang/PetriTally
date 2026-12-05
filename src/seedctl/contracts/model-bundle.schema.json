@@ -316,6 +316,14 @@
         "dataset": {
           "type": "object",
           "properties": {
+            "trainDigests": {
+              "maxItems": 10000,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            },
             "fingerprint": {
               "anyOf": [
                 {

@@ -1,6 +1,7 @@
 import { desc, eq, sql } from "drizzle-orm";
 
 import type {
+  MODEL_TABS,
   ModelDetail,
   VersionComparison,
   VersionComparisonImages,
@@ -10,11 +11,7 @@ import {
   countFrozenChangesets,
   pendingImageDigests,
 } from "../annotations/public";
-import {
-  listImageRecords,
-  listModelTags,
-  summarizeSample,
-} from "../corpus/public";
+import { listModelTags, listSampleOverviews } from "../corpus/public";
 import { type Executor, operationTime, snapshot } from "../infra/db/client";
 import {
   datasetSnapshotImages,
@@ -34,6 +31,7 @@ import {
 } from "../models/public";
 import { findVersionComparisons } from "./find-version-comparisons";
 import { experimentChildCount } from "./list-experiment-overviews";
+import { confirmedSampleCounts } from "./list-model-overviews";
 import { listTrainingRunOverviews } from "./list-training-run-overviews";
 import { trainingReadiness } from "./training-readiness";
 
@@ -41,20 +39,27 @@ export async function modelDetail(
   modelId: string,
   user: string,
   suppliedAt?: Date,
+  tab?: (typeof MODEL_TABS)[number],
 ): Promise<ModelDetail | null> {
   return snapshot(async (db) => {
     const [row] = await db
-      .select({ model: models, ...modelRecordCounts(models.id, db) })
+      .select({
+        model: models,
+        ...modelRecordCounts(models.id, db),
+        ...confirmedSampleCounts,
+      })
       .from(models)
       .where(eq(models.id, modelId));
     if (!row) return null;
     const entry = { model: toModel(row.model), records: toModelRecords(row) };
-    const [versions, records, tags, runs, batches, queue, linked] =
+    const withVersions = tab === undefined || tab === "versions";
+    const withSamples = tab === undefined || tab === "samples";
+    const [versions, samples, tags, runs, batches, queue, linked] =
       await Promise.all([
-        listVersionOverviews(modelId, db),
-        listImageRecords(modelId, db),
-        listModelTags(modelId, db),
-        listTrainingRunOverviews({ modelId }, db),
+        listVersionOverviews(modelId, db, withVersions),
+        withSamples ? listSampleOverviews(modelId, db) : [],
+        tab !== "experiments" ? listModelTags(modelId, db) : [],
+        withVersions ? listTrainingRunOverviews({ modelId }, db) : [],
         countFrozenChangesets(modelId, db),
         pendingImageDigests(modelId, db),
         db
@@ -87,12 +92,12 @@ export async function modelDetail(
         archivedAt: e.archivedAt?.toISOString() ?? null,
       })),
       versions,
-      samples: records.map(summarizeSample),
+      samples,
+      samplesTotal: entry.records.samples,
       tags,
       training,
-      confirmed: records.filter((r) => r.complete).length,
-      validation: records.filter((r) => r.complete && r.image.split === "val")
-        .length,
+      confirmed: row.confirmed,
+      validation: row.validation,
       activeTraining:
         active === "running" || active === "queued" ? active : null,
       runs,
@@ -108,6 +113,7 @@ export async function modelDetail(
 async function listVersionOverviews(
   modelId: string,
   db: Executor,
+  compare: boolean,
 ): Promise<VersionOverview[]> {
   const [versions, currentVersionId, comparisons] = await Promise.all([
     db
@@ -126,7 +132,7 @@ async function listVersionOverviews(
       .where(eq(modelVersions.modelId, modelId))
       .orderBy(desc(modelVersions.createdAt), desc(modelVersions.id)),
     readCurrentVersionId(modelId, db),
-    findVersionComparisons(modelId, undefined, db),
+    compare ? findVersionComparisons(modelId, undefined, db) : undefined,
   ]);
   return versions.map(({ version, images }) => ({
     version: toModelVersion(version),
@@ -134,7 +140,7 @@ async function listVersionOverviews(
       ? { runId: version.trainingRecordId, images }
       : null,
     current: version.id === currentVersionId,
-    comparison: summary(comparisons.get(version.id)),
+    comparison: summary(comparisons?.get(version.id)),
   }));
 }
 

@@ -58,6 +58,21 @@ test("the overview derives review progress and training readiness", async () => 
 
   let overview = await modelDetail(version.modelId, account, at);
   if (!overview) throw new Error("missing overview");
+  const versionsTab = await modelDetail(
+    version.modelId,
+    account,
+    at,
+    "versions",
+  );
+  expect(versionsTab).toMatchObject({
+    samples: [],
+    samplesTotal: 3,
+    confirmed: 2,
+    validation: overview.validation,
+  });
+  expect(
+    (await modelDetail(version.modelId, account, at, "samples"))?.samples,
+  ).toEqual(overview.samples);
   expect(overview.model.id).toBe(version.modelId);
   expect(overview.confirmed).toBe(2);
   expect(overview.samples.map((image) => image.detectionCount)).toEqual([

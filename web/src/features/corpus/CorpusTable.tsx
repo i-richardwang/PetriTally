@@ -41,6 +41,7 @@ export function CorpusTable({
   model,
   tags,
   tag,
+  hasCurrentVersion,
   setTag,
   empty,
   images,
@@ -48,11 +49,16 @@ export function CorpusTable({
   model: string;
   tags: ModelTag[];
   tag?: string;
+  hasCurrentVersion: boolean;
   setTag: (tag: string | undefined) => void;
   empty: ReactNode;
   images: SampleOverview[];
 }) {
-  useRouteRefresh(10_000);
+  useRouteRefresh(
+    10_000,
+    (hasCurrentVersion && images.some((i) => i.state === "unread")) ||
+      images.some((i) => i.hasPendingAi),
+  );
   const [split, setSplit] = useState("all");
   const { query, setQuery, filter, setFilter, matches, shown, pagination } =
     usePagedSearch<SampleOverview, Filter>(

@@ -63,6 +63,40 @@ test("a person's filename or page link finds the image, once per model, with eve
     {
       ref: ref(first!),
       filename: "find-image-a.jpg",
+      places: [
+        { experiment: "find-images", unit: "Test-1", observedOn: "2026-08-08" },
+        { model: model.id },
+      ],
+    },
+  ]);
+  expect(
+    await findImages(
+      `/models/${model.id}/images/${laterDigest}?show=detection`,
+    ),
+  ).toEqual([
+    {
+      ref: ref(laterDigest!),
+      filename: "FIND-IMAGE-C.JPG",
+      places: [
+        { experiment: "find-images", unit: "Test-1", observedOn: "2026-08-15" },
+      ],
+    },
+  ]);
+  const [loose] = await storeTexts(["unplaced-photo"]);
+  const looseUrl = `/models/${model.id}/images/${loose}`;
+  expect(await findImages(looseUrl)).toEqual([
+    { ref: ref(loose!), filename: loose, places: [] },
+  ]);
+  expect(await findImages(looseUrl, "missing-model")).toEqual([]);
+  expect(await findImages(looseUrl, model.id, crypto.randomUUID())).toEqual([]);
+  await addModelSamples({
+    model: model.id,
+    images: [{ digest: loose!, filename: "corpus-only.jpg" }],
+  });
+  expect(await findImages(looseUrl)).toEqual([
+    {
+      ref: ref(loose!),
+      filename: "corpus-only.jpg",
       places: [{ model: model.id }],
     },
   ]);

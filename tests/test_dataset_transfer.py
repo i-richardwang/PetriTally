@@ -14,6 +14,7 @@ from seedctl.datasets.manifest import (
     blob_path,
     encode_dataset_manifest,
     load_dataset_manifest,
+    manifest_path,
     verified_blob,
 )
 from seedctl.datasets.transfer import (
@@ -125,7 +126,7 @@ def _server(
     def handle(request: httpx.Request) -> httpx.Response:
         requests.append(request.url.path)
         assert request.headers["Authorization"] == "Bearer secret"
-        if request.url.path == "/api/transfer/datasets/seeds":
+        if request.url.path == f"/api/transfer/datasets/{document['dataset']}":
             return httpx.Response(200, json=document)
         digest = request.url.path.removeprefix("/api/transfer/images/")
         if digest in served:
@@ -307,13 +308,15 @@ def _data_root(root: Path, document: dict[str, Any] | None = None) -> None:
     manifest.write_text(json.dumps(_manifest() if document is None else document))
 
 
-def _receiver(*, existing: bool = False, refusal: str | None = None):
+def _receiver(
+    *, dataset: str = "seeds", existing: bool = False, refusal: str | None = None
+):
     received: list[tuple[str, str, bytes]] = []
 
     def handle(request: httpx.Request) -> httpx.Response:
         assert request.headers["Authorization"] == "Bearer secret"
         received.append((request.method, request.url.path, request.content))
-        if request.url.path == "/api/transfer/datasets/seeds":
+        if request.url.path == f"/api/transfer/datasets/{dataset}":
             if request.method == "GET":
                 return (
                     httpx.Response(200, json=_manifest())
@@ -322,7 +325,7 @@ def _receiver(*, existing: bool = False, refusal: str | None = None):
                 )
             if refusal is not None:
                 return httpx.Response(409, json={"error": refusal})
-            return httpx.Response(201, json={"dataset": {"id": "seeds"}})
+            return httpx.Response(201, json={"dataset": {"id": dataset}})
         assert request.method == "PUT"
         assert request.headers["Content-Type"] == "image/avif"
         digest = request.url.path.removeprefix("/api/transfer/images/")
@@ -340,6 +343,23 @@ def _push(root: Path, handle) -> PushReport:
         root,
         transport=httpx.MockTransport(handle),
     )
+
+
+def test_long_unicode_tag_roundtrips(tmp_path: Path) -> None:
+    tag = "春" * 40
+    document = _manifest()
+    document["dataset"] = tag
+    serve, _ = _server(manifest=document)
+    args = ("https://workbench.example", "secret", tag, tmp_path)
+    assert pull_dataset(*args, transport=httpx.MockTransport(serve)).downloaded == 2
+    path = manifest_path(tmp_path, tag)
+    assert len(path.name.encode()) <= 185
+    assert load_dataset_manifest(path).dataset == tag
+    receive, received = _receiver(dataset=tag)
+    assert push_dataset(*args, transport=httpx.MockTransport(receive)) == PushReport(
+        tag, 2
+    )
+    assert json.loads(received[-1][2]) == document
 
 
 def test_push_sends_every_blob_and_then_the_manifest(tmp_path: Path) -> None:

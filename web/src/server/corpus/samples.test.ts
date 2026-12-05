@@ -1,12 +1,17 @@
 import { expect, test } from "bun:test";
+import { sql } from "drizzle-orm";
 
 import { instancesFromDetection } from "../../domain/annotation/detection";
-import { storeAnnotation } from "../annotations/documents";
+import {
+  insertImportedAnnotations,
+  storeAnnotation,
+} from "../annotations/documents";
 import { storeImage } from "../images/store";
 import { database, transaction } from "../infra/db/client";
 import { createModel, deleteModel } from "../models/public";
+import { contendedTest } from "../testing/contention";
 import { observeSamples, reviewedCorpus } from "../testing/corpus";
-import { resultFor, storeTexts } from "../testing/images";
+import { FIXTURE_EDGE, resultFor, storeTexts } from "../testing/images";
 import { seedDetectionResult } from "../testing/inference";
 import { traditionalVersion } from "../testing/models";
 import {
@@ -18,7 +23,12 @@ import { testHeartbeat } from "../testing/workers";
 import { createDatasetSnapshot } from "../training/snapshots";
 import { listImageRecords } from "./records";
 import { addModelSamples, removeModelSamples, setSampleSplit } from "./samples";
-import { createModelTag, deleteModelTag } from "./tags";
+import {
+  createModelTag,
+  deleteModelTag,
+  lockCorpus,
+  renameModelTag,
+} from "./tags";
 
 const worker = testHeartbeat("corpus-worker");
 test("a source that is not an image is not stored", async () => {
@@ -126,3 +136,52 @@ test("sources from another model cannot join the corpus", async () => {
     }),
   ).rejects.toMatchObject({ code: "experiment_observation_image_not_found" });
 });
+
+test("tag creation and renaming reserve the model ID case-insensitively", async () => {
+  const { id: model } = await createModel({
+    id: "reserved-tag",
+    name: "Reserved tag",
+    classes: ["seed"],
+  });
+  await expect(
+    createModelTag({ model, name: " Reserved-Tag " }),
+  ).rejects.toThrow("Tag name cannot match the model ID");
+  const tag = await createModelTag({ model, name: "ordinary" });
+  await expect(
+    renameModelTag({ model, tag: tag.id, name: "RESERVED-TAG" }),
+  ).rejects.toThrow("Tag name cannot match the model ID");
+});
+
+contendedTest(
+  "corpus serialization allows a concurrent annotation revision and head to acquire FK key-share locks",
+  async () => {
+    const { id: model } = await createModel({
+      id: "corpus-annotation-lock",
+      name: "Corpus annotation lock",
+      classes: ["seed"],
+    });
+    const [digest] = await storeTexts(["corpus-fk-photo"]);
+    await transaction(async (corpus) => {
+      await lockCorpus(model, corpus);
+      await transaction(async (writer) => {
+        await writer.execute(sql`set local lock_timeout = '2s'`);
+        await insertImportedAnnotations(
+          model,
+          [
+            {
+              schemaVersion: 1,
+              image: {
+                digest: digest!,
+                width: FIXTURE_EDGE,
+                height: FIXTURE_EDGE,
+              },
+              instances: [],
+            },
+          ],
+          new Date(),
+          writer,
+        );
+      });
+    });
+  },
+);

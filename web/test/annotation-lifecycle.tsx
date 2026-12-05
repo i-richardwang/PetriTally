@@ -449,12 +449,25 @@ await render({
 assert.equal(boxes(), 2);
 await key({ key: "v" });
 assert.equal(boxes(), 1, "V shows the canonical boxes");
+const inspectorCount = () =>
+  body.querySelector(".ui-statistic-hero-value")?.textContent;
+assert.equal(inspectorCount(), "1");
+assert.ok(button(m.ai_adopt_confirm())?.disabled);
+assert.ok(button(m.ai_reject_redraw())?.disabled);
+const priorConfirmation = scan,
+  priorSave = saved;
+await key({ key: "Enter" });
+await key({ key: "s", ctrlKey: true });
+assert.equal(scan, priorConfirmation);
+assert.equal(saved, priorSave);
 await key({ key: "v" }, "keyup");
 assert.equal(boxes(), 2);
+assert.equal(inspectorCount(), "2");
+assert.equal(button(m.ai_adopt_confirm())?.disabled, false);
 assert.ok(button(m.ai_reject_redraw()));
 assert.equal(button(m.ai_accept_image()), undefined);
 await tapEmpty();
-await click(m.ai_adopt_confirm());
+await key({ key: "Enter" });
 assert.equal(scan?.data.instances.length, 3);
 assert.deepEqual(scan?.data.scanOpIds, [redrawOp.id]);
 

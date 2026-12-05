@@ -15,4 +15,12 @@ export const validationBenchmark = sql`
       where used.image_id=s.image_id and used.split='train'
         and used.snapshot_id in (c.source_dataset_snapshot_id,current.source_dataset_snapshot_id)
     )
+    and not exists (
+      select 1 from jsonb_array_elements_text(coalesce(c.source->'provenance'->'dataset'->'trainDigests', '[]'::jsonb)) as d(digest)
+      where d.digest = s.image_id
+    )
+    and not exists (
+      select 1 from jsonb_array_elements_text(coalesce(current.source->'provenance'->'dataset'->'trainDigests', '[]'::jsonb)) as d(digest)
+      where d.digest = s.image_id
+    )
 `;

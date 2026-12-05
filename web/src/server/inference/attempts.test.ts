@@ -6,9 +6,11 @@ import type { DetectionResult } from "../../domain/detection/schema";
 import type { inferenceAssignmentSchema } from "../../domain/inference/assignments";
 import { InferenceAttemptConflictError } from "../../domain/inference/errors";
 import type { Worker } from "../../domain/workers/schema";
+import { storeAnnotation } from "../annotations/public";
+import { addModelSamples } from "../corpus/public";
 import { database } from "../infra/db/client";
 import { inferenceTasks } from "../infra/db/schema";
-import { setCurrentVersion } from "../models/registry";
+import { createModel, setCurrentVersion } from "../models/registry";
 import { workerPresenceDetail } from "../queries/public";
 import { snapshotImages } from "../testing/corpus";
 import { observeImages } from "../testing/experiments";
@@ -16,6 +18,7 @@ import {
   analyzedWithDish,
   FIXTURE_COVERAGE,
   FIXTURE_EDGE,
+  storeTexts,
 } from "../testing/images";
 import { registerTrainedVersion, traditionalVersion } from "../testing/models";
 import {
@@ -431,4 +434,39 @@ test("a dish version is handed the image's dish at claim; whole-image and tradit
   const whole = await registerTrainedVersion(baseline.modelId, "whole-v1");
   await setCurrentVersion({ model: baseline.modelId, version: whole.id });
   expect((await claimVersion(whole.id)).coverage).toBeNull();
+});
+
+test("corpus uploads queue current-version inference only for unconfirmed samples", async () => {
+  const { id: model } = await createModel({
+    id: "predetect-corpus",
+    name: "Predetect corpus",
+    classes: ["seed"],
+  });
+  const [unread, confirmed] = await storeTexts([
+    "predetect-unread",
+    "predetect-confirmed",
+  ]);
+  await addModelSamples({
+    model,
+    images: [unread!, confirmed!].map((digest) => ({
+      digest,
+      filename: `${digest}.jpg`,
+    })),
+  });
+  await storeAnnotation(
+    { modelId: model, digest: confirmed! },
+    [],
+    null,
+    "reviewer",
+    true,
+  );
+  const version = await registerTrainedVersion(model);
+  await maintainInferenceTasks();
+  const task = (digest: string) =>
+    readInferenceTask({ versionId: version.id, digest });
+  expect(await task(unread!)).toBeNull();
+  await setCurrentVersion({ model, version: version.id });
+  await maintainInferenceTasks();
+  expect(await task(unread!)).toMatchObject({ status: "queued" });
+  expect(await task(confirmed!)).toBeNull();
 });

@@ -17,8 +17,8 @@ import {
   addModelSamples,
   createModelTag,
   deleteModelTag,
-  listImageRecords,
   listModelTags,
+  listSampleOverviews,
   removeModelSamples,
   renameModelTag,
   setSampleSplit,
@@ -80,11 +80,11 @@ export const corpusOperations = [
       }),
     ),
     handler: async ({ model, tag }) =>
-      (await listImageRecords(model, undefined, tag ? [tag] : [])).map(
-        ({ image, complete }) => ({
+      (await listSampleOverviews(model, undefined, tag ? [tag] : [])).map(
+        (image) => ({
           digest: image.digest,
           filename: image.filename,
-          confirmed: complete,
+          confirmed: image.state === "reviewed",
           split: image.split,
           splitLocked: image.splitLocked,
           tags: image.tags,

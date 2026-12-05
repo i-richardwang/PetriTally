@@ -19,8 +19,11 @@ import {
   experimentObservations,
   experiments,
   experimentUnits,
+  images,
   modelSamples,
+  models,
 } from "../infra/db/schema";
+import { imageFilenames } from "./image-filenames";
 
 type Wanted =
   | { kind: "filename"; name: string }
@@ -74,7 +77,7 @@ export async function findImages(
   if (!want) return [];
   return snapshot(async (db) => {
     const [inExperiments, inCorpus] = await Promise.all([
-      want.kind === "sample" || tag
+      tag
         ? []
         : db
             .select({
@@ -109,7 +112,12 @@ export async function findImages(
                           )
                         : undefined,
                     )
-                  : named(experimentObservationImages.filename, want.name),
+                  : want.kind === "sample"
+                    ? and(
+                        eq(experiments.modelId, want.model),
+                        eq(experimentObservationImages.imageId, want.digest),
+                      )
+                    : named(experimentObservationImages.filename, want.name),
               ),
             )
             .orderBy(
@@ -162,6 +170,28 @@ export async function findImages(
     for (const { experiment, unit, observedOn, ...row } of experimentRows)
       place(row, { experiment, unit, observedOn });
     for (const row of inCorpus) place(row, { model: row.modelId });
+    if (
+      want.kind === "sample" &&
+      !found.size &&
+      !tag &&
+      (!model || model === want.model)
+    ) {
+      const [known] = await db
+        .select({ digest: images.id })
+        .from(images)
+        .innerJoin(models, eq(models.id, want.model))
+        .where(eq(images.id, want.digest));
+      if (known) {
+        const names = await imageFilenames([want.digest], db);
+        return [
+          {
+            ref: { digest: want.digest, modelId: want.model },
+            filename: names.get(want.digest) ?? want.digest,
+            places: [],
+          },
+        ];
+      }
+    }
     return [...found.values()];
   });
 }

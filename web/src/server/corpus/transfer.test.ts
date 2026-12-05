@@ -16,6 +16,8 @@ import {
   readUnclearImages,
 } from "../images/unclear";
 import { requireBlob } from "../infra/blobs/store";
+import { database } from "../infra/db/client";
+import { modelSampleTags } from "../infra/db/schema";
 import { contentDigest } from "../infra/digest";
 import { setModelSettings } from "../models/registry";
 import { observeSamples, reviewedCorpus } from "../testing/corpus";
@@ -93,6 +95,20 @@ describe("canonical images entering by digest", () => {
 });
 
 describe("dataset transfer", () => {
+  test("a full corpus can be imported despite a legacy tag named after its model", async () => {
+    const { modelId } = await traditionalVersion("legacy-corpus-tag", "v1");
+    const manifest = (await readDatasetManifest(modelId))!;
+    await (await database()).insert(modelSampleTags).values({
+      modelId,
+      id: crypto.randomUUID(),
+      name: modelId.toUpperCase(),
+      createdAt: new Date(),
+    });
+    expect(await importDataset(manifest, true)).toEqual({
+      modelId,
+      tagId: null,
+    });
+  });
   test("a manifest imports as a new dataset with its reviews", async () => {
     const seeded = await reviewedCorpus("transfer-source", ["ts-a", "ts-b"]);
     const manifest = await readDatasetManifest("transfer-source");

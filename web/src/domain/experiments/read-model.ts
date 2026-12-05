@@ -63,6 +63,7 @@ const experimentBinding = {
 
 const experimentDesignSchema = z.strictObject({
   ...experimentBinding,
+  defaultVersionId: z.string().nullable(),
   experiment: experimentSchema,
   treatments: z.array(treatmentSchema),
   observations: z.array(experimentObservationSchema),
@@ -322,6 +323,7 @@ export type ExperimentProgress = z.infer<typeof experimentProgressSchema>;
 
 const experimentFrameSchema = z.strictObject({
   ...experimentBinding,
+  defaultVersionId: z.string().nullable(),
   pendingAiImages: z.number().int().nonnegative(),
   firstPendingUnit: unitIdSchema.nullable(),
   firstPendingObservation: observationIdSchema.nullable(),

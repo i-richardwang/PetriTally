@@ -1,10 +1,9 @@
 export { corpusArchive } from "./archive";
 export { corpusNavigation } from "./navigation";
 export {
-  listImageRecords,
   listReviewedRecords,
+  listSampleOverviews,
   type ReviewedRecord,
-  summarizeSample,
 } from "./records";
 export {
   addModelSamples,

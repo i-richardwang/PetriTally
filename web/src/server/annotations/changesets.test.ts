@@ -10,7 +10,7 @@ import {
   submitProposal,
 } from "../annotation-runs/public";
 import { savePreview } from "../annotation-runs/tasks";
-import { listImageRecords, summarizeSample } from "../corpus/public";
+import { listSampleOverviews } from "../corpus/public";
 import { database, transaction } from "../infra/db/client";
 import {
   annotationRevisions,
@@ -47,7 +47,7 @@ async function fixture(name: string) {
   const version = await traditionalVersion(name, "v1");
   const { modelId } = version;
   const seeded = await observeSamples(
-    name,
+    `${name}-tag`,
     [`${name}a`, `${name}b`, `${name}c`],
     version,
   );
@@ -940,10 +940,10 @@ test("empty scans count as pending with zero operations and can confirm an uncha
       needsCheck: 0,
     },
   ]);
-  const row = (await listImageRecords(ref.modelId, db, [tag.id])).find(
-    ({ image }) => image.digest === ref.digest,
+  const row = (await listSampleOverviews(ref.modelId, db, [tag.id])).find(
+    ({ digest }) => digest === ref.digest,
   );
-  expect(summarizeSample(row!)).toMatchObject({
+  expect(row).toMatchObject({
     pendingAiCount: 0,
     hasPendingScan: true,
     hasPendingAi: true,

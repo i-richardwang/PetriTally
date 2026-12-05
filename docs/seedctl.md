@@ -74,7 +74,7 @@ Frames scale their longer edge to `imgsz` and slice into `tile × tile` windows 
 
 ### CLI commands
 
-A managed spec has `model`, optional `tags` containing tag IDs, and a complete `recipe`. A local spec has `dataset` naming a pulled manifest and the same recipe. Managed snapshots use worker protocol revision 3.
+A managed spec has `model`, optional `tags` containing tag IDs, and a complete `recipe`. A local spec has `dataset` naming a pulled manifest and the same recipe. Local training records the exported training split in `provenance.dataset.trainDigests` for held-out comparisons. Pull and push use the original tag name, including when its encoded manifest filename needs a shortened prefix and hash suffix. Managed snapshots use worker protocol revision 3.
 
 ```bash
 # Local training & resume (input.json must match canonical spec + manifest)

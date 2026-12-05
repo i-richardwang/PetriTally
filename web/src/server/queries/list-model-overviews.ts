@@ -6,13 +6,17 @@ import { snapshot } from "../infra/db/client";
 import { experiments, models } from "../infra/db/schema";
 import { modelRecordCounts, toModel, toModelRecords } from "../models/public";
 
+export const confirmedSampleCounts = {
+  confirmed: sql<number>`(select count(*)::int from model_samples s join annotations a using(model_id,image_id) where s.model_id=models.id and a.complete)`,
+  validation: sql<number>`(select count(*)::int from model_samples s join annotations a using(model_id,image_id) where s.model_id=models.id and s.split='val' and a.complete)`,
+};
+
 export function listModelOverviews(): Promise<ModelOverview[]> {
   return snapshot(async (db) => {
     const rows = await db
       .select({
         model: models,
-        confirmed: sql<number>`(select count(*)::int from model_samples s join annotations a using(model_id,image_id) where s.model_id=models.id and a.complete)`,
-        validation: sql<number>`(select count(*)::int from model_samples s join annotations a using(model_id,image_id) where s.model_id=models.id and s.split='val' and a.complete)`,
+        ...confirmedSampleCounts,
         activeTraining: sql<
           ModelOverview["activeTraining"]
         >`(select status from training_jobs where model_id=models.id and status in ('queued','running') limit 1)`,

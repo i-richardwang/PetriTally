@@ -172,6 +172,9 @@ export function ImageSubject({
   const redrawDraft = scanDraft && redraw;
   useReviewKeys({ before: redrawDraft && !history ? setComparing : undefined });
   const compare = redrawDraft && comparing;
+  const shownInstances =
+    preview?.instances ??
+    (compare ? (review.annotation?.instances ?? []) : instances);
   const showingBefore = before && !!focused;
   const revealImage = useRevealWorkbenchImage();
   const flagged = new Map(
@@ -212,7 +215,7 @@ export function ImageSubject({
   };
 
   const dirty = standing === "edited";
-  const ready = !history && !busy && !session.conflict;
+  const ready = !history && !busy && !session.conflict && !compare;
   const unverified = !review.complete;
   const status = standingStatus(standing);
   const detections = sourceInstances(review, "detection");
@@ -459,7 +462,7 @@ export function ImageSubject({
         <CountsSection
           classes={model.classes}
           counted={context.counted ?? model.classes}
-          counts={tally(preview?.instances ?? instances)}
+          counts={tally(shownInstances)}
         >
           {detections ? (
             <Flexbox gap={10} className="border-t pt-3">
@@ -542,10 +545,7 @@ export function ImageSubject({
         <EditableBoxLayer
           image={review}
           classes={model.classes}
-          instances={
-            preview?.instances ??
-            (compare ? (review.annotation?.instances ?? []) : instances)
-          }
+          instances={shownInstances}
           layers={preview || compare ? new Set(["boxes"]) : drawn}
           panning={
             session.panning ||

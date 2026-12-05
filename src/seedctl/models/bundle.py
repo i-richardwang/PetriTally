@@ -100,12 +100,18 @@ def training_provenance(
     snapshot_id: str | None,
     dataset_description: str,
     evaluation_description: str,
+    train_digests: list[str] | None = None,
 ) -> dict[str, Any]:
     return {
         "dataset": {
             "fingerprint": fingerprint,
             "snapshotId": snapshot_id,
             "description": dataset_description,
+            **(
+                {"trainDigests": sorted(set(train_digests))}
+                if train_digests is not None
+                else {}
+            ),
         },
         "selectedEpoch": None,
         "evaluation": {

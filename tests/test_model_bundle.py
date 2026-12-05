@@ -161,7 +161,20 @@ def test_local_training_produces_a_portable_bundle_once_and_refuses_changed_resu
         destination.mkdir(parents=True)
         (destination / "dataset.yaml").write_text("train: images/train")
         (destination / "manifest.json").write_text(
-            json.dumps({"class_names": ["seed"], "mode": "whole_image", "images": []})
+            json.dumps(
+                {
+                    "class_names": ["seed"],
+                    "mode": "whole_image",
+                    "images": [
+                        {"digest": value * 64, "split": split}
+                        for value, split in [
+                            ("b", "train"),
+                            ("c", "val"),
+                            ("a", "train"),
+                        ]
+                    ],
+                }
+            )
         )
         return destination / "dataset.yaml"
 
@@ -208,6 +221,7 @@ def test_local_training_produces_a_portable_bundle_once_and_refuses_changed_resu
     assert history["epochs"] == [{"epoch": 1, "fitness": 0.2}]
     assert history["runId"] == json.loads((output / "record.json").read_text())["runId"]
     assert document["classes"] == ["seed"]
+    assert document["provenance"]["dataset"]["trainDigests"] == ["a" * 64, "b" * 64]
     assert document["provenance"]["dataset"]["fingerprint"] is not None
     assert document["provenance"]["codeRevision"] == "sha256:" + "a" * 64
     assert document["provenance"]["effectiveParameters"] == recipe["parameters"]

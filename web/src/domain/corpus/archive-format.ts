@@ -1,7 +1,7 @@
 // Archive layout: manifest first under datasets/<name>.json, then blobs/<xx>/<digest>.
 
 import { MAX_IMAGE_BYTES } from "../images/canonical";
-import { MAX_DATASET_IMAGES } from "./manifest";
+import { MAX_DATASET_IMAGES } from "./limits";
 
 export function manifestEntryName(dataset: string): string {
   return `datasets/${encodeURIComponent(dataset)}.json`;

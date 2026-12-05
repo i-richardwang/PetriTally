@@ -132,6 +132,7 @@ function source(overrides: Partial<ExperimentRecords> = {}): ExperimentRecords {
     ],
     manualReadings: [],
     model: SEEDS,
+    defaultVersionId: null,
     effectiveVersionId: null,
     ...overrides,
   };

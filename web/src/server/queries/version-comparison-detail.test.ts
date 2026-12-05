@@ -2,13 +2,18 @@ import { expect, test } from "bun:test";
 import { and, eq } from "drizzle-orm";
 
 import { storeAnnotation } from "../annotations/public";
-import { archiveExperiment } from "../experiments/public";
+import {
+  archiveExperiment,
+  setExperimentVersionPin,
+  unarchiveExperiment,
+} from "../experiments/public";
+import { maintainInferenceTasks, readInferenceTask } from "../inference/public";
 import { database } from "../infra/db/client";
 import { modelSamples } from "../infra/db/schema";
-import { setCurrentVersion } from "../models/public";
+import { createModel, setCurrentVersion } from "../models/public";
 import { agentProposal } from "../testing/annotation";
 import { snapshotImages } from "../testing/corpus";
-import { observeImages } from "../testing/experiments";
+import { observeImages, observeImagesForModel } from "../testing/experiments";
 import { countedResult } from "../testing/images";
 import { seedDetectionResult } from "../testing/inference";
 import { registerTrainedVersion, traditionalVersion } from "../testing/models";
@@ -211,4 +216,49 @@ test("following and archived experiments resolve and report independent versions
       firstPendingUnit: expect.any(String),
     },
   });
+});
+
+test("archiving before the first version freezes a null binding until reopening", async () => {
+  const { id: model } = await createModel({
+    id: "frozen-empty",
+    name: "Frozen empty",
+    classes: ["seed"],
+  });
+  const { experiment, digests } = await observeImagesForModel(
+    "Awaiting a version",
+    ["frozen-photo"],
+    model,
+  );
+  const ref = { experiment: experiment.id };
+  expect((await archiveExperiment(ref)).pinnedVersionId).toBeNull();
+  const first = await registerTrainedVersion(model, "first");
+  await setCurrentVersion({ model, version: first.id });
+  const candidate = await registerTrainedVersion(model, "next");
+  expect(
+    await experimentPage(experiment.id, { tab: "treatments" }),
+  ).toMatchObject({
+    frame: { effectiveVersionId: null, defaultVersionId: first.id },
+  });
+  expect((await versionComparisonDetail(model, candidate.id))?.impact).toEqual({
+    followingExperiments: [],
+    pinnedExperimentsCount: 1,
+  });
+  await maintainInferenceTasks();
+  const target = { digest: digests[0]!, versionId: first.id };
+  expect(await readInferenceTask(target)).toBeNull();
+  await setExperimentVersionPin({ ...ref, versionId: candidate.id });
+  await expect(
+    setExperimentVersionPin({ ...ref, versionId: null }),
+  ).rejects.toThrow(
+    "Reopen an archived experiment before following the model default",
+  );
+  expect(
+    await experimentPage(experiment.id, { tab: "treatments" }),
+  ).toMatchObject({
+    frame: { effectiveVersionId: candidate.id, defaultVersionId: first.id },
+  });
+  await unarchiveExperiment(ref);
+  await setExperimentVersionPin({ ...ref, versionId: null });
+  await maintainInferenceTasks();
+  expect(await readInferenceTask(target)).toMatchObject({ status: "queued" });
 });

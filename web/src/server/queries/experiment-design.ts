@@ -32,6 +32,7 @@ export async function experimentDesign(
   return {
     experiment: toExperiment(row.experiment),
     model: toModel(row.model),
+    defaultVersionId: row.model.currentVersionId,
     effectiveVersionId: row.effectiveVersionId,
     treatments,
     observations,

@@ -1,3 +1,4 @@
+export { annotationImage } from "./annotation-image";
 export { experimentPage } from "./experiment-page";
 export { experimentProgressDetail } from "./experiment-progress-detail";
 export { experimentRecordsDetail } from "./experiment-records-detail";

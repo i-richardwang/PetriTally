@@ -1,5 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 
+import { MODEL_TABS } from "../domain/models/read-model";
 import {
   modelRefSchema,
   modelRequestSchema,
@@ -25,9 +27,9 @@ export const getModels = createServerFn({ method: "GET" }).handler(() =>
 );
 
 export const getModelDetail = createServerFn({ method: "GET" })
-  .validator(modelRefSchema)
+  .validator(modelRefSchema.extend({ tab: z.enum(MODEL_TABS).optional() }))
   .handler(async ({ data }) =>
-    modelDetail(data.model, (await requireAccount()).id),
+    modelDetail(data.model, (await requireAccount()).id, undefined, data.tab),
   );
 
 export const getVersionComparison = createServerFn({ method: "GET" })

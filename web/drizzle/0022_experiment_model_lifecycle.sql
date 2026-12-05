@@ -1,3 +1,18 @@
+DO $$
+DECLARE
+  mixed_experiments text;
+BEGIN
+  SELECT string_agg(experiment_id::text, ', ' ORDER BY experiment_id)
+  INTO mixed_experiments
+  FROM (
+    SELECT experiment_id FROM experiment_observations
+    GROUP BY experiment_id HAVING count(DISTINCT model_id) > 1
+  ) AS mixed;
+  IF mixed_experiments IS NOT NULL THEN
+    RAISE EXCEPTION 'Mixed observation models in experiments: %', mixed_experiments;
+  END IF;
+END $$;
+--> statement-breakpoint
 ALTER TABLE "experiments" ADD COLUMN "model_id" text;--> statement-breakpoint
 ALTER TABLE "experiments" ADD COLUMN "pinned_version_id" text;--> statement-breakpoint
 ALTER TABLE "experiments" ADD COLUMN "archived_at" timestamp with time zone;--> statement-breakpoint
@@ -19,15 +34,6 @@ SET model_id = coalesce(
    WHERE o.experiment_id = e.id ORDER BY o.observed_on, o.id LIMIT 1),
   (SELECT id FROM models ORDER BY (id = 'seed-detector') DESC, id LIMIT 1)
 );
---> statement-breakpoint
-UPDATE experiment_observations AS o
-SET counted_classes = coalesce((
-  SELECT jsonb_agg(c.name ORDER BY c.position)
-  FROM jsonb_array_elements_text(m.classes) WITH ORDINALITY AS c(name, position)
-  WHERE o.counted_classes ? c.name
-), m.counted_classes)
-FROM experiments AS e JOIN models AS m ON m.id = e.model_id
-WHERE e.id = o.experiment_id AND NOT m.classes @> o.counted_classes;
 --> statement-breakpoint
 ALTER TABLE experiments ALTER COLUMN model_id SET NOT NULL;
 --> statement-breakpoint

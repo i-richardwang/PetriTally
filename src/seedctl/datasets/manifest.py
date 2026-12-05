@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import hashlib
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -155,8 +157,12 @@ def verified_blob(data_root: str | Path, digest: str) -> Path:
 
 
 def manifest_path(data_root: str | Path, dataset: str) -> Path:
-    name = quote(dataset, safe="!'()*")
-    return Path(data_root) / "datasets" / f"{name}.json"
+    encoded = quote(dataset, safe="!'()*")
+    if len(f"{encoded}.json") > 200:  # Percent-encoded names are ASCII.
+        prefix = re.sub(r"%[0-9A-F]?$", "", encoded[:160])
+        suffix = hashlib.sha256(dataset.encode("utf-8")).hexdigest()[:16]
+        encoded = f"{prefix}-{suffix}"
+    return Path(data_root) / "datasets" / f"{encoded}.json"
 
 
 def _image(value: Any, context: str) -> ManifestImage:

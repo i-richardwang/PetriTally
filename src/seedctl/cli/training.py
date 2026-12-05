@@ -91,6 +91,9 @@ def _run(args: argparse.Namespace) -> int:
     provenance = training_provenance(
         fingerprint=fingerprint,
         snapshot_id=None,
+        train_digests=[
+            image["digest"] for image in exported["images"] if image["split"] == "train"
+        ],
         dataset_description=f"Pulled dataset {manifest.dataset}; exact input in input.json and exported splits in {dataset.with_name('manifest.json').relative_to(output)}",
         evaluation_description="Exported validation split",
     )
@@ -99,6 +102,10 @@ def _run(args: argparse.Namespace) -> int:
     if record_path.exists():
         saved = outbound("training-record-spec", json.loads(record_path.read_text()))
         run_id = saved["runId"]
+        if "trainDigests" not in saved["dataset"]:
+            record["dataset"] = {
+                k: v for k, v in provenance["dataset"].items() if k != "trainDigests"
+            }
         if saved != {"runId": run_id, **record}:
             raise ValueError("Training record differs from the frozen inputs")
     else:

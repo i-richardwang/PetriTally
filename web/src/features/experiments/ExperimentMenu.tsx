@@ -78,11 +78,13 @@ export function ExperimentMenu({
             }),
           m.experiment_not_saved(),
           {
-            onSuccess: () =>
+            onSuccess: (updated) =>
               toast.success(
-                experiment.archivedAt
+                updated.archivedAt === null
                   ? m.exp_reopened_toast()
-                  : m.exp_archived_toast(),
+                  : updated.pinnedVersionId
+                    ? m.exp_archived_toast()
+                    : m.exp_archived_plain_toast(),
               ),
           },
         ),
@@ -130,6 +132,7 @@ export function ExperimentMenu({
         title={m.exp_version_settings()}
         okText={m.save_action()}
         formId="experiment-version"
+        okDisabled={experiment.archivedAt !== null && pin === null}
         busy={action.busy}
       >
         <Form
@@ -146,7 +149,12 @@ export function ExperimentMenu({
             );
           }}
         >
-          <Form.Field label={m.exp_lock()}>
+          <Form.Field
+            label={m.exp_lock()}
+            desc={
+              experiment.archivedAt ? m.exp_archived_version_note() : undefined
+            }
+          >
             <Select
               disabled={action.busy}
               value={pin ?? ""}
@@ -154,11 +162,15 @@ export function ExperimentMenu({
               options={[
                 {
                   value: "",
-                  label: defaultVersionId
-                    ? m.exp_follow_version({
-                        version: identifierLabel(defaultVersionId),
-                      })
-                    : m.exp_follow(),
+                  disabled: experiment.archivedAt !== null,
+                  label:
+                    experiment.archivedAt && experiment.pinnedVersionId === null
+                      ? m.exp_no_version()
+                      : defaultVersionId
+                        ? m.exp_follow_version({
+                            version: identifierLabel(defaultVersionId),
+                          })
+                        : m.exp_follow(),
                 },
                 ...versions.map((v) => ({
                   value: v.id,

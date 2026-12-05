@@ -8,7 +8,7 @@ export const CONTENTS = ["first-image", "second-image"];
 
 export async function trainingDataset(name: string) {
   const { version } = await reviewed(
-    name,
+    `${name}-samples`,
     CONTENTS,
     await traditionalVersion(name, "training-v1"),
   );

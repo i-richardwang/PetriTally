@@ -74,6 +74,7 @@ export function records(
 ): ExperimentRecords {
   return {
     model: SEED_DETECTOR,
+    defaultVersionId: null,
     effectiveVersionId: null,
     experiment: {
       id: "experiment",

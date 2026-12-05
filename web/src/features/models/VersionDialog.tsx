@@ -24,6 +24,7 @@ import { m } from "../../paraglide/messages";
 import { FormDialog } from "../../ui/FormDialog";
 import { useAsyncAction } from "../../ui/hooks/useAsyncAction";
 import { IdentifierName } from "../../ui/IdentifierName";
+import { Alert } from "../../ui/kit/Alert";
 import { Block } from "../../ui/kit/Block";
 import { CopyButton } from "../../ui/kit/CopyButton";
 import { Flexbox } from "../../ui/kit/Flex";
@@ -194,8 +195,20 @@ function VersionSession({
               ) : null}
             </Block>
           ) : null}
+          {comparison &&
+          comparison.heldOut > 0 &&
+          comparison.unknownTrainingOverlap ? (
+            <Alert
+              type="warning"
+              title={m.version_dialog_import_overlap_warning()}
+            />
+          ) : null}
           {comparison && comparison.heldOut > 0 ? (
-            <Comparison model={model} comparison={comparison} />
+            <Comparison
+              version={version.id}
+              model={model}
+              comparison={comparison}
+            />
           ) : (
             <Text type="secondary">{m.version_dialog_no_comparison()}</Text>
           )}
@@ -207,10 +220,12 @@ function VersionSession({
 }
 
 function Comparison({
+  version,
   model,
   comparison,
 }: {
   model: Model;
+  version: string;
   comparison: VersionComparisonDetail;
 }) {
   const { heldOut, candidate, current, accuracy, currentVersionId } =
@@ -264,6 +279,7 @@ function Comparison({
         <Text type="tertiary">{m.version_dialog_waiting()}</Text>
       )}
       <ImageTable
+        version={version}
         model={model.id}
         classes={model.classes}
         currentLabel={currentLabel}
@@ -347,6 +363,7 @@ function errorOf(
 }
 
 function ImageTable({
+  version,
   model,
   classes,
   currentLabel,
@@ -355,6 +372,7 @@ function ImageTable({
   classes: readonly string[];
   currentLabel: string | null;
   model: string;
+  version: string;
   images: readonly ComparedImage[];
 }) {
   const sorted = [...images].sort(
@@ -403,7 +421,7 @@ function ImageTable({
           {sorted.map((image) => (
             <TableRow key={image.digest}>
               <TableCell cellSlot="title">
-                <ImageName model={model} image={image} />
+                <ImageName version={version} model={model} image={image} />
               </TableCell>
               {classes.map((name) => (
                 <TableCell
@@ -442,7 +460,15 @@ function ImageTable({
   );
 }
 
-function ImageName({ model, image }: { model: string; image: ComparedImage }) {
+function ImageName({
+  version,
+  model,
+  image,
+}: {
+  version: string;
+  model: string;
+  image: ComparedImage;
+}) {
   if (!image.filename) {
     return (
       <Text as="span" type="tertiary">
@@ -456,7 +482,7 @@ function ImageName({ model, image }: { model: string; image: ComparedImage }) {
         <Link
           to="/models/$model/images/$digest"
           params={{ model, digest: image.digest }}
-          search={{ show: "detection" }}
+          search={{ show: "detection", version }}
         />
       }
     >

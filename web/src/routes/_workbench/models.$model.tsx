@@ -12,7 +12,7 @@ import { useState } from "react";
 import { z } from "zod";
 
 import { identifierLabel } from "../../domain/identifiers/schema";
-import type { ModelDetail } from "../../domain/models/read-model";
+import { MODEL_TABS, type ModelDetail } from "../../domain/models/read-model";
 import {
   DEFAULT_TRAINING_PRESET_ID,
   TRAINING_PRESETS,
@@ -62,19 +62,19 @@ import {
 
 const modelSearchSchema = z.object({
   tag: z.uuid().optional().catch(undefined),
-  tab: z
-    .enum(["versions", "samples", "experiments"])
-    .optional()
-    .catch(undefined),
+  tab: z.enum(MODEL_TABS).optional().catch(undefined),
   version: z.string().optional().catch(undefined),
 });
 
 export const Route = createFileRoute("/_workbench/models/$model")({
   validateSearch: modelSearchSchema,
-  loaderDeps: ({ search }) => ({ version: search.version }),
+  loaderDeps: ({ search }) => ({
+    version: search.version,
+    tab: search.tab ?? "versions",
+  }),
   loader: async ({ params, deps }) => {
     const [overview, comparison] = await Promise.all([
-      getModelDetail({ data: { model: params.model } }),
+      getModelDetail({ data: { model: params.model, tab: deps.tab } }),
       deps.version
         ? getVersionComparison({
             data: { model: params.model, version: deps.version },
@@ -115,6 +115,7 @@ function ModelPage() {
     experiments,
     currentVersionId,
     samples,
+    samplesTotal,
     tags,
     training,
     confirmed,
@@ -202,7 +203,7 @@ function ModelPage() {
               }),
               m.corpus_validation_count({ count: validation }),
               m.corpus_new_count({ count: training.reviewedSinceLastRun }),
-              m.corpus_hero_images({ count: samples.length }),
+              m.corpus_hero_images({ count: samplesTotal }),
             ]}
           />
           <PageSection
@@ -248,6 +249,7 @@ function ModelPage() {
               tag={tag}
               setTag={setTag}
               images={samples}
+              hasCurrentVersion={currentVersionId !== null}
               empty={<Empty icon={Images} title={m.corpus_empty_images()} />}
             />
           </PageSection>
@@ -297,7 +299,8 @@ function ModelPage() {
                   <TableCell cellLabel={m.exp_version_column()}>
                     {bindingLabel(
                       experiment.pinnedVersionId,
-                      experiment.pinnedVersionId ?? currentVersionId,
+                      experiment.pinnedVersionId ??
+                        (experiment.archivedAt ? null : currentVersionId),
                     )}
                   </TableCell>
                   <TableCell cellLabel={m.status_label()}>

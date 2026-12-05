@@ -27,7 +27,8 @@ export async function lockCorpus(model: string, db: Executor) {
     .select({ id: models.id })
     .from(models)
     .where(eq(models.id, model))
-    .for("update");
+    // Serialize corpus writers and model deletion while allowing annotation FK key-share locks.
+    .for("no key update");
   if (!row) throw new ModelNotFoundError(`Unknown model: ${model}`);
 }
 export async function listModelTags(model: string, db?: Executor) {
@@ -48,7 +49,9 @@ export async function resolveTags(model: string, ids: string[], db: Executor) {
     throw new CorpusNotFoundError("Unknown tag for this model");
   return selected;
 }
-function uniqueName<T>(name: string, write: () => Promise<T>) {
+function uniqueName<T>(model: string, name: string, write: () => Promise<T>) {
+  if (name.trim().toLowerCase() === model.toLowerCase())
+    throw new TagConflictError("Tag name cannot match the model ID");
   return refusingUnique(
     "model_sample_tags_name",
     () => new TagConflictError(`Tag already exists: ${name}`),
@@ -63,7 +66,7 @@ export function createModelTag(
     await lockCorpus(model, db);
     const createdAt = await operationTime(db);
     return single(
-      await uniqueName(name, () =>
+      await uniqueName(model, name, () =>
         db
           .insert(tags)
           .values({ modelId: model, id: randomUUID(), name, createdAt })
@@ -82,7 +85,7 @@ export function renameModelTag(
 ) {
   return inTransaction(db, async (db) => {
     await lockCorpus(model, db);
-    const [row] = await uniqueName(name, () =>
+    const [row] = await uniqueName(model, name, () =>
       db
         .update(tags)
         .set({ name })

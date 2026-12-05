@@ -110,16 +110,17 @@ export async function importDataset(
           sql`lower(${modelSampleTags.name})=lower(${manifest.dataset})`,
         ),
       );
-    if (rejectExistingTag && existingTag)
+    const isModelScope =
+      manifest.dataset.toLowerCase() === model.id.toLowerCase();
+    if (rejectExistingTag && !isModelScope && existingTag)
       throw new TagConflictError("A tag with this name already exists");
-    const tag =
-      manifest.dataset.toLowerCase() === model.id.toLowerCase()
-        ? null
-        : (existingTag ??
-          (await createModelTag(
-            { model: model.id, name: manifest.dataset },
-            db,
-          )));
+    const tag = isModelScope
+      ? null
+      : (existingTag ??
+        (await createModelTag(
+          { model: model.id, name: manifest.dataset },
+          db,
+        )));
     const digests = manifest.images.map((image) => image.digest).sort();
     for (const digest of digests) await lockImage(digest, db);
     const stored = new Map(

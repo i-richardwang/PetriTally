@@ -39,37 +39,7 @@ export interface ReviewedRecord extends ImageRecord {
   annotation: AnnotationDocument;
 }
 
-export function summarizeSample(record: ImageRecord): SampleOverview {
-  const { image, detection, annotation } = record;
-  return {
-    split: image.split,
-    splitLocked: image.splitLocked,
-    tags: image.tags,
-    dish: record.dish.coverage !== null,
-    digest: image.digest,
-    filename: image.filename,
-    detectionCount: detection?.instances.length ?? null,
-    state: annotation
-      ? record.complete
-        ? "reviewed"
-        : "draft"
-      : detection
-        ? "detected"
-        : "unread",
-    pendingAiCount: record.pendingAiCount,
-    hasPendingScan: record.hasPendingScan,
-    hasPendingAi: record.pendingAiCount > 0 || record.hasPendingScan,
-    pendingAiInitial: !annotation && record.hasPendingScan,
-    reviewCount: record.complete
-      ? (annotation?.instances.length ?? null)
-      : null,
-    draftCount: record.complete ? null : (annotation?.instances.length ?? null),
-    quality: detection?.quality ?? null,
-    unclear: record.unclear,
-  };
-}
-
-function recordQuery(db: Executor) {
+function sampleProjection() {
   const readings = imageReadings({
     imageId: modelSamples.imageId,
     modelId: modelSamples.modelId,
@@ -78,15 +48,26 @@ function recordQuery(db: Executor) {
     imageId: modelSamples.imageId,
     version: currentVersion(modelSamples.modelId),
   });
+  return {
+    readings,
+    detection,
+    sampleFields: {
+      splitLocked: trainedWith(modelSamples.modelId, modelSamples.imageId),
+      tags: sql<
+        string[]
+      >`array(select ${modelSampleTagItems.tagId}::text from ${modelSampleTagItems} where ${modelSampleTagItems.modelId}=${modelSamples.modelId} and ${modelSampleTagItems.imageId}=${modelSamples.imageId} order by ${modelSampleTagItems.tagId})`,
+    },
+  };
+}
+
+function recordQuery(db: Executor) {
+  const { readings, detection, sampleFields } = sampleProjection();
   return detection.join(
     readings.join(
       db
         .select({
           membership: modelSamples,
-          splitLocked: trainedWith(modelSamples.modelId, modelSamples.imageId),
-          tags: sql<
-            string[]
-          >`array(select ${modelSampleTagItems.tagId}::text from ${modelSampleTagItems} where ${modelSampleTagItems.modelId}=${modelSamples.modelId} and ${modelSampleTagItems.imageId}=${modelSamples.imageId} order by ${modelSampleTagItems.tagId})`,
+          ...sampleFields,
           image: images,
           complete: readings.complete,
           modelId: modelSamples.modelId,
@@ -147,6 +128,73 @@ export async function listImageRecords(
     .where(and(eq(modelSamples.modelId, modelId), withTags(tagIds)))
     .orderBy(...sampleOrder());
   return rows.map(toRecord);
+}
+
+export async function listSampleOverviews(
+  modelId: string,
+  executor?: Executor,
+  tagIds?: string[],
+): Promise<SampleOverview[]> {
+  const db = executor ?? (await database());
+  const { readings, detection, sampleFields } = sampleProjection();
+  const rows = await detection
+    .join(
+      readings.join(
+        db
+          .select({
+            ...sampleFields,
+            digest: modelSamples.imageId,
+            filename: modelSamples.filename,
+            split: modelSamples.split,
+            width: images.width,
+            height: images.height,
+            dishAnalysis: images.dishAnalysis,
+            complete: readings.complete,
+            annotationCount: sql<
+              number | null
+            >`jsonb_array_length(${readings.annotation}->'instances')`,
+            detectionCount: sql<
+              number | null
+            >`jsonb_array_length(${detection.detection}->'instances')`,
+            quality: sql<
+              SampleOverview["quality"]
+            >`${detection.detection}->'quality'`,
+            pendingAiCount: readings.pendingOpCount,
+            hasPendingScan: readings.hasPendingScan,
+            unclear: markedUnclear(modelSamples.imageId),
+          })
+          .from(modelSamples)
+          .innerJoin(images, eq(images.id, modelSamples.imageId))
+          .$dynamic(),
+      ),
+    )
+    .where(and(eq(modelSamples.modelId, modelId), withTags(tagIds)))
+    .orderBy(...sampleOrder());
+  return rows.map(
+    ({
+      width,
+      height,
+      dishAnalysis,
+      complete,
+      annotationCount,
+      ...sample
+    }) => ({
+      ...sample,
+      dish:
+        resolveDishCoverage({ width, height, dishAnalysis }).coverage !== null,
+      state: complete
+        ? "reviewed"
+        : annotationCount !== null
+          ? "draft"
+          : sample.detectionCount !== null
+            ? "detected"
+            : "unread",
+      reviewCount: complete ? annotationCount : null,
+      draftCount: complete ? null : annotationCount,
+      hasPendingAi: sample.pendingAiCount > 0 || sample.hasPendingScan,
+      pendingAiInitial: annotationCount === null && sample.hasPendingScan,
+    }),
+  );
 }
 
 export async function listReviewedRecords(

@@ -9,6 +9,10 @@ import { useEffect, useEffectEvent } from "react";
 import { z } from "zod";
 
 import {
+  identifierLabel,
+  resourceIdSchema,
+} from "../../domain/identifiers/schema";
+import {
   ImageWorkbench,
   ImageWorkbenchSkeleton,
 } from "../../features/annotation/ImageWorkbench";
@@ -25,6 +29,7 @@ import { documentTitle } from "../../ui/documentTitle";
 import { useNavigateAfterWrite } from "../../ui/hooks/useNavigateAfterWrite";
 import { useRouteRefresh } from "../../ui/hooks/useRouteRefresh";
 import { useStep } from "../../ui/hooks/useStep";
+import { Alert } from "../../ui/kit/Alert";
 import { Button } from "../../ui/kit/Button";
 import { DescriptionsItem } from "../../ui/kit/Descriptions";
 import { toast } from "../../ui/kit/Toast";
@@ -42,11 +47,16 @@ export const Route = createFileRoute(
 )({
   validateSearch: z.object({
     tag: z.uuid().optional().catch(undefined),
+    version: resourceIdSchema.optional().catch(undefined),
     show: z.literal("detection").optional().catch(undefined),
     fromBatch: z.uuid().optional().catch(undefined),
     queue: z.literal("pending").optional().catch(undefined),
   }),
-  loaderDeps: ({ search }) => ({ queue: search.queue, tag: search.tag }),
+  loaderDeps: ({ search }) => ({
+    queue: search.queue,
+    tag: search.tag,
+    version: search.version,
+  }),
   loader: async ({ params, deps }) => {
     if (!/^[0-9a-f]{64}$/.test(params.digest)) throw notFound();
     const view = await getAnnotationImage({
@@ -54,6 +64,7 @@ export const Route = createFileRoute(
         modelId: params.model,
         digest: params.digest,
         tag: deps.tag,
+        version: deps.version,
         queue: deps.queue === "pending",
       },
     });
@@ -81,7 +92,9 @@ function AnnotationImage() {
   const { pending, step, warm } = useStep(shownPictures);
   useRouteRefresh(
     5000,
-    (view.review.detection === null && view.review.annotation === null) ||
+    ((view.hasCurrentVersion || !!view.selectedVersionId) &&
+      view.review.detection === null &&
+      view.review.annotation === null) ||
       view.review.progress !== null,
   );
   const targetOf = (digest?: string) =>
@@ -171,8 +184,30 @@ function AnnotationImage() {
       title={view.review.filename}
       stepping={pending}
       onNext={go(navigation?.nextPending)}
-      context={
-        navigation || view.corpus
+      context={{
+        alert: view.selectedVersionId && (
+          <Alert
+            type="info"
+            title={m.version_image_inspecting({
+              version: identifierLabel(view.selectedVersionId),
+            })}
+            action={
+              <Button
+                size="small"
+                render={
+                  <Link
+                    to="/models/$model"
+                    params={{ model: view.model.id }}
+                    search={{ version: view.selectedVersionId }}
+                  />
+                }
+              >
+                {m.version_image_return()}
+              </Button>
+            }
+          />
+        ),
+        ...(navigation || view.corpus
           ? {
               queue: !!view.queue,
               menu: removeMenu,
@@ -242,8 +277,8 @@ function AnnotationImage() {
                 </WorkbenchFooter>
               ),
             }
-          : returnToReview(view.model.id, search.fromBatch)
-      }
+          : returnToReview(view.model.id, search.fromBatch)),
+      }}
     />
   );
 }

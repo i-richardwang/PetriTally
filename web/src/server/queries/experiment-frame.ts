@@ -57,6 +57,7 @@ export async function experimentFrame(
   return {
     experiment,
     model: design.model,
+    defaultVersionId: design.defaultVersionId,
     effectiveVersionId: design.effectiveVersionId,
     pendingAiImages: pending?.total ?? 0,
     firstPendingUnit: pending?.unit ?? null,

@@ -183,11 +183,7 @@ function ExperimentPage() {
             experiment={experiment}
             models={models}
             versions={versions}
-            defaultVersionId={
-              experiment.pinnedVersionId === null
-                ? frame.effectiveVersionId
-                : null
-            }
+            defaultVersionId={frame.defaultVersionId}
             hasRecords={frame.hasRecords}
           />
         </>

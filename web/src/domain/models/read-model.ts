@@ -15,7 +15,9 @@ export interface ModelOverview {
   activeExperimentsCount: number;
   pendingAiImages: number;
 }
+export const MODEL_TABS = ["versions", "samples", "experiments"] as const;
 export interface ModelDetail extends ModelOverview {
+  samplesTotal: number;
   experiments: {
     id: string;
     name: string;
@@ -88,6 +90,7 @@ export interface VersionComparisonImages extends VersionComparison {
 }
 
 export interface VersionComparisonDetail extends VersionComparisonImages {
+  unknownTrainingOverlap: boolean;
   impact: {
     followingExperiments: {
       id: string;

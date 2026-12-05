@@ -10,9 +10,9 @@ import { modelAreaSchema } from "../models/area";
 import { classListSchema } from "../models/classes";
 import { IMAGE_SPLITS } from "../training/schema";
 import { DatasetManifestTooLargeError } from "./errors";
+import { MAX_DATASET_IMAGES } from "./limits";
 import { tagNameSchema } from "./schema";
 
-export const MAX_DATASET_IMAGES = 10_000;
 export const MAX_DATASET_MANIFEST_BYTES = 16 * 1024 * 1024;
 
 // On import, only memberships, annotations, and unclear flags are applied; detections and coverage are export-only.

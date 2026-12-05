@@ -42,7 +42,11 @@ export function IterationsTable({
   runs: TrainingRunOverview[];
   training: TrainingReadiness;
 }) {
-  useRouteRefresh(10_000);
+  useRouteRefresh(
+    10_000,
+    training.active !== null ||
+      versions.some((v) => v.comparison !== null && isReading(v.comparison)),
+  );
   const rows: {
     run: TrainingRunOverview | null;
     version: VersionOverview | null;
