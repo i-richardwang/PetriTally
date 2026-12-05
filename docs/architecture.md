@@ -43,4 +43,4 @@ Each experiment uses its pinned version when present. An active experiment witho
 
 ## Database schema
 
-Startup applies forward migrations in `web/drizzle/` via [database bootstrap](backend-architecture.md#persistence-and-startup). Applied migrations are immutable. Managed and offline deliveries reference `training_records`. Managed records link to `training_snapshots` and `training_snapshot_images`. Offline records can also declare image digests in `training_record_train_images` before those images are uploaded. Migration 0025 retains historical detection boxes and experiment pins for retired versions.
+Startup applies forward migrations in `web/drizzle/` via [database bootstrap](backend-architecture.md#persistence-and-startup). Applied migrations are immutable. Managed and offline deliveries reference `training_records`. Managed records link to `training_snapshots` and `training_snapshot_images`. Offline records can also declare image digests in `training_record_train_images` before those images are uploaded. Migration 0022 retains historical detection boxes and experiment pins for retired versions.

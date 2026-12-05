@@ -159,36 +159,8 @@
     {
       "idx": 22,
       "version": "7",
-      "when": 1796442354197,
-      "tag": "0022_experiment_model_lifecycle",
-      "breakpoints": true
-    },
-    {
-      "idx": 23,
-      "version": "7",
-      "when": 1796444063021,
-      "tag": "0023_unified_model_corpus",
-      "breakpoints": true
-    },
-    {
-      "idx": 24,
-      "version": "7",
-      "when": 1796454068710,
-      "tag": "0024_schema_hygiene_and_photo_inbox",
-      "breakpoints": true
-    },
-    {
-      "idx": 25,
-      "version": "7",
-      "when": 1796454069710,
-      "tag": "0025_unified_yolo_training_and_provenance",
-      "breakpoints": true
-    },
-    {
-      "idx": 26,
-      "version": "7",
       "when": 1796457362495,
-      "tag": "0026_scoped_api_and_mcp_unification",
+      "tag": "0022_domain_model_convergence",
       "breakpoints": true
     }
   ]
