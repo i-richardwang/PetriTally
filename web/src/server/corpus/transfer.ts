@@ -1,12 +1,12 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 
 import {
-  DatasetImportInvalidError,
+  CorpusImportInvalidError,
   TagConflictError,
 } from "../../domain/corpus/errors";
 import {
+  type CorpusManifest,
   checkManifestImageCount,
-  type DatasetManifest,
 } from "../../domain/corpus/manifest";
 import { classesAmong } from "../../domain/models/classes";
 import { canonicalJson } from "../../lib/json/canonical";
@@ -30,30 +30,35 @@ import { listManifestRecords } from "./records";
 import { insertLockedSamples, withTags } from "./samples";
 import { insertModelTag, lockCorpus, resolveTags } from "./tags";
 
-export async function readDatasetManifest(
-  name: string,
-): Promise<DatasetManifest | null> {
+export async function readCorpusManifest(
+  modelId: string,
+  tagName?: string,
+): Promise<CorpusManifest | null> {
   return snapshot(async (db) => {
     const [model] = await db
       .select(manifestModel)
       .from(models)
-      .where(eq(models.id, name));
-    if (model) return buildManifest(model, undefined, db);
-    const matches = await db
-      .select({
-        model: manifestModel,
-        tag: { id: modelSampleTags.id, name: modelSampleTags.name },
-      })
-      .from(modelSampleTags)
-      .innerJoin(models, eq(models.id, modelSampleTags.modelId))
-      .where(sql`lower(${modelSampleTags.name})=lower(${name})`)
-      .limit(2);
-    if (matches.length > 1)
-      throw new TagConflictError("Tag name occurs on multiple models");
-    const match = matches[0];
-    return match ? buildManifest(match.model, match.tag, db) : null;
+      .where(eq(models.id, modelId));
+    if (!model) return null;
+    if (tagName === undefined) return buildManifest(model, undefined, db);
+    const tag = await findTag(modelId, tagName, db);
+    return tag ? buildManifest(model, tag, db) : null;
   });
 }
+
+async function findTag(model: string, name: string, db: Executor) {
+  const [tag] = await db
+    .select({ id: modelSampleTags.id, name: modelSampleTags.name })
+    .from(modelSampleTags)
+    .where(
+      and(
+        eq(modelSampleTags.modelId, model),
+        sql`lower(${modelSampleTags.name})=lower(${name})`,
+      ),
+    );
+  return tag;
+}
+
 const manifestModel = {
   id: models.id,
   classes: models.classes,
@@ -63,7 +68,7 @@ const manifestModel = {
 export function corpusManifest(
   modelId: string,
   tagId?: string,
-): Promise<DatasetManifest> {
+): Promise<CorpusManifest> {
   return snapshot(async (db) => {
     const model = await requireModel(modelId, db);
     const [tag] = await resolveTags(modelId, tagId ? [tagId] : [], db);
@@ -71,10 +76,10 @@ export function corpusManifest(
   });
 }
 async function buildManifest(
-  model: DatasetManifest["model"],
+  model: CorpusManifest["model"],
   tag: { id: string; name: string } | undefined,
   db: Executor,
-): Promise<DatasetManifest> {
+): Promise<CorpusManifest> {
   const ids = tag ? [tag.id] : [];
   checkManifestImageCount(
     await db.$count(
@@ -84,7 +89,7 @@ async function buildManifest(
   );
   return {
     schemaVersion: 1,
-    dataset: tag?.name ?? model.id,
+    tag: tag?.name ?? null,
     model: { id: model.id, classes: model.classes, area: model.area },
     images: await listManifestRecords(model.id, db, ids, model.area),
   };
@@ -98,36 +103,25 @@ function listed(digests: string[]): string {
  * Additive-only import: rejects conflicting annotations, only adds `unclear` flags,
  * and ignores manifest detections, coverage, and model area in favor of local state.
  */
-export async function importDataset(
-  manifest: DatasetManifest,
+export async function importCorpus(
+  manifest: CorpusManifest,
   rejectExistingTag = false,
 ) {
   return transaction(async (db) => {
     const model = await lockCorpus(manifest.model.id, db);
     const addedAt = await operationTime(db);
     if (!classesAmong(manifest.model.classes, model.classes)) {
-      throw new DatasetImportInvalidError(
+      throw new CorpusImportInvalidError(
         `Model ${model.id} has classes ${listed(model.classes)}, not ${listed(manifest.model.classes)}`,
       );
     }
-    const isModelScope =
-      manifest.dataset.toLowerCase() === model.id.toLowerCase();
     let tag = null;
-    if (!isModelScope) {
-      const [existing] = await db
-        .select({ id: modelSampleTags.id })
-        .from(modelSampleTags)
-        .where(
-          and(
-            eq(modelSampleTags.modelId, model.id),
-            sql`lower(${modelSampleTags.name})=lower(${manifest.dataset})`,
-          ),
-        );
+    if (manifest.tag !== null) {
+      const existing = await findTag(model.id, manifest.tag, db);
       if (existing && rejectExistingTag)
         throw new TagConflictError("A tag with this name already exists");
       tag =
-        existing ??
-        (await insertModelTag(model.id, manifest.dataset, addedAt, db));
+        existing ?? (await insertModelTag(model.id, manifest.tag, addedAt, db));
     }
     const digests = manifest.images.map((image) => image.digest).sort();
     for (const digest of digests) await lockImage(digest, db);
@@ -148,7 +142,7 @@ export async function importDataset(
     );
     const missing = digests.filter((digest) => !stored.has(digest));
     if (missing.length > 0) {
-      throw new DatasetImportInvalidError(
+      throw new CorpusImportInvalidError(
         `Images are not stored: ${listed(missing)}`,
       );
     }
@@ -161,7 +155,7 @@ export async function importDataset(
       );
     });
     if (mismatched.length > 0) {
-      throw new DatasetImportInvalidError(
+      throw new CorpusImportInvalidError(
         `Images have other metadata here: ${listed(mismatched.map((image) => image.digest))}`,
       );
     }
@@ -200,7 +194,7 @@ export async function importDataset(
       });
       reviewing = reviewing.filter((i) => !byDigest.has(i.digest));
       if (conflicting.length > 0) {
-        throw new DatasetImportInvalidError(
+        throw new CorpusImportInvalidError(
           `Images are already reviewed for ${model.id}: ${listed(conflicting.map((image) => image.digest))}`,
         );
       }

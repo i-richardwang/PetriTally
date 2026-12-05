@@ -50,9 +50,7 @@ export async function resolveTags(model: string, ids: string[], db: Executor) {
     throw new CorpusNotFoundError("Unknown tag for this model");
   return selected;
 }
-function uniqueName<T>(model: string, name: string, write: () => Promise<T>) {
-  if (name.trim().toLowerCase() === model.toLowerCase())
-    throw new TagConflictError("Tag name cannot match the model ID");
+function uniqueName<T>(name: string, write: () => Promise<T>) {
   return refusingUnique(
     "model_sample_tags_name",
     () => new TagConflictError(`Tag already exists: ${name}`),
@@ -75,7 +73,7 @@ export async function insertModelTag(
   db: Executor,
 ) {
   return single(
-    await uniqueName(model, name, () =>
+    await uniqueName(name, () =>
       db
         .insert(tags)
         .values({ modelId: model, id: randomUUID(), name, createdAt })
@@ -93,7 +91,7 @@ export function renameModelTag(
 ) {
   return inTransaction(db, async (db) => {
     await lockCorpus(model, db);
-    const [row] = await uniqueName(model, name, () =>
+    const [row] = await uniqueName(name, () =>
       db
         .update(tags)
         .set({ name })

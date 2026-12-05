@@ -44,13 +44,13 @@ describe("API credentials", () => {
     ).toBe(null);
     expect(
       await apiRequestAuthorization(
-        "/api/transfer/datasets/x",
+        "/api/transfer/models/x",
         bearer(agent.secret),
       ),
     ).toBe(false);
     expect(
       await apiRequestAuthorization(
-        "/api/transfer/datasets/x",
+        "/api/transfer/models/x",
         bearer(both.secret),
       ),
     ).toBe(true);
@@ -64,11 +64,11 @@ describe("API credentials", () => {
       await apiRequestAuthorization("/api/agent/list-experiments", bearer()),
     ).toBe(null);
     expect(
-      await apiRequestAuthorization("/api/transfer/datasets/x", bearer()),
+      await apiRequestAuthorization("/api/transfer/models/x", bearer()),
     ).toBe(null);
     expect(
       await apiRequestAuthorization(
-        "/api/transfer/datasets/x",
+        "/api/transfer/models/x",
         bearer("vf_wrong"),
       ),
     ).toBe(false);

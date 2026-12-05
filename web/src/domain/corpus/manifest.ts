@@ -9,14 +9,14 @@ import { imageDigestSchema } from "../images/schema";
 import { modelAreaSchema } from "../models/area";
 import { classListSchema } from "../models/classes";
 import { IMAGE_SPLITS } from "../training/schema";
-import { DatasetManifestTooLargeError } from "./errors";
-import { MAX_DATASET_IMAGES } from "./limits";
+import { CorpusManifestTooLargeError } from "./errors";
+import { MAX_CORPUS_IMAGES } from "./limits";
 import { tagNameSchema } from "./schema";
 
-export const MAX_DATASET_MANIFEST_BYTES = 16 * 1024 * 1024;
+export const MAX_CORPUS_MANIFEST_BYTES = 16 * 1024 * 1024;
 
 // On import, only memberships, annotations, and unclear flags are applied; detections and coverage are export-only.
-const datasetManifestImageSchema = z
+const corpusManifestImageSchema = z
   .strictObject({
     digest: imageDigestSchema,
     width: z.int().positive(),
@@ -55,31 +55,21 @@ const datasetManifestImageSchema = z
     }
   });
 
-export const datasetManifestSchema = z
+export const corpusManifestSchema = z
   .strictObject({
     schemaVersion: z.literal(1),
-    dataset: z.union([resourceIdSchema, tagNameSchema]),
     model: z.strictObject({
       id: resourceIdSchema,
       classes: classListSchema,
       area: modelAreaSchema,
     }),
-    images: z.array(datasetManifestImageSchema).max(MAX_DATASET_IMAGES),
+    tag: tagNameSchema.nullable(),
+    images: z.array(corpusManifestImageSchema).max(MAX_CORPUS_IMAGES),
   })
-  .superRefine((dataset, context) => {
-    if (
-      dataset.dataset.toLowerCase() !== dataset.model.id.toLowerCase() &&
-      !tagNameSchema.safeParse(dataset.dataset).success
-    ) {
-      context.addIssue({
-        code: "custom",
-        path: ["dataset"],
-        message: "Archive scope must be a valid tag name",
-      });
-    }
-    const classes = new Set(dataset.model.classes);
+  .superRefine((manifest, context) => {
+    const classes = new Set(manifest.model.classes);
     const digests = new Set<string>();
-    dataset.images.forEach((image, imageIndex) => {
+    manifest.images.forEach((image, imageIndex) => {
       if (digests.has(image.digest)) {
         context.addIssue({
           code: "custom",
@@ -108,24 +98,24 @@ export const datasetManifestSchema = z
     });
   });
 
-export type DatasetManifest = z.infer<typeof datasetManifestSchema>;
+export type CorpusManifest = z.infer<typeof corpusManifestSchema>;
 
 export function checkManifestImageCount(count: number) {
-  if (count > MAX_DATASET_IMAGES)
-    throw new DatasetManifestTooLargeError(
-      `Dataset manifest exceeds ${MAX_DATASET_IMAGES} images`,
+  if (count > MAX_CORPUS_IMAGES)
+    throw new CorpusManifestTooLargeError(
+      `Corpus manifest exceeds ${MAX_CORPUS_IMAGES} images`,
     );
 }
 
-export function encodeDatasetManifest(
-  manifest: DatasetManifest,
+export function encodeCorpusManifest(
+  manifest: CorpusManifest,
 ): Uint8Array<ArrayBuffer> {
   checkManifestImageCount(manifest.images.length);
-  const document = datasetManifestSchema.parse(manifest);
+  const document = corpusManifestSchema.parse(manifest);
   const bytes = new TextEncoder().encode(`${JSON.stringify(document)}\n`);
-  if (bytes.byteLength > MAX_DATASET_MANIFEST_BYTES) {
-    throw new DatasetManifestTooLargeError(
-      `Dataset manifest exceeds ${MAX_DATASET_MANIFEST_BYTES / (1024 * 1024)} MiB`,
+  if (bytes.byteLength > MAX_CORPUS_MANIFEST_BYTES) {
+    throw new CorpusManifestTooLargeError(
+      `Corpus manifest exceeds ${MAX_CORPUS_MANIFEST_BYTES / (1024 * 1024)} MiB`,
     );
   }
   return bytes;

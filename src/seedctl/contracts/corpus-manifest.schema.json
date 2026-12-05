@@ -1,24 +1,11 @@
 {
-  "$id": "https://seedbuddy.local/contracts/dataset-manifest.schema.json",
+  "$id": "https://seedbuddy.local/contracts/corpus-manifest.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
   "properties": {
     "schemaVersion": {
       "type": "number",
       "const": 1
-    },
-    "dataset": {
-      "anyOf": [
-        {
-          "type": "string",
-          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
-        },
-        {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 80
-        }
-      ]
     },
     "model": {
       "type": "object",
@@ -51,6 +38,18 @@
         "area"
       ],
       "additionalProperties": false
+    },
+    "tag": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "images": {
       "maxItems": 10000,
@@ -466,8 +465,8 @@
   },
   "required": [
     "schemaVersion",
-    "dataset",
     "model",
+    "tag",
     "images"
   ],
   "additionalProperties": false

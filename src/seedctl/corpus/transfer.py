@@ -11,14 +11,15 @@ import httpx
 
 from seedctl.contracts.identifiers import RESOURCE_ID
 from seedctl.contracts.validation import outbound
-from seedctl.datasets.manifest import (
-    MAX_DATASET_MANIFEST_BYTES,
+from seedctl.corpus.manifest import (
+    MAX_CORPUS_MANIFEST_BYTES,
     BlobError,
-    DatasetManifest,
+    CorpusManifest,
     ManifestImage,
     blob_path,
-    encode_dataset_manifest,
+    encode_corpus_manifest,
     manifest_path,
+    normalize_tag,
     verified_blob,
 )
 from seedctl.io.files import atomic_file, verify_digest
@@ -29,13 +30,14 @@ MAX_IMAGE_BYTES = 64 * 1024 * 1024
 TRANSFER_TIMEOUT = httpx.Timeout(120.0, read=None, write=None)
 
 
-class DatasetTransferError(RuntimeError):
+class CorpusTransferError(RuntimeError):
     pass
 
 
 @dataclass(frozen=True)
 class PullReport:
-    dataset: str
+    model: str
+    tag: str | None
     kept: int
     downloaded: int
     replaced: int
@@ -47,16 +49,34 @@ class PullReport:
 
 @dataclass(frozen=True)
 class PushReport:
-    dataset: str
+    model: str
+    tag: str | None
     images: int
 
 
-def _dataset_url(dataset: str) -> str:
-    if not RESOURCE_ID.fullmatch(dataset) and not (
-        dataset == dataset.strip() and 1 <= len(dataset) <= 80
+def _model_url(model: str, tag: str | None = None) -> str:
+    if not RESOURCE_ID.fullmatch(model):
+        raise CorpusTransferError(f"Invalid model ID: {model}")
+    url = f"api/transfer/models/{model}"
+    return url if tag is None else f"{url}?tag={quote(tag, safe='')}"
+
+
+def _clean_tag(tag: str | None) -> str | None:
+    try:
+        return normalize_tag(tag)
+    except (TypeError, ValueError) as error:
+        raise CorpusTransferError(str(error)) from error
+
+
+def _check_scope(manifest: CorpusManifest, model: str, tag: str | None) -> None:
+    if manifest.model_id != model:
+        raise CorpusTransferError(
+            f"Manifest describes another model: {manifest.model_id}"
+        )
+    if (manifest.tag.casefold() if manifest.tag is not None else None) != (
+        tag.casefold() if tag is not None else None
     ):
-        raise DatasetTransferError(f"Invalid dataset name: {dataset}")
-    return f"api/transfer/datasets/{quote(dataset, safe='')}"
+        raise CorpusTransferError(f"Manifest describes another tag: {manifest.tag}")
 
 
 def _image_url(digest: str) -> str:
@@ -70,12 +90,12 @@ def _bounded_chunks(
         response.raise_for_status()
         declared = response.headers.get("content-length")
         if declared is not None and declared.isdigit() and int(declared) > limit:
-            raise DatasetTransferError(excessive)
+            raise CorpusTransferError(excessive)
         received = 0
         for chunk in response.iter_bytes(chunk_size=64 * 1024):
             received += len(chunk)
             if received > limit:
-                raise DatasetTransferError(excessive)
+                raise CorpusTransferError(excessive)
             yield chunk
 
 
@@ -100,7 +120,7 @@ def _download_blob(client: httpx.Client, image: ManifestImage, target: Path) -> 
                 handle.write(chunk)
             verify_digest(checksum.hexdigest(), digest)
             if received != image.bytes:
-                raise DatasetTransferError(
+                raise CorpusTransferError(
                     f"Blob size differs from the manifest: {digest}"
                 )
     finally:
@@ -114,50 +134,51 @@ def _download_blob(client: httpx.Client, image: ManifestImage, target: Path) -> 
 def _manifest_blob(data_root: Path, image: ManifestImage) -> Path:
     path = verified_blob(data_root, image.digest)
     if path.stat().st_size != image.bytes:
-        raise DatasetTransferError(
+        raise CorpusTransferError(
             f"Blob size differs from the manifest: {image.digest}"
         )
     return path
 
 
-def _fetch_manifest(client: httpx.Client, dataset: str) -> DatasetManifest:
+def _fetch_manifest(
+    client: httpx.Client, model: str, tag: str | None
+) -> CorpusManifest:
     contents = _bounded_get(
         client,
-        _dataset_url(dataset),
-        MAX_DATASET_MANIFEST_BYTES,
-        f"Manifest exceeds {MAX_DATASET_MANIFEST_BYTES} bytes",
+        _model_url(model, tag),
+        MAX_CORPUS_MANIFEST_BYTES,
+        f"Manifest exceeds {MAX_CORPUS_MANIFEST_BYTES} bytes",
     )
     try:
-        manifest = DatasetManifest.from_document(json.loads(contents))
+        manifest = CorpusManifest.from_document(json.loads(contents))
     except (TypeError, ValueError) as error:
-        raise DatasetTransferError(str(error)) from error
-    if manifest.dataset.casefold() != dataset.casefold():
-        raise DatasetTransferError(
-            f"Manifest describes another dataset: {manifest.dataset}"
-        )
+        raise CorpusTransferError(str(error)) from error
+    _check_scope(manifest, model, tag)
     return manifest
 
 
-def pull_dataset(
+def pull_corpus(
     server_url: str,
     token: str,
-    dataset: str,
+    model: str,
     output: str | Path,
     *,
+    tag: str | None = None,
     transport: httpx.BaseTransport | None = None,
 ) -> PullReport:
+    tag = _clean_tag(tag)
     root = Path(output)
     root.mkdir(parents=True, exist_ok=True)
     kept = downloaded = replaced = 0
     with authorized_client(
         server_url, token, timeout=TRANSFER_TIMEOUT, transport=transport
     ) as client:
-        manifest = _fetch_manifest(client, dataset)
+        manifest = _fetch_manifest(client, model, tag)
         for image in manifest.images:
             target = blob_path(root, image.digest)
             try:
                 _manifest_blob(root, image)
-            except (DatasetTransferError, BlobError):
+            except (CorpusTransferError, BlobError):
                 present = target.is_file()
                 _download_blob(client, image, target)
                 if present:
@@ -166,53 +187,56 @@ def pull_dataset(
                     downloaded += 1
             else:
                 kept += 1
-    with atomic_file(manifest_path(root, dataset)) as handle:
-        handle.write(encode_dataset_manifest(manifest.to_dict()))
-    return PullReport(dataset, kept, downloaded, replaced)
+    with atomic_file(manifest_path(root, model, manifest.tag)) as handle:
+        handle.write(encode_corpus_manifest(manifest.to_dict()))
+    return PullReport(model, manifest.tag, kept, downloaded, replaced)
 
 
-def _refused(response: httpx.Response) -> DatasetTransferError:
+def _refused(response: httpx.Response) -> CorpusTransferError:
     try:
         message = response.json()["error"]
     except (ValueError, KeyError, TypeError):
         message = response.text
-    return DatasetTransferError(f"Workbench refused the dataset: {message}")
+    return CorpusTransferError(f"Workbench refused the corpus: {message}")
 
 
-def push_dataset(
+def push_corpus(
     server_url: str,
     token: str,
-    dataset: str,
+    model: str,
     data_root: str | Path,
     *,
+    tag: str | None = None,
     transport: httpx.BaseTransport | None = None,
 ) -> PushReport:
+    tag = _clean_tag(tag)
     root = Path(data_root)
-    source = manifest_path(root, dataset)
     try:
-        document = outbound("dataset-manifest", json.loads(source.read_text()))
-        manifest = DatasetManifest.decode(document, "manifest")
-        manifest_bytes = encode_dataset_manifest(document)
-    except FileNotFoundError as error:
-        raise DatasetTransferError(f"No manifest for {dataset} in {root}") from error
-    except (TypeError, ValueError) as error:
-        raise DatasetTransferError(str(error)) from error
-    if manifest.dataset.casefold() != dataset.casefold():
-        raise DatasetTransferError(
-            f"Manifest describes another dataset: {manifest.dataset}"
+        source = manifest_path(root, model, tag)
+    except ValueError as error:
+        raise CorpusTransferError(str(error)) from error
+    try:
+        document = outbound(
+            "corpus-manifest", json.loads(source.read_text(encoding="utf-8"))
         )
+        manifest = CorpusManifest.decode(document, "manifest")
+        manifest_bytes = encode_corpus_manifest(document)
+    except FileNotFoundError as error:
+        raise CorpusTransferError(
+            f"No manifest for {model} (tag {tag!r}) in {root}"
+        ) from error
+    except (TypeError, ValueError) as error:
+        raise CorpusTransferError(str(error)) from error
+    _check_scope(manifest, model, tag)
     blobs = [_manifest_blob(root, image) for image in manifest.images]
     with authorized_client(
         server_url, token, timeout=TRANSFER_TIMEOUT, transport=transport
     ) as client:
-        if manifest.dataset.casefold() != manifest.model_id.casefold():
-            existing = client.get(_dataset_url(dataset))
-            if (
-                existing.status_code == 200
-                and existing.json()["model"]["id"] == manifest.model_id
-            ):
-                raise DatasetTransferError(f"Tag {dataset} already exists there")
-            if existing.status_code not in (200, 404, 409):
+        if manifest.tag is not None:
+            existing = client.get(_model_url(model, manifest.tag))
+            if existing.status_code in (200, 422):
+                raise CorpusTransferError(f"Tag {manifest.tag} already exists there")
+            if existing.status_code != 404:
                 existing.raise_for_status()
         for image, path in zip(manifest.images, blobs, strict=True):
             response = client.put(
@@ -224,11 +248,11 @@ def push_dataset(
                 raise _refused(response)
             response.raise_for_status()
         response = client.put(
-            _dataset_url(manifest.dataset),
+            _model_url(model),
             content=manifest_bytes,
             headers={"Content-Type": "application/json"},
         )
-        if response.status_code in (400, 409):
+        if response.status_code in (400, 404, 409):
             raise _refused(response)
         response.raise_for_status()
-    return PushReport(dataset, len(manifest.images))
+    return PushReport(model, manifest.tag, len(manifest.images))

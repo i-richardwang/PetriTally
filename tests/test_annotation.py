@@ -10,7 +10,7 @@ from conftest import (
 )
 
 from seedctl.contracts.validation import validate_wire_contract
-from seedctl.datasets.manifest import load_dataset_manifest
+from seedctl.corpus.manifest import load_corpus_manifest
 
 CONTRACT_FIXTURE = Path(__file__).parent / "fixtures" / "contracts" / "annotation.json"
 
@@ -26,7 +26,7 @@ def test_manifest_annotated_keeps_only_annotated_images(tmp_path: Path) -> None:
         ],
     )
 
-    annotated = load_dataset_manifest(manifest).annotated
+    annotated = load_corpus_manifest(manifest).annotated
 
     assert [image.digest for image in annotated] == ["1" * 64]
     annotation = annotated[0].annotation
@@ -51,7 +51,7 @@ def test_annotation_must_describe_its_manifest_image(tmp_path: Path) -> None:
         [manifest_entry("1" * 64, annotation=annotation_document("2" * 64))],
     )
     with pytest.raises(ValueError, match="describes another image"):
-        load_dataset_manifest(manifest)
+        load_corpus_manifest(manifest)
 
 
 def test_annotation_classes_belong_to_the_manifest_model(tmp_path: Path) -> None:
@@ -65,13 +65,13 @@ def test_annotation_classes_belong_to_the_manifest_model(tmp_path: Path) -> None
     )
 
     with pytest.raises(ValueError, match="unknown class: germinated"):
-        load_dataset_manifest(manifest)
+        load_corpus_manifest(manifest)
 
 
 def test_manifest_rejects_images_without_pixel_dimensions(tmp_path: Path) -> None:
     manifest = write_manifest(tmp_path, "batch", [manifest_entry("1" * 64, width=0)])
     with pytest.raises(ValueError, match=r"images\[0\].width.*shared contract"):
-        load_dataset_manifest(manifest)
+        load_corpus_manifest(manifest)
 
 
 def test_unversioned_annotation_is_rejected() -> None:

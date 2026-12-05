@@ -1,9 +1,9 @@
 # seedctl
 
-Operator CLI and native Worker runtime for [SeedBuddy](../README.md). Runs inference and training Workers, transfers datasets, and executes local detection/training.
+Operator CLI and native Worker runtime for [SeedBuddy](../README.md). Runs inference and training Workers, transfers model corpora, and executes local detection/training.
 
 - Background Worker services use `launchd` (macOS only); on Linux and Windows, run foreground Workers with `seedctl worker run`.
-- `dataset`, `recognize`, `traditional`, `training`, and `models` commands run on any Python 3.11+ host.
+- `corpus`, `recognize`, `traditional`, `training`, and `models` commands run on any Python 3.11+ host.
 
 ## Install
 
@@ -38,24 +38,26 @@ seedctl worker list | status | doctor | logs --follow | start | restart | stop <
 
 ## Corpus transfer
 
-Requires a `Dataset transfer` API key (`SEEDBUDDY_SERVER_URL`, `SEEDBUDDY_API_KEY`; see [Dataset transfer](domain.md#dataset-transfer)):
+Requires a `Corpus transfer` API key (`SEEDBUDDY_SERVER_URL`, `SEEDBUDDY_API_KEY`; see [Corpus transfer](domain.md#corpus-transfer)):
 
 ```bash
-seedctl dataset pull --dataset fixtures --data-root data
-seedctl dataset push --dataset fixtures --data-root data
-seedctl dataset export-yolo --dataset fixtures --data-root data \
+seedctl corpus pull --model seed-detector --tag fixtures --data-root data
+seedctl corpus push --model seed-detector --tag fixtures --data-root data
+seedctl corpus export-yolo --model seed-detector --tag fixtures --data-root data \
   --output output/datasets/fixtures-yolo --validation-fraction 0.2 --seed 42
 ```
 
-Pass a model ID for the full corpus or a unique tag name for a subset. Pull and push always take the original name. The data root uses the same bounded manifest filename and content-addressed blob paths as a workbench ZIP. Reads verify blob SHA-256 digests. See [Dataset transfer](domain.md#dataset-transfer).
+Use `--model` on every command in this group. Omit `--tag` for the whole corpus or pass a tag name for a subset. Pull stores the server’s canonical tag spelling. Use that spelling for subsequent local commands. The data root uses the same bounded manifest filename and content-addressed blob paths as a workbench ZIP. Reads verify blob SHA-256 digests. See [Corpus transfer](domain.md#corpus-transfer).
 
 ## Local detection and traditional training
 
 ```bash
-seedctl recognize --dataset fixtures --data-root data --output output/recognition
-seedctl traditional evaluate --dataset fixtures --data-root data
-seedctl traditional train --dataset fixtures --data-root data --output output/models/traditional-candidate
+seedctl recognize --model seed-detector --tag fixtures --data-root data --output output/recognition
+seedctl traditional evaluate --model seed-detector --tag fixtures --data-root data
+seedctl traditional train --model seed-detector --tag fixtures --data-root data --output output/models/traditional-candidate
 ```
+
+Use `--candidate-model <file.json>` with `recognize` or `traditional evaluate` to supply custom candidate scoring parameters.
 
 ## Training and model delivery
 
@@ -74,7 +76,7 @@ Frames scale their longer edge to `imgsz` and slice into `tile × tile` windows 
 
 ### CLI commands
 
-Managed training takes a model ID in `model`, optional tag IDs in `tags`, and a complete `recipe`. Workers receive the frozen snapshot through protocol revision 3. For local training, supply the pulled manifest’s scope name in `dataset` and the same recipe. Both workflows record the exported training digests in new bundle provenance. Resuming a local run preserves its original dataset declaration and run ID.
+Managed training takes a model ID in `model`, optional tag IDs in `tags`, and a complete `recipe`. Workers receive the frozen snapshot through protocol revision 3. For local training, supply the model ID in `model`, an optional tag name in `tag`, and the same `recipe`. Both workflows record the exported training digests in new bundle provenance. Resuming a local run preserves its original corpus declaration and run ID.
 
 ```bash
 # Local training & resume (input.json must match canonical spec + manifest)

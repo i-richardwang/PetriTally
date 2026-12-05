@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from seedctl.datasets.manifest import (
+from seedctl.corpus.manifest import (
     MANIFEST_SCHEMA_VERSION,
     blob_path,
     manifest_path,
@@ -96,15 +96,15 @@ def manifest_entry(
 
 
 def manifest_document(
-    dataset: str,
+    model_id: str,
     images: list[dict[str, Any]],
     *,
-    model_id: str = "seed-detector",
+    tag: str | None = None,
     classes: list[str] | None = None,
 ) -> dict[str, Any]:
     return {
         "schemaVersion": MANIFEST_SCHEMA_VERSION,
-        "dataset": dataset,
+        "tag": tag,
         "model": {
             "id": model_id,
             "classes": classes if classes is not None else list(SEED_CLASSES),
@@ -116,20 +116,20 @@ def manifest_document(
 
 def write_manifest(
     data_root: Path,
-    dataset: str,
+    model_id: str,
     images: list[dict[str, Any]],
     *,
-    model_id: str = "seed-detector",
+    tag: str | None = None,
     classes: list[str] | None = None,
 ) -> Path:
-    path = manifest_path(data_root, dataset)
+    path = manifest_path(data_root, model_id, tag)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         json.dumps(
             manifest_document(
-                dataset,
+                model_id,
                 images,
-                model_id=model_id,
+                tag=tag,
                 classes=classes,
             )
         ),

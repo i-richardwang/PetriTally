@@ -7,23 +7,24 @@ import httpx
 import pytest
 from conftest import annotation_document, manifest_document, manifest_entry
 
-from seedctl.datasets.manifest import (
-    MAX_DATASET_MANIFEST_BYTES,
+from seedctl.corpus.manifest import (
+    MAX_CORPUS_MANIFEST_BYTES,
     BlobError,
-    DatasetManifest,
+    CorpusManifest,
+    archive_filename,
     blob_path,
-    encode_dataset_manifest,
-    load_dataset_manifest,
+    encode_corpus_manifest,
+    load_corpus_manifest,
     manifest_path,
     verified_blob,
 )
-from seedctl.datasets.transfer import (
+from seedctl.corpus.transfer import (
     MAX_IMAGE_BYTES,
-    DatasetTransferError,
+    CorpusTransferError,
     PullReport,
     PushReport,
-    pull_dataset,
-    push_dataset,
+    pull_corpus,
+    push_corpus,
 )
 
 IMAGE_A = b"image a"
@@ -31,17 +32,17 @@ IMAGE_B = b"image b"
 DIGEST_A = hashlib.sha256(IMAGE_A).hexdigest()
 DIGEST_B = hashlib.sha256(IMAGE_B).hexdigest()
 CONTRACT_FIXTURE = (
-    Path(__file__).parent / "fixtures" / "contracts" / "dataset-manifest.json"
+    Path(__file__).parent / "fixtures" / "contracts" / "corpus-manifest.json"
 )
 
 
-def test_shared_dataset_manifest_contract() -> None:
-    dataset = DatasetManifest.from_document(
+def test_shared_corpus_manifest_contract() -> None:
+    manifest = CorpusManifest.from_document(
         json.loads(CONTRACT_FIXTURE.read_text(encoding="utf-8"))
     )
 
-    assert dataset.dataset == "seed-set"
-    assert dataset.images[0].annotation is not None
+    assert manifest.tag == "Spring"
+    assert manifest.images[0].annotation is not None
 
 
 def _manifest() -> dict[str, Any]:
@@ -63,55 +64,55 @@ def test_manifest_says_which_photographs_are_unclear() -> None:
     document = _manifest()
     document["images"][0]["unclear"] = True
 
-    manifest = DatasetManifest.from_document(document)
+    manifest = CorpusManifest.from_document(document)
     marked, unsaid = manifest.images
 
     assert marked.unclear is True
     assert unsaid.unclear is False
 
-    encoded = json.loads(encode_dataset_manifest(manifest.to_dict()))
+    encoded = json.loads(encode_corpus_manifest(manifest.to_dict()))
     assert [image["unclear"] for image in encoded["images"]] == [True, False]
 
     malformed = _manifest()
     malformed["images"][0]["unclear"] = "yes"
     with pytest.raises((ValueError, TypeError), match=r"manifest.images\[0\].unclear"):
-        DatasetManifest.from_document(malformed)
+        CorpusManifest.from_document(malformed)
 
 
 def test_manifest_documents_are_valid_and_belong_to_their_image() -> None:
     malformed = _manifest()
     malformed["images"][0]["detection"] = {"schemaVersion": 1}
     with pytest.raises(ValueError, match=r"manifest.images\[0\].detection"):
-        DatasetManifest.from_document(malformed)
+        CorpusManifest.from_document(malformed)
 
     mismatched = _manifest()
     mismatched["images"][0]["annotation"]["image"]["height"] += 1
     with pytest.raises(ValueError, match="dimensions differ"):
-        DatasetManifest.from_document(mismatched)
+        CorpusManifest.from_document(mismatched)
 
     unknown_class = _manifest()
     unknown_class["images"][0]["annotation"]["instances"][0]["class"] = "mould"
     with pytest.raises(ValueError, match="unknown class: mould"):
-        DatasetManifest.from_document(unknown_class)
+        CorpusManifest.from_document(unknown_class)
 
     oversized_image = _manifest()
     oversized_image["images"][0]["bytes"] = MAX_IMAGE_BYTES + 1
     with pytest.raises(
         ValueError, match=r"manifest.images\[0\].bytes.*shared contract"
     ):
-        DatasetManifest.from_document(oversized_image)
+        CorpusManifest.from_document(oversized_image)
 
 
 def test_manifest_encoding_is_canonical_and_bounded() -> None:
     document = _manifest()
-    encoded = encode_dataset_manifest(DatasetManifest.from_document(document).to_dict())
+    encoded = encode_corpus_manifest(CorpusManifest.from_document(document).to_dict())
     assert json.loads(encoded) == document
     assert encoded.endswith(b"\n")
     assert b": " not in encoded
 
-    document["images"][0]["filename"] = "x" * MAX_DATASET_MANIFEST_BYTES
-    with pytest.raises(ValueError, match=f"exceeds {MAX_DATASET_MANIFEST_BYTES} bytes"):
-        encode_dataset_manifest(DatasetManifest.from_document(document).to_dict())
+    document["images"][0]["filename"] = "x" * MAX_CORPUS_MANIFEST_BYTES
+    with pytest.raises(ValueError, match=f"exceeds {MAX_CORPUS_MANIFEST_BYTES} bytes"):
+        encode_corpus_manifest(CorpusManifest.from_document(document).to_dict())
 
 
 def _server(
@@ -126,7 +127,7 @@ def _server(
     def handle(request: httpx.Request) -> httpx.Response:
         requests.append(request.url.path)
         assert request.headers["Authorization"] == "Bearer secret"
-        if request.url.path == f"/api/transfer/datasets/{document['dataset']}":
+        if request.url.path == f"/api/transfer/models/{document['model']['id']}":
             return httpx.Response(200, json=document)
         digest = request.url.path.removeprefix("/api/transfer/images/")
         if digest in served:
@@ -137,7 +138,7 @@ def _server(
 
 
 def _pull(root: Path, handle) -> PullReport:
-    return pull_dataset(
+    return pull_corpus(
         "https://workbench.example",
         "secret",
         "seeds",
@@ -152,19 +153,19 @@ def test_pull_materializes_blobs_and_the_manifest(tmp_path: Path) -> None:
 
     report = _pull(root, handle)
 
-    assert report == PullReport("seeds", kept=0, downloaded=2, replaced=0)
+    assert report == PullReport("seeds", None, kept=0, downloaded=2, replaced=0)
     assert report.images == 2
     assert blob_path(root, DIGEST_A).read_bytes() == IMAGE_A
     assert blob_path(root, DIGEST_B).read_bytes() == IMAGE_B
-    manifest = root / "datasets" / "seeds.json"
+    manifest = root / "corpora" / "seeds" / "corpus.json"
     assert json.loads(manifest.read_text()) == _manifest()
     assert requests == [
-        "/api/transfer/datasets/seeds",
+        "/api/transfer/models/seeds",
         f"/api/transfer/images/{DIGEST_A}",
         f"/api/transfer/images/{DIGEST_B}",
     ]
-    assert sorted(child.name for child in root.iterdir()) == ["blobs", "datasets"]
-    annotated = load_dataset_manifest(manifest).annotated
+    assert sorted(child.name for child in root.iterdir()) == ["blobs", "corpora"]
+    annotated = load_corpus_manifest(manifest).annotated
     assert [image.digest for image in annotated] == [DIGEST_A]
     assert annotated[0].split == "train"
     assert verified_blob(root, DIGEST_A) == blob_path(root, DIGEST_A)
@@ -176,10 +177,10 @@ def test_pull_keeps_blobs_that_verify(tmp_path: Path) -> None:
     present.write_bytes(IMAGE_A)
     handle, requests = _server(blobs={DIGEST_B: IMAGE_B})
 
-    assert _pull(tmp_path, handle) == PullReport("seeds", 1, 1, 0)
+    assert _pull(tmp_path, handle) == PullReport("seeds", None, 1, 1, 0)
 
     assert requests == [
-        "/api/transfer/datasets/seeds",
+        "/api/transfer/models/seeds",
         f"/api/transfer/images/{DIGEST_B}",
     ]
     assert blob_path(tmp_path, DIGEST_B).read_bytes() == IMAGE_B
@@ -191,10 +192,10 @@ def test_pull_replaces_a_cached_blob_that_fails_verification(tmp_path: Path) -> 
     corrupted.write_bytes(b"bit rot")
     handle, requests = _server()
 
-    assert _pull(tmp_path, handle) == PullReport("seeds", 0, 1, 1)
+    assert _pull(tmp_path, handle) == PullReport("seeds", None, 0, 1, 1)
 
     assert requests == [
-        "/api/transfer/datasets/seeds",
+        "/api/transfer/models/seeds",
         f"/api/transfer/images/{DIGEST_A}",
         f"/api/transfer/images/{DIGEST_B}",
     ]
@@ -224,7 +225,7 @@ def test_pull_rejects_corrupted_images(tmp_path: Path) -> None:
     assert blob_path(tmp_path, DIGEST_A).read_bytes() == IMAGE_A
     assert not blob_path(tmp_path, DIGEST_B).exists()
     assert not blob_path(tmp_path, DIGEST_B).parent.exists()
-    assert not (tmp_path / "datasets").exists()
+    assert not (tmp_path / "corpora").exists()
 
 
 def test_pull_rejects_a_blob_size_that_differs_from_the_manifest(
@@ -234,11 +235,11 @@ def test_pull_rejects_a_blob_size_that_differs_from_the_manifest(
     manifest["images"][0]["bytes"] = len(IMAGE_A) + 1
     handle, _ = _server(manifest=manifest)
 
-    with pytest.raises(DatasetTransferError, match="size differs"):
+    with pytest.raises(CorpusTransferError, match="size differs"):
         _pull(tmp_path, handle)
 
     assert not blob_path(tmp_path, DIGEST_A).exists()
-    assert not (tmp_path / "datasets").exists()
+    assert not (tmp_path / "corpora").exists()
 
 
 def test_pull_rejects_invalid_manifest_entries(tmp_path: Path) -> None:
@@ -246,10 +247,10 @@ def test_pull_rejects_invalid_manifest_entries(tmp_path: Path) -> None:
     manifest["images"][1]["digest"] = "not-a-digest"
     handle, requests = _server(manifest=manifest)
     with pytest.raises(
-        DatasetTransferError, match=r"manifest.images\[1\].digest.*shared contract"
+        CorpusTransferError, match=r"manifest.images\[1\].digest.*shared contract"
     ):
         _pull(tmp_path, handle)
-    assert requests == ["/api/transfer/datasets/seeds"]
+    assert requests == ["/api/transfer/models/seeds"]
     assert list(tmp_path.iterdir()) == []
 
 
@@ -258,7 +259,7 @@ def test_pull_propagates_http_errors(tmp_path: Path) -> None:
     with pytest.raises(httpx.HTTPStatusError):
         _pull(tmp_path, handle)
     assert not blob_path(tmp_path, DIGEST_A).exists()
-    assert not (tmp_path / "datasets").exists()
+    assert not (tmp_path / "corpora").exists()
 
 
 def test_pull_rejects_unknown_schema_versions(tmp_path: Path) -> None:
@@ -266,15 +267,15 @@ def test_pull_rejects_unknown_schema_versions(tmp_path: Path) -> None:
     manifest["schemaVersion"] = 99
     handle, requests = _server(manifest=manifest)
     with pytest.raises(
-        DatasetTransferError, match="manifest.schemaVersion.*shared contract"
+        CorpusTransferError, match="manifest.schemaVersion.*shared contract"
     ):
         _pull(tmp_path, handle)
-    assert requests == ["/api/transfer/datasets/seeds"]
+    assert requests == ["/api/transfer/models/seeds"]
     assert list(tmp_path.iterdir()) == []
 
 
 def test_failed_pull_leaves_the_previous_manifest_untouched(tmp_path: Path) -> None:
-    manifest = tmp_path / "datasets" / "seeds.json"
+    manifest = tmp_path / "corpora" / "seeds" / "corpus.json"
     manifest.parent.mkdir(parents=True)
     manifest.write_text("previous")
     handle, _ = _server(blobs={DIGEST_A: IMAGE_A, DIGEST_B: b"tampered"})
@@ -283,11 +284,11 @@ def test_failed_pull_leaves_the_previous_manifest_untouched(tmp_path: Path) -> N
         _pull(tmp_path, handle)
 
     assert manifest.read_text() == "previous"
-    assert [child.name for child in manifest.parent.iterdir()] == ["seeds.json"]
+    assert [child.name for child in manifest.parent.iterdir()] == ["corpus.json"]
 
 
 def test_pull_replaces_the_previous_manifest(tmp_path: Path) -> None:
-    manifest = tmp_path / "datasets" / "seeds.json"
+    manifest = tmp_path / "corpora" / "seeds" / "corpus.json"
     manifest.parent.mkdir(parents=True)
     manifest.write_text("previous")
     handle, _ = _server()
@@ -295,7 +296,7 @@ def test_pull_replaces_the_previous_manifest(tmp_path: Path) -> None:
     _pull(tmp_path, handle)
 
     assert json.loads(manifest.read_text()) == _manifest()
-    assert [child.name for child in manifest.parent.iterdir()] == ["seeds.json"]
+    assert [child.name for child in manifest.parent.iterdir()] == ["corpus.json"]
 
 
 def _data_root(root: Path, document: dict[str, Any] | None = None) -> None:
@@ -303,29 +304,22 @@ def _data_root(root: Path, document: dict[str, Any] | None = None) -> None:
         path = blob_path(root, digest)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(image)
-    manifest = root / "datasets" / "seeds.json"
+    document = _manifest() if document is None else document
+    manifest = manifest_path(root, document["model"]["id"], document["tag"])
     manifest.parent.mkdir(parents=True, exist_ok=True)
-    manifest.write_text(json.dumps(_manifest() if document is None else document))
+    manifest.write_text(json.dumps(document))
 
 
-def _receiver(
-    *, dataset: str = "seeds", existing: bool = False, refusal: str | None = None
-):
+def _receiver(*, model: str = "seeds"):
     received: list[tuple[str, str, bytes]] = []
 
     def handle(request: httpx.Request) -> httpx.Response:
         assert request.headers["Authorization"] == "Bearer secret"
         received.append((request.method, request.url.path, request.content))
-        if request.url.path == f"/api/transfer/datasets/{dataset}":
+        if request.url.path == f"/api/transfer/models/{model}":
             if request.method == "GET":
-                return (
-                    httpx.Response(200, json=_manifest())
-                    if existing
-                    else httpx.Response(404)
-                )
-            if refusal is not None:
-                return httpx.Response(409, json={"error": refusal})
-            return httpx.Response(201, json={"dataset": {"id": dataset}})
+                return httpx.Response(404)
+            return httpx.Response(201, json={"modelId": model, "tagId": None})
         assert request.method == "PUT"
         assert request.headers["Content-Type"] == "image/avif"
         digest = request.url.path.removeprefix("/api/transfer/images/")
@@ -335,69 +329,174 @@ def _receiver(
     return handle, received
 
 
-def _push(root: Path, handle) -> PushReport:
-    return push_dataset(
+def _push(root: Path, handle, tag: str | None = None) -> PushReport:
+    return push_corpus(
         "https://workbench.example",
         "secret",
         "seeds",
         root,
+        tag=tag,
         transport=httpx.MockTransport(handle),
     )
 
 
-def test_long_unicode_tag_roundtrips(tmp_path: Path) -> None:
-    tag = "春" * 40
-    document = _manifest()
-    document["dataset"] = tag
-    serve, _ = _server(manifest=document)
-    args = ("https://workbench.example", "secret", tag, tmp_path)
-    assert pull_dataset(*args, transport=httpx.MockTransport(serve)).downloaded == 2
-    path = manifest_path(tmp_path, tag)
-    assert path.name == "%E6%98%A5" * 17 + "%E6%98-424ce0789ab5890a.json"
-    assert (
-        manifest_path(tmp_path, "AZaz09!'()*~-_. /").name
-        == "AZaz09!'()*~-_.%20%2F.json"
-    )
-    assert load_dataset_manifest(path).dataset == tag
-    receive, received = _receiver(dataset=tag)
-    assert push_dataset(*args, transport=httpx.MockTransport(receive)) == PushReport(
-        tag, 2
-    )
-    assert json.loads(received[-1][2]) == document
+def test_paths_and_download_names_match_the_web_zip_layout(tmp_path: Path) -> None:
+    fixture = Path(__file__).parent / "fixtures/corpus-layout.json"
+    for item in json.loads(fixture.read_text(encoding="utf-8")):
+        assert archive_filename(item["model"], item["tag"]) == item["filename"]
+        assert (
+            manifest_path(tmp_path, item["model"], item["tag"])
+            == tmp_path / item["path"]
+        )
+
+
+def test_model_and_tag_scopes_roundtrip_independently(tmp_path: Path) -> None:
+    source = {}
+    destination = {}
+    args = ("https://workbench.example", "secret")
+    for model in ("seeds", "flowers"):
+        for tag in (None, "Spring", model, "春" * 40, "a & b/"):
+            source[model, tag] = manifest_document(model, [], tag=tag)
+
+    def handle(request: httpx.Request, store: dict) -> httpx.Response:
+        model = request.url.path.removeprefix("/api/transfer/models/")
+        tag = request.url.params.get("tag")
+        if request.method == "GET":
+            for (owner, name), document in store.items():
+                if model == owner and (
+                    name == tag or (name and tag and name.casefold() == tag.casefold())
+                ):
+                    return httpx.Response(200, json=document)
+            return httpx.Response(404)
+        assert request.method == "PUT" and not request.url.query
+        document = json.loads(request.content)
+        assert document["model"]["id"] == model
+        key = model, document["tag"]
+        if document["tag"] is not None and key in store:
+            return httpx.Response(409, json={"error": "Tag already exists"})
+        store[key] = document
+        return httpx.Response(201, json={"modelId": model, "tagId": document["tag"]})
+
+    for (model, tag), document in source.items():
+        report = pull_corpus(
+            *args,
+            model,
+            tmp_path,
+            tag=tag.lower() if tag else None,
+            transport=httpx.MockTransport(lambda req: handle(req, source)),
+        )
+        assert (report.model, report.tag) == (model, tag)
+        path = manifest_path(tmp_path, model, tag)
+        assert json.loads(path.read_text()) == document
+        assert push_corpus(
+            *args,
+            model,
+            tmp_path,
+            tag=tag,
+            transport=httpx.MockTransport(lambda req: handle(req, destination)),
+        ) == PushReport(model, tag, 0)
+    assert destination == source
+
+
+@pytest.mark.parametrize(
+    "model,tag", [("other", None), ("seeds", "seeds"), ("seeds", "Spring")]
+)
+def test_transfer_rejects_a_mismatched_manifest_scope(tmp_path: Path, model, tag):
+    document = manifest_document(model, [], tag=tag)
+    with pytest.raises(CorpusTransferError, match="another"):
+        _pull(tmp_path, lambda _: httpx.Response(200, json=document))
+    path = manifest_path(tmp_path, "seeds")
+    assert not path.exists()
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps(document))
+    handle, requests = _receiver()
+    with pytest.raises(CorpusTransferError, match="another"):
+        _push(tmp_path, handle)
+    assert requests == []
 
 
 def test_push_sends_every_blob_and_then_the_manifest(tmp_path: Path) -> None:
     _data_root(tmp_path)
     handle, received = _receiver()
 
-    assert _push(tmp_path, handle) == PushReport("seeds", 2)
+    assert _push(tmp_path, handle) == PushReport("seeds", None, 2)
 
     assert [(method, path) for method, path, _ in received] == [
-        ("GET", "/api/transfer/datasets/seeds"),
         ("PUT", f"/api/transfer/images/{DIGEST_A}"),
         ("PUT", f"/api/transfer/images/{DIGEST_B}"),
-        ("PUT", "/api/transfer/datasets/seeds"),
+        ("PUT", "/api/transfer/models/seeds"),
     ]
-    assert received[1][2] == IMAGE_A
-    assert json.loads(received[3][2]) == _manifest()
+    assert received[0][2] == IMAGE_A
+    assert json.loads(received[-1][2]) == _manifest()
 
 
-def test_push_refuses_before_sending_when_the_dataset_exists(tmp_path: Path) -> None:
+@pytest.mark.parametrize("status", [200, 422])
+def test_push_refuses_before_sending_when_the_tag_exists(
+    tmp_path: Path, status: int
+) -> None:
+    _data_root(tmp_path, {**_manifest(), "tag": "Spring"})
+    received: list[str] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        received.append(request.method)
+        if request.method == "GET":
+            return httpx.Response(status, json={"error": "too large"})
+        raise AssertionError(f"unexpected {request.method}")
+
+    with pytest.raises(CorpusTransferError, match="already exists"):
+        _push(tmp_path, handle, tag="Spring")
+
+    assert received == ["GET"]
+
+
+@pytest.mark.parametrize("status", [400, 404, 409])
+def test_push_reports_a_refused_manifest(tmp_path: Path, status: int) -> None:
     _data_root(tmp_path)
-    handle, received = _receiver(existing=True)
 
-    with pytest.raises(DatasetTransferError, match="already exists"):
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/transfer/models/seeds":
+            return httpx.Response(status, json={"error": "Unknown model: seeds"})
+        return httpx.Response(200, json={"digest": "ok"})
+
+    with pytest.raises(CorpusTransferError, match="Unknown model: seeds"):
         _push(tmp_path, handle)
 
-    assert [method for method, _, _ in received] == ["GET"]
 
+def test_transfer_normalizes_and_validates_tag_names(tmp_path: Path) -> None:
+    document = manifest_document("seeds", [], tag="Spring")
+    seen_queries: list[str | None] = []
 
-def test_push_reports_a_refused_manifest(tmp_path: Path) -> None:
-    _data_root(tmp_path)
-    handle, _ = _receiver(refusal="Unknown model: seed-detector")
+    def handle(request: httpx.Request) -> httpx.Response:
+        seen_queries.append(request.url.params.get("tag"))
+        return httpx.Response(200, json=document)
 
-    with pytest.raises(DatasetTransferError, match="Unknown model"):
-        _push(tmp_path, handle)
+    report = pull_corpus(
+        "https://workbench.example",
+        "secret",
+        "seeds",
+        tmp_path,
+        tag="  Spring  ",
+        transport=httpx.MockTransport(handle),
+    )
+    assert report == PullReport("seeds", "Spring", 0, 0, 0)
+    assert seen_queries == ["Spring"]
+    assert manifest_path(tmp_path, "seeds", "  Spring  ").is_file()
+
+    def unexpected(_: httpx.Request) -> httpx.Response:
+        raise AssertionError("should not request")
+
+    for invalid in ("", "   ", "a" * 81):
+        with pytest.raises(ValueError, match="Invalid tag name"):
+            manifest_path(tmp_path, "seeds", invalid)
+        with pytest.raises(CorpusTransferError, match="Invalid tag name"):
+            pull_corpus(
+                "https://workbench.example",
+                "secret",
+                "seeds",
+                tmp_path,
+                tag=invalid,
+                transport=httpx.MockTransport(unexpected),
+            )
 
 
 def test_push_verifies_blobs_before_sending_anything(tmp_path: Path) -> None:
@@ -419,7 +518,7 @@ def test_push_verifies_manifest_blob_sizes_before_sending_anything(
     _data_root(tmp_path, document)
     handle, received = _receiver()
 
-    with pytest.raises(DatasetTransferError, match="size differs"):
+    with pytest.raises(CorpusTransferError, match="size differs"):
         _push(tmp_path, handle)
 
     assert received == []
@@ -428,7 +527,7 @@ def test_push_verifies_manifest_blob_sizes_before_sending_anything(
 def test_push_requires_a_local_manifest(tmp_path: Path) -> None:
     handle, received = _receiver()
 
-    with pytest.raises(DatasetTransferError, match="No manifest"):
+    with pytest.raises(CorpusTransferError, match="No manifest"):
         _push(tmp_path, handle)
 
     assert received == []
@@ -438,7 +537,7 @@ def test_push_requires_a_local_manifest(tmp_path: Path) -> None:
 def test_pull_bounds_streamed_blobs_and_preserves_cached_bytes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, declared: bool
 ) -> None:
-    from seedctl.datasets import transfer
+    from seedctl.corpus import transfer
 
     monkeypatch.setattr(transfer, "MAX_IMAGE_BYTES", 4)
     cached = blob_path(tmp_path, DIGEST_A)
@@ -451,17 +550,17 @@ def test_pull_bounds_streamed_blobs_and_preserves_cached_bytes(
             yield b"def"
 
     def server(request: httpx.Request) -> httpx.Response:
-        if "/datasets/" in request.url.path:
+        if "/models/" in request.url.path:
             return httpx.Response(200, json=_manifest())
         return httpx.Response(
             200, headers={"content-length": "6"} if declared else {}, stream=Stream()
         )
 
-    with pytest.raises(DatasetTransferError, match="Image exceeds 4 bytes"):
+    with pytest.raises(CorpusTransferError, match="Image exceeds 4 bytes"):
         _pull(tmp_path, server)
     assert cached.read_bytes() == b"old"
     assert list(cached.parent.iterdir()) == [cached]
-    assert not (tmp_path / "datasets").exists()
+    assert not (tmp_path / "corpora").exists()
 
 
 def test_push_validates_the_document_before_any_request(tmp_path):
@@ -469,7 +568,7 @@ def test_push_validates_the_document_before_any_request(tmp_path):
     document["schemaVersion"] = 99
     _data_root(tmp_path, document)
     handle, received = _receiver()
-    with pytest.raises(DatasetTransferError, match="schemaVersion"):
+    with pytest.raises(CorpusTransferError, match="schemaVersion"):
         _push(tmp_path, handle)
     assert received == []
 
@@ -478,7 +577,7 @@ def test_manifest_requires_an_explicit_unclear_flag():
     document = _manifest()
     document["images"][0].pop("unclear")
     with pytest.raises(ValueError, match="unclear"):
-        DatasetManifest.from_document(document)
+        CorpusManifest.from_document(document)
 
 
 def test_manifest_frames_images_to_the_dish_only_for_a_dish_model() -> None:
@@ -491,7 +590,7 @@ def test_manifest_frames_images_to_the_dish_only_for_a_dish_model() -> None:
     document["model"]["area"] = "dish"
     document["images"][0]["coverage"] = coverage
 
-    manifest = DatasetManifest.from_document(document)
+    manifest = CorpusManifest.from_document(document)
     assert manifest.area == "dish"
     assert manifest.images[0].coverage is not None
     assert manifest.images[0].coverage.to_dict() == coverage
@@ -503,7 +602,7 @@ def test_manifest_frames_images_to_the_dish_only_for_a_dish_model() -> None:
     with pytest.raises(
         ValueError, match="frames an image to a dish under an image area"
     ):
-        DatasetManifest.from_document(document)
+        CorpusManifest.from_document(document)
     document["model"]["area"] = "plate"
     with pytest.raises(ValueError, match=r"manifest.model.area"):
-        DatasetManifest.from_document(document)
+        CorpusManifest.from_document(document)

@@ -39,16 +39,16 @@ codex mcp add seedbuddy-experiments --url 'https://<workbench>/api/experiments/m
 
 ## Transfer surface
 
-Authenticate with a personal API key scoped to `Dataset transfer`. Upload image blobs before sending a manifest.
+Authenticate with a personal API key scoped to `Corpus transfer`. Upload image blobs before sending a manifest.
 
 | Endpoint | Result |
 | --- | --- |
-| `GET /api/transfer/datasets/:dataset` | Returns a manifest. A model ID selects its whole corpus. Otherwise the case-insensitive tag name must identify exactly one model. Ambiguous tags return 409 and oversized manifests return 422. |
-| `PUT /api/transfer/datasets/:dataset` | Imports into the declared model and returns 201 with `{ "dataset": { "modelId": "…", "tagId": null } }` for a full corpus or the new tag UUID for a subset. The path name must match the manifest. An existing tag of that name on the target model returns 409 for a subset import. |
+| `GET /api/transfer/models/:model` | Returns the full corpus manifest. Add `?tag=<name>` to select a tag by case-insensitive name within the model. An invalid tag returns 400, an unknown model or tag returns 404, and an oversized manifest returns 422. |
+| `PUT /api/transfer/models/:model` | Imports a manifest whose `model.id` matches the URL. Returns 201 with `{"modelId":"…","tagId":null}` for the full corpus or the new tag UUID in `tagId` for a subset. A malformed manifest or mismatched model ID returns 400. An existing tag on this model returns 409 for a subset import. |
 | `GET /api/transfer/images/:digest` | Returns canonical AVIF bytes. |
 | `PUT /api/transfer/images/:digest` | Stores a canonical AVIF image after verifying its digest. |
 
-See [Dataset transfer](domain.md#dataset-transfer) for scope names, limits and archive layout.
+See [Corpus transfer](domain.md#corpus-transfer) for scope names, limits and archive layout.
 
 ## Experiment lifecycle
 

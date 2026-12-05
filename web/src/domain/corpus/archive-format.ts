@@ -1,32 +1,32 @@
-// Archive layout: manifest first under datasets/<name>.json, then blobs/<xx>/<digest>.
-
 import { sha256Hex } from "../../lib/sha256";
 import { MAX_IMAGE_BYTES } from "../images/canonical";
-import { MAX_DATASET_IMAGES } from "./limits";
+import { MAX_CORPUS_IMAGES } from "./limits";
 
-function portableStem(dataset: string): string {
-  const encoded = encodeURIComponent(dataset);
+function portableStem(name: string): string {
+  const encoded = encodeURIComponent(name);
   if (encoded.length + ".json".length <= 200) return encoded;
   const prefix = encoded.slice(0, 160).replace(/%[0-9A-F]?$/, "");
-  const suffix = sha256Hex(new TextEncoder().encode(dataset)).slice(0, 16);
+  const suffix = sha256Hex(new TextEncoder().encode(name)).slice(0, 16);
   return `${prefix}-${suffix}`;
 }
 
-export function manifestEntryName(dataset: string): string {
-  return `datasets/${portableStem(dataset)}.json`;
+export function manifestEntryName(model: string, tag: string | null): string {
+  return tag === null
+    ? `corpora/${model}/corpus.json`
+    : `corpora/${model}/tags/${portableStem(tag)}.json`;
 }
 
 export function blobEntryName(digest: string): string {
   return `blobs/${digest.slice(0, 2)}/${digest}`;
 }
 
-export function archiveFilename(dataset: string): string {
-  return `${portableStem(dataset)}.zip`;
+export function archiveFilename(model: string, tag: string | null): string {
+  return `${tag === null ? model : portableStem(`${model}-${tag}`)}.zip`;
 }
 
 type EntryKind = { kind: "manifest" } | { kind: "blob"; digest: string };
 
-const MANIFEST_ENTRY = /^datasets\/([^/]+)\.json$/;
+const MANIFEST_ENTRY = /^corpora\/[^/]+\/(?:corpus|tags\/[^/]+)\.json$/;
 
 const BLOB_ENTRY = /^blobs\/([0-9a-f]{2})\/(\1[0-9a-f]{62})$/;
 
@@ -37,7 +37,7 @@ export function entryKind(name: string): EntryKind | null {
   return null;
 }
 
-export const DATASET_ARCHIVE_LIMITS = {
-  maxEntries: MAX_DATASET_IMAGES + 1,
+export const CORPUS_ARCHIVE_LIMITS = {
+  maxEntries: MAX_CORPUS_IMAGES + 1,
   maxEntryBytes: MAX_IMAGE_BYTES,
 };

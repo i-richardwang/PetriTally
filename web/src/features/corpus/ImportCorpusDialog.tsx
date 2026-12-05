@@ -1,6 +1,7 @@
 import { FileArchive, LoaderCircle } from "lucide-react";
 import { useState } from "react";
 
+import type { Model } from "../../domain/models/schema";
 import { m } from "../../paraglide/messages";
 import { FormDialog } from "../../ui/FormDialog";
 import {
@@ -11,14 +12,15 @@ import { DropZone } from "../../ui/kit/DropZone";
 import { Icon } from "../../ui/kit/Icon";
 import { Progress } from "../../ui/kit/Progress";
 import { Text } from "../../ui/kit/Text";
-import { type ImportProgress, importDatasetArchive } from "./import-archive";
+import { modelName } from "../../ui/model-names";
+import { type ImportProgress, importCorpusArchive } from "./import-archive";
 
 export function ImportCorpusDialog({
   model,
   open,
   onClose,
 }: {
-  model: string;
+  model: Model;
   open: boolean;
   onClose: () => void;
 }) {
@@ -40,7 +42,7 @@ function ImportArchiveForm({
   action: { run },
   onDone,
 }: {
-  model: string;
+  model: Model;
   action: AsyncAction;
   onDone: () => void;
 }) {
@@ -48,7 +50,7 @@ function ImportArchiveForm({
 
   const importArchive = (file: File) =>
     void run(
-      () => importDatasetArchive(file, model, setProgress),
+      () => importCorpusArchive(file, model.id, setProgress),
       m.corpus_not_imported(),
       {
         onSuccess: onDone,
@@ -60,7 +62,7 @@ function ImportArchiveForm({
     });
 
   return progress ? (
-    <ImportProgressPanel progress={progress} />
+    <ImportProgressPanel model={model} progress={progress} />
   ) : (
     <DropZone
       accept=".zip,application/zip"
@@ -76,7 +78,13 @@ function ImportArchiveForm({
   );
 }
 
-function ImportProgressPanel({ progress }: { progress: ImportProgress }) {
+function ImportProgressPanel({
+  model,
+  progress,
+}: {
+  model: Model;
+  progress: ImportProgress;
+}) {
   const total =
     progress.phase === "reading" ? 0 : progress.manifest.images.length;
   return (
@@ -94,7 +102,7 @@ function ImportProgressPanel({ progress }: { progress: ImportProgress }) {
           ) : (
             <span className="truncate">
               {m.corpus_import_storing({
-                scope: progress.manifest.dataset,
+                scope: progress.manifest.tag ?? modelName(model),
               })}
             </span>
           )}

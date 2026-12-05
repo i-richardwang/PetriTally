@@ -7,8 +7,8 @@ from pathlib import Path
 import numpy as np
 
 from seedctl.contracts.annotation import AnnotationDocument, BoundingBox
-from seedctl.datasets.geometry import require_image_dimensions
-from seedctl.datasets.manifest import verified_blob
+from seedctl.corpus.geometry import require_image_dimensions
+from seedctl.corpus.manifest import verified_blob
 from seedctl.detectors.traditional.candidates import FEATURE_NAMES, CandidateEvidence
 from seedctl.detectors.traditional.config import PipelineConfig
 from seedctl.detectors.traditional.pipeline import analyze_candidates

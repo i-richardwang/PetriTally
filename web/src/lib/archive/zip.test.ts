@@ -30,7 +30,10 @@ test("crc32 matches the reference value", () => {
 
 test("entries round-trip in order and system tools can list them", async () => {
   const entries = [
-    { name: "datasets/seeds.json", bytes: new TextEncoder().encode("{}") },
+    {
+      name: "corpora/seeds/corpus.json",
+      bytes: new TextEncoder().encode("{}"),
+    },
     { name: "blobs/ab/abc", bytes: new Uint8Array(70_000).fill(7) },
     { name: "empty", bytes: new Uint8Array(0) },
   ];
@@ -44,7 +47,7 @@ test("entries round-trip in order and system tools can list them", async () => {
   );
   expect(again).toEqual(first);
   expect(await entriesOf(first)).toEqual([
-    { name: "datasets/seeds.json", text: "{}" },
+    { name: "corpora/seeds/corpus.json", text: "{}" },
     { name: "blobs/ab/abc", text: Buffer.alloc(70_000, 7).toString() },
     { name: "empty", text: "" },
   ]);
@@ -54,7 +57,7 @@ test("entries round-trip in order and system tools can list them", async () => {
   const listing = Bun.spawnSync(["unzip", "-l", "-"], { stdin: first });
   if (listing.exitCode === 0) {
     const text = listing.stdout.toString();
-    expect(text).toContain("datasets/seeds.json");
+    expect(text).toContain("corpora/seeds/corpus.json");
     expect(text).toContain("blobs/ab/abc");
   }
 });

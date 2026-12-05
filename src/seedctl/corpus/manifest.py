@@ -16,12 +16,13 @@ from seedctl.contracts.coverage import (
     decode_coverage,
     validate_framing,
 )
+from seedctl.contracts.identifiers import RESOURCE_ID
 from seedctl.contracts.validation import validate_wire_contract
 from seedctl.detectors.contract import DetectionResult
 from seedctl.io.files import file_digest, verify_digest
 
 MANIFEST_SCHEMA_VERSION = 1
-MAX_DATASET_MANIFEST_BYTES = 16 * 1024 * 1024
+MAX_CORPUS_MANIFEST_BYTES = 16 * 1024 * 1024
 
 
 @dataclass(frozen=True)
@@ -60,21 +61,20 @@ class AnnotatedImage(ManifestImage):
 
 
 @dataclass(frozen=True)
-class DatasetManifest:
-    dataset: str
+class CorpusManifest:
     model_id: str
     classes: tuple[str, ...]
     area: ModelArea
+    tag: str | None
     images: tuple[ManifestImage, ...]
 
     @classmethod
-    def from_document(cls, value: Any, context: str = "manifest") -> DatasetManifest:
-        validate_wire_contract("dataset-manifest", value, context)
+    def from_document(cls, value: Any, context: str = "manifest") -> CorpusManifest:
+        validate_wire_contract("corpus-manifest", value, context)
         return cls.decode(value, context)
 
     @classmethod
-    def decode(cls, value: Any, context: str) -> DatasetManifest:
-        dataset = value["dataset"]
+    def decode(cls, value: Any, context: str) -> CorpusManifest:
         model = value["model"]
         model_id = model["id"]
         classes = tuple(model["classes"])
@@ -98,7 +98,7 @@ class DatasetManifest:
         )
         validate_framing(area, (image.coverage for image in images), context)
         return cls(
-            dataset=dataset,
+            tag=normalize_tag(value["tag"]),
             model_id=model_id,
             classes=classes,
             area=area,
@@ -127,12 +127,12 @@ class DatasetManifest:
     def to_dict(self) -> dict[str, object]:
         return {
             "schemaVersion": MANIFEST_SCHEMA_VERSION,
-            "dataset": self.dataset,
             "model": {
                 "id": self.model_id,
                 "classes": list(self.classes),
                 "area": self.area,
             },
+            "tag": self.tag,
             "images": [image.to_dict() for image in self.images],
         }
 
@@ -165,8 +165,33 @@ def _portable_stem(name: str) -> str:
     return f"{prefix}-{suffix}"
 
 
-def manifest_path(data_root: str | Path, dataset: str) -> Path:
-    return Path(data_root) / "datasets" / f"{_portable_stem(dataset)}.json"
+def normalize_tag(tag: str | None) -> str | None:
+    if tag is None:
+        return None
+    if not isinstance(tag, str):
+        raise TypeError(f"Invalid tag name: {tag!r}")
+    trimmed = tag.strip()
+    if not trimmed or len(trimmed) > 80:
+        raise ValueError(f"Invalid tag name: {tag!r}")
+    return trimmed
+
+
+def archive_filename(model: str, tag: str | None = None) -> str:
+    tag = normalize_tag(tag)
+    stem = model if tag is None else _portable_stem(f"{model}-{tag}")
+    return f"{stem}.zip"
+
+
+def manifest_path(data_root: str | Path, model: str, tag: str | None = None) -> Path:
+    if not isinstance(model, str) or not RESOURCE_ID.fullmatch(model):
+        raise ValueError(f"Invalid model ID: {model}")
+    tag = normalize_tag(tag)
+    root = Path(data_root) / "corpora" / model
+    return (
+        root / "corpus.json"
+        if tag is None
+        else root / "tags" / f"{_portable_stem(tag)}.json"
+    )
 
 
 def _image(value: Any, context: str) -> ManifestImage:
@@ -192,17 +217,17 @@ def _image(value: Any, context: str) -> ManifestImage:
     )
 
 
-def encode_dataset_manifest(document: dict[str, Any]) -> bytes:
+def encode_corpus_manifest(document: dict[str, Any]) -> bytes:
     encoded = (
         json.dumps(document, ensure_ascii=False, separators=(",", ":")) + "\n"
     ).encode("utf-8")
-    if len(encoded) > MAX_DATASET_MANIFEST_BYTES:
-        raise ValueError(f"Manifest exceeds {MAX_DATASET_MANIFEST_BYTES} bytes")
+    if len(encoded) > MAX_CORPUS_MANIFEST_BYTES:
+        raise ValueError(f"Manifest exceeds {MAX_CORPUS_MANIFEST_BYTES} bytes")
     return encoded
 
 
-def load_dataset_manifest(path: str | Path) -> DatasetManifest:
+def load_corpus_manifest(path: str | Path) -> CorpusManifest:
     source = Path(path)
-    return DatasetManifest.from_document(
+    return CorpusManifest.from_document(
         json.loads(source.read_text(encoding="utf-8")), str(source)
     )

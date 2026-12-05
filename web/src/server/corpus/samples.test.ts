@@ -132,19 +132,17 @@ test("sources from another model cannot join the corpus", async () => {
   ).rejects.toMatchObject({ code: "experiment_observation_image_not_found" });
 });
 
-test("tag creation and renaming reserve the model ID case-insensitively", async () => {
+test("a tag can take the model ID at creation or rename", async () => {
   const { id: model } = await createModel({
-    id: "reserved-tag",
-    name: "Reserved tag",
+    id: "tag-identity",
+    name: "Tag identity",
     classes: ["seed"],
   });
-  await expect(
-    createModelTag({ model, name: " Reserved-Tag " }),
-  ).rejects.toThrow("Tag name cannot match the model ID");
-  const tag = await createModelTag({ model, name: "ordinary" });
-  await expect(
-    renameModelTag({ model, tag: tag.id, name: "RESERVED-TAG" }),
-  ).rejects.toThrow("Tag name cannot match the model ID");
+  const tag = await createModelTag({ model, name: model });
+  await renameModelTag({ model, tag: tag.id, name: "ordinary" });
+  expect(
+    await renameModelTag({ model, tag: tag.id, name: model.toUpperCase() }),
+  ).toEqual({ id: tag.id, name: model.toUpperCase() });
 });
 
 contendedTest(

@@ -66,7 +66,7 @@ Enforced by `web/scripts/architecture.ts` (`bun run architecture:check`):
 
 Four isolated principal types authenticate at the transport adapter layer:
 1. **Browser sessions** (Better Auth) — UI and `POST /api/personal-workers` (JSON-only CSRF gate).
-2. **Personal API keys** (`vf_…`) — scoped (`Experiment records`, `Image annotation`, `Dataset transfer`).
+2. **Personal API keys** (`vf_…`) — scoped (`Experiment records`, `Image annotation`, `Corpus transfer`).
 3. **MCP OAuth 2.1 tokens** (Bearer/DPoP) — audience-bound per MCP server.
 4. **Worker tokens** — checked after verifying `SeedBuddy-Worker-Protocol` (`426` on mismatch, `401` unknown, `403` suspended owner).
 

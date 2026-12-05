@@ -20,11 +20,11 @@ from seedctl.contracts.annotation import (
     BoundingBox,
 )
 from seedctl.contracts.coverage import ImageCoverage
-from seedctl.datasets.manifest import (
+from seedctl.corpus.manifest import (
     AnnotatedImage,
     BlobError,
     blob_path,
-    load_dataset_manifest,
+    load_corpus_manifest,
 )
 from seedctl.detectors.ultralytics import (
     DatasetImage,
@@ -314,7 +314,7 @@ def test_export_reads_recorded_splits_from_the_manifest(tmp_path: Path) -> None:
         )
     manifest_path = write_manifest(data_root, "batch", entries)
 
-    annotated = load_dataset_manifest(manifest_path).annotated
+    annotated = load_corpus_manifest(manifest_path).annotated
     manifest = export_yolo_dataset(
         annotated, SEED_CLASSES, data_root, tmp_path / "yolo", mode="whole_image"
     )

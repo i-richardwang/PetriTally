@@ -40,7 +40,7 @@
   "error_model_in_use": "只有尚无任何记录的模型才能删除。",
   "error_not_found": "记录已不存在，请刷新页面后重试。",
   "error_sample_model": "这些图片属于另一个模型。",
-  "error_tag_conflict": "标签名称与已有标签或模型标识冲突。",
+  "error_tag_conflict": "该标签名称已存在。",
   "error_training_artifact": "训练产物不符合本次训练的要求。",
   "error_training_conflict": "当前状态无法启动或更新训练，请检查已确认的图片和进行中的训练。",
   "error_user_rejected": "此修改会影响你自己的访问权限，或导致没有可用的管理员。",

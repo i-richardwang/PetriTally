@@ -1,1 +1,1 @@
-export const MAX_DATASET_IMAGES = 10_000;
+export const MAX_CORPUS_IMAGES = 10_000;

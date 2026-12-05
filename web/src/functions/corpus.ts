@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 
-import { datasetManifestSchema } from "../domain/corpus/manifest";
+import { corpusManifestSchema } from "../domain/corpus/manifest";
 import {
   addSamplesSchema,
   createTagSchema,
@@ -15,7 +15,7 @@ import {
   addModelSamples,
   createModelTag,
   deleteModelTag,
-  importDataset,
+  importCorpus,
   listModelTags,
   removeModelSamples,
   renameModelTag,
@@ -26,8 +26,8 @@ export const getModelTags = createServerFn({ method: "GET" })
   .validator(modelRefSchema)
   .handler(({ data }) => listModelTags(data.model));
 export const importCorpusManifest = createServerFn({ method: "POST" })
-  .validator(datasetManifestSchema)
-  .handler(({ data }) => importDataset(data));
+  .validator(corpusManifestSchema)
+  .handler(({ data }) => importCorpus(data));
 export const addModelSamplesAction = createServerFn({ method: "POST" })
   .validator(addSamplesSchema)
   .handler(({ data }) => addModelSamples(data));

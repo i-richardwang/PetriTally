@@ -30,7 +30,7 @@ flowchart LR
     exp["实验<br/>处理 · 培养皿 · 观测日"]
     ann["图片标注"]
     stats["统计与导出"]
-    ds["数据集"]
+    ds["模型样本库"]
     mv["模型版本"]
     exp -->|"模型计数"| ann
     ann -->|"已复核计数"| stats
@@ -64,7 +64,7 @@ flowchart LR
 | 路径 | 说明 |
 | --- | --- |
 | `web/` | 工作台前端、服务端、数据库 Schema、Agent API 与 MCP 服务 |
-| `src/seedctl/` | `seedctl` CLI、计算节点运行时、数据集传输、检测与训练 |
+| `src/seedctl/` | `seedctl` CLI、计算节点运行时、样本库传输、检测与训练 |
 | `desktop/` | Electron 桌面端（内嵌工作台并托管个人计算节点） |
 | `packages/seedbuddy/` | 独立照片分组与清晰度筛选 CLI |
 | `docs/` | 架构、领域规则、API 与运维文档（英文） |
@@ -75,7 +75,7 @@ flowchart LR
 
 以下文档为英文：
 
-- [Records, models and datasets](docs/domain.md)：实验设计、模型生命周期与数据集传输。
+- [实验记录、模型与样本库](docs/domain.md)：实验设计、模型生命周期与样本库传输。
 - [Readings](docs/readings.md)：计数优先级、统计排除规则、萌发率、汇总统计与 Excel 导出。
 - [Images](docs/images.md)：图片标准化、培养皿检测与后台维护循环。
 - [seedctl](docs/seedctl.md)：计算节点、本地训练、切块策略与模型交付。

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "dataset": "seed-set",
+  "tag": "Spring",
   "model": {
     "id": "seed-detector",
     "classes": [

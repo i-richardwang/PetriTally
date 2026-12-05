@@ -2,7 +2,7 @@
 
 SeedBuddy has four top-level components:
 - **`web/`**: Workbench UI, API server, PostgreSQL schema, Agent API, and MCP servers (TypeScript, React 19, TanStack Start, Bun).
-- **`src/seedctl/`**: Python Worker runtime, dataset transfer CLI, detectors, and training runner.
+- **`src/seedctl/`**: Python Worker runtime, corpus transfer CLI, detectors, and training runner.
 - **`desktop/`**: Electron app wrapping the workbench UI and hosting a local personal Worker. Communicates strictly via HTTP, the `seedctl` CLI, and `status.json` (no shared imports).
 - **`packages/seedbuddy/`**: Standalone Python CLI for photograph sorting and review (zero dependencies on `seedctl` or `web/`; pins its `dish-recipe.json` copy to `seedctl`'s via test).
 

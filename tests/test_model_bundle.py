@@ -147,15 +147,16 @@ def test_local_training_produces_a_portable_bundle_once_and_refuses_changed_resu
     from seedctl.cli import training
 
     spec = tmp_path / "training.json"
-    spec.write_text(json.dumps({"dataset": "local", "recipe": recipe}))
+    spec.write_text(json.dumps({"model": "local", "tag": "Spring", "recipe": recipe}))
     manifest = SimpleNamespace(
-        dataset="local",
+        model_id="local",
+        tag="Spring",
         annotated=(),
         classes=("seed",),
         area="image",
         to_dict=lambda: {"images": [], "classes": ["seed"]},
     )
-    monkeypatch.setattr(training, "load_dataset_manifest", lambda _: manifest)
+    monkeypatch.setattr(training, "load_corpus_manifest", lambda _: manifest)
 
     def export(_annotations, _classes, _root, destination, **_options):
         destination.mkdir(parents=True, exist_ok=True)
@@ -228,19 +229,18 @@ def test_local_training_produces_a_portable_bundle_once_and_refuses_changed_resu
     assert weights.read_bytes() == b"trained once"
     assert main(args) == 2
     record_path = output / "record.json"
-    legacy = json.loads(record_path.read_text())
-    del legacy["dataset"]["trainDigests"]
-    record_path.write_text(json.dumps(legacy))
+    record = json.loads(record_path.read_text())
+    assert record["dataset"] == document["provenance"]["dataset"]
     (output / "bundle").rename(output / "first-bundle")
     assert main(args + ["--resume"]) == 0
     resumed, _ = read_bundle(output / "bundle")
-    assert resumed["provenance"]["dataset"] == legacy["dataset"]
+    assert resumed["provenance"]["dataset"] == record["dataset"]
     assert (
         json.loads((output / "bundle/history.json").read_text())["runId"]
-        == legacy["runId"]
+        == record["runId"]
     )
     recipe["parameters"]["epochs"] += 1
-    spec.write_text(json.dumps({"dataset": "local", "recipe": recipe}))
+    spec.write_text(json.dumps({"model": "local", "tag": "Spring", "recipe": recipe}))
     assert main(args + ["--resume"]) == 2
     assert len(calls) == 2
 

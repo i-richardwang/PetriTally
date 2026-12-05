@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { MAX_DATASET_IMAGES } from "../corpus/limits";
+import { MAX_CORPUS_IMAGES } from "../corpus/limits";
 import { resourceIdSchema, sha256Schema } from "../identifiers/schema";
 import { imageDigestSchema } from "../images/schema";
 import { timestampSchema } from "../time";
@@ -35,7 +35,7 @@ export const observedEpochSchema = atLeastProperties(
 export type ObservedEpoch = z.infer<typeof observedEpochSchema>;
 
 export const externalDatasetSchema = z.strictObject({
-  trainDigests: z.array(imageDigestSchema).max(MAX_DATASET_IMAGES).optional(),
+  trainDigests: z.array(imageDigestSchema).max(MAX_CORPUS_IMAGES).optional(),
   fingerprint: sha256Schema.nullable(),
   snapshotId: resourceIdSchema.nullable(),
   description: z.string().min(1).max(4000),

@@ -38,7 +38,7 @@
   "api_key_revoked": "{name} revoked",
   "api_key_scope_annotation": "Image annotation",
   "api_key_scope_experiments": "Experiment records",
-  "api_key_scope_transfer": "Dataset transfer",
+  "api_key_scope_transfer": "Corpus transfer",
   "api_key_start": "{start}…",
   "integrations_api_keys": "API keys",
   "integrations_mcp_clients": "MCP clients",

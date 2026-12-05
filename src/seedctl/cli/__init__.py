@@ -13,13 +13,13 @@ from seedctl.cli.models import add_model_commands
 from seedctl.cli.output import json_output
 from seedctl.cli.training import add_training_commands
 from seedctl.contracts.inference import inference_mode_for_area
-from seedctl.datasets.manifest import (
-    DatasetManifest,
-    load_dataset_manifest,
+from seedctl.corpus.manifest import (
+    CorpusManifest,
+    load_corpus_manifest,
     manifest_path,
     verified_blob,
 )
-from seedctl.datasets.transfer import pull_dataset, push_dataset
+from seedctl.corpus.transfer import pull_corpus, push_corpus
 from seedctl.detectors.traditional.artifacts import (
     create_image_artifacts,
     write_image_artifacts,
@@ -63,23 +63,23 @@ def _model_identity(model: CandidateModel) -> dict[str, str]:
     return {"name": model.name, "fingerprint": model.fingerprint}
 
 
-def _traditional_manifest(path: Path) -> DatasetManifest:
-    manifest = load_dataset_manifest(path)
+def _traditional_manifest(path: Path) -> CorpusManifest:
+    manifest = load_corpus_manifest(path)
     if TRADITIONAL_CLASS not in manifest.classes:
         raise ValueError(
-            f"Traditional recognition requires a dataset that declares {TRADITIONAL_CLASS}"
+            f"Traditional recognition requires a corpus that declares {TRADITIONAL_CLASS}"
         )
     return manifest
 
 
 def _recognize(args: argparse.Namespace) -> int:
     data_root = Path(args.data_root)
-    manifest = _traditional_manifest(manifest_path(data_root, args.dataset))
+    manifest = _traditional_manifest(manifest_path(data_root, args.model, args.tag))
     inputs = [verified_blob(data_root, image.digest) for image in manifest.images]
     if not inputs:
-        raise ValueError(f"{args.dataset} holds no images")
+        raise ValueError(f"{args.model} holds no images")
     config = _pipeline_config(args.config)
-    model = _candidate_model(args.model)
+    model = _candidate_model(args.candidate_model)
     output_dir = Path(args.output)
     rows: list[dict[str, str | int]] = []
     with atomic_directory(output_dir) as working:
@@ -100,7 +100,7 @@ def _prepared_images(
     args: argparse.Namespace, config: PipelineConfig
 ) -> list[PreparedImage]:
     data_root = Path(args.data_root)
-    source = manifest_path(data_root, args.dataset)
+    source = manifest_path(data_root, args.model, args.tag)
     annotated = _traditional_manifest(source).annotated
     if not annotated:
         raise ValueError("No annotations found")
@@ -114,7 +114,7 @@ def _prepared_images(
 def _evaluate_traditional(args: argparse.Namespace) -> int:
     config = _pipeline_config(args.config)
     images = _prepared_images(args, config)
-    model = _candidate_model(args.model)
+    model = _candidate_model(args.candidate_model)
     report = {
         "model": _model_identity(model),
         "proposal": evaluate_proposals(images).to_dict(),
@@ -165,36 +165,38 @@ def _train_candidate_scoring(args: argparse.Namespace) -> int:
     return 0
 
 
-def _pull_dataset(args: argparse.Namespace) -> int:
+def _pull_corpus(args: argparse.Namespace) -> int:
     server_url, token = connection(args, "transfer")
     data_root = Path(args.data_root)
-    report = pull_dataset(server_url, token, args.dataset, data_root)
+    report = pull_corpus(server_url, token, args.model, data_root, tag=args.tag)
     print(
-        f"pulled {report.images} images of {report.dataset} into {data_root}: "
+        f"pulled {report.images} images of {report.model} into {data_root}: "
         f"{report.kept} kept, {report.downloaded} downloaded, "
         f"{report.replaced} replaced"
     )
     return 0
 
 
-def _push_dataset(args: argparse.Namespace) -> int:
+def _push_corpus(args: argparse.Namespace) -> int:
     server_url, token = connection(args, "transfer")
-    report = push_dataset(server_url, token, args.dataset, Path(args.data_root))
-    print(f"pushed {report.images} images of {report.dataset} to {server_url}")
+    report = push_corpus(
+        server_url, token, args.model, Path(args.data_root), tag=args.tag
+    )
+    print(f"pushed {report.images} images of {report.model} to {server_url}")
     return 0
 
 
 def _export_yolo(args: argparse.Namespace) -> int:
     data_root = Path(args.data_root)
-    dataset = load_dataset_manifest(manifest_path(data_root, args.dataset))
+    corpus = load_corpus_manifest(manifest_path(data_root, args.model, args.tag))
     manifest = export_yolo_dataset(
-        dataset.annotated,
-        dataset.classes,
+        corpus.annotated,
+        corpus.classes,
         data_root,
         args.output,
         validation_fraction=args.validation_fraction,
         seed=args.seed,
-        mode=inference_mode_for_area(dataset.area),
+        mode=inference_mode_for_area(corpus.area),
     )
     print(f"exported {len(manifest['images'])} images to {args.output}")
     return 0
@@ -204,24 +206,25 @@ def _add_pipeline_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--config", help="JSON file overriding pipeline parameters")
 
 
-def _add_dataset_options(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--dataset", required=True, help="Workbench dataset name")
+def _add_corpus_options(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--model", required=True, help="Workbench model ID")
+    parser.add_argument("--tag", help="Limit the corpus to this tag name")
     parser.add_argument("--data-root", default="data")
 
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="seedctl",
-        description="Operate SeedBuddy Workers, datasets, and detector training.",
+        description="Operate SeedBuddy Workers, model corpora, and detector training.",
     )
     commands = parser.add_subparsers(dest="command", required=True)
 
     recognize = commands.add_parser(
-        "recognize", help="Recognize the images of a pulled dataset"
+        "recognize", help="Recognize the images of a pulled corpus"
     )
-    _add_dataset_options(recognize)
+    _add_corpus_options(recognize)
     recognize.add_argument("-o", "--output", required=True)
-    recognize.add_argument("--model", help="Candidate model JSON")
+    recognize.add_argument("--candidate-model", help="Candidate model JSON")
     _add_pipeline_options(recognize)
     recognize.set_defaults(handler=_recognize)
 
@@ -235,15 +238,15 @@ def _parser() -> argparse.ArgumentParser:
     evaluate = traditional_commands.add_parser(
         "evaluate", help="Evaluate a model on the annotations"
     )
-    _add_dataset_options(evaluate)
+    _add_corpus_options(evaluate)
     _add_pipeline_options(evaluate)
-    evaluate.add_argument("--model", help="Candidate model JSON")
+    evaluate.add_argument("--candidate-model", help="Candidate model JSON")
     evaluate.set_defaults(handler=_evaluate_traditional)
 
     train = traditional_commands.add_parser(
         "train", help="Train a model from the annotations"
     )
-    _add_dataset_options(train)
+    _add_corpus_options(train)
     _add_pipeline_options(train)
     train.add_argument("--base-model", help="Candidate model used as the prior")
     train.add_argument(
@@ -253,24 +256,24 @@ def _parser() -> argparse.ArgumentParser:
     )
     train.set_defaults(handler=_train_candidate_scoring)
 
-    dataset = commands.add_parser("dataset", help="Build training datasets")
-    dataset_commands = dataset.add_subparsers(dest="dataset_command", required=True)
-    pull = dataset_commands.add_parser(
-        "pull", help="Download a workbench dataset into a local data directory"
+    corpus = commands.add_parser("corpus", help="Transfer and export model corpora")
+    corpus_commands = corpus.add_subparsers(dest="corpus_command", required=True)
+    pull = corpus_commands.add_parser(
+        "pull", help="Download a workbench corpus into a local data directory"
     )
-    _add_dataset_options(pull)
+    _add_corpus_options(pull)
     connection_options(pull, "transfer")
-    pull.set_defaults(handler=_pull_dataset)
-    push = dataset_commands.add_parser(
-        "push", help="Upload a local dataset to a workbench that does not have it"
+    pull.set_defaults(handler=_pull_corpus)
+    push = corpus_commands.add_parser(
+        "push", help="Upload a local corpus to a workbench"
     )
-    _add_dataset_options(push)
+    _add_corpus_options(push)
     connection_options(push, "transfer")
-    push.set_defaults(handler=_push_dataset)
-    export_yolo = dataset_commands.add_parser(
+    push.set_defaults(handler=_push_corpus)
+    export_yolo = corpus_commands.add_parser(
         "export-yolo", help="Export the annotations as a YOLO dataset"
     )
-    _add_dataset_options(export_yolo)
+    _add_corpus_options(export_yolo)
     export_yolo.add_argument("--output", required=True)
     export_yolo.add_argument(
         "--validation-fraction", type=float, default=DEFAULT_VALIDATION_FRACTION

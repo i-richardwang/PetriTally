@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import sharp from "sharp";
 
 import {
-  DatasetImportInvalidError,
+  CorpusImportInvalidError,
   TagConflictError,
 } from "../../domain/corpus/errors";
 import { ImageSourceInvalidError } from "../../domain/images/errors";
@@ -32,7 +32,7 @@ import { traditionalVersion } from "../testing/models";
 import { readAnnotation } from "../testing/records";
 import { handleCanonicalImageUpload } from "../transport/http/image-upload";
 import { listManifestRecords } from "./records";
-import { importDataset, readDatasetManifest } from "./transfer";
+import { importCorpus, readCorpusManifest } from "./transfer";
 
 async function canonicalBytes(content: string) {
   return requireBlob(imageBlobKey((await storeTexts([content]))[0]!));
@@ -94,24 +94,27 @@ describe("canonical images entering by digest", () => {
   });
 });
 
-describe("dataset transfer", () => {
+describe("corpus transfer", () => {
   test("a full corpus can be imported despite a legacy tag named after its model", async () => {
     const { modelId } = await traditionalVersion("legacy-corpus-tag", "v1");
-    const manifest = (await readDatasetManifest(modelId))!;
+    const manifest = (await readCorpusManifest(modelId))!;
     await (await database()).insert(modelSampleTags).values({
       modelId,
       id: crypto.randomUUID(),
       name: modelId.toUpperCase(),
       createdAt: new Date(),
     });
-    expect(await importDataset(manifest, true)).toEqual({
+    expect(await importCorpus(manifest, true)).toEqual({
       modelId,
       tagId: null,
     });
   });
-  test("a manifest imports as a new dataset with its reviews", async () => {
+  test("a manifest imports as a new tag with its reviews", async () => {
     const seeded = await reviewedCorpus("transfer-source", ["ts-a", "ts-b"]);
-    const manifest = await readDatasetManifest("transfer-source");
+    const manifest = await readCorpusManifest(
+      seeded.version.modelId,
+      "transfer-source",
+    );
     if (!manifest) throw new Error("no manifest");
     expect(manifest.images).toHaveLength(2);
     expect(manifest.images.every((image) => image.annotation)).toBe(true);
@@ -131,7 +134,7 @@ describe("dataset transfer", () => {
     if (!otherRecord) throw new Error("no fresh image");
     const fresh = {
       ...manifest,
-      dataset: "transfer-copy",
+      tag: "transfer-copy",
       images: manifest.images
         .map((image, index) => ({
           ...image,
@@ -152,12 +155,12 @@ describe("dataset transfer", () => {
         }))
         .slice(0, 1),
     };
-    const created = await importDataset(fresh);
+    const created = await importCorpus(fresh);
     expect(created).toEqual({
       tagId: expect.any(String),
       modelId: seeded.version.modelId,
     });
-    expect(await importDataset(fresh)).toEqual(created);
+    expect(await importCorpus(fresh)).toEqual(created);
     const [record] = await listManifestRecords(
       created.modelId,
       await database(),
@@ -174,7 +177,10 @@ describe("dataset transfer", () => {
       }),
     ).toEqual(fresh.images[0]!.annotation!);
 
-    const again = await readDatasetManifest("transfer-copy");
+    const again = await readCorpusManifest(
+      seeded.version.modelId,
+      "transfer-copy",
+    );
     expect(again?.images[0]?.annotation).toEqual(fresh.images[0]!.annotation!);
   });
 
@@ -186,7 +192,10 @@ describe("dataset transfer", () => {
     ]);
     const [fogged, clear, local] = source.digests;
     await markImageUnclear({ digest: fogged! });
-    const manifest = await readDatasetManifest("transfer-unclear-source");
+    const manifest = await readCorpusManifest(
+      source.version.modelId,
+      "transfer-unclear-source",
+    );
     if (!manifest) throw new Error("no manifest");
     const said = new Map(
       manifest.images.map((image) => [image.digest, image.unclear]),
@@ -199,36 +208,39 @@ describe("dataset transfer", () => {
 
     await clearImageUnclear({ digest: fogged! });
     await markImageUnclear({ digest: local! });
-    await importDataset({ ...manifest, dataset: "transfer-unclear-copy" });
+    await importCorpus({ ...manifest, tag: "transfer-unclear-copy" });
     expect(await readUnclearImages([fogged!, clear!, local!])).toEqual(
       new Set([fogged!, local!]),
     );
   });
 
   test("a manifest the workbench cannot hold changes nothing", async () => {
-    await reviewedCorpus("transfer-held", ["th-a"]);
-    const manifest = await readDatasetManifest("transfer-held");
+    const seeded = await reviewedCorpus("transfer-held", ["th-a"]);
+    const manifest = await readCorpusManifest(
+      seeded.version.modelId,
+      "transfer-held",
+    );
     if (!manifest) throw new Error("no manifest");
     const attempt = (change: Partial<typeof manifest>) =>
-      importDataset({ ...manifest, ...change });
+      importCorpus({ ...manifest, ...change });
 
     expect(await attempt({})).toMatchObject({ modelId: manifest.model.id });
     await expect(
       attempt({
-        dataset: "transfer-held-2",
+        tag: "transfer-held-2",
         model: { ...manifest.model, id: "transfer-nowhere" },
       }),
     ).rejects.toThrow(/Unknown model/);
     await expect(
       attempt({
-        dataset: "transfer-held-2",
+        tag: "transfer-held-2",
         model: { ...manifest.model, classes: ["seed", "mould"] },
         images: [],
       }),
     ).rejects.toThrow(/has classes/);
     await expect(
       attempt({
-        dataset: "transfer-held-2",
+        tag: "transfer-held-2",
         model: { ...manifest.model, classes: ["germinated", "ungerminated"] },
         images: [],
       }),
@@ -240,7 +252,7 @@ describe("dataset transfer", () => {
     }));
     await expect(
       attempt({
-        dataset: "transfer-held-2",
+        tag: "transfer-held-2",
         images: unreviewed.map((image) => ({
           ...image,
           digest: "e".repeat(64),
@@ -249,7 +261,7 @@ describe("dataset transfer", () => {
     ).rejects.toThrow(/not stored/);
     await expect(
       attempt({
-        dataset: "transfer-held-2",
+        tag: "transfer-held-2",
         images: unreviewed.map((image) => ({
           ...image,
           width: image.width + 1,
@@ -258,7 +270,7 @@ describe("dataset transfer", () => {
     ).rejects.toThrow(/other metadata/);
     await expect(
       attempt({
-        dataset: "transfer-held-2",
+        tag: "transfer-held-2",
         images: unreviewed.map((image) => ({
           ...image,
           bytes: image.bytes + 1,
@@ -267,7 +279,7 @@ describe("dataset transfer", () => {
     ).rejects.toThrow(/other metadata/);
     await expect(
       attempt({
-        dataset: "transfer-held-2",
+        tag: "transfer-held-2",
         images: manifest.images.map((i) => ({
           ...i,
           annotation: i.annotation && {
@@ -282,13 +294,15 @@ describe("dataset transfer", () => {
           },
         })),
       }),
-    ).rejects.toBeInstanceOf(DatasetImportInvalidError);
-    expect(await readDatasetManifest("transfer-held-2")).toBeNull();
+    ).rejects.toBeInstanceOf(CorpusImportInvalidError);
+    expect(
+      await readCorpusManifest(seeded.version.modelId, "transfer-held-2"),
+    ).toBeNull();
 
     expect(
-      await importDataset({
+      await importCorpus({
         ...manifest,
-        dataset: "transfer-held-2",
+        tag: "transfer-held-2",
         images: unreviewed,
       }),
     ).toEqual({
@@ -298,9 +312,9 @@ describe("dataset transfer", () => {
     expect(await imageDigest("th-a")).toBe(unreviewed[0]!.digest);
 
     expect(
-      await importDataset({
+      await importCorpus({
         ...manifest,
-        dataset: "transfer-held-earlier",
+        tag: "transfer-held-earlier",
         model: { ...manifest.model, classes: ["ungerminated", "germinated"] },
         images: unreviewed,
       }),
@@ -310,13 +324,16 @@ describe("dataset transfer", () => {
     });
   });
 
-  test("concurrent imports create the dataset exactly once", async () => {
-    await reviewedCorpus("transfer-race-source", ["race"]);
-    const source = await readDatasetManifest("transfer-race-source");
+  test("concurrent imports create the tag exactly once", async () => {
+    const seeded = await reviewedCorpus("transfer-race-source", ["race"]);
+    const source = await readCorpusManifest(
+      seeded.version.modelId,
+      "transfer-race-source",
+    );
     if (!source) throw new Error("no manifest");
     const manifest = {
       ...source,
-      dataset: "transfer-race",
+      tag: "transfer-race",
       images: source.images.map((image) => ({
         ...image,
         detection: null,
@@ -325,8 +342,8 @@ describe("dataset transfer", () => {
     };
 
     const results = await Promise.allSettled([
-      importDataset(manifest, true),
-      importDataset(manifest, true),
+      importCorpus(manifest, true),
+      importCorpus(manifest, true),
     ]);
 
     expect(
@@ -334,13 +351,14 @@ describe("dataset transfer", () => {
     ).toHaveLength(1);
     const rejected = results.find((result) => result.status === "rejected");
     expect(rejected?.reason).toBeInstanceOf(TagConflictError);
-    expect((await readDatasetManifest("transfer-race"))?.model.id).toBe(
-      source.model.id,
-    );
+    expect(
+      (await readCorpusManifest(seeded.version.modelId, "transfer-race"))?.model
+        .id,
+    ).toBe(source.model.id);
   });
 });
 
-describe("dish datasets", () => {
+describe("dish corpora", () => {
   test("a manifest frames each image to the dish its analysis found, as the model's area asks", async () => {
     const version = await traditionalVersion(
       "transfer-dish-detector",
@@ -359,7 +377,10 @@ describe("dish datasets", () => {
     );
     const framed = await imageDigest("dish-framed");
     await analyzedWithDish(framed);
-    const manifest = (await readDatasetManifest("transfer-dish"))!;
+    const manifest = (await readCorpusManifest(
+      version.modelId,
+      "transfer-dish",
+    ))!;
     expect(manifest.model.area).toBe("dish");
     expect(
       Object.fromEntries(manifest.images.map((i) => [i.digest, i.coverage])),
@@ -368,7 +389,7 @@ describe("dish datasets", () => {
       [await imageDigest("dish-unframed")]: null,
     });
     await setModelSettings({ ...settings, area: "image" });
-    const whole = (await readDatasetManifest("transfer-dish"))!;
+    const whole = (await readCorpusManifest(version.modelId, "transfer-dish"))!;
     expect(whole.model.area).toBe("image");
     expect(whole.images.map((i) => i.coverage)).toEqual([null, null]);
   });

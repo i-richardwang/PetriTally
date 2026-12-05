@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 
-import { DATASET_ARCHIVE_LIMITS } from "../../domain/corpus/archive-format";
-import { datasetManifestSchema } from "../../domain/corpus/manifest";
+import { CORPUS_ARCHIVE_LIMITS } from "../../domain/corpus/archive-format";
+import { corpusManifestSchema } from "../../domain/corpus/manifest";
 import { readStoredZip } from "../../lib/archive/zip";
 import { imageBlobKey } from "../images/keys";
 import { requireBlob } from "../infra/blobs/store";
@@ -11,18 +11,20 @@ import { corpusArchive } from "./archive";
 test("an archive holds the manifest first and then every image by digest", async () => {
   const seeded = await reviewedCorpus("archive-set", ["ar-a", "ar-b"]);
   const archived = await corpusArchive(seeded.version.modelId, seeded.tag.id);
-  if (!archived) throw new Error("no archive");
-  expect(archived.name).toBe("archive-set");
+  expect(archived.modelId).toBe(seeded.version.modelId);
+  expect(archived.tag).toBe("archive-set");
   const entries = [];
   for await (const entry of readStoredZip(
     archived.archive,
-    DATASET_ARCHIVE_LIMITS,
+    CORPUS_ARCHIVE_LIMITS,
   )) {
     entries.push(entry);
   }
 
-  expect(entries[0]?.name).toBe("datasets/archive-set.json");
-  const manifest = datasetManifestSchema.parse(
+  expect(entries[0]?.name).toBe(
+    `corpora/${seeded.version.modelId}/tags/archive-set.json`,
+  );
+  const manifest = corpusManifestSchema.parse(
     JSON.parse(new TextDecoder().decode(entries[0]!.bytes)),
   );
   expect(manifest.images.map((image) => image.digest)).toEqual(seeded.digests);
@@ -34,6 +36,7 @@ test("an archive holds the manifest first and then every image by digest", async
       new Uint8Array(await requireBlob(imageBlobKey(digest))),
     );
   }
+  expect(manifest.tag).toBe(seeded.tag.name);
   await expect(corpusArchive(crypto.randomUUID())).rejects.toThrow(
     /Unknown model/,
   );

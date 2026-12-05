@@ -16,4 +16,4 @@ export {
   resolveTags,
   tagModelSamples,
 } from "./tags";
-export { importDataset, readDatasetManifest } from "./transfer";
+export { importCorpus, readCorpusManifest } from "./transfer";

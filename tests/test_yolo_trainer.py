@@ -19,7 +19,7 @@ from ultralytics.models.yolo.detect.train import DetectionTrainer
 
 from seedctl.contracts.annotation import AnnotationInstance, BoundingBox
 from seedctl.contracts.coverage import ImageCoverage
-from seedctl.datasets.manifest import blob_path
+from seedctl.corpus.manifest import blob_path
 from seedctl.detectors.ultralytics import image_loading
 from seedctl.detectors.ultralytics.dataset import (
     DatasetImage,

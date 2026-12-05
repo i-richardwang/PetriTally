@@ -72,7 +72,7 @@
   "annotation_history_delta": "共 {boxes} 个框 · 新增 {added} · 修改 {updated} · 删除 {removed}",
   "annotation_history_empty": "暂无标注修改记录",
   "annotation_history_human": "人工修改",
-  "annotation_history_import": "数据集导入",
+  "annotation_history_import": "样本库导入",
   "annotation_history_legacy": "原始标注",
   "annotation_history_load_failed": "未能加载修改历史",
   "annotation_history_restore": "恢复到此版本",

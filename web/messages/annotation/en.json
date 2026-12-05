@@ -85,7 +85,7 @@
   "annotation_history_delta": "{boxes} boxes total · +{added} · ~{updated} · −{removed}",
   "annotation_history_empty": "No annotation revisions yet",
   "annotation_history_human": "Human edit",
-  "annotation_history_import": "Dataset import",
+  "annotation_history_import": "Corpus import",
   "annotation_history_legacy": "Original annotation",
   "annotation_history_load_failed": "Revision history couldn't be loaded",
   "annotation_history_restore": "Restore this revision",

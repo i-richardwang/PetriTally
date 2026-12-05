@@ -1,0 +1,26 @@
+[
+  {
+    "model": "seed-detector",
+    "tag": null,
+    "path": "corpora/seed-detector/corpus.json",
+    "filename": "seed-detector.zip"
+  },
+  {
+    "model": "seed-detector",
+    "tag": "AZaz09!'()*~-_. /",
+    "path": "corpora/seed-detector/tags/AZaz09!'()*~-_.%20%2F.json",
+    "filename": "seed-detector-AZaz09!'()*~-_.%20%2F.zip"
+  },
+  {
+    "model": "seed-detector",
+    "tag": "春春春春春春春春春春春春春春春春春春春春春春春春春春春春春春春春春春春春春春春春",
+    "path": "corpora/seed-detector/tags/%E6%98%A5%E6%98%A5%E6%98%A5%E6%98%A5%E6%98%A5%E6%98%A5%E6%98%A5%E6%98%A5%E6%98%A5%E6%98%A5%E6%98%A5%E6%98%A5%E6%98%A5%E6%98%A5%E6%98%A5%E6%98%A5%E6%98%A5%E6%98-424ce0789ab5890a.json",
+    "filename": "seed-detector-%E6%98%A5%E6%98%A5%E6%98%A5%E6%98%A5%E6%98%A5%E6%98%A5%E6%98%A5%E6%98%A5%E6%98%A5%E6%98%A5%E6%98%A5%E6%98%A5%E6%98%A5%E6%98%A5%E6%98%A5%E6%98%A5-196f313e4130184d.zip"
+  },
+  {
+    "model": "seed-detector",
+    "tag": "seed-detector",
+    "path": "corpora/seed-detector/tags/seed-detector.json",
+    "filename": "seed-detector-seed-detector.zip"
+  }
+]

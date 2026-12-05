@@ -32,7 +32,7 @@
   "api_key_revoked": "已吊销 {name}",
   "api_key_scope_annotation": "图片标注",
   "api_key_scope_experiments": "实验维护",
-  "api_key_scope_transfer": "训练集传输",
+  "api_key_scope_transfer": "样本库传输",
   "api_key_start": "{start}…",
   "integrations_api_keys": "API 密钥",
   "integrations_mcp_clients": "MCP 客户端",

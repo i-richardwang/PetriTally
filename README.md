@@ -30,7 +30,7 @@ flowchart LR
     exp["Experiments<br/>treatments · dishes · days"]
     ann["Image annotation"]
     stats["Statistics & export"]
-    ds["Datasets"]
+    ds["Model corpora"]
     mv["Model versions"]
     exp -->|"model counts"| ann
     ann -->|"confirmed counts"| stats
@@ -64,7 +64,7 @@ flowchart LR
 | Path | Contents |
 | --- | --- |
 | `web/` | Workbench UI, server, DB schema, Agent API, and MCP servers |
-| `src/seedctl/` | `seedctl` CLI, Workers, dataset transfer, detection, and training |
+| `src/seedctl/` | `seedctl` CLI, Workers, corpus transfer, detection, and training |
 | `desktop/` | Electron desktop app hosting the workbench and a personal Worker |
 | `packages/seedbuddy/` | Standalone photo sorting and review CLI |
 | `docs/` | Architecture, domain, API, and operator documentation |
@@ -73,7 +73,7 @@ See [Development](docs/development.md) for setup, deployment, and verification (
 
 ## Documentation
 
-- [Records, models and datasets](docs/domain.md) — experimental design, model lifecycle, and dataset transfer.
+- [Records, models and sample corpora](docs/domain.md) — experimental design, model lifecycle, and corpus transfer.
 - [Readings](docs/readings.md) — count precedence, exclusions, germination rates, summaries, and Excel export.
 - [Images](docs/images.md) — canonicalization, dish analysis, and maintenance loops.
 - [seedctl](docs/seedctl.md) — Workers, local training, tiling, and model delivery.

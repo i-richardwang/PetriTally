@@ -327,7 +327,7 @@ function ModelPage() {
         <ManageTagsDialog model={model.id} tags={detail.tags} onClose={close} />
       )}
       {dialog === "archive" && (
-        <ImportCorpusDialog model={model.id} open onClose={close} />
+        <ImportCorpusDialog model={model} open onClose={close} />
       )}
       {tab === "samples" &&
         (dialog === "upload" || dialog === "experiment") && (

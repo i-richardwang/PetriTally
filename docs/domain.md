@@ -6,7 +6,7 @@ See [Readings](readings.md) for count precedence, baselines, exclusions, and sum
 
 - **Reading**: Count for a `(unit, observation)` cell from manual entry, confirmed annotation, or effective-version detection.
 - **Worker**: Enrolled compute machine—**shared** (admin-enrolled, available to all) or **personal** (account-enrolled, cascade-deleted with the account).
-- **API key scopes**: `Dataset transfer`, `Experiment records`, `Image annotation`.
+- **API key scopes**: `Corpus transfer`, `Experiment records`, `Image annotation`.
 
 ## Experimental design
 
@@ -33,16 +33,16 @@ Owner-private staging batches (inaccessible even to admins; cascade-deleted with
 
 ## Model samples and validation
 
-A model’s corpus contains one sample per canonical image digest. The sample stores its filename, addition time and train or validation split. Uploads and photographs from linked experiments share this corpus. Unconfirmed samples queue detection when the model has a current version. Tags group samples within a model. Tag names are case-insensitively unique, and the model ID is reserved for full-corpus transfer. Renaming or deleting a tag preserves its samples.
+A model’s corpus contains one sample per canonical image digest. The sample stores its filename, addition time and train or validation split. Uploads and photographs from linked experiments share this corpus. Unconfirmed samples queue detection when the model has a current version. Tags group samples within a model. Tag names are case-insensitively unique within their model. A tag may have the same name as its model ID. Renaming or deleting a tag preserves its samples.
 
 Training freezes the confirmed annotations in the whole corpus or the union of selected tags. A snapshot deterministically assigns splits to any unassigned members and requires at least one image in each split. Once a model has trained on an image in a snapshot, that image stays in the training split even after removal and reimport. Each run retains its scope label even when another tag selection produces the same snapshot.
 
 The live benchmark starts with confirmed validation samples. It excludes every image identified as training input for either compared version, using managed snapshots, imported training digest lists and imported snapshot IDs that resolve to a local snapshot of the same model. An explicit empty training list establishes known membership. An import with neither a list nor a matching snapshot has unknown overlap. Accuracy uses the remaining images read by both versions.
 
-## Dataset transfer
+## Corpus transfer
 
-The dataset manifest is the interchange format for a whole model corpus or one tag. A model ID resolves first. A case-insensitive tag name must identify a single model. Import requires compatible classes in the same order, all referenced blobs and compatible canonical annotations. Repeated imports preserve filenames, splits and existing reviews. Import adds unclear marks and ignores detections. A manifest named differently from its model assigns all its images to that tag.
+The corpus manifest is the interchange format for a whole model corpus or one tag. The manifest identifies its model in `model.id`. Its required `tag` field holds either `null` for the full corpus or a tag name on that model. Import requires compatible classes in the same order, all referenced blobs and compatible canonical annotations. Repeated imports preserve filenames, splits and existing reviews. Import adds unclear marks and ignores detections. A tagged manifest attaches all its images to the specified tag. A full-corpus import preserves tag memberships.
 
-A transfer supports up to 10,000 images, 16 MiB of manifest JSON and 64 MiB per canonical image. A ZIP starts with `datasets/<stem>.json`, followed by blobs under `blobs/<xx>/<sha256>`. The same paths work in a local data root.
+A transfer supports up to 10,000 images, 16 MiB of manifest JSON and 64 MiB per canonical image. A ZIP starts with `corpora/<model>/corpus.json` for a full corpus or `corpora/<model>/tags/<stem>.json` for a subset. Canonical image blobs follow under `blobs/<xx>/<sha256>`. The local data root uses the same paths.
 
-Both tools percent-encode the UTF-8 scope name, leaving ASCII letters, digits and `-_.!~*'()` unchanged. If the encoded name plus `.json` exceeds 200 ASCII bytes, keep the first 160 encoded characters, discard any incomplete trailing percent escape, then append a hyphen and the first 16 lowercase hex digits of the SHA-256 of the original UTF-8 name. The ZIP filename uses that stem with `.zip`. The manifest always carries the full scope name.
+Both tools percent-encode the UTF-8 tag name, leaving ASCII letters, digits and `-_.!~*'()` unchanged. If the encoded name plus `.json` exceeds 200 ASCII bytes, keep the first 160 encoded characters, discard any incomplete trailing percent escape, then append a hyphen and the first 16 lowercase hex digits of the SHA-256 of the original UTF-8 name. The full-corpus download is `<model>.zip`. For a tag download, apply the same stem rule to `<model>-<tag>` and append `.zip`. The manifest carries the original tag name.

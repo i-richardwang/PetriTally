@@ -4,7 +4,7 @@ import path from "node:path";
 import { type ZodType, z } from "zod";
 
 import { annotationSchema } from "../src/domain/annotation/schema";
-import { datasetManifestSchema } from "../src/domain/corpus/manifest";
+import { corpusManifestSchema } from "../src/domain/corpus/manifest";
 import { detectionResultSchema } from "../src/domain/detection/schema";
 import { dishRecipeSchema } from "../src/domain/images/coverage";
 import {
@@ -37,7 +37,7 @@ const contracts: ReadonlyArray<[string, ZodType]> = [
   ["dish-recipe", dishRecipeSchema],
   ["annotation", annotationSchema],
   ["training-parameters", trainingParametersSchema],
-  ["dataset-manifest", datasetManifestSchema],
+  ["corpus-manifest", corpusManifestSchema],
   ["inference-assignment", inferenceAssignmentSchema],
   ["inference-model-manifest", inferenceModelManifestSchema],
   ["detection-result", detectionResultSchema],

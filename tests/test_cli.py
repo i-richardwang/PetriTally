@@ -12,11 +12,11 @@ from conftest import (
 )
 
 from seedctl.cli import main
-from seedctl.datasets.manifest import blob_path
+from seedctl.corpus.manifest import blob_path
 from seedctl.io.image_io import CANONICAL_EXTENSION
 
 
-def _pulled_dataset(data_root: Path, count: int = 1) -> list[str]:
+def _pulled_corpus(data_root: Path, count: int = 1) -> list[str]:
     digests = [
         write_blob(data_root, encoded_image(variant=variant))
         for variant in range(count)
@@ -25,15 +25,15 @@ def _pulled_dataset(data_root: Path, count: int = 1) -> list[str]:
     return digests
 
 
-def test_recognize_reads_the_images_of_a_pulled_dataset(tmp_path: Path) -> None:
+def test_recognize_reads_the_images_of_a_pulled_corpus(tmp_path: Path) -> None:
     data_root = tmp_path / "data"
-    digest = _pulled_dataset(data_root)[0]
+    digest = _pulled_corpus(data_root)[0]
     output = tmp_path / "run"
 
     exit_code = main(
         [
             "recognize",
-            "--dataset",
+            "--model",
             "seeds",
             "--data-root",
             str(data_root),
@@ -55,14 +55,14 @@ def test_recognize_refuses_a_blob_that_fails_its_digest(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     data_root = tmp_path / "data"
-    digest = _pulled_dataset(data_root)[0]
+    digest = _pulled_corpus(data_root)[0]
     blob_path(data_root, digest).write_bytes(b"corrupted")
     output = tmp_path / "run"
 
     exit_code = main(
         [
             "recognize",
-            "--dataset",
+            "--model",
             "seeds",
             "--data-root",
             str(data_root),
@@ -85,15 +85,17 @@ def test_traditional_recognition_requires_the_traditional_class(
         data_root,
         "germination",
         [manifest_entry(digest)],
-        model_id="germination-detector",
+        tag="Spring",
         classes=["germinated"],
     )
 
     exit_code = main(
         [
             "recognize",
-            "--dataset",
+            "--model",
             "germination",
+            "--tag",
+            "Spring",
             "--data-root",
             str(data_root),
             "--output",
@@ -109,14 +111,14 @@ def test_recognize_requires_a_new_output_directory(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     data_root = tmp_path / "data"
-    _pulled_dataset(data_root)
+    _pulled_corpus(data_root)
     output = tmp_path / "run"
     output.mkdir()
 
     exit_code = main(
         [
             "recognize",
-            "--dataset",
+            "--model",
             "seeds",
             "--data-root",
             str(data_root),
@@ -130,7 +132,7 @@ def test_recognize_requires_a_new_output_directory(
 
 
 @pytest.mark.parametrize("command", ["pull", "push"])
-def test_dataset_transfer_requires_server_and_token(
+def test_corpus_transfer_requires_server_and_token(
     command: str,
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
@@ -141,9 +143,9 @@ def test_dataset_transfer_requires_server_and_token(
 
     exit_code = main(
         [
-            "dataset",
+            "corpus",
             command,
-            "--dataset",
+            "--model",
             "seeds",
             "--data-root",
             str(tmp_path / "data"),
@@ -156,7 +158,7 @@ def test_dataset_transfer_requires_server_and_token(
     assert "SEEDBUDDY_API_KEY" in error
 
 
-def test_export_yolo_reads_the_pulled_dataset_manifest(
+def test_export_yolo_reads_the_pulled_corpus_manifest(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     data_root = tmp_path / "data"
@@ -171,9 +173,9 @@ def test_export_yolo_reads_the_pulled_dataset_manifest(
 
     exit_code = main(
         [
-            "dataset",
+            "corpus",
             "export-yolo",
-            "--dataset",
+            "--model",
             "seeds",
             "--data-root",
             str(data_root),

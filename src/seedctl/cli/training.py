@@ -11,7 +11,7 @@ from seedctl.cli.connection import client, connection_options
 from seedctl.cli.output import json_output
 from seedctl.contracts.inference import inference_mode_for_area
 from seedctl.contracts.validation import outbound
-from seedctl.datasets.manifest import load_dataset_manifest, manifest_path
+from seedctl.corpus.manifest import load_corpus_manifest, manifest_path
 from seedctl.detectors.ultralytics import train_yolo_detector
 from seedctl.detectors.ultralytics.dataset import prepare_yolo_dataset
 from seedctl.io.files import write_text_atomically
@@ -31,10 +31,12 @@ def _run(args: argparse.Namespace) -> int:
             "--resume, --output, --device and --data-root apply only to --local; use training resume for managed tasks"
         )
     spec = json.loads(Path(args.spec).read_text())
-    required = {"dataset", "recipe"} if args.local else {"model", "recipe"}
-    allowed = required if args.local else required | {"tags"}
+    required = {"model", "recipe"}
+    allowed = required | ({"tag"} if args.local else {"tags"})
     if not isinstance(spec, dict) or not required <= spec.keys() <= allowed:
         raise ValueError(f"Training spec requires {', '.join(sorted(required))}")
+    if "tag" in spec and not isinstance(spec["tag"], str):
+        raise ValueError("Local training tag must be a tag name")
     if "tags" in spec and not (
         isinstance(spec["tags"], list)
         and all(isinstance(tag, str) for tag in spec["tags"])
@@ -55,9 +57,9 @@ def _run(args: argparse.Namespace) -> int:
     recipe = TrainingRecipe.from_document(spec["recipe"])
     output = Path(args.output).resolve()
     data_root = args.data_root or Path("data")
-    source = manifest_path(data_root, spec["dataset"])
-    manifest = load_dataset_manifest(source)
-    identity = {"spec": spec, "dataset": manifest.to_dict()}
+    source = manifest_path(data_root, spec["model"], spec.get("tag"))
+    manifest = load_corpus_manifest(source)
+    identity = {"spec": spec, "corpus": manifest.to_dict()}
     identity_text = json.dumps(identity, sort_keys=True, separators=(",", ":"))
     input_path = output / "input.json"
     if output.exists():
@@ -66,7 +68,7 @@ def _run(args: argparse.Namespace) -> int:
                 "Training output exists; use --resume to continue its fixed inputs"
             )
         if not input_path.is_file() or input_path.read_text() != identity_text:
-            raise ValueError("Resume inputs differ from the saved recipe or dataset")
+            raise ValueError("Resume inputs differ from the saved recipe or corpus")
     else:
         if args.resume:
             raise ValueError("Cannot resume a missing training directory")
@@ -94,7 +96,8 @@ def _run(args: argparse.Namespace) -> int:
         train_digests=[
             image["digest"] for image in exported["images"] if image["split"] == "train"
         ],
-        dataset_description=f"Pulled dataset {manifest.dataset}; exact input in input.json and exported splits in {dataset.with_name('manifest.json').relative_to(output)}",
+        dataset_description=f"Pulled corpus {manifest.model_id}"
+        + (f" (tag {manifest.tag})" if manifest.tag is not None else ""),
         evaluation_description="Exported validation split",
     )
     record_path = output / "record.json"
@@ -102,13 +105,8 @@ def _run(args: argparse.Namespace) -> int:
     if record_path.exists():
         saved = outbound("training-record-spec", json.loads(record_path.read_text()))
         run_id = saved["runId"]
-        if "trainDigests" not in saved["dataset"]:
-            record["dataset"] = {
-                k: v for k, v in provenance["dataset"].items() if k != "trainDigests"
-            }
         if saved != {"runId": run_id, **record}:
             raise ValueError("Training record differs from the frozen inputs")
-        provenance["dataset"] = saved["dataset"]
     else:
         run_id = f"train-{uuid4()}"
         write_text_atomically(
@@ -214,7 +212,7 @@ def add_training_commands(commands: Any) -> None:
     start.add_argument(
         "--spec",
         required=True,
-        help="JSON with model, optional tags and recipe; local mode uses dataset and recipe",
+        help="JSON with model and recipe, optionally tag (local name) or tags (managed IDs)",
     )
     start.add_argument("--local", action="store_true")
     start.add_argument("--worker")

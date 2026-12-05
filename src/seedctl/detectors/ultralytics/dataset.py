@@ -12,8 +12,8 @@ from typing import Any, TypedDict
 from seedctl.contracts.annotation import AnnotationInstance
 from seedctl.contracts.coverage import ImageCoverage
 from seedctl.contracts.inference import INFERENCE_MODES, InferenceMode
-from seedctl.datasets.geometry import require_image_dimensions
-from seedctl.datasets.manifest import AnnotatedImage, verified_blob
+from seedctl.corpus.geometry import require_image_dimensions
+from seedctl.corpus.manifest import AnnotatedImage, verified_blob
 from seedctl.image_geometry.window import PixelWindow, coverage_window
 from seedctl.io.files import atomic_directory, file_digest, verify_digest
 from seedctl.io.image_io import CANONICAL_EXTENSION, image_shape

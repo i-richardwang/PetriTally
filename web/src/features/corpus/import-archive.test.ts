@@ -4,16 +4,16 @@ import {
   blobEntryName,
   manifestEntryName,
 } from "../../domain/corpus/archive-format";
-import type { DatasetManifest } from "../../domain/corpus/manifest";
+import type { CorpusManifest } from "../../domain/corpus/manifest";
 import { type ArchiveEntry, storedZip } from "../../lib/archive/zip";
-import { importDatasetArchive } from "./import-archive";
+import { importCorpusArchive } from "./import-archive";
 
 const DIGEST = "a".repeat(64);
 
-function manifest(images: DatasetManifest["images"]): DatasetManifest {
+function manifest(images: CorpusManifest["images"]): CorpusManifest {
   return {
     schemaVersion: 1,
-    dataset: "archive-test",
+    tag: "archive-test",
     model: {
       id: "seed-detector",
       classes: ["ungerminated", "germinated"],
@@ -23,9 +23,9 @@ function manifest(images: DatasetManifest["images"]): DatasetManifest {
   };
 }
 
-function manifestEntry(document: DatasetManifest): ArchiveEntry {
+function manifestEntry(document: CorpusManifest): ArchiveEntry {
   return {
-    name: manifestEntryName(document.dataset),
+    name: manifestEntryName(document.model.id, document.tag),
     bytes: new TextEncoder().encode(JSON.stringify(document)),
   };
 }
@@ -36,7 +36,7 @@ async function archive(entries: ArchiveEntry[]): Promise<Blob> {
 
 test("an archive contains only protocol entries", async () => {
   await expect(
-    importDatasetArchive(
+    importCorpusArchive(
       await archive([{ name: "notes.txt", bytes: new Uint8Array([1]) }]),
       "seed-detector",
       () => {},
@@ -50,7 +50,7 @@ test("an archive cannot carry an image absent from its manifest", async () => {
   );
   try {
     await expect(
-      importDatasetArchive(
+      importCorpusArchive(
         await archive([
           manifestEntry(manifest([])),
           { name: blobEntryName(DIGEST), bytes: new Uint8Array([1]) },
@@ -82,7 +82,7 @@ test("an archive contains each declared image exactly once", async () => {
   };
   try {
     await expect(
-      importDatasetArchive(
+      importCorpusArchive(
         await archive([
           manifestEntry(manifest([image])),
           { name: blobEntryName(DIGEST), bytes: new Uint8Array([1]) },
@@ -101,9 +101,9 @@ test("an archive targeting another model is refused before uploading a blob", as
   const request = spyOn(globalThis, "fetch");
   try {
     await expect(
-      importDatasetArchive(
+      importCorpusArchive(
         await archive([
-          manifestEntry({ ...manifest([]), dataset: "春".repeat(40) }),
+          manifestEntry({ ...manifest([]), tag: "春".repeat(40) }),
         ]),
         "another-model",
         () => {},
@@ -118,8 +118,10 @@ test("an archive targeting another model is refused before uploading a blob", as
 test("the manifest entry must use the canonical spelling of its scope", async () => {
   const entry = manifestEntry(manifest([]));
   await expect(
-    importDatasetArchive(
-      await archive([{ ...entry, name: "datasets/%61rchive-test.json" }]),
+    importCorpusArchive(
+      await archive([
+        { ...entry, name: "corpora/seed-detector/tags/%61rchive-test.json" },
+      ]),
       "seed-detector",
       () => {},
     ),

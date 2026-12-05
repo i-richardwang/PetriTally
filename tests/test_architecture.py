@@ -36,8 +36,8 @@ def test_local_and_type_only_cycles_are_checked() -> None:
 def test_package_dependency_direction_is_checked_without_a_file_cycle() -> None:
     errors = architecture.check_architecture(
         {
-            "seedctl.contracts.annotation": "from seedctl.datasets.manifest import Manifest",
-            "seedctl.datasets.manifest": "from seedctl.contracts.annotation import Annotation",
+            "seedctl.contracts.annotation": "from seedctl.corpus.manifest import Manifest",
+            "seedctl.corpus.manifest": "from seedctl.contracts.annotation import Annotation",
         }
     )
     assert any("direction" in error for error in errors)
@@ -66,7 +66,7 @@ def test_detector_contracts_have_only_their_designated_importers() -> None:
         )
         assert any("direction" in error for error in errors)
     for layer in (
-        "datasets",
+        "corpus",
         "detectors.traditional",
         "detectors.ultralytics",
         "worker",
