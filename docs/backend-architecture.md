@@ -21,7 +21,8 @@ Routes / Server Functions / HTTP & MCP adapters
 
 Enforced by `web/scripts/architecture.ts` (`bun run architecture:check`):
 - **Public entries**: Domain modules and `queries/` expose a minimal `public.ts` for cross-module callers; internal siblings import directly.
-- **Queries**: Cross-module read models live in `queries/` and compose domain modules; domain modules never import `queries/`. Observations and model samples own filenames. Corpus mutations serialize on the model row before locking image digests in order.
+- **Queries**: Cross-module read models live in `queries/` and compose domain modules; domain modules never import `queries/`. Each model tab loads its own projection. Image search resolves model–digest pairs and reads filenames from experiment placements and corpus membership.
+- **Corpus writes**. The operation locks the model row before resolving tags and locking image digests in order. Training freezes the selected scope under that same model lock. Each job stores its scope label independently of snapshot identity.
 - **Time & transactions**: Write paths and lease-sensitive reads sample DB wall clock once via `operationTime(tx)` and reuse it for ownership and expiry fences. Multi-module writes share a transaction executor and follow consistent lock ordering.
 
 ## Agent control plane

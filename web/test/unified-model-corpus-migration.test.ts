@@ -24,6 +24,8 @@ test("legacy memberships collapse per model, preserving tags, names, scope and t
     ('${b}','${two}','tie-loses','2020-02-01',null),('${a}','${two}','tie-wins','2020-02-01','val'),
     ('${a}','${three}','three',now(),null),('${a}','${four}','four',now(),null),('${a}','${five}','five',now(),'val');
     insert into dataset_snapshots(id,dataset_id,model_id,classes,area,created_at) values('snap','${a}','alpha','["seed"]','image',now());
+    insert into training_records(id,model_id,created_at,recipe,dataset_snapshot_id) values('run','alpha',now(),'{}','snap');
+    insert into training_jobs(id,model_id,dataset_snapshot_id,attempt,status) values('run','alpha','snap',0,'queued');
     insert into dataset_snapshot_images(snapshot_id,model_id,image_id,split,annotation) values
     ('snap','alpha','${four}','val','{}'),('snap','alpha','${five}','train','{}');`);
     await db.exec(await Bun.file(`drizzle/${migration}.sql`).text());
@@ -48,7 +50,7 @@ test("legacy memberships collapse per model, preserving tags, names, scope and t
       ).rows,
     ).toEqual([{ earliest: true }]);
     expect(
-      (await db.query("select scope_label from dataset_snapshots")).rows,
+      (await db.query("select scope_label from training_jobs")).rows,
     ).toEqual([{ scope_label: "Spring" }]);
     expect(
       (await db.query("select id,name from model_sample_tags order by id"))

@@ -54,6 +54,7 @@
   "exp_reopen": "取消归档",
   "exp_reopened_toast": "已取消归档",
   "exp_review_pending": "本实验有 {count} 张照片含待审 AI 建议",
+  "exp_tab_count": "{label}（{count}）",
   "exp_version_column": "版本绑定",
   "exp_version_settings": "版本设置…",
   "experiment_cell_excluded_event": "{event}，本次观测不计入统计",

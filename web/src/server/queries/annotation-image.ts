@@ -23,9 +23,13 @@ export function annotationImage({
     const before = pending.filter((item) => item < ref.digest);
     const after = pending.filter((item) => item > ref.digest);
     const own = pending.includes(ref.digest);
-    const corpus = queue
-      ? null
-      : await corpusNavigation(ref.modelId, ref.digest, tag, db);
+    const corpus = await corpusNavigation(
+      ref.modelId,
+      ref.digest,
+      tag,
+      db,
+      !queue,
+    );
     const filename =
       corpus?.sample.filename ??
       (await annotationImageName(ref.modelId, ref.digest, db));

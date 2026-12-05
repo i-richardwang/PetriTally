@@ -15,7 +15,7 @@ Each `(unit, observation)` cell holds at most one photo and one manual tally:
 2. **Confirmed canonical annotation** (`review`), including a confirmed image with zero boxes.
 3. **Detection from the pinned experiment version or, for a following experiment, the model default** (`detection`).
 
-Draft annotations and pending AI suggestions are visible in the workbench. Only confirmed annotations enter training snapshots. Experiment counts follow the precedence above.
+An archived experiment without a version pin has no detection source. Draft annotations and pending AI suggestions remain available for review in the workbench. Confirming a draft makes it eligible for experiment counts and, for a model sample, future training snapshots.
 
 ## Baselines and rates
 

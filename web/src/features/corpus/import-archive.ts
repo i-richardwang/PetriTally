@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   DATASET_ARCHIVE_LIMITS,
   entryKind,
+  manifestEntryName,
 } from "../../domain/corpus/archive-format";
 import {
   type DatasetManifest,
@@ -62,7 +63,7 @@ export async function importDatasetArchive(
     }
     if (kind.kind === "manifest") {
       if (manifest) {
-        throw new DatasetArchiveError(m.corpus_archive_multiple_datasets());
+        throw new DatasetArchiveError(m.corpus_archive_multiple_manifests());
       }
       if (entry.bytes.byteLength > MAX_DATASET_MANIFEST_BYTES) {
         throw new DatasetArchiveError(
@@ -78,7 +79,10 @@ export async function importDatasetArchive(
         throw new DatasetArchiveError(m.corpus_archive_manifest_not_json());
       }
       const parsed = datasetManifestSchema.safeParse(document);
-      if (!parsed.success || parsed.data.dataset !== kind.dataset) {
+      if (
+        !parsed.success ||
+        entry.name !== manifestEntryName(parsed.data.dataset)
+      ) {
         throw new DatasetArchiveError(m.corpus_archive_manifest_invalid());
       }
       manifest = parsed.data;
@@ -124,7 +128,7 @@ export async function importDatasetArchive(
     stored.add(kind.digest);
     onProgress({ phase: "storing", manifest, stored: stored.size });
   }
-  if (!manifest) throw new DatasetArchiveError(m.corpus_archive_no_dataset());
+  if (!manifest) throw new DatasetArchiveError(m.corpus_archive_no_manifest());
   const missing = [...expected.keys()].filter((digest) => !stored.has(digest));
   if (missing.length > 0) {
     throw new DatasetArchiveError(

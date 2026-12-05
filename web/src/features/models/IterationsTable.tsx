@@ -52,19 +52,18 @@ export function IterationsTable({
     version: VersionOverview | null;
     at: string;
   }[] = [];
-  const matched = new Set<string>();
-  for (const run of runs) {
-    const outputs = versions.filter((v) => v.training?.runId === run.run.id);
-    for (const version of outputs) {
-      rows.push({ run, version, at: version.version.createdAt });
-      matched.add(version.version.id);
-    }
-    if (!outputs.length)
-      rows.push({ run, version: null, at: run.run.createdAt });
+  const byId = new Map(runs.map((run) => [run.run.id, run]));
+  const withOutput = new Set<string>();
+  for (const version of versions) {
+    const run = version.trainingRunId
+      ? (byId.get(version.trainingRunId) ?? null)
+      : null;
+    if (run) withOutput.add(run.run.id);
+    rows.push({ run, version, at: version.version.createdAt });
   }
-  for (const version of versions)
-    if (!matched.has(version.version.id))
-      rows.push({ version, run: null, at: version.version.createdAt });
+  for (const run of runs)
+    if (!withOutput.has(run.run.id))
+      rows.push({ run, version: null, at: run.run.createdAt });
   rows.sort((a, b) => b.at.localeCompare(a.at));
   return (
     <Table
@@ -148,10 +147,11 @@ export function IterationsTable({
             </TableCell>
             <TableCell cellLabel={m.corpus_training_scope()}>
               {run ? (
-                run.scopeLabel ||
-                (run.kind === "offline"
-                  ? run.run.externalDataset.description
-                  : m.corpus_all())
+                run.kind === "managed" ? (
+                  run.scopeLabel || m.corpus_all()
+                ) : (
+                  run.run.externalDataset.description
+                )
               ) : (
                 <Absent />
               )}

@@ -87,7 +87,7 @@ export const experimentOperations = [
     transaction: "operation",
     name: "set-experiment-version-pin",
     description:
-      "Pin a version of the experiment model or pass null to follow its default.",
+      "Pin a version of the experiment model or pass null to follow its default. Reopen archived experiments before removing a pin.",
     destructive: true,
     input: experimentVersionPinSchema,
     output: experimentSchema,
@@ -178,7 +178,7 @@ export const experimentOperations = [
     transaction: "operation",
     name: "update-experiment",
     description:
-      "Update an experiment's metadata, inoculation date, or `countsUnclear` setting (changing `countsUnclear` does not re-run inference).",
+      "Update experiment metadata, inoculation date and countsUnclear. Set modelId before the first observation. Changing countsUnclear preserves existing inference results.",
     destructive: true,
     input: experimentUpdateSchema,
     output: experimentSchema,

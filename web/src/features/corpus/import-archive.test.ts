@@ -102,7 +102,9 @@ test("an archive targeting another model is refused before uploading a blob", as
   try {
     await expect(
       importDatasetArchive(
-        await archive([manifestEntry(manifest([]))]),
+        await archive([
+          manifestEntry({ ...manifest([]), dataset: "春".repeat(40) }),
+        ]),
         "another-model",
         () => {},
       ),
@@ -111,4 +113,15 @@ test("an archive targeting another model is refused before uploading a blob", as
   } finally {
     request.mockRestore();
   }
+});
+
+test("the manifest entry must use the canonical spelling of its scope", async () => {
+  const entry = manifestEntry(manifest([]));
+  await expect(
+    importDatasetArchive(
+      await archive([{ ...entry, name: "datasets/%61rchive-test.json" }]),
+      "seed-detector",
+      () => {},
+    ),
+  ).rejects.toThrow(/manifest/i);
 });

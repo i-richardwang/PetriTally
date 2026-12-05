@@ -29,7 +29,7 @@ import {
   modelSamples,
   modelSampleTagItems,
 } from "../infra/db/schema";
-import { createModelTag, lockCorpus, resolveTags } from "./tags";
+import { insertModelTag, lockCorpus, resolveTags } from "./tags";
 
 export function sampleOrder() {
   return [
@@ -136,26 +136,16 @@ async function resolveObservedImages(
 }
 
 type Photo = { digest: string; filename: string; split?: ImageSplit | null };
-// All corpus writers take the model lock before locking image digests in order.
-export async function insertSamples(
+// Callers hold the model lock and have validated the tags and locked image digests.
+export async function insertLockedSamples(
   model: string,
   photos: Photo[],
   tagIds: string[],
+  addedAt: Date,
   db: Executor,
 ) {
-  await resolveTags(model, tagIds, db);
-  const unique = [...new Map(photos.map((p) => [p.digest, p])).values()].sort(
-    (a, b) => a.digest.localeCompare(b.digest),
-  );
-  if (!unique.length) return { added: 0, existing: 0 };
-  const digests = unique.map((p) => p.digest);
-  for (const digest of digests) await lockImage(digest, db);
-  const stored = await db
-    .select({ id: images.id })
-    .from(images)
-    .where(inArray(images.id, digests));
-  if (stored.length !== digests.length)
-    throw new CorpusNotFoundError("Unknown image");
+  if (!photos.length) return { added: 0, existing: 0 };
+  const digests = photos.map((photo) => photo.digest);
   const trained = await db
     .selectDistinct({ digest: datasetSnapshotImages.imageId })
     .from(datasetSnapshotImages)
@@ -167,11 +157,10 @@ export async function insertSamples(
       ),
     );
   const locked = new Set(trained.map((row) => row.digest));
-  const addedAt = await operationTime(db);
   const created = await db
     .insert(modelSamples)
     .values(
-      unique.map(({ digest, filename, split }) => ({
+      photos.map(({ digest, filename, split }) => ({
         modelId: model,
         imageId: digest,
         filename,
@@ -214,10 +203,24 @@ export function addModelSamples(
         );
       photos = observed;
     }
+    await resolveTags(model, tags, db);
+    const unique = [...new Map(photos.map((p) => [p.digest, p])).values()].sort(
+      (a, b) => a.digest.localeCompare(b.digest),
+    );
+    if (!unique.length) return { added: 0, existing: 0 };
+    const digests = unique.map((p) => p.digest);
+    for (const digest of digests) await lockImage(digest, db);
+    const stored = await db
+      .select({ id: images.id })
+      .from(images)
+      .where(inArray(images.id, digests));
+    if (stored.length !== digests.length)
+      throw new CorpusNotFoundError("Unknown image");
+    const at = await operationTime(db);
     const ids = newTag
-      ? [...tags, (await createModelTag({ model, name: newTag }, db)).id]
+      ? [...tags, (await insertModelTag(model, newTag, at, db)).id]
       : tags;
-    return insertSamples(model, photos, ids, db);
+    return insertLockedSamples(model, unique, ids, at, db);
   });
 }
 export function removeModelSamples(

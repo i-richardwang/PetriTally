@@ -158,7 +158,7 @@ def test_local_training_produces_a_portable_bundle_once_and_refuses_changed_resu
     monkeypatch.setattr(training, "load_dataset_manifest", lambda _: manifest)
 
     def export(_annotations, _classes, _root, destination, **_options):
-        destination.mkdir(parents=True)
+        destination.mkdir(parents=True, exist_ok=True)
         (destination / "dataset.yaml").write_text("train: images/train")
         (destination / "manifest.json").write_text(
             json.dumps(
@@ -183,7 +183,7 @@ def test_local_training_produces_a_portable_bundle_once_and_refuses_changed_resu
 
     def train(_dataset, output, **options):
         calls.append(options)
-        output.mkdir()
+        output.mkdir(exist_ok=True)
         (output / "epochs.jsonl").write_text('{"epoch":1,"fitness":0.2}\n')
         weights = output / "best.pt"
         weights.write_bytes(b"trained once")
@@ -227,10 +227,22 @@ def test_local_training_produces_a_portable_bundle_once_and_refuses_changed_resu
     assert document["provenance"]["effectiveParameters"] == recipe["parameters"]
     assert weights.read_bytes() == b"trained once"
     assert main(args) == 2
+    record_path = output / "record.json"
+    legacy = json.loads(record_path.read_text())
+    del legacy["dataset"]["trainDigests"]
+    record_path.write_text(json.dumps(legacy))
+    (output / "bundle").rename(output / "first-bundle")
+    assert main(args + ["--resume"]) == 0
+    resumed, _ = read_bundle(output / "bundle")
+    assert resumed["provenance"]["dataset"] == legacy["dataset"]
+    assert (
+        json.loads((output / "bundle/history.json").read_text())["runId"]
+        == legacy["runId"]
+    )
     recipe["parameters"]["epochs"] += 1
     spec.write_text(json.dumps({"dataset": "local", "recipe": recipe}))
     assert main(args + ["--resume"]) == 2
-    assert len(calls) == 1
+    assert len(calls) == 2
 
 
 @pytest.mark.parametrize("size", [2560, 3072])

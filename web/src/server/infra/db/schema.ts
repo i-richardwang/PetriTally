@@ -927,7 +927,6 @@ export const experimentObservations = pgTable(
   },
   (table) => [
     primaryKey({ columns: [table.experimentId, table.id] }),
-
     foreignKey({
       columns: [table.experimentId, table.inoculatedOn],
       foreignColumns: [experiments.id, experiments.inoculatedOn],
@@ -1277,7 +1276,6 @@ export const datasetSnapshots = pgTable(
   "dataset_snapshots",
   {
     id: text("id").primaryKey(),
-    scopeLabel: text("scope_label").notNull().default(""),
     modelId: text("model_id")
       .notNull()
       .references(() => models.id),

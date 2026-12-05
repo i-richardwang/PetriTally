@@ -23,7 +23,6 @@ import { updateCurrentVersion } from "../../functions/models";
 import { m } from "../../paraglide/messages";
 import { FormDialog } from "../../ui/FormDialog";
 import { useAsyncAction } from "../../ui/hooks/useAsyncAction";
-import { IdentifierName } from "../../ui/IdentifierName";
 import { Alert } from "../../ui/kit/Alert";
 import { Block } from "../../ui/kit/Block";
 import { CopyButton } from "../../ui/kit/CopyButton";
@@ -167,7 +166,7 @@ function VersionSession({
           ) : null}
           {comparison &&
           (comparison.impact.followingExperiments.length > 0 ||
-            comparison.impact.pinnedExperimentsCount > 0) ? (
+            comparison.impact.unaffectedExperimentsCount > 0) ? (
             <Block variant="filled" padding={12} gap={8}>
               <Text weight="medium">
                 {m.version_impact_follow({
@@ -186,10 +185,10 @@ function VersionSession({
                   ))}
                 </Flexbox>
               ) : null}
-              {comparison.impact.pinnedExperimentsCount > 0 ? (
+              {comparison.impact.unaffectedExperimentsCount > 0 ? (
                 <Text size="sm" type="tertiary">
-                  {m.version_impact_pinned({
-                    count: comparison.impact.pinnedExperimentsCount,
+                  {m.version_impact_unaffected({
+                    count: comparison.impact.unaffectedExperimentsCount,
                   })}
                 </Text>
               ) : null}
@@ -242,12 +241,17 @@ function Comparison({
         });
   return (
     <Flexbox gap={12}>
-      <Text type="secondary">
-        {m.version_dialog_held_out({
-          count: heldOut,
-          hasCurrent: currentVersionId === null ? "no" : "yes",
-        })}
-      </Text>
+      <Flexbox gap={4}>
+        <Text type="secondary">
+          {m.version_dialog_validation_images({
+            count: heldOut,
+            hasCurrent: currentVersionId === null ? "no" : "yes",
+          })}
+        </Text>
+        {!comparison.unknownTrainingOverlap ? (
+          <Text type="secondary">{m.version_dialog_verified_exclusion()}</Text>
+        ) : null}
+      </Flexbox>
       {isReading(comparison) ? (
         <Text type="tertiary">
           {current
@@ -469,13 +473,6 @@ function ImageName({
   model: string;
   image: ComparedImage;
 }) {
-  if (!image.filename) {
-    return (
-      <Text as="span" type="tertiary">
-        <IdentifierName id={image.digest} />
-      </Text>
-    );
-  }
   return (
     <TextLink
       render={

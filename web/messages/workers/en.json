@@ -20,7 +20,7 @@
   "worker_activity_idle": "Idle",
   "worker_activity_inference": "Detecting {image}",
   "worker_activity_inference_unnamed": "Detecting an image",
-  "worker_activity_training": "Training {dataset}",
+  "worker_activity_training": "Training {scope}",
   "worker_column_activity": "Activity",
   "worker_column_seen": "Last seen",
   "worker_enroll": "Enroll Worker",

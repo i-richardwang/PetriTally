@@ -1,4 +1,4 @@
-import { Download, Eye, History, Lock, LockOpen } from "lucide-react";
+import { Download, History, Lock, LockOpen } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
 import {
@@ -48,6 +48,7 @@ import {
   EditableBoxLayer,
   SuggestionLayer,
 } from "./box-layers";
+import { HoldBeforeButton } from "./HoldBeforeButton";
 import { ChecksSection, CountsSection, DetailsSection } from "./inspector";
 import {
   usePeekKey,
@@ -68,7 +69,6 @@ interface ImageSubjectProps {
   model: Model;
   review: Review;
   unclear: boolean;
-
   onNext?: () => unknown;
   stepping?: boolean;
   compareDetection?: boolean;
@@ -115,6 +115,13 @@ export function ImageWorkbenchSkeleton({
 
 const NOTHING_DRAWN: ReadonlySet<LayerKey> = new Set();
 
+const BOXES_ONLY = new Set<LayerKey>(["boxes"]);
+function primaryCommand(confirm: boolean, dirty: boolean, next: boolean) {
+  if (confirm) return "confirm";
+  if (dirty) return "save";
+  if (next) return "next";
+}
+
 export function ImageSubject({
   model,
   review,
@@ -128,6 +135,12 @@ export function ImageSubject({
     () => new Set(["boxes", "checks"]),
   );
   const [detecting, setDetecting] = useState(compareDetection);
+  const [requestedDetection, setRequestedDetection] =
+    useState(compareDetection);
+  if (requestedDetection !== compareDetection) {
+    setRequestedDetection(compareDetection);
+    setDetecting(compareDetection);
+  }
   const [history, setHistory] = useState(false);
   const [preview, setPreview] = useState<{
     id: string;
@@ -148,7 +161,6 @@ export function ImageSubject({
   const scan = review.pendingScan;
   const redraw = Boolean(scan && !scan.initial);
   const [comparing, setComparing] = useState(false);
-  const [heldCompare, setHeldCompare] = useState(false);
   const extraPatches = review.pendingAi.filter((row) => !row.fullScan);
   const pending = review.pendingAi.length > 0 || review.pendingScan !== null;
   const locked = useEditLocked(!pending && review.annotation !== null);
@@ -256,7 +268,7 @@ export function ImageSubject({
       },
     });
   const loadDetections = () => {
-    if (!detections) return;
+    if (!ready || !detections) return;
     if (!review.annotation && !scan && !dirty) {
       session.loadDetection(detections);
       return;
@@ -272,40 +284,28 @@ export function ImageSubject({
       invalidate: false,
     });
   };
-  const primary =
-    unverified || scanDraft
-      ? {
-          label: scanDraft
-            ? context.queue && onNext && extraPatches.length === 0
-              ? m.ai_confirm_next()
-              : m.ai_adopt_confirm()
-            : m.annotation_save_confirm(),
-          run: confirmWhole,
-        }
-      : dirty
-        ? { label: m.save_action(), run: save }
-        : onNext && !pending
-          ? { label: m.annotation_next_unreviewed(), run: onNext }
-          : undefined;
-  useWorkbenchKeys({
-    Enter:
-      primary &&
-      ready &&
-      !focused &&
-      (unverified || scanDraft || !dirty) &&
-      !scanMissing
-        ? primary.run
-        : undefined,
-  });
-  useSaveKey(
-    ready && !scanMissing
-      ? unverified || scanDraft
-        ? confirmWhole
-        : dirty
-          ? save
-          : undefined
-      : undefined,
+  const command = primaryCommand(
+    unverified || scanDraft,
+    dirty,
+    !!onNext && !pending,
   );
+  const actions = { confirm: confirmWhole, save, next: onNext };
+  const primary = command && actions[command];
+  const enabled = ready && !scanMissing;
+  const label =
+    command === "confirm"
+      ? scanDraft
+        ? context.queue && onNext && extraPatches.length === 0
+          ? m.ai_confirm_next()
+          : m.ai_adopt_confirm()
+        : m.annotation_save_confirm()
+      : command === "save"
+        ? m.save_action()
+        : m.annotation_next_unreviewed();
+  useWorkbenchKeys({
+    Enter: enabled && !focused && command !== "save" ? primary : undefined,
+  });
+  useSaveKey(enabled && command !== "next" ? primary : undefined);
 
   return (
     <>
@@ -331,16 +331,16 @@ export function ImageSubject({
         ) : null}
         {primary ? (
           <Tooltip
-            hotkey={dirty && !unverified ? "mod+s" : "enter"}
+            hotkey={command === "save" ? "mod+s" : "enter"}
             placement="bottom"
           >
             <Button
               type="primary"
               loading={saving}
-              disabled={!ready || scanMissing}
-              onClick={primary.run}
+              disabled={!enabled}
+              onClick={primary}
             >
-              {primary.label}
+              {label}
             </Button>
           </Tooltip>
         ) : null}
@@ -350,7 +350,10 @@ export function ImageSubject({
             size="header"
             title={m.annotation_history()}
             tooltipProps={{ placement: "bottom" }}
-            onClick={() => setHistory(true)}
+            onClick={() => {
+              setComparing(false);
+              setHistory(true);
+            }}
           />
           {context.menu}
         </div>
@@ -380,27 +383,7 @@ export function ImageSubject({
                   {m.history_preview_exit()}
                 </Button>
               ) : (
-                <Button
-                  size="small"
-                  icon={Eye}
-                  aria-pressed={compare}
-                  onClick={() => {
-                    if (!heldCompare) setComparing((current) => !current);
-                    setHeldCompare(false);
-                  }}
-                  onPointerDown={(event) => {
-                    event.currentTarget.setPointerCapture(event.pointerId);
-                    setHeldCompare(true);
-                    setComparing(true);
-                  }}
-                  onPointerUp={() => setComparing(false)}
-                  onPointerCancel={() => {
-                    setComparing(false);
-                    setHeldCompare(false);
-                  }}
-                >
-                  {m.ai_hold_before()}
-                </Button>
+                <HoldBeforeButton before={compare} onBefore={setComparing} />
               )
             }
           />
@@ -426,7 +409,10 @@ export function ImageSubject({
           <UnclearAlert />
         </WorkbenchAlert>
       ) : null}
-      <WorkbenchToolbar label={m.annotation_tools()} inert={busy || history}>
+      <WorkbenchToolbar
+        label={m.annotation_tools()}
+        inert={busy || history || compare}
+      >
         <ToolbarButton
           render={
             <ActionIcon
@@ -484,7 +470,7 @@ export function ImageSubject({
                 size="small"
                 icon={Download}
                 type={review.annotation || scan ? "dashed" : "default"}
-                disabled={busy}
+                disabled={!ready}
                 onClick={loadDetections}
               >
                 {m.annotation_load_detection()}
@@ -546,7 +532,7 @@ export function ImageSubject({
           image={review}
           classes={model.classes}
           instances={shownInstances}
-          layers={preview || compare ? new Set(["boxes"]) : drawn}
+          layers={preview || compare ? BOXES_ONLY : drawn}
           panning={
             session.panning ||
             busy ||

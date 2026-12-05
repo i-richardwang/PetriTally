@@ -31,7 +31,6 @@ try {
         defaultTrainingPresetId: DEFAULT_TRAINING_PRESET_ID,
         training: {
           active: null,
-          reviewedSinceLastRun: 10,
           workers: [],
         },
       }}
@@ -166,7 +165,6 @@ try {
         defaultTrainingPresetId: DEFAULT_TRAINING_PRESET_ID,
         training: {
           active: null,
-          reviewedSinceLastRun: 0,
           workers: [{ workerId: "desktop", personal: true, online: true }],
         },
       }}

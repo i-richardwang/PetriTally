@@ -103,23 +103,20 @@ test("a candidate is scored against the reviewers' counts on the held-out images
 
   const versions = (await modelDetail(candidate.modelId, "viewer"))!.versions;
   expect(
-    versions.map(({ version, training, current, comparison }) => ({
+    versions.map(({ version, trainingRunId, current, comparison }) => ({
       id: version.id,
-      training,
+      trainingRunId,
       current,
       scored: comparison?.scored ?? null,
     })),
   ).toEqual([
     {
       id: candidate.id,
-      training: {
-        runId: "compare-detector.compare-v2.run",
-        images: 4,
-      },
+      trainingRunId: "compare-detector.compare-v2.run",
       current: false,
       scored: 2,
     },
-    { id: baseline.id, training: null, current: true, scored: null },
+    { id: baseline.id, trainingRunId: null, current: true, scored: null },
   ]);
 
   await setCurrentVersion({ model: candidate.modelId, version: candidate.id });
@@ -172,7 +169,7 @@ test("following and archived experiments resolve and report independent versions
         unconfirmedPhotos: 1,
       },
     ],
-    pinnedExperimentsCount: 1,
+    unaffectedExperimentsCount: 1,
   });
   await setCurrentVersion({ model: first.modelId, version: candidate.id });
   const catalog = (await listExperimentOverviews()).filter(
@@ -187,19 +184,23 @@ test("following and archived experiments resolve and report independent versions
   expect(
     (await listModelOverviews()).find((e) => e.model.id === first.modelId),
   ).toMatchObject({
-    activeExperimentsCount: 1,
     pendingAiImages: 1,
     currentVersionId: candidate.id,
     records: { experiments: 2 },
   });
   expect(await modelDetail(first.modelId, "viewer")).toMatchObject({
     activeExperimentsCount: 1,
-    pendingAiImages: 1,
+    aiReview: { pendingImages: 1 },
+  });
+  expect(
+    await modelDetail(first.modelId, "viewer", undefined, "experiments"),
+  ).toMatchObject({
     experiments: expect.arrayContaining([
       {
         id: pinned.experiment.id,
         name: pinned.experiment.name,
         pinnedVersionId: first.id,
+        effectiveVersionId: first.id,
         archivedAt: expect.any(String),
         units: 1,
         observations: 1,
@@ -241,7 +242,7 @@ test("archiving before the first version freezes a null binding until reopening"
   });
   expect((await versionComparisonDetail(model, candidate.id))?.impact).toEqual({
     followingExperiments: [],
-    pinnedExperimentsCount: 1,
+    unaffectedExperimentsCount: 1,
   });
   await maintainInferenceTasks();
   const target = { digest: digests[0]!, versionId: first.id };

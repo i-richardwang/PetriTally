@@ -33,12 +33,16 @@ Owner-private staging batches (inaccessible even to admins; cascade-deleted with
 
 ## Model samples and validation
 
-Each model owns one sample for each canonical image digest. A sample records the original filename, addition time and split. Local uploads and photos from a linked experiment enter the same corpus. Unconfirmed corpus samples queue pre-detection when the model has an active version. Tags are optional, have unique case-insensitive names within the model, and can be renamed or deleted independently of samples. The model ID is reserved for full-corpus transfers.
+A model’s corpus contains one sample per canonical image digest. The sample stores its filename, addition time and train or validation split. Uploads and photographs from linked experiments share this corpus. Unconfirmed samples queue detection when the model has a current version. Tags group samples within a model. Tag names are case-insensitively unique, and the model ID is reserved for full-corpus transfer. Renaming or deleting a tag preserves its samples.
 
-Training freezes confirmed annotations for all samples or the union of selected tags. The first snapshot assigns deterministic train and validation splits to unassigned members. Each snapshot needs both splits. Once a snapshot uses an image for training, that model can never use it for validation, including after removal and reimport. Review edits affect future snapshots. The live benchmark uses confirmed validation samples and excludes images recorded in either version’s training snapshot split or imported training digest list. Comparisons flag unknown overlap when an imported version lacks this list.
+Training freezes the confirmed annotations in the whole corpus or the union of selected tags. A snapshot deterministically assigns splits to any unassigned members and requires at least one image in each split. Once a model has trained on an image in a snapshot, that image stays in the training split even after removal and reimport. Each run retains its scope label even when another tag selection produces the same snapshot.
+
+The live benchmark starts with confirmed validation samples. It excludes every image identified as training input for either compared version, using managed snapshots, imported training digest lists and imported snapshot IDs that resolve to a local snapshot of the same model. An explicit empty training list establishes known membership. An import with neither a list nor a matching snapshot has unknown overlap. Accuracy uses the remaining images read by both versions.
 
 ## Dataset transfer
 
 The dataset manifest is the interchange format for a whole model corpus or one tag. A model ID resolves first. A case-insensitive tag name must identify a single model. Import requires compatible classes in the same order, all referenced blobs and compatible canonical annotations. Repeated imports preserve filenames, splits and existing reviews. Import adds unclear marks and ignores detections. A manifest named differently from its model assigns all its images to that tag.
 
-Limits are 10,000 images, 16 MiB manifest JSON and 64 MiB per canonical image. ZIP archives match the local data-root layout with blobs under `blobs/<xx>/<sha256>` and the manifest under `datasets/<encoded-name>.json`.
+A transfer supports up to 10,000 images, 16 MiB of manifest JSON and 64 MiB per canonical image. A ZIP starts with `datasets/<stem>.json`, followed by blobs under `blobs/<xx>/<sha256>`. The same paths work in a local data root.
+
+Both tools percent-encode the UTF-8 scope name, leaving ASCII letters, digits and `-_.!~*'()` unchanged. If the encoded name plus `.json` exceeds 200 ASCII bytes, keep the first 160 encoded characters, discard any incomplete trailing percent escape, then append a hyphen and the first 16 lowercase hex digits of the SHA-256 of the original UTF-8 name. The ZIP filename uses that stem with `.zip`. The manifest always carries the full scope name.

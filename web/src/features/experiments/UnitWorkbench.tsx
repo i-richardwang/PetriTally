@@ -85,7 +85,10 @@ export function UnitWorkbench({
   useRouteRefresh(
     5000,
     shown !== null &&
-      ((shown.review.detection === null && shown.failure === null) ||
+      ((shown.effectiveVersionId !== null &&
+        shown.review.detection === null &&
+        shown.review.annotation === null &&
+        shown.failure === null) ||
         shown.review.progress !== null),
   );
 

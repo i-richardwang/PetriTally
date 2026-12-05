@@ -259,6 +259,11 @@ def _train_bundle(
         training_provenance(
             fingerprint=None,
             snapshot_id=claim.dataset_snapshot_id,
+            train_digests=[
+                image["digest"]
+                for image in exported["images"]
+                if image["split"] == "train"
+            ],
             dataset_description="Reviewed training snapshot",
             evaluation_description="Validation split of the training snapshot",
         ),

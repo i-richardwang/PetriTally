@@ -47,7 +47,7 @@ seedctl dataset export-yolo --dataset fixtures --data-root data \
   --output output/datasets/fixtures-yolo --validation-fraction 0.2 --seed 42
 ```
 
-Use a model ID to pull its full corpus or a unique tag name to pull a subset. Local data root stores content-addressed blobs (`blobs/<xx>/<sha256>`) and `datasets/<encoded-name>.json`, verifying SHA-256 on read.
+Pass a model ID for the full corpus or a unique tag name for a subset. Pull and push always take the original name. The data root uses the same bounded manifest filename and content-addressed blob paths as a workbench ZIP. Reads verify blob SHA-256 digests. See [Dataset transfer](domain.md#dataset-transfer).
 
 ## Local detection and traditional training
 
@@ -74,7 +74,7 @@ Frames scale their longer edge to `imgsz` and slice into `tile × tile` windows 
 
 ### CLI commands
 
-A managed spec has `model`, optional `tags` containing tag IDs, and a complete `recipe`. A local spec has `dataset` naming a pulled manifest and the same recipe. Local training records the exported training split in `provenance.dataset.trainDigests` for held-out comparisons. Pull and push use the original tag name, including when its encoded manifest filename needs a shortened prefix and hash suffix. Managed snapshots use worker protocol revision 3.
+Managed training takes a model ID in `model`, optional tag IDs in `tags`, and a complete `recipe`. Workers receive the frozen snapshot through protocol revision 3. For local training, supply the pulled manifest’s scope name in `dataset` and the same recipe. Both workflows record the exported training digests in new bundle provenance. Resuming a local run preserves its original dataset declaration and run ID.
 
 ```bash
 # Local training & resume (input.json must match canonical spec + manifest)

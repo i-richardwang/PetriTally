@@ -12,40 +12,61 @@ export interface ModelOverview {
   model: Model;
   records: ModelRecords;
   currentVersionId: string | null;
-  activeExperimentsCount: number;
   pendingAiImages: number;
 }
 export const MODEL_TABS = ["versions", "samples", "experiments"] as const;
-export interface ModelDetail extends ModelOverview {
-  samplesTotal: number;
-  experiments: {
-    id: string;
-    name: string;
-    pinnedVersionId: string | null;
-    archivedAt: string | null;
-    observations: number;
-    units: number;
-  }[];
-  versions: VersionOverview[];
-  samples: SampleOverview[];
-  tags: ModelTag[];
-  training: TrainingReadiness;
-  runs: TrainingRunOverview[];
-  aiReview: AiReviewSummary;
+export type ModelTab = (typeof MODEL_TABS)[number];
+
+interface ModelHeader {
+  model: Model;
+  records: ModelRecords;
+  batches: number;
 }
+export type ModelDetail = ModelHeader &
+  (
+    | {
+        tab: "versions";
+        versions: VersionOverview[];
+        tags: ModelTag[];
+        training: TrainingReadiness;
+        runs: TrainingRunOverview[];
+        aiReview: AiReviewSummary;
+        confirmed: number;
+        activeExperimentsCount: number;
+      }
+    | {
+        tab: "samples";
+        samples: SampleOverview[];
+        tags: ModelTag[];
+        experiments: { id: string; name: string }[];
+        reviewedSinceLastRun: number;
+        confirmed: number;
+        confirmedTrain: number;
+        validation: number;
+        currentVersionId: string | null;
+      }
+    | {
+        tab: "experiments";
+        experiments: {
+          id: string;
+          name: string;
+          pinnedVersionId: string | null;
+          effectiveVersionId: string | null;
+          archivedAt: string | null;
+          units: number;
+          observations: number;
+        }[];
+      }
+  );
 
 export interface AiReviewSummary {
-  batches: number;
   pendingImages: number;
   firstPendingImage: string | null;
 }
 
 export interface VersionOverview {
   version: ModelVersion;
-  training: {
-    runId: string;
-    images: number | null;
-  } | null;
+  trainingRunId: string | null;
   current: boolean;
   /** Null for the current version or versions without held-out validation images. */
   comparison: VersionComparison | null;
@@ -55,7 +76,7 @@ export type ComparedReading = Tally | "failed" | null;
 
 export interface ComparedImage {
   digest: string;
-  filename: string | null;
+  filename: string;
   reviewed: Tally;
   candidate: ComparedReading;
   /** Always null when the model has no current version. */
@@ -97,6 +118,6 @@ export interface VersionComparisonDetail extends VersionComparisonImages {
       name: string;
       unconfirmedPhotos: number;
     }[];
-    pinnedExperimentsCount: number;
+    unaffectedExperimentsCount: number;
   };
 }

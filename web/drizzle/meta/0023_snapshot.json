@@ -1443,13 +1443,6 @@
           "primaryKey": true,
           "notNull": true
         },
-        "scope_label": {
-          "name": "scope_label",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
         "model_id": {
           "name": "model_id",
           "type": "text",

@@ -3,7 +3,9 @@ import path from "node:path";
 
 import { expect, test } from "bun:test";
 
+import { archiveFilename, manifestEntryName } from "./archive-format";
 import { DatasetManifestTooLargeError } from "./errors";
+import { MAX_DATASET_IMAGES } from "./limits";
 import {
   datasetManifestSchema,
   encodeDatasetManifest,
@@ -54,6 +56,12 @@ test("manifest encoding is canonical and bounded", () => {
     `${JSON.stringify(dataset)}\n`,
   );
 
+  expect(() =>
+    encodeDatasetManifest({
+      ...dataset,
+      images: Array(MAX_DATASET_IMAGES + 1).fill(dataset.images[0]),
+    }),
+  ).toThrow(DatasetManifestTooLargeError);
   dataset.images[0]!.filename = "x".repeat(MAX_DATASET_MANIFEST_BYTES);
   expect(() => encodeDatasetManifest(dataset)).toThrow(
     DatasetManifestTooLargeError,
@@ -64,4 +72,14 @@ test("manifest requires an explicit unclear flag", () => {
   const dataset = contractFixture() as { images: [{ unclear?: boolean }] };
   delete dataset.images[0].unclear;
   expect(datasetManifestSchema.safeParse(dataset).success).toBe(false);
+});
+
+test("portable names match seedctl for ASCII punctuation and bounded UTF-8", () => {
+  for (const [name, stem] of [
+    ["AZaz09!'()*~-_. /", "AZaz09!'()*~-_.%20%2F"],
+    ["春".repeat(40), `${"%E6%98%A5".repeat(17)}%E6%98-424ce0789ab5890a`],
+  ] as const) {
+    expect(manifestEntryName(name)).toBe(`datasets/${stem}.json`);
+    expect(archiveFilename(name)).toBe(`${stem}.zip`);
+  }
 });

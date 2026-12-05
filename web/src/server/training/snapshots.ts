@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 
 import type { ModelArea } from "../../domain/models/area";
+import type { Model } from "../../domain/models/schema";
 import { TrainingRunConflictError } from "../../domain/training/errors";
 import {
   type DatasetSnapshot,
@@ -10,12 +11,7 @@ import {
   MIN_SNAPSHOT_IMAGES,
 } from "../../domain/training/schema";
 import type { AttemptOwner } from "../../domain/workers/schema";
-import {
-  listReviewedRecords,
-  lockCorpus,
-  type ReviewedRecord,
-  resolveTags,
-} from "../corpus/public";
+import { listReviewedRecords, type ReviewedRecord } from "../corpus/public";
 import { type Executor, snapshot } from "../infra/db/client";
 import {
   datasetSnapshotImages,
@@ -24,7 +20,6 @@ import {
   modelSamples,
 } from "../infra/db/schema";
 import { contentDigest, documentDigest } from "../infra/digest";
-import { requireModel } from "../models/public";
 import { requireOwnedRunningRun, requireTrainingRun } from "./runs-access";
 
 // Preserve prior split assignments across snapshots and ensure both train and val are non-empty.
@@ -36,23 +31,21 @@ async function assignSplits(
   const splits = new Map<string, ImageSplit>();
   const assignedNow: ReviewedRecord[] = [];
   for (const record of reviewed) {
-    if (record.image.split) {
-      splits.set(record.image.digest, record.image.split);
+    if (record.split) {
+      splits.set(record.digest, record.split);
       continue;
     }
     const bucket =
-      Number.parseInt(contentDigest(record.image.digest).slice(0, 8), 16) /
+      Number.parseInt(contentDigest(record.digest).slice(0, 8), 16) /
       0xffffffff;
-    splits.set(record.image.digest, bucket < 0.2 ? "val" : "train");
+    splits.set(record.digest, bucket < 0.2 ? "val" : "train");
     assignedNow.push(record);
   }
   const extreme = (direction: 1 | -1) =>
     [...assignedNow].sort(
       (a, b) =>
         direction *
-        contentDigest(a.image.digest).localeCompare(
-          contentDigest(b.image.digest),
-        ),
+        contentDigest(a.digest).localeCompare(contentDigest(b.digest)),
     )[0];
   for (const split of ["val", "train"] as const) {
     if ([...splits.values()].includes(split)) continue;
@@ -62,12 +55,12 @@ async function assignSplits(
         `Stable split has no ${split === "val" ? "validation" : "training"} image; add another reviewed image`,
       );
     }
-    splits.set(record.image.digest, split);
+    splits.set(record.digest, split);
   }
   for (const split of IMAGE_SPLITS) {
     const digests = assignedNow
-      .filter((record) => splits.get(record.image.digest) === split)
-      .map((record) => record.image.digest);
+      .filter((record) => splits.get(record.digest) === split)
+      .map((record) => record.digest);
     if (digests.length === 0) continue;
     await db
       .update(modelSamples)
@@ -130,28 +123,13 @@ export async function readSnapshotTask(
   return row;
 }
 
-export async function snapshotScopeLabel(
-  modelId: string,
-  tagIds: string[] | undefined,
-  db: Executor,
-) {
-  const tags = await resolveTags(modelId, tagIds ?? [], db);
-  return tags
-    .map((t) => t.name)
-    .sort()
-    .join(", ");
-}
-
 /** Creates or reuses a content-addressed snapshot; snapshot rows reference images directly to root their blobs against GC. */
 export async function createDatasetSnapshot(
-  modelId: string,
-  { tagIds }: { tagIds?: string[] },
+  { id: modelId, classes, area }: Pick<Model, "id" | "classes" | "area">,
+  tagIds: string[],
   at: Date,
   db: Executor,
 ): Promise<DatasetSnapshot> {
-  await lockCorpus(modelId, db);
-  const scopeLabel = await snapshotScopeLabel(modelId, tagIds, db);
-  const { classes, area } = await requireModel(modelId, db);
   const reviewed = await listReviewedRecords(modelId, db, tagIds);
   if (reviewed.length < MIN_SNAPSHOT_IMAGES) {
     throw new TrainingRunConflictError(
@@ -160,11 +138,11 @@ export async function createDatasetSnapshot(
   }
   const splits = await assignSplits(modelId, reviewed, db);
   const members = reviewed
-    .map(({ image, annotation, dish }) => {
-      const split = splits.get(image.digest);
-      if (!split) throw new Error(`Image ${image.digest} has no split`);
+    .map(({ digest, annotation, dish }) => {
+      const split = splits.get(digest);
+      if (!split) throw new Error(`Image ${digest} has no split`);
       const coverage = area === "dish" ? dish.coverage : null;
-      return { digest: image.digest, split, coverage, annotation };
+      return { digest, split, coverage, annotation };
     })
     .sort((a, b) => a.digest.localeCompare(b.digest));
   const snapshotId = `snapshot-${documentDigest({ modelId, classes, area, members })}`;
@@ -173,7 +151,6 @@ export async function createDatasetSnapshot(
   await db.insert(datasetSnapshots).values({
     id: snapshotId,
     modelId,
-    scopeLabel,
     classes,
     area,
     createdAt: at,
@@ -190,10 +167,8 @@ export async function createDatasetSnapshot(
   );
   const fallbacks =
     area === "dish"
-      ? reviewed.flatMap(({ image, dish }) =>
-          dish.fallback
-            ? [{ imageId: image.digest, reason: dish.fallback }]
-            : [],
+      ? reviewed.flatMap(({ digest, dish }) =>
+          dish.fallback ? [{ imageId: digest, reason: dish.fallback }] : [],
         )
       : [];
   if (fallbacks.length)

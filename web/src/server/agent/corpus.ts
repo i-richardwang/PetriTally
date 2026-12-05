@@ -17,8 +17,8 @@ import {
   addModelSamples,
   createModelTag,
   deleteModelTag,
+  listCorpusSamples,
   listModelTags,
-  listSampleOverviews,
   removeModelSamples,
   renameModelTag,
   setSampleSplit,
@@ -79,17 +79,7 @@ export const corpusOperations = [
         tags: z.array(z.uuid()),
       }),
     ),
-    handler: async ({ model, tag }) =>
-      (await listSampleOverviews(model, undefined, tag ? [tag] : [])).map(
-        (image) => ({
-          digest: image.digest,
-          filename: image.filename,
-          confirmed: image.state === "reviewed",
-          split: image.split,
-          splitLocked: image.splitLocked,
-          tags: image.tags,
-        }),
-      ),
+    handler: ({ model, tag }) => listCorpusSamples(model, tag ? [tag] : []),
   }),
   command({
     name: "add-model-samples",

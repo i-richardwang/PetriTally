@@ -31,7 +31,7 @@ import {
 import { traditionalVersion } from "../testing/models";
 import { readAnnotation } from "../testing/records";
 import { handleCanonicalImageUpload } from "../transport/http/image-upload";
-import { listImageRecords } from "./records";
+import { listManifestRecords } from "./records";
 import { importDataset, readDatasetManifest } from "./transfer";
 
 async function canonicalBytes(content: string) {
@@ -122,10 +122,11 @@ describe("dataset transfer", () => {
     ]);
 
     const other = await observeSamples("transfer-fresh", ["ts-c"]);
-    const [otherRecord] = await listImageRecords(
+    const [otherRecord] = await listManifestRecords(
       other.version.modelId,
-      undefined,
+      await database(),
       [other.tag.id],
+      manifest.model.area,
     );
     if (!otherRecord) throw new Error("no fresh image");
     const fresh = {
@@ -135,15 +136,15 @@ describe("dataset transfer", () => {
         .map((image, index) => ({
           ...image,
           digest: other.digests[0]!,
-          width: otherRecord.image.width,
-          height: otherRecord.image.height,
-          bytes: otherRecord.image.bytes,
+          width: otherRecord.width,
+          height: otherRecord.height,
+          bytes: otherRecord.bytes,
           annotation: image.annotation && {
             ...image.annotation,
             image: {
               digest: other.digests[0]!,
-              width: otherRecord.image.width,
-              height: otherRecord.image.height,
+              width: otherRecord.width,
+              height: otherRecord.height,
             },
           },
           detection: null,
@@ -157,11 +158,14 @@ describe("dataset transfer", () => {
       modelId: seeded.version.modelId,
     });
     expect(await importDataset(fresh)).toEqual(created);
-    const [record] = await listImageRecords(created.modelId, undefined, [
-      created.tagId!,
-    ]);
-    expect(record?.image.split).toBeNull();
-    expect(record?.image.filename).toBe(otherRecord.image.filename);
+    const [record] = await listManifestRecords(
+      created.modelId,
+      await database(),
+      [created.tagId!],
+      manifest.model.area,
+    );
+    expect(record?.split).toBeNull();
+    expect(record?.filename).toBe(otherRecord.filename);
     expect(record?.annotation).toEqual(fresh.images[0]!.annotation!);
     expect(
       await readAnnotation({

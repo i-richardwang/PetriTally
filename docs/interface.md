@@ -16,8 +16,9 @@ UI primitives live in `web/src/ui/kit/` (built on Base UI). Component `.css` fil
 - **Data & mutations**: Pending routes render shape-matched skeletons after 200 ms. Polling skips ticks during navigation and refreshes tabs hidden ≥5 min. Mutations go through `useAsyncAction` / `useConfirmDestructive` (auto-invalidating the active route unless `invalidate: false`); writes that navigate use `useNavigateAfterWrite`.
 - **Viewport**: `ImageViewport` preserves one transform across edits, resolves effective scale before wheel anchoring, and shares relative coordinates across linked viewports.
 - **Annotation workbench**: Whole-image scans open as editable candidates. Hold V on a redraw to inspect the canonical boxes and counts. Release V to resume saving, confirming or rejecting the redraw. Enter or Mod+S confirms an unverified image. Calibration suggestions have individual decisions. Selecting a historical revision previews its boxes read-only before restore. Closing history returns to the draft. The default review queue lists each pending image once.
-
-Active and archived experiments have separate list views. The experiment header links its recognition model and shows its effective version. Model pages link back to experiments and preview the impact of changing the default. The sidebar shows the photo inbox and compute status.
+- **Experiments**. Active and archived experiments have separate list views. The experiment header links its recognition model and shows its effective version. Model pages link back to experiments and preview the impact of changing the default. The sidebar shows the photo inbox and compute status.
+- **Model tabs**. The Versions and training tab combines managed runs, offline runs and published versions in one timeline. The Samples and annotations tab accepts photo uploads, linked experiments and ZIP archives. Tags filter the table, archive export and image navigation. The Linked experiments tab shows version bindings and lifecycle status.
+- **Sample workbench**. Open a sample at `/models/$model/images/$digest`. The inspector edits tags and splits. An image used for training stays locked to training. The `tag` parameter limits navigation, `show=detection` opens the overlay, `version=<id>` selects detections from that model version and `queue=pending` steps through pending AI reviews. Returning opens the originating batch, the pending queue, or the filtered Samples tab, in that order.
 
 ## Composition
 
@@ -34,9 +35,3 @@ Conventions:
   - Chinese copy: 姓名 (person) vs 名称 (resource), 训练划分 (training split) vs 训练子集 (training subset), 培养状态 (culture status), 已确认 (confirmed), 草稿 (draft), AI 建议 (pending suggestions).
 
 Verify UI changes with `make check-web`, light/dark themes, mobile width, and pending/empty/error states (SSR markup must match the first client frame; reduced motion preserves spinners).
-
-## Model page
-
-The Versions and training tab combines managed runs, offline runs and published versions in one timeline. The Samples and annotations tab accepts photo uploads, linked experiments and ZIP archives. Tags filter the table, archive export and image navigation. The Linked experiments tab shows version bindings and lifecycle status.
-
-Open a sample at `/models/$model/images/$digest`. The inspector edits tags and splits. An image used for training stays locked to training. The `tag` parameter limits navigation, `show=detection` opens the overlay, `version=<id>` selects detections from that model version and `queue=pending` steps through pending AI reviews.

@@ -50,7 +50,6 @@ async function readObservationImage(
       experiments,
       eq(experiments.id, experimentObservationImages.experimentId),
     )
-
     .innerJoin(models, eq(models.id, experiments.modelId))
     .leftJoin(modelVersions, eq(modelVersions.id, effectiveExperimentVersion))
     .innerJoin(experimentUnits, atImageUnit())
@@ -87,6 +86,7 @@ async function readObservationImage(
     observation,
     model: toModel(row.model),
     review,
+    effectiveVersionId: row.versionId,
     failure:
       row.taskStatus === "failed" && row.taskError && row.versionId
         ? {

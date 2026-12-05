@@ -41,6 +41,7 @@ import { ProgressMeter } from "../../ui/kit/Progress";
 import { StatisticHero, StatisticHeroSkeleton } from "../../ui/kit/Statistic";
 import { TextLink } from "../../ui/kit/TextLink";
 import { Metric } from "../../ui/Metric";
+import { modelName } from "../../ui/model-names";
 import {
   Page,
   PageColumnSkeleton,
@@ -68,7 +69,7 @@ export const Route = createFileRoute("/_workbench/models/$model_/runs/$runId")({
         title: documentTitle(
           m.training_run_page_title({
             run: identifierLabel(params.runId),
-            model: loaderData?.model.name ?? "",
+            model: loaderData ? modelName(loaderData.model) : "",
           }),
         ),
       },
@@ -162,11 +163,11 @@ function History({
   const best = bestEpoch(epochs);
   const total = run.recipe.parameters.epochs;
   const live = detail.kind === "managed" && isTrainingRunActive(detail.run);
-  const datasetLabel =
+  const scopeLabel =
     detail.kind === "offline"
       ? detail.run.externalDataset.description
       : detail.scopeLabel || m.corpus_all();
-  const dataset =
+  const scope =
     detail.kind === "managed" ? (
       <TextLink
         render={
@@ -177,10 +178,10 @@ function History({
           />
         }
       >
-        {datasetLabel}
+        {scopeLabel}
       </TextLink>
     ) : (
-      datasetLabel
+      scopeLabel
     );
   return (
     <Page
@@ -204,7 +205,7 @@ function History({
         )
       }
       meta={[
-        dataset,
+        scope,
         run.recipe.baseModel.reference,
         m.training_runtime({
           framework: run.recipe.runtime.framework,

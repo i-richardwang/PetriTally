@@ -3,7 +3,6 @@ import {
   Ban,
   Check,
   CheckCheck,
-  Eye,
   Flag,
   GitMerge,
   Pencil,
@@ -12,7 +11,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useRef } from "react";
 
 import { locationFlag } from "../../domain/annotation/changesets";
 import type {
@@ -40,6 +39,7 @@ import { classLabel } from "../../ui/model-names";
 import { Stepper } from "../../ui/Stepper";
 import { WorkbenchReviewBar, WorkbenchSection } from "../../ui/shell/Workbench";
 import { ClassLabel } from "./ClassLabel";
+import { HoldBeforeButton } from "./HoldBeforeButton";
 import { useReviewKeys } from "./keys";
 import { changeLabel, conflictLabel } from "./review-queue";
 
@@ -90,7 +90,6 @@ export function SuggestionReview({
 }) {
   const confirm = useConfirmDestructive();
   const listRef = useRef<HTMLOListElement>(null);
-  const [heldWithPointer, setHeldWithPointer] = useState(false);
   const rows = review.pendingAi.filter((item) => !item.fullScan);
   const index = focused ? rows.findIndex((row) => row.id === focused.id) : -1;
   const focusRow = (next?: PendingSuggestion, syncDomFocus = false) => {
@@ -357,28 +356,7 @@ export function SuggestionReview({
               <Hotkey compact keys="backspace" />
             </Button>
           }
-          <Button
-            size="small"
-            icon={Eye}
-            aria-pressed={before}
-            onClick={() => {
-              if (!heldWithPointer) onBefore(!before);
-              setHeldWithPointer(false);
-            }}
-            onPointerDown={(event) => {
-              event.currentTarget.setPointerCapture(event.pointerId);
-              setHeldWithPointer(true);
-              onBefore(true);
-            }}
-            onPointerUp={() => onBefore(false)}
-            onPointerCancel={() => {
-              onBefore(false);
-              setHeldWithPointer(false);
-            }}
-          >
-            {m.ai_hold_before()}
-            <Hotkey compact keys="v" />
-          </Button>
+          <HoldBeforeButton before={before} onBefore={onBefore} />
           {reclassify ? (
             <>
               <span aria-hidden className="h-4 w-px flex-none bg-divider" />

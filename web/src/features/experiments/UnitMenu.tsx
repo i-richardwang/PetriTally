@@ -35,7 +35,7 @@ import { UnitBaselineDialog } from "./UnitBaselineDialog";
 import { UnitDialog } from "./UnitDialog";
 import { unitTableSearch } from "./unit-table";
 
-type Action = "replace" | "edit" | "baseline" | "dataset";
+type Action = "replace" | "edit" | "baseline" | "corpus";
 
 export function UnitMenu({
   experiment,
@@ -72,10 +72,10 @@ export function UnitMenu({
       onClick: () => setOpen("replace"),
     });
     items.push({
-      key: "dataset",
+      key: "corpus",
       icon: FolderPlus,
       label: m.corpus_add_menu(),
-      onClick: () => setOpen("dataset"),
+      onClick: () => setOpen("corpus"),
     });
   }
   items.push({
@@ -175,7 +175,7 @@ export function UnitMenu({
           />
           <AddSamplesDialog
             model={image.model.id}
-            open={open === "dataset"}
+            open={open === "corpus"}
             images={[image.ref]}
             tags={tags}
             onClose={close}

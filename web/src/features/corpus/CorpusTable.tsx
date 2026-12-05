@@ -4,6 +4,7 @@ import { type ReactNode, useState } from "react";
 
 import type { SampleOverview } from "../../domain/corpus/read-model";
 import type { ModelTag } from "../../domain/corpus/schema";
+import type { Model } from "../../domain/models/schema";
 import { m } from "../../paraglide/messages";
 import { usePagedSearch } from "../../ui/hooks/usePagedSearch";
 import { useRouteRefresh } from "../../ui/hooks/useRouteRefresh";
@@ -25,6 +26,7 @@ import {
 import { Tag } from "../../ui/kit/Tag";
 import { TextLink } from "../../ui/kit/TextLink";
 import { ToggleGroup } from "../../ui/kit/ToggleGroup";
+import { modelName } from "../../ui/model-names";
 import { previewSrc } from "../../ui/viewport/picture";
 import {
   BoxCount,
@@ -46,7 +48,7 @@ export function CorpusTable({
   empty,
   images,
 }: {
-  model: string;
+  model: Model;
   tags: ModelTag[];
   tag?: string;
   hasCurrentVersion: boolean;
@@ -81,7 +83,7 @@ export function CorpusTable({
     );
   return (
     <Table
-      aria-label={m.corpus_images_table({ dataset: model })}
+      aria-label={m.corpus_images_table({ model: modelName(model) })}
       size="small"
       narrow="cards"
       toolbar={
@@ -174,7 +176,7 @@ export function CorpusTable({
                     render={
                       <Link
                         to="/models/$model/images/$digest"
-                        params={{ model, digest: image.digest }}
+                        params={{ model: model.id, digest: image.digest }}
                         search={{ tag }}
                       />
                     }
@@ -187,10 +189,10 @@ export function CorpusTable({
                 <ImageStatus image={image} />
               </TableCell>
               <TableCell cellLabel={m.image_split()}>
-                <SplitControl model={model} sample={image} />
+                <SplitControl model={model.id} sample={image} />
               </TableCell>
               <TableCell cellLabel={m.corpus_tags()}>
-                <SampleTags model={model} sample={image} tags={tags} />
+                <SampleTags model={model.id} sample={image} tags={tags} />
               </TableCell>
               <TableCell cellLabel={m.corpus_column_quality()}>
                 <Flexbox horizontal align="center" gap={6} wrap="wrap">

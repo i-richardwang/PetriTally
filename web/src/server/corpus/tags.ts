@@ -24,12 +24,13 @@ import {
 
 export async function lockCorpus(model: string, db: Executor) {
   const [row] = await db
-    .select({ id: models.id })
+    .select({ id: models.id, classes: models.classes, area: models.area })
     .from(models)
     .where(eq(models.id, model))
     // Serialize corpus writers and model deletion while allowing annotation FK key-share locks.
     .for("no key update");
   if (!row) throw new ModelNotFoundError(`Unknown model: ${model}`);
+  return row;
 }
 export async function listModelTags(model: string, db?: Executor) {
   return (db ?? (await database()))
@@ -64,17 +65,24 @@ export function createModelTag(
 ) {
   return inTransaction(db, async (db) => {
     await lockCorpus(model, db);
-    const createdAt = await operationTime(db);
-    return single(
-      await uniqueName(model, name, () =>
-        db
-          .insert(tags)
-          .values({ modelId: model, id: randomUUID(), name, createdAt })
-          .returning({ id: tags.id, name: tags.name }),
-      ),
-      "model_sample_tags",
-    );
+    return insertModelTag(model, name, await operationTime(db), db);
   });
+}
+export async function insertModelTag(
+  model: string,
+  name: string,
+  createdAt: Date,
+  db: Executor,
+) {
+  return single(
+    await uniqueName(model, name, () =>
+      db
+        .insert(tags)
+        .values({ modelId: model, id: randomUUID(), name, createdAt })
+        .returning({ id: tags.id, name: tags.name }),
+    ),
+    "model_sample_tags",
+  );
 }
 function tagCondition(model: string, tag: string) {
   return and(eq(tags.modelId, model), eq(tags.id, tag));

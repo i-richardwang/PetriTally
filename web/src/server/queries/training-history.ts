@@ -1,8 +1,7 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 
 import { database, type Executor, inSnapshot } from "../infra/db/client";
 import {
-  datasetSnapshots,
   modelVersions,
   trainingJobs,
   trainingRecords,
@@ -18,16 +17,9 @@ export function readTrainingHistory(
       .select({
         record: trainingRecords,
         job: trainingJobs,
-        scopeLabel: sql<
-          string | null
-        >`coalesce(${trainingJobs.scopeLabel},${datasetSnapshots.scopeLabel})`,
       })
       .from(trainingRecords)
       .leftJoin(trainingJobs, eq(trainingJobs.id, trainingRecords.id))
-      .leftJoin(
-        datasetSnapshots,
-        eq(datasetSnapshots.id, trainingRecords.datasetSnapshotId),
-      )
       .where(
         and(
           eq(trainingRecords.id, runId),
@@ -47,7 +39,6 @@ export function readTrainingHistory(
       .orderBy(desc(modelVersions.createdAt), modelVersions.id);
     return {
       ...toTrainingRecord(row.record, row.job),
-      scopeLabel: row.scopeLabel,
       epochs: await listTrainingEpochs(runId, row.job?.attempt ?? null, db),
       outputs,
     };

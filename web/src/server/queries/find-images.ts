@@ -1,4 +1,4 @@
-import { and, eq, or, type SQLWrapper, sql } from "drizzle-orm";
+import { or, type SQLWrapper, sql } from "drizzle-orm";
 
 import {
   experimentIdSchema,
@@ -6,23 +6,9 @@ import {
   unitIdSchema,
 } from "../../domain/experiments/schema";
 import { resourceIdSchema } from "../../domain/identifiers/schema";
-import type {
-  ImagePlace,
-  ImageSearchOverview,
-} from "../../domain/images/read-model";
+import type { ImageSearchOverview } from "../../domain/images/read-model";
 import { imageDigestSchema } from "../../domain/images/schema";
-import { withTags } from "../corpus/public";
-import { atImageObservation, atImageUnit } from "../experiments/public";
 import { snapshot } from "../infra/db/client";
-import {
-  experimentObservationImages,
-  experimentObservations,
-  experiments,
-  experimentUnits,
-  images,
-  modelSamples,
-  models,
-} from "../infra/db/schema";
 import { imageFilenames } from "./image-filenames";
 
 type Wanted =
@@ -76,121 +62,76 @@ export async function findImages(
   const want = wanted(image);
   if (!want) return [];
   return snapshot(async (db) => {
-    const [inExperiments, inCorpus] = await Promise.all([
-      tag
-        ? []
-        : db
-            .select({
-              digest: experimentObservationImages.imageId,
-              modelId: experiments.modelId,
-              filename: experimentObservationImages.filename,
-              experiment: experiments.name,
-              unit: experimentUnits.code,
-              observedOn: experimentObservations.observedOn,
-            })
-            .from(experimentObservationImages)
-            .innerJoin(
-              experiments,
-              eq(experiments.id, experimentObservationImages.experimentId),
-            )
-            .innerJoin(experimentObservations, atImageObservation())
-            .innerJoin(experimentUnits, atImageUnit())
-            .where(
-              and(
-                model ? eq(experiments.modelId, model) : undefined,
-                want.kind === "unit"
-                  ? and(
-                      eq(
-                        experimentObservationImages.experimentId,
-                        want.experiment,
-                      ),
-                      eq(experimentObservationImages.unitId, want.unit),
-                      want.observation
-                        ? eq(
-                            experimentObservationImages.observationId,
-                            want.observation,
-                          )
-                        : undefined,
-                    )
-                  : want.kind === "sample"
-                    ? and(
-                        eq(experiments.modelId, want.model),
-                        eq(experimentObservationImages.imageId, want.digest),
-                      )
-                    : named(experimentObservationImages.filename, want.name),
-              ),
-            )
-            .orderBy(
-              experimentObservations.observedOn,
-              experiments.name,
-              experimentUnits.code,
-            ),
-      want.kind === "unit"
-        ? []
-        : db
-            .select({
-              digest: modelSamples.imageId,
-              modelId: modelSamples.modelId,
-              filename: modelSamples.filename,
-            })
-            .from(modelSamples)
-            .where(
-              and(
-                model ? eq(modelSamples.modelId, model) : undefined,
-                withTags(tag ? [tag] : []),
-                want.kind === "sample"
-                  ? and(
-                      eq(modelSamples.modelId, want.model),
-                      eq(modelSamples.imageId, want.digest),
-                    )
-                  : named(modelSamples.filename, want.name),
-              ),
-            )
-            .orderBy(modelSamples.modelId),
-    ]);
-    // A unit link without an observation defaults to its latest photographed observation.
-    const experimentRows =
-      want.kind === "unit" && !want.observation
-        ? inExperiments.slice(-1)
-        : inExperiments;
+    const candidates = (() => {
+      switch (want.kind) {
+        case "sample":
+          return sql`select m.id as model_id, i.id as image_id from models m cross join images i where m.id=${want.model} and i.id=${want.digest}`;
+        case "unit":
+          return sql`select e.model_id, i.image_id from experiment_observation_images i
+            join experiments e on e.id=i.experiment_id
+            join experiment_observations o on o.experiment_id=e.id and o.id=i.observation_id
+            where e.id=${want.experiment} and i.unit_id=${want.unit}
+            ${want.observation ? sql`and o.id=${want.observation}` : sql`order by o.observed_on desc, i.id limit 1`}`;
+        case "filename":
+          return sql`select e.model_id, i.image_id from experiment_observation_images i join experiments e on e.id=i.experiment_id
+            where ${named(sql`i.filename`, want.name)}
+            union select s.model_id,s.image_id from model_samples s where ${named(sql`s.filename`, want.name)}`;
+      }
+    })();
+    const rows = await db
+      .select({
+        model_id: sql<string>`p.model_id`,
+        image_id: sql<string>`p.image_id`,
+        filename: sql<string | null>`p.filename`,
+        experiment: sql<string | null>`p.experiment`,
+        unit: sql<string | null>`p.unit`,
+        observed_on: sql<string | null>`p.observed_on`,
+      })
+      .from(
+        sql`(with candidates as (${candidates}), selected as (
+        select distinct c.model_id,c.image_id from candidates c
+        where true ${model ? sql`and c.model_id=${model}` : sql``}
+        ${tag ? sql`and exists(select 1 from model_sample_tag_items t where (t.model_id,t.image_id)=(c.model_id,c.image_id) and t.tag_id=${tag})` : sql``}
+      )
+      select s.model_id,s.image_id,p.filename,p.experiment,p.unit,p.observed_on
+      from selected s left join lateral (
+        select i.filename,e.name as experiment,u.code as unit,o.observed_on::text as observed_on
+        from experiment_observation_images i join experiments e on e.id=i.experiment_id
+        join experiment_observations o on o.experiment_id=e.id and o.id=i.observation_id
+        join experiment_units u on u.experiment_id=e.id and u.id=i.unit_id
+        where e.model_id=s.model_id and i.image_id=s.image_id
+        union all
+        select c.filename,null,null,null from model_samples c where (c.model_id,c.image_id)=(s.model_id,s.image_id)
+      ) p on true) p`,
+      )
+      .orderBy(
+        sql`p.model_id,p.image_id,p.observed_on,p.experiment,p.unit,p.filename`,
+      );
+    const loose = rows
+      .filter((row) => row.filename === null)
+      .map((row) => row.image_id);
+    const filenames = await imageFilenames(loose, db);
     const found = new Map<string, ImageSearchOverview>();
-    const place = (
-      row: { digest: string; modelId: string; filename: string },
-      where: ImagePlace,
-    ) => {
-      const key = `${row.digest}/${row.modelId}`;
-      const entry = found.get(key) ?? {
-        ref: { digest: row.digest, modelId: row.modelId },
-        filename: row.filename,
+    for (const row of rows) {
+      const key = `${row.model_id}/${row.image_id}`;
+      const entry: ImageSearchOverview = found.get(key) ?? {
+        ref: { modelId: row.model_id, digest: row.image_id },
+        filename: row.filename ?? filenames.get(row.image_id) ?? row.image_id,
         places: [],
       };
-      entry.places.push(where);
+      if (
+        row.experiment !== null &&
+        row.unit !== null &&
+        row.observed_on !== null
+      )
+        entry.places.push({
+          experiment: row.experiment,
+          unit: row.unit,
+          observedOn: row.observed_on,
+        });
+      else if (row.filename !== null)
+        entry.places.push({ model: row.model_id });
       found.set(key, entry);
-    };
-    for (const { experiment, unit, observedOn, ...row } of experimentRows)
-      place(row, { experiment, unit, observedOn });
-    for (const row of inCorpus) place(row, { model: row.modelId });
-    if (
-      want.kind === "sample" &&
-      !found.size &&
-      !tag &&
-      (!model || model === want.model)
-    ) {
-      const [known] = await db
-        .select({ digest: images.id })
-        .from(images)
-        .innerJoin(models, eq(models.id, want.model))
-        .where(eq(images.id, want.digest));
-      if (known) {
-        const names = await imageFilenames([want.digest], db);
-        return [
-          {
-            ref: { digest: want.digest, modelId: want.model },
-            filename: names.get(want.digest) ?? want.digest,
-            places: [],
-          },
-        ];
-      }
     }
     return [...found.values()];
   });

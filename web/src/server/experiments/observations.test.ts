@@ -156,6 +156,9 @@ test("archiving pins the default atomically and unarchiving retains it", async (
   const ref = { experiment: experiment.id };
   const archived = await archiveExperiment(ref);
   expect(archived.pinnedVersionId).toBe(first.id);
+  await expect(
+    setExperimentVersionPin({ ...ref, versionId: null }),
+  ).rejects.toMatchObject({ code: "experiment_archived_pin" });
   await setCurrentVersion({ model: first.modelId, version: next.id });
   expect(await archiveExperiment(ref)).toEqual(archived);
   expect(await unarchiveExperiment(ref)).toMatchObject({

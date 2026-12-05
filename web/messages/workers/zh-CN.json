@@ -7,7 +7,7 @@
   "worker_activity_idle": "空闲",
   "worker_activity_inference": "正在检测 {image}",
   "worker_activity_inference_unnamed": "正在检测图片",
-  "worker_activity_training": "正在训练 {dataset}",
+  "worker_activity_training": "正在训练 {scope}",
   "worker_column_activity": "当前工作",
   "worker_column_seen": "最近联系",
   "worker_enroll": "登记计算节点",

@@ -3,6 +3,7 @@ import { alias } from "drizzle-orm/pg-core";
 
 import { compareVersions } from "../../domain/models/comparison";
 import type { VersionComparisonDetail } from "../../domain/models/read-model";
+import { unknownTrainingMembership } from "../inference/public";
 import { snapshot } from "../infra/db/client";
 import {
   experimentObservationImages,
@@ -19,15 +20,11 @@ export async function versionComparisonDetail(
 ): Promise<VersionComparisonDetail | null> {
   return snapshot(async (db) => {
     const current = alias(modelVersions, "current_version");
-    const missingDigests = (
-      source: typeof modelVersions.source | typeof current.source,
-    ) =>
-      sql`(${source}->>'kind' = 'import' and ${source}->'provenance'->'dataset'->'trainDigests' is null)`;
     const [version] = await db
       .select({
         current: models.currentVersionId,
         classes: models.classes,
-        unknownTrainingOverlap: sql<boolean>`coalesce(${missingDigests(modelVersions.source)} or ${missingDigests(current.source)}, false)`,
+        unknownTrainingOverlap: sql<boolean>`coalesce(${unknownTrainingMembership(modelVersions)} or ${unknownTrainingMembership(current)}, false)`,
       })
       .from(modelVersions)
       .innerJoin(models, eq(models.id, modelVersions.modelId))
@@ -39,7 +36,7 @@ export async function versionComparisonDetail(
         ),
       );
     if (!version || version.current === versionId) return null;
-    const [comparisons, followingExperiments, pinnedExperimentsCount] =
+    const [comparisons, followingExperiments, unaffectedExperimentsCount] =
       await Promise.all([
         findVersionComparisons(modelId, versionId, db),
         db
@@ -49,14 +46,11 @@ export async function versionComparisonDetail(
             unconfirmedPhotos: db.$count(
               experimentObservationImages,
               and(
-                eq(
-                  experimentObservationImages.experimentId,
-                  sql`experiments.id`,
-                ),
+                eq(experimentObservationImages.experimentId, experiments.id),
                 not(
                   hasConfirmedAnnotation(
                     experimentObservationImages.imageId,
-                    sql`experiments.model_id`,
+                    experiments.modelId,
                   ),
                 ),
               ),
@@ -86,7 +80,7 @@ export async function versionComparisonDetail(
       ...(comparisons.get(versionId) ??
         compareVersions(version.classes, version.current, [])),
       unknownTrainingOverlap: version.unknownTrainingOverlap,
-      impact: { followingExperiments, pinnedExperimentsCount },
+      impact: { followingExperiments, unaffectedExperimentsCount },
     };
   });
 }

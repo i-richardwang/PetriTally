@@ -27,7 +27,7 @@
     {
       "declarations": ["input count", "local formattedCount = count: number"],
       "match": {
-        "count=*": "The archive lacks {formattedCount} of the dataset's images"
+        "count=*": "The archive lacks {formattedCount} images listed in the manifest"
       }
     }
   ],
@@ -42,8 +42,8 @@
       }
     }
   ],
-  "corpus_archive_multiple_datasets": "The archive holds more than one dataset",
-  "corpus_archive_no_dataset": "The archive holds no dataset",
+  "corpus_archive_multiple_manifests": "The archive holds more than one manifest",
+  "corpus_archive_no_manifest": "The archive holds no manifest",
   "corpus_archive_unexpected_entry": "Unexpected archive entry: {entry}",
   "corpus_column_quality": "Quality",
   "corpus_dish": "Dish located",
@@ -68,16 +68,16 @@
   ],
   "corpus_hero_reviewed": "Images ready to train",
   "corpus_image_not_removed": "Image not removed",
-  "corpus_image_removed": "{file} removed from {dataset}",
+  "corpus_image_removed": "{file} removed from {model}",
   "corpus_images": "Images",
-  "corpus_images_table": "Images in {dataset}",
+  "corpus_images_table": "Images in {model}",
   "corpus_import_drop_description": "Use a ZIP exported from this model.",
   "corpus_import_drop_label": "Drop a sample archive here",
   "corpus_import_heading": "Import archive",
   "corpus_import_progress": "Import progress",
   "corpus_import_reading": "Reading archive",
   "corpus_import_select": "Select archive",
-  "corpus_import_storing": "Storing {dataset}",
+  "corpus_import_storing": "Storing {scope}",
   "corpus_import_storing_count": [
     {
       "declarations": [
@@ -100,7 +100,7 @@
   "corpus_no_matches_description": "Try another search or status.",
   "corpus_no_tag": "No sample tag",
   "corpus_not_imported": "Archive import failed",
-  "corpus_remove_title": "Remove {file} from {dataset}?",
+  "corpus_remove_title": "Remove {file} from {model}?",
   "corpus_samples": "Model samples",
   "corpus_samples_tab": "Samples and annotations",
   "corpus_scope_hint": "Leave tags unselected to train on all confirmed samples.",

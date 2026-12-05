@@ -13,7 +13,6 @@ export {
   deleteModel,
   listModels,
   listModelVersions,
-  readCurrentVersionId,
   readModelVersion,
   requireModel,
   setCurrentVersion,

@@ -16,6 +16,7 @@ export async function corpusNavigation(
   digest: string,
   tag: string | undefined,
   db: Executor,
+  includeSteps = true,
 ) {
   const [sample] = await db
     .select({
@@ -33,21 +34,23 @@ export async function corpusNavigation(
       and(eq(modelSamples.modelId, model), eq(modelSamples.imageId, digest)),
     );
   if (!sample) return null;
-  const members = await db
-    .select({
-      digest: modelSamples.imageId,
-      confirmed: sql<boolean>`coalesce(${annotations.complete},false)`,
-    })
-    .from(modelSamples)
-    .leftJoin(
-      annotations,
-      and(
-        eq(annotations.modelId, modelSamples.modelId),
-        eq(annotations.imageId, modelSamples.imageId),
-      ),
-    )
-    .where(and(eq(modelSamples.modelId, model), withTags(tag ? [tag] : [])))
-    .orderBy(...sampleOrder());
+  const members = includeSteps
+    ? await db
+        .select({
+          digest: modelSamples.imageId,
+          confirmed: sql<boolean>`coalesce(${annotations.complete},false)`,
+        })
+        .from(modelSamples)
+        .leftJoin(
+          annotations,
+          and(
+            eq(annotations.modelId, modelSamples.modelId),
+            eq(annotations.imageId, modelSamples.imageId),
+          ),
+        )
+        .where(and(eq(modelSamples.modelId, model), withTags(tag ? [tag] : [])))
+        .orderBy(...sampleOrder())
+    : [];
   const index = members.findIndex((row) => row.digest === digest);
   const assigned = await db
     .select({ id: modelSampleTagItems.tagId })

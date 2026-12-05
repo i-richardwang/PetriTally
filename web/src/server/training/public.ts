@@ -12,7 +12,7 @@ export {
   createTrainingRun,
   enterTrainingPhase,
   failTrainingRun,
-  latestTrainingRun,
+  latestTrainingTime,
   recordTrainingEpoch,
   renewTrainingRun,
   trainingLeaseIsHeld,

@@ -27,7 +27,6 @@ CREATE TABLE "model_samples" (
 ALTER TABLE "dataset_snapshots" DROP CONSTRAINT "dataset_snapshots_dataset_id_model_id_datasets_id_model_id_fk";
 --> statement-breakpoint
 DROP INDEX "dataset_snapshots_dataset_idx";--> statement-breakpoint
-ALTER TABLE "dataset_snapshots" ADD COLUMN "scope_label" text DEFAULT '' NOT NULL;--> statement-breakpoint
 ALTER TABLE "model_sample_tag_items" ADD CONSTRAINT "tag_items_tag_fk" FOREIGN KEY ("tag_id","model_id") REFERENCES "public"."model_sample_tags"("id","model_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "model_sample_tag_items" ADD CONSTRAINT "tag_items_sample_fk" FOREIGN KEY ("model_id","image_id") REFERENCES "public"."model_samples"("model_id","image_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "model_sample_tags" ADD CONSTRAINT "model_sample_tags_model_id_models_id_fk" FOREIGN KEY ("model_id") REFERENCES "public"."models"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -62,15 +61,14 @@ ORDER BY m.model_id, m.image_id, m.added_at, m.dataset_id;
 INSERT INTO model_sample_tag_items (tag_id, model_id, image_id)
 SELECT i.dataset_id, d.model_id, i.image_id FROM dataset_images i JOIN datasets d ON d.id = i.dataset_id;
 --> statement-breakpoint
-UPDATE dataset_snapshots s SET scope_label = d.name FROM datasets d WHERE s.dataset_id = d.id;
+ALTER TABLE "training_jobs" ADD COLUMN "scope_label" text DEFAULT '' NOT NULL;
+--> statement-breakpoint
+UPDATE training_jobs j SET scope_label = d.name
+FROM dataset_snapshots s JOIN datasets d ON d.id = s.dataset_id
+WHERE j.dataset_snapshot_id = s.id;
 --> statement-breakpoint
 DROP TABLE dataset_images;
 --> statement-breakpoint
 DROP TABLE datasets;
 --> statement-breakpoint
 ALTER TABLE "dataset_snapshots" DROP COLUMN "dataset_id";
---> statement-breakpoint
-ALTER TABLE "training_jobs" ADD COLUMN "scope_label" text DEFAULT '' NOT NULL;
---> statement-breakpoint
-UPDATE training_jobs j SET scope_label = s.scope_label
-FROM dataset_snapshots s WHERE s.id = j.dataset_snapshot_id;

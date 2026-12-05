@@ -4,6 +4,7 @@ import { instancesFromDetection } from "../../domain/annotation/detection";
 import { YOLO26N_WHOLE_RECIPE } from "../../domain/training/recipes";
 import type { TrainingWorkerOverview } from "../../domain/workers/read-model";
 import { storeAnnotation } from "../annotations/documents";
+import { setSampleSplit } from "../corpus/public";
 import { signInAs } from "../testing/auth";
 import { observeSamples } from "../testing/corpus";
 import { imageDigest, resultFor } from "../testing/images";
@@ -58,31 +59,37 @@ test("the overview derives review progress and training readiness", async () => 
 
   let overview = await modelDetail(version.modelId, account, at);
   if (!overview) throw new Error("missing overview");
-  const versionsTab = await modelDetail(
-    version.modelId,
-    account,
-    at,
-    "versions",
-  );
-  expect(versionsTab).toMatchObject({
-    samples: [],
-    samplesTotal: 3,
-    confirmed: 2,
-    validation: overview.validation,
+  await setSampleSplit({
+    model: version.modelId,
+    digest: await imageDigest("ov-a"),
+    split: "train",
   });
-  expect(
-    (await modelDetail(version.modelId, account, at, "samples"))?.samples,
-  ).toEqual(overview.samples);
+  await setSampleSplit({
+    model: version.modelId,
+    digest: await imageDigest("ov-c"),
+    split: "train",
+  });
+  const samples = () => modelDetail(version.modelId, account, at, "samples");
+  const samplesTab = await samples();
+  expect(samplesTab).toMatchObject({
+    tab: "samples",
+    records: { samples: 3 },
+    confirmed: 2,
+    confirmedTrain: 1,
+    validation: 0,
+    reviewedSinceLastRun: 2,
+  });
+  expect(overview).not.toHaveProperty("samples");
+  expect(samplesTab).not.toHaveProperty("training");
   expect(overview.model.id).toBe(version.modelId);
   expect(overview.confirmed).toBe(2);
-  expect(overview.samples.map((image) => image.detectionCount)).toEqual([
+  expect(samplesTab!.samples.map((image) => image.detectionCount)).toEqual([
     0,
     0,
     null,
   ]);
   expect(overview.training).toMatchObject({
     active: null,
-    reviewedSinceLastRun: 2,
   });
   const online = (workers: TrainingWorkerOverview[]) =>
     workers.filter((worker) => worker.online);
@@ -95,7 +102,7 @@ test("the overview derives review progress and training readiness", async () => 
   );
   overview = await modelDetail(version.modelId, account, at);
   expect(overview?.training.active?.id).toBe(run.id);
-  expect(overview?.training.reviewedSinceLastRun).toBe(0);
+  expect((await samples())?.reviewedSinceLastRun).toBe(0);
   const owner = await recordTestHeartbeat(
     {
       ...testHeartbeat("overview-trainer"),
@@ -115,10 +122,7 @@ test("the overview derives review progress and training readiness", async () => 
   const annotation = await readAnnotation(a);
   if (!annotation) throw new Error("missing annotation");
   await storeAnnotation(a, annotation.instances, annotation.instances);
-  expect(
-    (await modelDetail(version.modelId, account, at))?.training
-      .reviewedSinceLastRun,
-  ).toBe(0);
+  expect((await samples())?.reviewedSinceLastRun).toBe(0);
   await storeAnnotation(
     a,
     [
@@ -130,10 +134,7 @@ test("the overview derives review progress and training readiness", async () => 
     ],
     annotation.instances,
   );
-  expect(
-    (await modelDetail(version.modelId, account, at))?.training
-      .reviewedSinceLastRun,
-  ).toBe(0);
+  expect((await samples())?.reviewedSinceLastRun).toBe(0);
   await storeAnnotation(
     { digest: await imageDigest("ov-c"), modelId: version.modelId },
     [],
@@ -141,10 +142,7 @@ test("the overview derives review progress and training readiness", async () => 
     "reviewer",
     true,
   );
-  expect(
-    (await modelDetail(version.modelId, account, at))?.training
-      .reviewedSinceLastRun,
-  ).toBe(1);
+  expect((await samples())?.reviewedSinceLastRun).toBe(1);
 
   expect(
     (await modelDetail(version.modelId, account, at))?.runs.map(
@@ -156,8 +154,8 @@ test("the overview derives review progress and training readiness", async () => 
   expect(model?.versions.map((item) => item.version.id)).toContain(version.id);
   expect(model?.tags.map((item) => item.name)).toContain("overview");
   expect(
-    model?.runs.find((summary) => summary.run.id === run.id)?.scopeLabel,
-  ).toEqual("overview");
+    model?.runs.find((summary) => summary.run.id === run.id),
+  ).toMatchObject({ kind: "managed", scopeLabel: "overview" });
 });
 
 test("the overview is absent for an unknown model", async () => {

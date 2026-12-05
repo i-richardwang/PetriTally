@@ -85,8 +85,13 @@ export const trainingOperations = [
       const history = await readTrainingHistory({ runId });
       if (!history)
         throw new TrainingRunNotFoundError(`Unknown training run: ${runId}`);
-      const { run, scopeLabel, epochs, outputs } = history;
-      return { run, scopeLabel, epochs, outputs };
+      const { run, epochs, outputs } = history;
+      return {
+        run,
+        scopeLabel: history.kind === "managed" ? history.scopeLabel : null,
+        epochs,
+        outputs,
+      };
     },
   }),
   query({

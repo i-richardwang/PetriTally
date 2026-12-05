@@ -75,7 +75,7 @@ export const Route = createFileRoute("/_workbench/models/$model")({
   loader: async ({ params, deps }) => {
     const [overview, comparison] = await Promise.all([
       getModelDetail({ data: { model: params.model, tab: deps.tab } }),
-      deps.version
+      deps.tab === "versions" && deps.version
         ? getVersionComparison({
             data: { model: params.model, version: deps.version },
           })
@@ -108,34 +108,19 @@ export const Route = createFileRoute("/_workbench/models/$model")({
 });
 
 function ModelPage() {
-  const {
-    model,
-    records,
-    versions,
-    experiments,
-    currentVersionId,
-    samples,
-    samplesTotal,
-    tags,
-    training,
-    confirmed,
-    validation,
-    activeExperimentsCount,
-    runs,
-    comparison,
-    aiReview,
-  } = Route.useLoaderData();
-  const {
-    version: selectedVersion,
-    tab = "versions",
-    tag: requestedTag,
-  } = Route.useSearch();
-  const tag = tags.find((t) => t.id === requestedTag)?.id;
+  const detail = Route.useLoaderData();
+  const { model, records, tab, comparison } = detail;
+  const { version: selectedVersion, tag: requestedTag } = Route.useSearch();
+  const tag =
+    detail.tab === "samples"
+      ? detail.tags.find((t) => t.id === requestedTag)?.id
+      : undefined;
   const navigate = Route.useNavigate();
   const [dialog, setDialog] = useState<
     "train" | "upload" | "experiment" | "tags" | "archive" | null
   >(null);
   const close = () => setDialog(null);
+  const versions = detail.tab === "versions" ? detail.versions : [];
   const compared = versions.find(
     ({ version, current }) => version.id === selectedVersion && !current,
   );
@@ -149,11 +134,7 @@ function ModelPage() {
       icon={Network}
       meta={[model.id, formatList(model.classes.map(classLabel))]}
       actions={
-        <ModelMenu
-          model={model}
-          records={records}
-          aiBatches={aiReview.batches}
-        />
+        <ModelMenu model={model} records={records} aiBatches={detail.batches} />
       }
     >
       <Tabs
@@ -163,7 +144,9 @@ function ModelPage() {
           { key: "samples", label: m.corpus_samples_tab() },
           { key: "experiments", label: m.exp_linked() },
         ]}
-        onChange={(tab) => void navigate({ search: { tab, tag } })}
+        onChange={(tab) =>
+          void navigate({ search: { tab, ...(tab === "samples" && { tag }) } })
+        }
       />
       {tab === "versions" && (
         <>
@@ -172,22 +155,22 @@ function ModelPage() {
             value={current ? identifierLabel(current.id) : m.exp_no_version()}
             facts={[
               current ? versionSourceLabel(current.source) : null,
-              m.corpus_linked_count({ count: activeExperimentsCount }),
+              m.corpus_linked_count({ count: detail.activeExperimentsCount }),
             ]}
             aside={
               <TrainButton
-                reviewed={confirmed}
-                training={training}
+                reviewed={detail.confirmed}
+                training={detail.training}
                 onClick={() => setDialog("train")}
               />
             }
           />
-          <AiReviewNotice model={model} summary={aiReview} />
+          <AiReviewNotice model={model} summary={detail.aiReview} />
           <PageSection title={m.corpus_iterations()}>
             <IterationsTable
-              runs={runs}
+              runs={detail.runs}
               versions={versions}
-              training={training}
+              training={detail.training}
             />
           </PageSection>
         </>
@@ -196,14 +179,14 @@ function ModelPage() {
         <>
           <StatisticHero
             title={m.corpus_hero_reviewed()}
-            value={formatCount(confirmed)}
+            value={formatCount(detail.confirmed)}
             facts={[
               m.corpus_train_count({
-                count: samples.filter((s) => s.split === "train").length,
+                count: detail.confirmedTrain,
               }),
-              m.corpus_validation_count({ count: validation }),
-              m.corpus_new_count({ count: training.reviewedSinceLastRun }),
-              m.corpus_hero_images({ count: samplesTotal }),
+              m.corpus_validation_count({ count: detail.validation }),
+              m.corpus_new_count({ count: detail.reviewedSinceLastRun }),
+              m.corpus_hero_images({ count: records.samples }),
             ]}
           />
           <PageSection
@@ -219,7 +202,7 @@ function ModelPage() {
                 </Button>
                 <Button
                   icon={Beaker}
-                  disabled={!experiments.length}
+                  disabled={!detail.experiments.length}
                   onClick={() => setDialog("experiment")}
                 >
                   {m.corpus_from_experiment()}
@@ -244,12 +227,12 @@ function ModelPage() {
             }
           >
             <CorpusTable
-              model={model.id}
-              tags={tags}
+              model={model}
+              tags={detail.tags}
               tag={tag}
               setTag={setTag}
-              images={samples}
-              hasCurrentVersion={currentVersionId !== null}
+              images={detail.samples}
+              hasCurrentVersion={detail.currentVersionId !== null}
               empty={<Empty icon={Images} title={m.corpus_empty_images()} />}
             />
           </PageSection>
@@ -262,7 +245,7 @@ function ModelPage() {
             size="small"
             narrow="cards"
             empty={
-              experiments.length === 0 ? (
+              detail.experiments.length === 0 ? (
                 <Empty icon={Beaker} title={m.exp_none_linked()} />
               ) : undefined
             }
@@ -281,7 +264,7 @@ function ModelPage() {
               </tr>
             </TableHeader>
             <TableBody>
-              {experiments.map((experiment) => (
+              {detail.experiments.map((experiment) => (
                 <TableRow key={experiment.id} clickable>
                   <TableCell cellSlot="title">
                     <TextLink
@@ -299,8 +282,7 @@ function ModelPage() {
                   <TableCell cellLabel={m.exp_version_column()}>
                     {bindingLabel(
                       experiment.pinnedVersionId,
-                      experiment.pinnedVersionId ??
-                        (experiment.archivedAt ? null : currentVersionId),
+                      experiment.effectiveVersionId,
                     )}
                   </TableCell>
                   <TableCell cellLabel={m.status_label()}>
@@ -330,48 +312,53 @@ function ModelPage() {
       <VersionDialog
         model={model}
         version={compared?.version ?? null}
-        trainingRunId={compared?.training?.runId ?? null}
+        trainingRunId={compared?.trainingRunId ?? null}
         comparison={comparison}
         onClose={() =>
           void navigate({
-            search: { tab, tag },
+            search: { tab, ...(tab === "samples" && { tag }) },
             replace: true,
             resetScroll: false,
           })
         }
       />
 
-      {dialog === "tags" && (
-        <ManageTagsDialog model={model.id} tags={tags} onClose={close} />
+      {tab === "samples" && dialog === "tags" && (
+        <ManageTagsDialog model={model.id} tags={detail.tags} onClose={close} />
       )}
       {dialog === "archive" && (
         <ImportCorpusDialog model={model.id} open onClose={close} />
       )}
-      {(dialog === "upload" || dialog === "experiment") && (
-        <AddSamplesDialog
-          open
-          model={model.id}
-          tags={tags}
-          experiments={dialog === "experiment" ? experiments : undefined}
-          heading={
-            dialog === "experiment"
-              ? m.corpus_from_experiment()
-              : m.corpus_upload()
-          }
+      {tab === "samples" &&
+        (dialog === "upload" || dialog === "experiment") && (
+          <AddSamplesDialog
+            open
+            model={model.id}
+            tags={detail.tags}
+            experiments={
+              dialog === "experiment" ? detail.experiments : undefined
+            }
+            heading={
+              dialog === "experiment"
+                ? m.corpus_from_experiment()
+                : m.corpus_upload()
+            }
+            onClose={close}
+          />
+        )}
+      {tab === "versions" && (
+        <TrainDialog
+          set={{
+            model: model.id,
+            tags: detail.tags,
+            training: detail.training,
+            trainingPresets: TRAINING_PRESETS,
+            defaultTrainingPresetId: DEFAULT_TRAINING_PRESET_ID,
+          }}
+          open={dialog === "train"}
           onClose={close}
         />
       )}
-      <TrainDialog
-        set={{
-          model: model.id,
-          tags,
-          training,
-          trainingPresets: TRAINING_PRESETS,
-          defaultTrainingPresetId: DEFAULT_TRAINING_PRESET_ID,
-        }}
-        open={dialog === "train"}
-        onClose={close}
-      />
     </Page>
   );
 }

@@ -17,6 +17,8 @@ const BUSINESS_ERROR_LABELS: ReadonlyMap<string, Label> = new Map<
   ["model_name_taken", () => m.error_model_id_taken()],
   ["model_usage_conflict", () => m.error_model_in_use()],
   ["experiment_observation_image_conflict", imageAlreadyUsed],
+  ["experiment_archived_pin", () => m.error_experiment_archived_pin()],
+  ["tag_conflict", () => m.error_tag_conflict()],
   ["experiment_model_conflict", () => m.error_experiment_model_locked()],
   ["experiment_records_conflict", () => m.error_experiment_has_records()],
   ["user_account_conflict", () => m.error_user_rejected()],

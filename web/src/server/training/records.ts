@@ -71,6 +71,7 @@ export function toTrainingRecord(
   if (job)
     return {
       kind: "managed",
+      scopeLabel: job.scopeLabel,
       run: toTrainingRun({
         ...job,
         createdAt: record.createdAt,

@@ -33,7 +33,7 @@ import { type PhotoPlacing, readPhotoPlacing } from "./observation-photos";
 type DayReads = {
   images: PhotoPlacing;
   readings: ManualEntry;
-  dataset: ModelTag[];
+  corpus: ModelTag[];
 };
 
 export function ObservationMenu({
@@ -70,9 +70,9 @@ export function ObservationMenu({
       () => readManualEntry(ref, treatment ?? treatments[0]!.id),
       m.observation_not_loaded(),
     );
-  const addToDataset = () =>
+  const addToCorpus = () =>
     day.show(
-      "dataset",
+      "corpus",
       () => getModelTags({ data: { model: model.id } }),
       m.observation_not_loaded(),
     );
@@ -96,10 +96,10 @@ export function ObservationMenu({
   }
   if (observation.photographed > 0) {
     items.push({
-      key: "dataset",
+      key: "corpus",
       icon: FolderPlus,
       label: m.corpus_add_menu(),
-      onClick: addToDataset,
+      onClick: addToCorpus,
     });
   }
   items.push({
@@ -219,7 +219,7 @@ function ObservationDayDialog({
           onClose={onClose}
         />
       );
-    case "dataset":
+    case "corpus":
       return (
         <AddSamplesDialog
           model={model}

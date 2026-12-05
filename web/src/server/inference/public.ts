@@ -4,7 +4,7 @@ export {
   failInferenceTask,
   renewInferenceTask,
 } from "./attempts";
-export { validationBenchmark } from "./benchmark";
+export { unknownTrainingMembership, validationBenchmark } from "./benchmark";
 export { currentVersion, effectiveExperimentVersion } from "./reading-sql";
 export {
   attemptIsActive,

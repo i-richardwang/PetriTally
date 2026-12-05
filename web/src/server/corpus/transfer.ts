@@ -4,14 +4,16 @@ import {
   DatasetImportInvalidError,
   TagConflictError,
 } from "../../domain/corpus/errors";
-import type { DatasetManifest } from "../../domain/corpus/manifest";
+import {
+  checkManifestImageCount,
+  type DatasetManifest,
+} from "../../domain/corpus/manifest";
 import { classesAmong } from "../../domain/models/classes";
 import { canonicalJson } from "../../lib/json/canonical";
 import { insertImportedAnnotations } from "../annotations/public";
 import { insertUnclearImages, lockImage } from "../images/public";
 import {
   type Executor,
-  inSnapshot,
   operationTime,
   snapshot,
   transaction,
@@ -19,65 +21,73 @@ import {
 import {
   annotations,
   images,
+  modelSamples,
   modelSampleTags,
   models,
 } from "../infra/db/schema";
 import { requireModel } from "../models/public";
-import { listImageRecords } from "./records";
-import { insertSamples } from "./samples";
-import { createModelTag, lockCorpus, resolveTags } from "./tags";
+import { listManifestRecords } from "./records";
+import { insertLockedSamples, withTags } from "./samples";
+import { insertModelTag, lockCorpus, resolveTags } from "./tags";
 
 export async function readDatasetManifest(
   name: string,
 ): Promise<DatasetManifest | null> {
   return snapshot(async (db) => {
     const [model] = await db
-      .select({ id: models.id })
+      .select(manifestModel)
       .from(models)
       .where(eq(models.id, name));
-    if (model) return corpusManifest(model.id, undefined, db);
+    if (model) return buildManifest(model, undefined, db);
     const matches = await db
-      .select()
+      .select({
+        model: manifestModel,
+        tag: { id: modelSampleTags.id, name: modelSampleTags.name },
+      })
       .from(modelSampleTags)
+      .innerJoin(models, eq(models.id, modelSampleTags.modelId))
       .where(sql`lower(${modelSampleTags.name})=lower(${name})`)
       .limit(2);
     if (matches.length > 1)
       throw new TagConflictError("Tag name occurs on multiple models");
-    return matches[0]
-      ? corpusManifest(matches[0].modelId, matches[0].id, db)
-      : null;
+    const match = matches[0];
+    return match ? buildManifest(match.model, match.tag, db) : null;
   });
 }
-export async function corpusManifest(
+const manifestModel = {
+  id: models.id,
+  classes: models.classes,
+  area: models.area,
+};
+
+export function corpusManifest(
   modelId: string,
   tagId?: string,
-  db?: Executor,
 ): Promise<DatasetManifest> {
-  return inSnapshot(db, async (db) => {
+  return snapshot(async (db) => {
     const model = await requireModel(modelId, db);
-    const ids = tagId ? [tagId] : [];
-    const [tag] = await resolveTags(modelId, ids, db);
-    const records = await listImageRecords(modelId, db, ids);
-    return {
-      schemaVersion: 1,
-      dataset: tag?.name ?? model.id,
-      model: { id: model.id, classes: model.classes, area: model.area },
-      images: records.map(
-        ({ image, detection, annotation, complete, dish, unclear }) => ({
-          digest: image.digest,
-          width: image.width,
-          height: image.height,
-          filename: image.filename,
-          bytes: image.bytes,
-          split: image.split,
-          coverage: model.area === "dish" ? dish.coverage : null,
-          detection,
-          annotation: complete ? annotation : null,
-          unclear,
-        }),
-      ),
-    };
+    const [tag] = await resolveTags(modelId, tagId ? [tagId] : [], db);
+    return buildManifest(model, tag, db);
   });
+}
+async function buildManifest(
+  model: DatasetManifest["model"],
+  tag: { id: string; name: string } | undefined,
+  db: Executor,
+): Promise<DatasetManifest> {
+  const ids = tag ? [tag.id] : [];
+  checkManifestImageCount(
+    await db.$count(
+      modelSamples,
+      and(eq(modelSamples.modelId, model.id), withTags(ids)),
+    ),
+  );
+  return {
+    schemaVersion: 1,
+    dataset: tag?.name ?? model.id,
+    model: { id: model.id, classes: model.classes, area: model.area },
+    images: await listManifestRecords(model.id, db, ids, model.area),
+  };
 }
 
 function listed(digests: string[]): string {
@@ -93,34 +103,32 @@ export async function importDataset(
   rejectExistingTag = false,
 ) {
   return transaction(async (db) => {
-    await lockCorpus(manifest.model.id, db);
+    const model = await lockCorpus(manifest.model.id, db);
     const addedAt = await operationTime(db);
-    const model = await requireModel(manifest.model.id, db);
     if (!classesAmong(manifest.model.classes, model.classes)) {
       throw new DatasetImportInvalidError(
         `Model ${model.id} has classes ${listed(model.classes)}, not ${listed(manifest.model.classes)}`,
       );
     }
-    const [existingTag] = await db
-      .select()
-      .from(modelSampleTags)
-      .where(
-        and(
-          eq(modelSampleTags.modelId, model.id),
-          sql`lower(${modelSampleTags.name})=lower(${manifest.dataset})`,
-        ),
-      );
     const isModelScope =
       manifest.dataset.toLowerCase() === model.id.toLowerCase();
-    if (rejectExistingTag && !isModelScope && existingTag)
-      throw new TagConflictError("A tag with this name already exists");
-    const tag = isModelScope
-      ? null
-      : (existingTag ??
-        (await createModelTag(
-          { model: model.id, name: manifest.dataset },
-          db,
-        )));
+    let tag = null;
+    if (!isModelScope) {
+      const [existing] = await db
+        .select({ id: modelSampleTags.id })
+        .from(modelSampleTags)
+        .where(
+          and(
+            eq(modelSampleTags.modelId, model.id),
+            sql`lower(${modelSampleTags.name})=lower(${manifest.dataset})`,
+          ),
+        );
+      if (existing && rejectExistingTag)
+        throw new TagConflictError("A tag with this name already exists");
+      tag =
+        existing ??
+        (await insertModelTag(model.id, manifest.dataset, addedAt, db));
+    }
     const digests = manifest.images.map((image) => image.digest).sort();
     for (const digest of digests) await lockImage(digest, db);
     const stored = new Map(
@@ -197,7 +205,13 @@ export async function importDataset(
         );
       }
     }
-    await insertSamples(model.id, manifest.images, tag ? [tag.id] : [], db);
+    await insertLockedSamples(
+      model.id,
+      manifest.images,
+      tag ? [tag.id] : [],
+      addedAt,
+      db,
+    );
     await insertUnclearImages(
       manifest.images
         .filter((image) => image.unclear)

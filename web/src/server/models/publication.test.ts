@@ -11,7 +11,12 @@ import { storeAnnotation } from "../annotations/public";
 import { addModelSamples, setSampleSplit } from "../corpus/public";
 import { blobExists } from "../infra/blobs/store";
 import { database } from "../infra/db/client";
-import { modelUploads, modelVersions } from "../infra/db/schema";
+import {
+  datasetSnapshotImages,
+  datasetSnapshots,
+  modelUploads,
+  modelVersions,
+} from "../infra/db/schema";
 import { contentDigest } from "../infra/digest";
 import { modelDetail, versionComparisonDetail } from "../queries/public";
 import { storeTexts } from "../testing/images";
@@ -215,8 +220,9 @@ test("comparisons exclude either import's training digests and flag unknown over
     await setSampleSplit({ model: id, digest, split: "val" });
     await storeAnnotation({ digest, modelId: id }, [], null, "reviewer", true);
   }
-  async function imported(trainDigests?: string[]) {
+  async function imported(trainDigests?: string[], snapshotId?: string) {
     const manifest = bundle();
+    if (snapshotId) manifest.provenance.dataset.snapshotId = snapshotId;
     if (trainDigests) manifest.provenance.dataset.trainDigests = trainDigests;
     const reservation = await prepareModelUpload(id, manifest);
     await uploadModelWeights(reservation.uploadId, weights);
@@ -235,6 +241,32 @@ test("comparisons exclude either import's training digests and flag unknown over
     heldOut: 2,
     unknownTrainingOverlap: true,
   });
+  const db = await database();
+  const snap = "snapshot-local-comparison";
+  await db.insert(datasetSnapshots).values({
+    id: snap,
+    modelId: id,
+    classes: ["seed"],
+    area: "image",
+    createdAt: new Date(),
+  });
+  await db.insert(datasetSnapshotImages).values({
+    snapshotId: snap,
+    modelId: id,
+    imageId: second!,
+    split: "train",
+    annotation: {
+      schemaVersion: 1,
+      image: { digest: second!, width: 1, height: 1 },
+      instances: [],
+    },
+  });
+  const local = await imported(undefined, snap);
+  expect(await versionComparisonDetail(id, local.id)).toMatchObject({
+    heldOut: 1,
+    unknownTrainingOverlap: false,
+    images: [{ digest: heldOut }],
+  });
   await setCurrentVersion({ model: id, version: legacy.id });
   expect(await versionComparisonDetail(id, candidate.id)).toMatchObject({
     heldOut: 2,
@@ -242,11 +274,13 @@ test("comparisons exclude either import's training digests and flag unknown over
   });
   for (const tab of ["samples", "experiments"] as const) {
     const detail = await modelDetail(id, "viewer", undefined, tab);
-    expect(detail?.versions.every((v) => v.comparison === null)).toBeTrue();
-    expect(detail).toMatchObject({
-      samplesTotal: 3,
-      confirmed: 3,
-      validation: 3,
-    });
+    expect(detail).not.toHaveProperty("versions");
+    expect(detail).toMatchObject({ tab, records: { samples: 3 } });
+    if (tab === "samples")
+      expect(detail).toMatchObject({
+        confirmed: 3,
+        confirmedTrain: 0,
+        validation: 3,
+      });
   }
 });

@@ -22,10 +22,10 @@ import { readDatasetSnapshot } from "./snapshots";
 const account = (await signInAs("member")).user.id;
 
 async function preparedPublication(name: string) {
-  const dataset = await trainingDataset(name);
+  const modelId = await trainingDataset(name);
   const owner = await trainer(`${name}-worker`);
   const run = await createTrainingRun(
-    dataset.id,
+    modelId,
     { recipe, targetWorkerId: owner.workerId },
     account,
   );
@@ -56,7 +56,7 @@ async function preparedPublication(name: string) {
       .where(eq(modelUploads.modelId, run.modelId)),
     blobs: (await listBlobs("model-artifacts/")).sort(),
   });
-  return { dataset, owner, run, bundle, db, storage };
+  return { modelId, owner, run, bundle, db, storage };
 }
 
 test.each([
@@ -68,7 +68,7 @@ test.each([
 ] as const)(
   "%s publication is refused before creating uploads or writing weights",
   async (reason) => {
-    const { dataset, owner, run, bundle, db, storage } =
+    const { modelId, owner, run, bundle, db, storage } =
       await preparedPublication(`publication-${reason}`);
     let sender = owner;
     if (
@@ -77,7 +77,7 @@ test.each([
       reason === "superseded"
     ) {
       await controlTrainingRun(
-        dataset.id,
+        modelId,
         run.id,
         1,
         {
@@ -87,7 +87,7 @@ test.each([
       );
       if (reason === "superseded") {
         await controlTrainingRun(
-          dataset.id,
+          modelId,
           run.id,
           1,
           {
@@ -114,7 +114,7 @@ test.each([
     expect(await storage()).toEqual(before);
     if (reason !== "cancelled") {
       await controlTrainingRun(
-        dataset.id,
+        modelId,
         run.id,
         reason === "superseded" ? 2 : 1,
         { action: "cancel" },
@@ -148,24 +148,18 @@ test("completed publication retries and conflicts leave upload storage unchanged
 });
 
 test("a bundle must find the classes its snapshot froze", async () => {
-  const { dataset, owner, run, bundle } = await preparedPublication(
+  const { modelId, owner, run, bundle } = await preparedPublication(
     "publication-classes",
   );
   const fewer = { ...bundle, classes: bundle.classes.slice(0, 1) };
   await expect(completeTrainingRun(run.id, fewer, owner)).rejects.toThrow(
     /classes the snapshot froze/,
   );
-  await controlTrainingRun(
-    dataset.id,
-    run.id,
-    1,
-    { action: "cancel" },
-    account,
-  );
+  await controlTrainingRun(modelId, run.id, 1, { action: "cancel" }, account);
 });
 
 test("a bundle must read in the mode its snapshot was framed for", async () => {
-  const { dataset, owner, run, bundle } =
+  const { modelId, owner, run, bundle } =
     await preparedPublication("publication-mode");
   expect(bundle.inference.mode).toBe("whole_image");
   const framed = {
@@ -175,11 +169,5 @@ test("a bundle must read in the mode its snapshot was framed for", async () => {
   await expect(completeTrainingRun(run.id, framed, owner)).rejects.toThrow(
     /dish mode; the snapshot was framed for whole_image/,
   );
-  await controlTrainingRun(
-    dataset.id,
-    run.id,
-    1,
-    { action: "cancel" },
-    account,
-  );
+  await controlTrainingRun(modelId, run.id, 1, { action: "cancel" }, account);
 });

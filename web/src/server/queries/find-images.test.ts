@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 
+import { listModelTags } from "../corpus/public";
 import { addModelSamples } from "../corpus/samples";
 import { createObservation } from "../experiments/observations";
 import { assignObservationImages } from "../experiments/public";
@@ -53,6 +54,13 @@ test("a person's filename or page link finds the image, once per model, with eve
     },
   ]);
   const page = `http://localhost:3000/experiments/${experiment.id}/${unit}`;
+  const [tag] = await listModelTags(model.id);
+  const linked = `${page}?observation=${observed.observation.id}`;
+  expect(await findImages(linked, model.id, tag!.id)).toEqual(
+    await findImages("FIND-IMAGE-A"),
+  );
+  expect(await findImages(linked, model.id, crypto.randomUUID())).toEqual([]);
+  expect(await findImages(page, model.id, tag!.id)).toEqual([]);
   const digests = async (image: string) =>
     (await findImages(image)).map((found) => found.ref.digest);
   expect(await digests(page)).toEqual([laterDigest!]);

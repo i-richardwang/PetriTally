@@ -108,6 +108,7 @@ def _run(args: argparse.Namespace) -> int:
             }
         if saved != {"runId": run_id, **record}:
             raise ValueError("Training record differs from the frozen inputs")
+        provenance["dataset"] = saved["dataset"]
     else:
         run_id = f"train-{uuid4()}"
         write_text_atomically(

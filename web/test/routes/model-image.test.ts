@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
 import type { z } from "zod";
 
+import { imageReturnTarget } from "../../src/features/annotation/return-to-review";
 import { Route as ModelImageRoute } from "../../src/routes/_workbench/models.$model_.images.$digest";
+import { addModelSamples, listModelTags } from "../../src/server/corpus/public";
 import { annotationImage } from "../../src/server/queries/public";
 import { resultFor, storeTexts } from "../../src/server/testing/images";
 import { seedDetectionResult } from "../../src/server/testing/inference";
@@ -26,7 +28,7 @@ test("an existing detection link and a pending review queue link still parse", (
   expect(search.parse({})).toEqual({});
 });
 
-test("the dataset image page rejects a malformed digest as not found", async () => {
+test("the model image page rejects a malformed digest as not found", async () => {
   await expectNotFound(ModelImageRoute.options.loader as RouteLoader, {
     model: "seed-set",
     digest: "not-a-digest",
@@ -56,4 +58,42 @@ test("a comparison image selects the requested model version and ignores unknown
       selectedVersionId: null,
       review: { detection: { producer: { modelVersionId: first.id } } },
     });
+});
+
+test("sample controls follow membership while batch return and queue steps follow the link", async () => {
+  const version = await traditionalVersion("sample-review-navigation", "first");
+  const model = version.modelId;
+  const [digest] = await storeTexts(["queue-member"]);
+  await addModelSamples({
+    model,
+    newTag: "Spring",
+    images: [{ digest: digest!, filename: "spring.jpg" }],
+  });
+  const tags = await listModelTags(model);
+  const view = await annotationImage({
+    modelId: model,
+    digest: digest!,
+    queue: true,
+  });
+  expect(view).toMatchObject({
+    corpus: {
+      sample: { digest, split: null, splitLocked: false, tags: [tags[0]!.id] },
+      tags,
+      steps: null,
+    },
+    queue: { position: { index: 1, total: 1 } },
+  });
+  const fromBatch = crypto.randomUUID();
+  expect(
+    imageReturnTarget(model, { fromBatch, queue: "pending" }),
+  ).toMatchObject({
+    to: "/models/$model/changesets/$batch",
+    params: { model, batch: fromBatch },
+  });
+  expect(imageReturnTarget(model, { queue: "pending" }).to).toBe(
+    "/models/$model/changesets",
+  );
+  expect(imageReturnTarget(model, { tag: tags[0]!.id })).toMatchObject({
+    search: { tab: "samples", tag: tags[0]!.id },
+  });
 });

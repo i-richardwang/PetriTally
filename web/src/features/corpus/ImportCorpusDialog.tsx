@@ -94,7 +94,7 @@ function ImportProgressPanel({ progress }: { progress: ImportProgress }) {
           ) : (
             <span className="truncate">
               {m.corpus_import_storing({
-                dataset: progress.manifest.dataset,
+                scope: progress.manifest.dataset,
               })}
             </span>
           )}

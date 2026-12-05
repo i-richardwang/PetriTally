@@ -12,19 +12,19 @@ import {
   identifierLabel,
   resourceIdSchema,
 } from "../../domain/identifiers/schema";
+import { imageDigestSchema } from "../../domain/images/schema";
 import {
   ImageWorkbench,
   ImageWorkbenchSkeleton,
 } from "../../features/annotation/ImageWorkbench";
 import { useWorkbenchKeys } from "../../features/annotation/keys";
-import { returnToReview } from "../../features/annotation/return-to-review";
+import { imageReturnTarget } from "../../features/annotation/return-to-review";
+import { useRemoveSample } from "../../features/corpus/RemoveImageButton";
 import { SampleTags, SplitControl } from "../../features/corpus/SampleControls";
 import { modelCrumbs } from "../../features/models/crumbs";
-import { removeModelSamplesAction } from "../../functions/corpus";
 import { getAnnotationImage } from "../../functions/review";
 import { m } from "../../paraglide/messages";
 import { PageMenu } from "../../ui/ActionsMenu";
-import { useConfirmDestructive } from "../../ui/confirmDestructive";
 import { documentTitle } from "../../ui/documentTitle";
 import { useNavigateAfterWrite } from "../../ui/hooks/useNavigateAfterWrite";
 import { useRouteRefresh } from "../../ui/hooks/useRouteRefresh";
@@ -32,7 +32,6 @@ import { useStep } from "../../ui/hooks/useStep";
 import { Alert } from "../../ui/kit/Alert";
 import { Button } from "../../ui/kit/Button";
 import { DescriptionsItem } from "../../ui/kit/Descriptions";
-import { toast } from "../../ui/kit/Toast";
 import { Stepper } from "../../ui/Stepper";
 import { WorkbenchFooter } from "../../ui/shell/Workbench";
 
@@ -58,7 +57,7 @@ export const Route = createFileRoute(
     version: search.version,
   }),
   loader: async ({ params, deps }) => {
-    if (!/^[0-9a-f]{64}$/.test(params.digest)) throw notFound();
+    if (!imageDigestSchema.safeParse(params.digest).success) throw notFound();
     const view = await getAnnotationImage({
       data: {
         modelId: params.model,
@@ -87,7 +86,8 @@ export const Route = createFileRoute(
 function AnnotationImage() {
   const view = Route.useLoaderData();
   const search = Route.useSearch();
-  const confirmDestructive = useConfirmDestructive();
+  const remove = useRemoveSample(view.model);
+  const returnTarget = imageReturnTarget(view.model.id, search);
   const navigateAfterWrite = useNavigateAfterWrite();
   const { pending, step, warm } = useStep(shownPictures);
   useRouteRefresh(
@@ -133,44 +133,11 @@ function AnnotationImage() {
           danger: true,
           label: m.remove_action(),
           onClick: () =>
-            confirmDestructive({
-              title: m.corpus_remove_title({
-                file: sample.filename,
-                dataset: view.model.id,
-              }),
-              confirmLabel: m.remove_action(),
-              failure: m.corpus_image_not_removed(),
-              invalidate: false,
-              onConfirm: async () => {
-                await removeModelSamplesAction({
-                  data: { model: view.model.id, digests: [sample.digest] },
-                });
-              },
-              onSuccess: () => {
-                toast.success(
-                  m.corpus_image_removed({
-                    file: sample.filename,
-                    dataset: view.model.id,
-                  }),
-                );
-                const fallbackDigest = navigation?.next ?? navigation?.previous;
-                void navigateAfterWrite(
-                  fallbackDigest
-                    ? {
-                        to: "/models/$model/images/$digest",
-                        params: {
-                          model: view.model.id,
-                          digest: fallbackDigest,
-                        },
-                        search,
-                      }
-                    : {
-                        to: "/models/$model",
-                        params: { model: view.model.id },
-                        search: { tab: "samples", tag: search.tag },
-                      },
-                );
-              },
+            remove(sample, () => {
+              void navigateAfterWrite(
+                targetOf(navigation?.next ?? navigation?.previous) ??
+                  returnTarget,
+              );
             }),
         },
       ]}
@@ -207,77 +174,60 @@ function AnnotationImage() {
             }
           />
         ),
-        ...(navigation || view.corpus
-          ? {
-              queue: !!view.queue,
-              menu: removeMenu,
-              facts: view.corpus ? (
-                <>
-                  <DescriptionsItem label={m.photo_batch_column_dimensions()}>
-                    {m.photo_batch_dimensions({
-                      width: view.review.width,
-                      height: view.review.height,
-                    })}
-                  </DescriptionsItem>
-                  <DescriptionsItem label={m.corpus_dish_label()}>
-                    {view.corpus.sample.dish
-                      ? m.corpus_dish()
-                      : m.corpus_dish_absent()}
-                  </DescriptionsItem>
-                  <DescriptionsItem label={m.image_split()}>
-                    <SplitControl
-                      model={view.model.id}
-                      sample={view.corpus.sample}
-                    />
-                  </DescriptionsItem>
-                  {view.corpus.tags.length > 0 ? (
-                    <DescriptionsItem label={m.corpus_tags()}>
-                      <SampleTags
-                        model={view.model.id}
-                        tags={view.corpus.tags}
-                        sample={view.corpus.sample}
-                      />
-                    </DescriptionsItem>
-                  ) : null}
-                </>
-              ) : undefined,
-              actions: (
-                <Button
-                  type="text"
-                  icon={ArrowLeft}
-                  render={
-                    <Link
-                      to={
-                        view.queue
-                          ? "/models/$model/changesets"
-                          : "/models/$model"
-                      }
-                      search={
-                        view.queue ? {} : { tab: "samples", tag: search.tag }
-                      }
-                      params={{ model: view.model.id }}
-                    />
-                  }
-                >
-                  {view.queue ? m.ai_pending_images_tab() : m.corpus_samples()}
-                </Button>
-              ),
-              steps: navigation && (
-                <WorkbenchFooter
-                  label={
-                    view.queue ? m.ai_pending_images_tab() : m.corpus_samples()
-                  }
-                >
-                  <Stepper
-                    previous={{ label: m.image_previous(), onClick: previous }}
-                    next={{ label: m.image_next(), onClick: next }}
-                  >
-                    {m.ui_step_position(navigation.position)}
-                  </Stepper>
-                </WorkbenchFooter>
-              ),
-            }
-          : returnToReview(view.model.id, search.fromBatch)),
+        queue: !!view.queue,
+        menu: removeMenu,
+        facts: view.corpus ? (
+          <>
+            <DescriptionsItem label={m.photo_batch_column_dimensions()}>
+              {m.photo_batch_dimensions({
+                width: view.review.width,
+                height: view.review.height,
+              })}
+            </DescriptionsItem>
+            <DescriptionsItem label={m.corpus_dish_label()}>
+              {view.corpus.sample.dish
+                ? m.corpus_dish()
+                : m.corpus_dish_absent()}
+            </DescriptionsItem>
+            <DescriptionsItem label={m.image_split()}>
+              <SplitControl model={view.model.id} sample={view.corpus.sample} />
+            </DescriptionsItem>
+            {view.corpus.tags.length > 0 ? (
+              <DescriptionsItem label={m.corpus_tags()}>
+                <SampleTags
+                  model={view.model.id}
+                  tags={view.corpus.tags}
+                  sample={view.corpus.sample}
+                />
+              </DescriptionsItem>
+            ) : null}
+          </>
+        ) : undefined,
+        actions: (
+          <Button
+            type="text"
+            icon={ArrowLeft}
+            render={<Link {...returnTarget} />}
+          >
+            {search.fromBatch
+              ? m.batch_return_review()
+              : view.queue
+                ? m.ai_pending_images_tab()
+                : m.corpus_samples()}
+          </Button>
+        ),
+        steps: navigation && (
+          <WorkbenchFooter
+            label={view.queue ? m.ai_pending_images_tab() : m.corpus_samples()}
+          >
+            <Stepper
+              previous={{ label: m.image_previous(), onClick: previous }}
+              next={{ label: m.image_next(), onClick: next }}
+            >
+              {m.ui_step_position(navigation.position)}
+            </Stepper>
+          </WorkbenchFooter>
+        ),
       }}
     />
   );

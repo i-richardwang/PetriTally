@@ -7,7 +7,7 @@ import {
   storeAnnotation,
 } from "../annotations/documents";
 import { storeImage } from "../images/store";
-import { database, transaction } from "../infra/db/client";
+import { transaction } from "../infra/db/client";
 import { createModel, deleteModel } from "../models/public";
 import { contendedTest } from "../testing/contention";
 import { observeSamples, reviewedCorpus } from "../testing/corpus";
@@ -19,9 +19,9 @@ import {
   readImageRecord,
   storedDetection,
 } from "../testing/records";
+import { freezeSamples } from "../testing/training";
 import { testHeartbeat } from "../testing/workers";
-import { createDatasetSnapshot } from "../training/snapshots";
-import { listImageRecords } from "./records";
+import { listCorpusSamples } from "./records";
 import { addModelSamples, removeModelSamples, setSampleSplit } from "./samples";
 import {
   createModelTag,
@@ -71,9 +71,7 @@ test("a previously trained image stays locked across removal, reupload and tag d
     await traditionalVersion("lock-test", "one"),
   );
   const model = version.modelId;
-  const snap = await transaction((db) =>
-    createDatasetSnapshot(model, { tagIds: [tag.id] }, new Date(), db),
-  );
+  const snap = await freezeSamples(model, [tag.id]);
   const digest = snap.images.find((i) => i.split === "train")!.digest;
   const change = () => setSampleSplit({ model, digest, split: "val" });
   await expect(change()).rejects.toMatchObject({ category: "conflict" });
@@ -81,13 +79,10 @@ test("a previously trained image stays locked across removal, reupload and tag d
   await removeModelSamples({ model, digests: [digest] });
   await addModelSamples({ model, images: [{ digest, filename: "again.jpg" }] });
   expect(
-    (await listImageRecords(model)).find((i) => i.image.digest === digest)
-      ?.image,
+    (await listCorpusSamples(model)).find((i) => i.digest === digest),
   ).toMatchObject({ split: "train", splitLocked: true, tags: [] });
   await expect(change()).rejects.toMatchObject({ category: "conflict" });
-  expect(
-    (await createDatasetSnapshot(model, {}, new Date(), await database())).id,
-  ).toBe(snap.id);
+  expect((await freezeSamples(model)).id).toBe(snap.id);
 });
 test("direct uploads work before the first experiment or version and empty tags never block deletion", async () => {
   const { id: model } = await createModel({

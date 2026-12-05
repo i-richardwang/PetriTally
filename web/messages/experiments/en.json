@@ -21,11 +21,11 @@
         "local countPlural = count: plural",
         "local formattedCount = count: number"
       ],
-      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Record culture status for {formattedCount} unit",
         "countPlural=other": "Record culture status for {formattedCount} units"
-      }
+      },
+      "selectors": ["countPlural"]
     }
   ],
   "culture_event_recorded_count": [
@@ -35,11 +35,11 @@
         "local countPlural = count: plural",
         "local formattedCount = count: number"
       ],
-      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Recorded for {formattedCount} unit",
         "countPlural=other": "Recorded for {formattedCount} units"
-      }
+      },
+      "selectors": ["countPlural"]
     }
   ],
   "culture_event_refusal_already_left": "already off the bench",
@@ -72,13 +72,14 @@
         "local formattedCount = count: number",
         "local countPlural = count: plural"
       ],
-      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{formattedCount} photo has pending AI suggestions",
         "countPlural=other": "{formattedCount} photos have pending AI suggestions"
-      }
+      },
+      "selectors": ["countPlural"]
     }
   ],
+  "exp_tab_count": "{label} ({count})",
   "exp_version_column": "Model version",
   "exp_version_settings": "Version settings…",
   "experiment_cell_excluded_event": "{event}: excluded from analysis at this observation",
@@ -144,11 +145,11 @@
         "local countPlural = count: plural",
         "local formattedCount = count: number"
       ],
-      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{formattedCount} unit selected",
         "countPlural=other": "{formattedCount} units selected"
-      }
+      },
+      "selectors": ["countPlural"]
     }
   ],
   "experiment_start": "Start",
@@ -198,11 +199,11 @@
         "local countPlural = count: plural",
         "local formattedCount = count: number"
       ],
-      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{batch} · {formattedCount} photo",
         "countPlural=other": "{batch} · {formattedCount} photos"
-      }
+      },
+      "selectors": ["countPlural"]
     }
   ],
   "observation_photos_batch_not_added": "Batch photos not added",
@@ -214,11 +215,11 @@
         "local countPlural = count: plural",
         "local formattedCount = count: number"
       ],
-      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "This photo is already in use; remove it to continue",
         "countPlural=other": "{formattedCount} photos are already in use; remove them to continue"
-      }
+      },
+      "selectors": ["countPlural"]
     }
   ],
   "observation_photos_fill_in_order": "Match in order",
@@ -241,11 +242,11 @@
         "local countPlural = count: plural",
         "local formattedCount = count: number"
       ],
-      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Match the remaining photo",
         "countPlural=other": "Match the remaining {formattedCount} photos"
-      }
+      },
+      "selectors": ["countPlural"]
     }
   ],
   "observation_photos_repeated": "Same as {file}",

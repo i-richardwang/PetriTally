@@ -11,7 +11,7 @@ import {
 } from "../annotation-runs/public";
 import { savePreview } from "../annotation-runs/tasks";
 import { listSampleOverviews } from "../corpus/public";
-import { database, transaction } from "../infra/db/client";
+import { database } from "../infra/db/client";
 import {
   annotationRevisions,
   changesetImages,
@@ -20,7 +20,7 @@ import {
 import { readReadings } from "../readings/public";
 import { observeSamples } from "../testing/corpus";
 import { traditionalVersion } from "../testing/models";
-import { createDatasetSnapshot } from "../training/snapshots";
+import { freezeSamples } from "../testing/training";
 import { revertChangeset, submitChangeset } from "./adoption";
 import {
   changesetDetail,
@@ -246,9 +246,8 @@ test("training snapshots exclude pending corrections and unconfirmed drafts", as
   );
   await submitChangeset(partial.id, "agent");
   await apply(partial);
-  const baseline = await transaction((db) =>
-    createDatasetSnapshot(ref.modelId, { tagIds: [tag.id] }, new Date(), db),
-  );
+  const snapshot = () => freezeSamples(ref.modelId, [tag.id]);
+  const baseline = await snapshot();
   expect(baseline.images).toHaveLength(2);
   const batch = await createChangeset(ref.modelId, "trial", "agent");
   for (const image of baseline.images)
@@ -260,10 +259,6 @@ test("training snapshots exclude pending corrections and unconfirmed drafts", as
       "agent",
     );
   await submitChangeset(batch.id, "agent");
-  const snapshot = () =>
-    transaction((tx) =>
-      createDatasetSnapshot(ref.modelId, { tagIds: [tag.id] }, new Date(), tx),
-    );
   expect((await snapshot()).id).toBe(baseline.id);
   const trainImage = baseline.images.find((image) => image.split === "train")!;
   const target = { ...ref, digest: trainImage.digest };
@@ -442,16 +437,9 @@ test("training includes a new human draft only after whole-image confirmation", 
   for (const digest of digests.slice(1))
     await storeAnnotation({ ...ref, digest }, [], null, "reviewer", true);
   const eligible = async () =>
-    (
-      await transaction((tx) =>
-        createDatasetSnapshot(
-          ref.modelId,
-          { tagIds: [tag.id] },
-          new Date(),
-          tx,
-        ),
-      )
-    ).images.map((image) => image.digest);
+    (await freezeSamples(ref.modelId, [tag.id])).images.map(
+      (image) => image.digest,
+    );
   const instances = [box("first", 3)];
   await storeAnnotation(ref, instances, null);
   expect(await eligible()).not.toContain(ref.digest);

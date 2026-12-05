@@ -18,35 +18,35 @@ import { listTrainingRunOverviews } from "./list-training-run-overviews";
 
 const account = (await signInAs("member")).user.id;
 
-test("training overviews list the dataset's runs and bound the requested page", async () => {
-  const dataset = await trainingDataset("overview-runs");
+test("training overviews list the model’s runs", async () => {
+  const modelId = await trainingDataset("overview-runs");
   const owner = await trainer("listing-trainer");
   const first = await createTrainingRun(
-    dataset.id,
+    modelId,
     { recipe, targetWorkerId: owner.workerId },
     account,
   );
   expect((await claimTrainingRun(owner))?.id).toBe(first.id);
   await failTrainingRun(first.id, "stopped", owner);
   const next = await createTrainingRun(
-    dataset.id,
+    modelId,
     { recipe, targetWorkerId: owner.workerId },
     account,
   );
   expect((await claimTrainingRun(owner))?.id).toBe(next.id);
   await failTrainingRun(next.id, "stopped", owner);
   expect(
-    (await listTrainingRunOverviews({ modelId: dataset.id }))
+    (await listTrainingRunOverviews({ modelId }))
       .map(({ run }) => run.id)
       .sort(),
   ).toEqual([first.id, next.id].sort());
 });
 
-test("training overviews count epochs and select metrics only from the current attempt", async () => {
-  const dataset = await trainingDataset("overview-epochs");
+test("training overviews count epochs only from the current attempt", async () => {
+  const modelId = await trainingDataset("overview-epochs");
   const owner = await trainer("listing-epoch-trainer");
   const run = await createTrainingRun(
-    dataset.id,
+    modelId,
     { recipe, targetWorkerId: owner.workerId },
     account,
   );
@@ -60,15 +60,12 @@ test("training overviews count epochs and select metrics only from the current a
   expect((await claimTrainingRun(nextOwner, expired))?.id).toBe(run.id);
   await enterTrainingPhase(run.id, "training", nextOwner, expired);
   await recordTrainingEpoch(run.id, epochReport(1), nextOwner, expired);
-  expect(await listTrainingRunOverviews({ modelId: dataset.id })).toMatchObject(
-    [
-      {
-        scopeLabel: "",
-        run: { id: run.id },
-        completed: 1,
-        best: { map50: 0.3, map50To95: 0.1 },
-      },
-    ],
-  );
+  expect(await listTrainingRunOverviews({ modelId })).toMatchObject([
+    {
+      scopeLabel: "",
+      run: { id: run.id },
+      completed: 1,
+    },
+  ]);
   await failTrainingRun(run.id, "stopped", nextOwner);
 });

@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 
-import { ExperimentModelConflictError } from "../../domain/experiments/errors";
+import { ExperimentArchivedPinError } from "../../domain/experiments/errors";
 import type {
   ExperimentRef,
   ExperimentVersionPin,
@@ -79,7 +79,7 @@ export function setExperimentVersionPin(
   return inTransaction(db, async (tx) => {
     const current = await lockExperiment(experiment, tx);
     if (versionId === null && current.archivedAt !== null)
-      throw new ExperimentModelConflictError(
+      throw new ExperimentArchivedPinError(
         "Reopen an archived experiment before following the model default",
       );
     if (

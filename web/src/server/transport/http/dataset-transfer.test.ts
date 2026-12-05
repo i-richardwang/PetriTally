@@ -1,6 +1,10 @@
 import { expect, test } from "bun:test";
+import { sql } from "drizzle-orm";
 
+import { MAX_DATASET_IMAGES } from "../../../domain/corpus/limits";
+import { Route as ArchiveRoute } from "../../../routes/models.$model.archive";
 import { createModelTag } from "../../corpus/public";
+import { database } from "../../infra/db/client";
 import { createModel } from "../../models/public";
 import { serveDatasetImport, serveDatasetManifest } from "./dataset-transfer";
 
@@ -77,4 +81,30 @@ test("transfer resolves model ids first and requires a unique tag across models"
       (await serveDatasetImport(ids[0]!, request(ids[0]!, ["seed"], ids[0]!)))
         .status,
     ).toBe(201);
+});
+
+test("both export endpoints refuse an oversized model corpus before streaming", async () => {
+  const model = "oversize-export";
+  await createModel({ id: model, name: model, classes: ["seed"] });
+  const db = await database();
+  await db.execute(sql`with stored as (
+    insert into images(id,width,height,bytes,received_at)
+    select 'fab1'||lpad(to_hex(n),60,'0'),1,1,1,now() from generate_series(1,${MAX_DATASET_IMAGES + 1}::int) n returning id
+  ) insert into model_samples(model_id,image_id,filename,added_at) select ${model},id,'test.avif',now() from stored`);
+  const transfer = await serveDatasetManifest(model);
+  expect(transfer.status).toBe(422);
+  const message = `Dataset manifest exceeds ${MAX_DATASET_IMAGES} images`;
+  expect(await transfer.json()).toEqual({ error: message });
+  const handlers = ArchiveRoute.options.server?.handlers as {
+    GET: (context: {
+      params: { model: string };
+      request: Request;
+    }) => Promise<Response>;
+  };
+  const zip = await handlers.GET({
+    params: { model },
+    request: new Request(`http://localhost/models/${model}/archive`),
+  });
+  expect(zip.status).toBe(422);
+  expect(await zip.text()).toBe(message);
 });

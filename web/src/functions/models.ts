@@ -29,7 +29,12 @@ export const getModels = createServerFn({ method: "GET" }).handler(() =>
 export const getModelDetail = createServerFn({ method: "GET" })
   .validator(modelRefSchema.extend({ tab: z.enum(MODEL_TABS).optional() }))
   .handler(async ({ data }) =>
-    modelDetail(data.model, (await requireAccount()).id, undefined, data.tab),
+    modelDetail(
+      data.model,
+      (await requireAccount()).id,
+      undefined,
+      data.tab ?? "versions",
+    ),
   );
 
 export const getVersionComparison = createServerFn({ method: "GET" })

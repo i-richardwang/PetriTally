@@ -19,10 +19,10 @@ export const MAX_DATASET_MANIFEST_BYTES = 16 * 1024 * 1024;
 const datasetManifestImageSchema = z
   .strictObject({
     digest: imageDigestSchema,
-    width: z.number().int().positive(),
-    height: z.number().int().positive(),
+    width: z.int().positive(),
+    height: z.int().positive(),
     filename: z.string().min(1),
-    bytes: z.number().int().positive().max(MAX_IMAGE_BYTES),
+    bytes: z.int().positive().max(MAX_IMAGE_BYTES),
     split: z.enum(IMAGE_SPLITS).nullable(),
     coverage: imageCoverageSchema.nullable(),
     detection: detectionResultSchema.nullable(),
@@ -110,9 +110,17 @@ export const datasetManifestSchema = z
 
 export type DatasetManifest = z.infer<typeof datasetManifestSchema>;
 
+export function checkManifestImageCount(count: number) {
+  if (count > MAX_DATASET_IMAGES)
+    throw new DatasetManifestTooLargeError(
+      `Dataset manifest exceeds ${MAX_DATASET_IMAGES} images`,
+    );
+}
+
 export function encodeDatasetManifest(
   manifest: DatasetManifest,
 ): Uint8Array<ArrayBuffer> {
+  checkManifestImageCount(manifest.images.length);
   const document = datasetManifestSchema.parse(manifest);
   const bytes = new TextEncoder().encode(`${JSON.stringify(document)}\n`);
   if (bytes.byteLength > MAX_DATASET_MANIFEST_BYTES) {

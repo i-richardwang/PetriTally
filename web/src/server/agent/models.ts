@@ -58,7 +58,7 @@ export const modelOperations = [
     transaction: "operation",
     name: "delete-model",
     description:
-      "Delete a model that has no versions, observations, reviews, samples, or runs.",
+      "Delete a model that has no versions, experiments, reviews, samples, or runs.",
     destructive: true,
     input: modelRefSchema,
     output: z.null(),

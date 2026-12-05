@@ -22,13 +22,18 @@ See [Backend architecture](backend-architecture.md) for server rules.
 - Zod schemas in `web/src/domain/` are the single source of truth for UI forms, server validation, and generated Python JSON Schemas ([Wire contracts](backend-architecture.md#wire-contracts)).
 - Domain errors inherit `web/src/domain/errors.ts` with stable codes. Server Functions serialize expected refusals as `business_failure` for UI translation; HTTP/MCP adapters map them to protocol status codes.
 
+## Models, corpora and experiment versions
+
+The corpus module owns sample membership, tags and archive transfer. Training freezes confirmed samples and their assigned splits into content-addressed snapshots. Inference scheduling and version comparison use the same live validation benchmark.
+
+Each experiment uses its pinned version when present. An active experiment without a pin follows the model default. Archiving preserves the effective version, including the absence of a version. An archived experiment without a pin therefore stays versionless when a default is later selected. Reopening preserves a pin and lets an unpinned experiment follow the default again. Archive and model changes serialize with observation creation on the experiment row.
+
 ## Annotation lifetime
 
 - `ImageWorkbench` keeps one `ImageViewport` mounted across edits, saves, and conflicts (preserving layers, zoom, pan, and preview-to-full layering).
-- Edit lock is module-global: starts locked on page load and persists across image switches until reload.
+- An image initially opens locked when it has a canonical annotation and no pending review work. Other images open unlocked. An explicit lock choice applies across image switches until reload.
 - Drafts track the loaded base revision (`null` if unreviewed). Unedited drafts track live refreshes; once edited, saves send the base revision so external edits fail with a conflict without closing the draft.
 - Enter or Mod+S confirms an unverified image. Save draft preserves partial coverage. Whole-image confirmation submits the edited scan candidate with its observed revision and operation IDs.
-- Experiment reads and inference demand resolve the pinned version first, then the model default. Archive and model changes serialize with observation creation on the experiment row.
 
 ## Python boundaries and execution identity
 
@@ -39,7 +44,3 @@ See [Backend architecture](backend-architecture.md) for server rules.
 ## Database schema
 
 Startup applies forward migrations in `web/drizzle/` via [database bootstrap](backend-architecture.md#persistence-and-startup). Applied migrations are immutable.
-
-## Model corpus
-
-The web corpus module owns sample membership, tags and archive transfer. Training freezes corpus contents into immutable snapshots. Inference scheduling and version comparison share one live validation benchmark query.

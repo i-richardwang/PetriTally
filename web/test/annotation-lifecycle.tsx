@@ -186,12 +186,17 @@ const review: Review = {
   annotation,
   progress: null,
 };
-const render = (reading = review, onNext?: () => void) =>
+const render = (
+  reading = review,
+  onNext?: () => void,
+  compareDetection = false,
+) =>
   renderNode(
     createElement(ImageWorkbench, {
       title: "Seed",
       model: SEED_DETECTOR,
       review: reading,
+      compareDetection,
       unclear: false,
       context: { queue: !!onNext },
       onNext,
@@ -262,6 +267,20 @@ assert.equal(boxes(), 1, "detection appears outside the editable layer");
 assert.equal(surface.querySelectorAll("rect[stroke-dasharray]").length, 1);
 await key({ key: "Enter" });
 assert.equal(saved, undefined, "viewing detection cannot save it");
+
+await render(review, undefined, true);
+await render(review, undefined, false);
+assert.equal(
+  compareSwitch.getAttribute("aria-checked"),
+  "false",
+  "closing the detection link hides its overlay on the same image",
+);
+await render(review, undefined, true);
+assert.equal(
+  compareSwitch.getAttribute("aria-checked"),
+  "true",
+  "opening a detection link shows its overlay on the same image",
+);
 
 const initial = surface.style.transform;
 await act(async () => {
@@ -542,6 +561,7 @@ await act(async () => {
     ) as unknown as { click(): void }
   ).click();
 });
+assert.equal(button(m.annotation_load_detection())?.disabled, true);
 await click(m.history_preview());
 assert.equal(boxes(), 0);
 assert.ok(says(m.history_preview_banner()));

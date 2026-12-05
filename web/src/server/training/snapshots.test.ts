@@ -19,14 +19,15 @@ import {
   imageDigest,
 } from "../testing/images";
 import { traditionalVersion } from "../testing/models";
-import { recipe, trainer, trainingDataset } from "../testing/training";
+import {
+  freezeSamples,
+  recipe,
+  trainer,
+  trainingDataset,
+} from "../testing/training";
 import { controlTrainingRun } from "./control";
 import { createTrainingRun } from "./runs";
-import {
-  createDatasetSnapshot,
-  readDatasetSnapshot,
-  snapshotForRun,
-} from "./snapshots";
+import { readDatasetSnapshot, snapshotForRun } from "./snapshots";
 
 const account = (await signInAs("member")).user.id;
 
@@ -35,9 +36,9 @@ test("snapshot access distinguishes a missing run from a run the worker does not
   await expect(
     snapshotForRun("missing-snapshot-run", owner),
   ).rejects.toBeInstanceOf(TrainingRunNotFoundError);
-  const dataset = await trainingDataset("snapshot-access-dataset");
+  const modelId = await trainingDataset("snapshot-access-dataset");
   const run = await createTrainingRun(
-    dataset.id,
+    modelId,
     { recipe, targetWorkerId: owner.workerId },
     account,
   );
@@ -47,7 +48,7 @@ test("snapshot access distinguishes a missing run from a run the worker does not
     );
   } finally {
     await controlTrainingRun(
-      dataset.id,
+      modelId,
       run.id,
       run.attempt,
       {
@@ -77,7 +78,7 @@ test("a dish model's snapshot freezes each image's coverage, and keeps it when t
   await analyzedWithDish(found);
   const db = await database();
 
-  const framed = await createDatasetSnapshot(modelId, {}, new Date(), db);
+  const framed = await freezeSamples(modelId);
   expect(framed.area).toBe("dish");
   expect(
     Object.fromEntries(framed.images.map((i) => [i.digest, i.coverage])),
@@ -85,13 +86,11 @@ test("a dish model's snapshot freezes each image's coverage, and keeps it when t
     [found]: FIXTURE_COVERAGE,
     [await imageDigest("dish-missing")]: null,
   });
-  expect(await createDatasetSnapshot(modelId, {}, new Date(), db)).toEqual(
-    framed,
-  );
+  expect(await freezeSamples(modelId)).toEqual(framed);
 
   await setModelSettings({ ...settings, area: "image" });
   expect(await readDatasetSnapshot(framed.id, db)).toEqual(framed);
-  const whole = await createDatasetSnapshot(modelId, {}, new Date(), db);
+  const whole = await freezeSamples(modelId);
   expect(whole.id).not.toBe(framed.id);
   expect(whole.area).toBe("image");
   expect(whole.images.map((i) => i.coverage)).toEqual([null, null]);
@@ -109,7 +108,7 @@ test("a snapshot freezes the model's classes, and keeps them when a release has 
   const db = await database();
   const model = await requireModel(version.modelId, db);
 
-  const before = await createDatasetSnapshot(modelId, {}, new Date(), db);
+  const before = await freezeSamples(modelId);
   expect(before.classes).toEqual(model.classes);
 
   const grown = [...model.classes, "mouldy"];
@@ -118,7 +117,7 @@ test("a snapshot freezes the model's classes, and keeps them when a release has 
     .set({ classes: grown })
     .where(eq(models.id, model.id));
   expect(await readDatasetSnapshot(before.id, db)).toEqual(before);
-  const after = await createDatasetSnapshot(modelId, {}, new Date(), db);
+  const after = await freezeSamples(modelId);
   expect(after.id).not.toBe(before.id);
   expect(after.classes).toEqual(grown);
   expect(after.images).toEqual(before.images);

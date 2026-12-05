@@ -125,15 +125,11 @@ test("offline observations can precede a version, merge missing cells and relink
   const detail = await modelDetail(model.id, "viewer");
   expect(detail?.runs).toHaveLength(1);
   expect(detail?.runs[0]).toMatchObject({
-    scopeLabel: null,
+    kind: "offline",
     completed: 3,
-    best: null,
-    versionId: version.id,
   });
-  expect(detail?.versions[0]?.training).toEqual({
-    runId,
-    images: null,
-  });
+  expect(detail?.runs[0]).not.toHaveProperty("scopeLabel");
+  expect(detail?.versions[0]?.trainingRunId).toBe(runId);
   expect(
     await trainingRecordDetail("another-model", runId, "reader"),
   ).toBeNull();
@@ -194,15 +190,15 @@ test("a conflict during combined registration rolls back the version as well as 
 
 test("offline records can reference a local snapshot without acquiring a managed job or overwriting its history", async () => {
   const { user } = await signInAs("member");
-  const dataset = await trainingDataset("shared-snapshot-history");
+  const modelId = await trainingDataset("shared-snapshot-history");
   const managed = await createTrainingRun(
-    dataset.id,
+    modelId,
     { recipe, targetWorkerId: null },
     user.id,
   );
   try {
     const input = {
-      model: dataset.modelId,
+      model: modelId,
       target: {
         kind: "record" as const,
         runId: "offline-snapshot",
@@ -219,11 +215,11 @@ test("offline records can reference a local snapshot without acquiring a managed
     };
     await transaction((db) => importTrainingRecord(input, db));
     expect(
-      (await modelDetail(dataset.id, user.id))?.runs.map((row) => row.run.id),
+      (await modelDetail(modelId, user.id))?.runs.map((row) => row.run.id),
     ).toContain(input.target.runId);
     expect(
-      (await readTrainingHistory({ runId: input.target.runId }))?.scopeLabel,
-    ).toBe("");
+      await readTrainingHistory({ runId: input.target.runId }),
+    ).not.toHaveProperty("scopeLabel");
     await expect(
       transaction((db) =>
         importTrainingRecord(
@@ -233,9 +229,8 @@ test("offline records can reference a local snapshot without acquiring a managed
       ),
     ).rejects.toThrow(/different training inputs/);
     expect(
-      (await trainingRecordDetail(dataset.modelId, input.target.runId, user.id))
-        ?.scopeLabel,
-    ).toBe("");
+      await trainingRecordDetail(modelId, input.target.runId, user.id),
+    ).not.toHaveProperty("scopeLabel");
     expect((await readTrainingHistory({ runId: managed.id }))?.epochs).toEqual(
       [],
     );
@@ -249,23 +244,20 @@ test("offline records can reference a local snapshot without acquiring a managed
       managed.datasetSnapshotId,
     );
     bundle.provenance.dataset = input.target.inputs.dataset;
-    const upload = await prepareModelUpload(dataset.modelId, bundle);
+    const upload = await prepareModelUpload(modelId, bundle);
     await uploadModelWeights(upload.uploadId, weights);
     const version = await importModelUpload(upload.uploadId, {
       runId: input.target.runId,
       epochs: [],
     });
-    const overview = await modelDetail(dataset.modelId, "viewer");
+    const overview = await modelDetail(modelId, "viewer");
     expect(
       overview?.versions.find((item) => item.version.id === version.id)
-        ?.training,
-    ).toEqual({
-      runId: input.target.runId,
-      images: 2,
-    });
+        ?.trainingRunId,
+    ).toBe(input.target.runId);
   } finally {
     await controlTrainingRun(
-      dataset.id,
+      modelId,
       managed.id,
       0,
       { action: "cancel" },

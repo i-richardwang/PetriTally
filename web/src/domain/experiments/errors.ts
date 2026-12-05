@@ -34,6 +34,9 @@ export class ImageStorageConflictError extends ConflictError {
 export class ObservationConflictError extends ConflictError {
   readonly code = "observation_conflict";
 }
+export class ExperimentArchivedPinError extends ConflictError {
+  readonly code = "experiment_archived_pin";
+}
 export class ExperimentModelConflictError extends ConflictError {
   readonly code = "experiment_model_conflict";
 }

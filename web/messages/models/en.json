@@ -25,7 +25,7 @@
   "model_settings_not_saved": "Settings not saved",
   "model_settings_title": "Settings for {name}",
   "model_versions": "Versions",
-  "models_description": "Each model names the classes it counts; its datasets train ever more accurate versions.",
+  "models_description": "Each model defines the classes it counts. Confirmed samples train and evaluate new versions.",
   "models_empty": "No models yet",
   "models_empty_description": "Create a model to name the classes it counts.",
   "version_column_comparison": "Count error (current → this)",
@@ -50,23 +50,6 @@
     }
   ],
   "version_dialog_failed_cell": "Not read",
-  "version_dialog_held_out": [
-    {
-      "declarations": [
-        "input count",
-        "input hasCurrent",
-        "local formattedCount = count: number",
-        "local countPlural = count: plural"
-      ],
-      "selectors": ["hasCurrent", "countPlural"],
-      "match": {
-        "hasCurrent=no, countPlural=one": "Compared with the reviewers' counts on {formattedCount} reviewed image this version never trained on. Lower error is better. This model has no current version yet; only this version's results are shown.",
-        "hasCurrent=no, countPlural=other": "Compared with the reviewers' counts on {formattedCount} reviewed images this version never trained on. Lower error is better. This model has no current version yet; only this version's results are shown.",
-        "hasCurrent=*, countPlural=one": "Compared with the reviewers' counts on {formattedCount} reviewed image this version never trained on. Lower error is better.",
-        "hasCurrent=*, countPlural=other": "Compared with the reviewers' counts on {formattedCount} reviewed images this version never trained on. Lower error is better."
-      }
-    }
-  ],
   "version_dialog_images": "Image by image",
   "version_dialog_images_description": "Version columns show the difference from the reviewers' count; the images either version miscounts most come first.",
   "version_dialog_import_overlap_warning": "An imported version lacks a training image list. Its training images may appear in this comparison.",
@@ -105,6 +88,24 @@
   "version_dialog_title": "Compare and choose version {version}",
   "version_dialog_total_error": "Total error per image",
   "version_dialog_unfound_classes": "This version does not find {classes}; they count zero in what it reads.",
+  "version_dialog_validation_images": [
+    {
+      "declarations": [
+        "input count",
+        "input hasCurrent",
+        "local formattedCount = count: number",
+        "local countPlural = count: plural"
+      ],
+      "match": {
+        "hasCurrent=*, countPlural=one": "Compared with the reviewers' counts on {formattedCount} confirmed validation image. Lower error is better.",
+        "hasCurrent=*, countPlural=other": "Compared with the reviewers' counts on {formattedCount} confirmed validation images. Lower error is better.",
+        "hasCurrent=no, countPlural=one": "Compared with the reviewers' counts on {formattedCount} confirmed validation image. Lower error is better. This model has no current version yet; only this version's results are shown.",
+        "hasCurrent=no, countPlural=other": "Compared with the reviewers' counts on {formattedCount} confirmed validation images. Lower error is better. This model has no current version yet; only this version's results are shown."
+      },
+      "selectors": ["hasCurrent", "countPlural"]
+    }
+  ],
+  "version_dialog_verified_exclusion": "The versions being compared never trained on these images.",
   "version_dialog_waiting": "The comparison appears here once the images are read, which needs a Worker online.",
   "version_image_inspecting": "Inspecting detections from {version}",
   "version_image_return": "Return to version comparison",
@@ -117,14 +118,14 @@
         "local countPlural = count: plural",
         "input name"
       ],
-      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{name} · {formattedCount} unconfirmed photo",
         "countPlural=other": "{name} · {formattedCount} unconfirmed photos"
-      }
+      },
+      "selectors": ["countPlural"]
     }
   ],
-  "version_impact_pinned": "Experiments unaffected by this change: {count}",
+  "version_impact_unaffected": "Experiments unaffected by this change: {count}",
   "version_imported_provenance": "External training: {description}",
   "version_not_made_current": "Version not made current",
   "version_source_builtin": "Built in",

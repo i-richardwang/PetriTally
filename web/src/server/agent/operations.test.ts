@@ -708,7 +708,7 @@ describe("agent operations", () => {
     ).toBe("invalid_request");
   });
 
-  test("experiment images join and leave a dataset, keeping their reviews", async () => {
+  test("experiment images join and leave a modelId, keeping their reviews", async () => {
     const model = await createModel({
       id: "agent-dataset-task",
       name: "Agent dataset task",
@@ -782,11 +782,11 @@ describe("agent operations", () => {
     ]);
     expect(await offered(other)).toEqual([]);
 
-    const dataset = await trainingDataset("agent-training");
+    const modelId = await trainingDataset("agent-training");
     const start = (user: string) =>
       executeAgentOperation(
         "start-training-run",
-        { model: dataset.id, recipe, targetWorkerId: "agent-laptop" },
+        { model: modelId, recipe, targetWorkerId: "agent-laptop" },
         user,
       );
     expect(failure(await start(other)).code).toBe("conflict");
@@ -795,7 +795,7 @@ describe("agent operations", () => {
     await executeAgentOperation(
       "control-training-run",
       {
-        model: dataset.id,
+        model: modelId,
         runId: run.id,
         attempt: run.attempt,
         control: { action: "cancel" },

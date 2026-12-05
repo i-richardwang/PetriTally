@@ -19,7 +19,7 @@ import {
   canTrain,
   type WorkerIdentity,
 } from "../../domain/workers/schema";
-import { lockCorpus } from "../corpus/public";
+import { lockCorpus, resolveTags } from "../corpus/public";
 import {
   type Executor,
   operationTime,
@@ -42,7 +42,7 @@ import {
   toTrainingRun,
 } from "./records";
 import { ownershipConflict, requireTrainingRun } from "./runs-access";
-import { createDatasetSnapshot, snapshotScopeLabel } from "./snapshots";
+import { createDatasetSnapshot } from "./snapshots";
 import { sentToWorker, validateTrainingTarget } from "./targets";
 
 const MESSAGE_LIMIT = 2000;
@@ -191,15 +191,18 @@ export async function trainingLeaseIsHeld(
   return row?.held === true;
 }
 
-export async function latestTrainingRun(
+export async function latestTrainingTime(
   modelId: string,
   db: Executor,
-): Promise<TrainingRun | null> {
-  const [row] = await selectTrainingJob(db)
+): Promise<Date | null> {
+  const [latest] = await db
+    .select({ at: trainingRecords.createdAt })
+    .from(trainingJobs)
+    .innerJoin(trainingRecords, eq(trainingJobs.id, trainingRecords.id))
     .where(eq(trainingJobs.modelId, modelId))
-    .orderBy(desc(trainingRecords.createdAt), desc(trainingJobs.id))
+    .orderBy(desc(trainingRecords.createdAt))
     .limit(1);
-  return row ? toTrainingRun(row) : null;
+  return latest?.at ?? null;
 }
 
 export async function activeTrainingRun(
@@ -230,7 +233,7 @@ export async function createTrainingRun(
 ): Promise<TrainingRun> {
   return transaction(async (db) => {
     await validateTrainingTarget(targetWorkerId, user, db);
-    await lockCorpus(modelId, db);
+    const model = await lockCorpus(modelId, db);
     const active = await activeTrainingRun(modelId, db);
     if (active) {
       throw new TrainingRunConflictError(
@@ -238,8 +241,17 @@ export async function createTrainingRun(
       );
     }
     const at = await operationTime(db);
-    const snapshot = await createDatasetSnapshot(modelId, { tagIds }, at, db);
-    const scopeLabel = await snapshotScopeLabel(modelId, tagIds, db);
+    const tags = await resolveTags(modelId, tagIds ?? [], db);
+    const snapshot = await createDatasetSnapshot(
+      model,
+      tags.map((tag) => tag.id),
+      at,
+      db,
+    );
+    const scopeLabel = tags
+      .map((tag) => tag.name)
+      .sort()
+      .join(", ");
     const runId = trainingRunId(randomUUID());
     await db.insert(trainingRecords).values({
       id: runId,

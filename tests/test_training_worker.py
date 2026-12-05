@@ -424,7 +424,7 @@ def test_training_claim_reports_each_epoch_and_publishes_the_artifact(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, delivery_fails: bool, processes
 ) -> None:
     posted: list[tuple[str, dict[str, object]]] = []
-    artifacts: list[tuple[str, bytes, dict[str, object]]] = []
+    artifacts: list[tuple[str, bytes, dict[str, Any]]] = []
 
     class Client:
         worker = SimpleNamespace(heartbeat=lambda: None)
@@ -459,7 +459,14 @@ def test_training_claim_reports_each_epoch_and_publishes_the_artifact(
         dataset.write_text("train: images/train\nval: images/val\n")
         (output / "manifest.json").write_text(
             json.dumps(
-                {"class_names": ["ungerminated", "germinated"], "mode": "whole_image"}
+                {
+                    "class_names": ["ungerminated", "germinated"],
+                    "mode": "whole_image",
+                    "images": [
+                        {"split": "train", "digest": "a" * 64},
+                        {"split": "val", "digest": "b" * 64},
+                    ],
+                }
             )
         )
         return dataset
@@ -565,6 +572,7 @@ def test_training_claim_reports_each_epoch_and_publishes_the_artifact(
     assert len(artifacts) == 1
     assert artifacts[0][:2] == ("train-one", b"weights")
     assert artifacts[0][2]["classes"] == ["ungerminated", "germinated"]
+    assert artifacts[0][2]["provenance"]["dataset"]["trainDigests"] == ["a" * 64]
     validate_wire_contract("model-bundle", artifacts[0][2], "published bundle")
     assert not (tmp_path / "training-runs" / "train-one-1").exists()
 

@@ -25,7 +25,7 @@
   "model_settings_not_saved": "设置未保存",
   "model_settings_title": "{name}的设置",
   "model_versions": "版本",
-  "models_description": "每个模型定义要数的类别；用训练集训练出越来越准的版本。",
+  "models_description": "每个模型定义要计数的类别。已确认的样本用于训练和评估新版本。",
   "models_empty": "还没有模型",
   "models_empty_description": "新建模型，定义它要数的类别。",
   "version_column_comparison": "计数误差（当前 → 本版本）",
@@ -49,21 +49,6 @@
     }
   ],
   "version_dialog_failed_cell": "读取失败",
-  "version_dialog_held_out": [
-    {
-      "declarations": [
-        "input count",
-        "input hasCurrent",
-        "local formattedCount = count: number",
-        "local countPlural = count: plural"
-      ],
-      "selectors": ["hasCurrent", "countPlural"],
-      "match": {
-        "hasCurrent=no, countPlural=other": "在 {formattedCount} 张没有参与训练的已确认图片上，与人工计数比较。误差越低越好。这个模型还没有当前版本，下面只有本版本的结果。",
-        "hasCurrent=*, countPlural=other": "在 {formattedCount} 张没有参与训练的已确认图片上，与人工计数比较。误差越低越好。"
-      }
-    }
-  ],
   "version_dialog_images": "逐张对比",
   "version_dialog_images_description": "版本列是与人工计数之差，两个版本中误差最大的图片排在前面。",
   "version_dialog_import_overlap_warning": "导入版本缺少训练图像清单，验证集可能包含训练图像。",
@@ -102,12 +87,28 @@
   "version_dialog_title": "对比与启用版本 {version}",
   "version_dialog_total_error": "合计误差（每张）",
   "version_dialog_unfound_classes": "这个版本不识别{classes}，它读出的计数里这些类别为 0。",
+  "version_dialog_validation_images": [
+    {
+      "declarations": [
+        "input count",
+        "input hasCurrent",
+        "local formattedCount = count: number",
+        "local countPlural = count: plural"
+      ],
+      "match": {
+        "hasCurrent=*, countPlural=other": "在 {formattedCount} 张已确认的验证图片上，与人工计数比较。误差越低越好。",
+        "hasCurrent=no, countPlural=other": "在 {formattedCount} 张已确认的验证图片上，与人工计数比较。误差越低越好。这个模型还没有当前版本，下面只有本版本的结果。"
+      },
+      "selectors": ["hasCurrent", "countPlural"]
+    }
+  ],
+  "version_dialog_verified_exclusion": "参与比较的版本均未使用这些图片进行训练。",
   "version_dialog_waiting": "读图完成后这里会显示对比结果，需要有在线的计算节点。",
   "version_image_inspecting": "正在查看版本 {version} 的检测结果",
   "version_image_return": "返回版本比较",
   "version_impact_follow": "跟随新默认版本的实验：{count} 个",
   "version_impact_photos": "{name} · {count} 张尚未确认的照片",
-  "version_impact_pinned": "不受此变更影响的实验：{count} 个",
+  "version_impact_unaffected": "不受此变更影响的实验：{count} 个",
   "version_imported_provenance": "外部训练：{description}",
   "version_not_made_current": "版本未设为当前版本",
   "version_source_builtin": "内置",

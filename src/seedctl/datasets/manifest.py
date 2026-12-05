@@ -156,13 +156,17 @@ def verified_blob(data_root: str | Path, digest: str) -> Path:
     return path
 
 
+def _portable_stem(name: str) -> str:
+    encoded = quote(name, safe="!'()*")
+    if len(f"{encoded}.json") <= 200:
+        return encoded
+    prefix = re.sub(r"%[0-9A-F]?$", "", encoded[:160])
+    suffix = hashlib.sha256(name.encode("utf-8")).hexdigest()[:16]
+    return f"{prefix}-{suffix}"
+
+
 def manifest_path(data_root: str | Path, dataset: str) -> Path:
-    encoded = quote(dataset, safe="!'()*")
-    if len(f"{encoded}.json") > 200:  # Percent-encoded names are ASCII.
-        prefix = re.sub(r"%[0-9A-F]?$", "", encoded[:160])
-        suffix = hashlib.sha256(dataset.encode("utf-8")).hexdigest()[:16]
-        encoded = f"{prefix}-{suffix}"
-    return Path(data_root) / "datasets" / f"{encoded}.json"
+    return Path(data_root) / "datasets" / f"{_portable_stem(dataset)}.json"
 
 
 def _image(value: Any, context: str) -> ManifestImage:

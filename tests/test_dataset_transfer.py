@@ -353,7 +353,11 @@ def test_long_unicode_tag_roundtrips(tmp_path: Path) -> None:
     args = ("https://workbench.example", "secret", tag, tmp_path)
     assert pull_dataset(*args, transport=httpx.MockTransport(serve)).downloaded == 2
     path = manifest_path(tmp_path, tag)
-    assert len(path.name.encode()) <= 185
+    assert path.name == "%E6%98%A5" * 17 + "%E6%98-424ce0789ab5890a.json"
+    assert (
+        manifest_path(tmp_path, "AZaz09!'()*~-_. /").name
+        == "AZaz09!'()*~-_.%20%2F.json"
+    )
     assert load_dataset_manifest(path).dataset == tag
     receive, received = _receiver(dataset=tag)
     assert push_dataset(*args, transport=httpx.MockTransport(receive)) == PushReport(

@@ -42,12 +42,10 @@ interface UnitPageChange {
 
 export function UnitsTable({
   frame,
-
   units,
   onPage,
 }: {
   frame: ExperimentFrame;
-
   units: UnitPage;
   onPage: (change: UnitPageChange) => void;
 }) {

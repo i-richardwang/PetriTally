@@ -4,7 +4,6 @@ import type { TrainingWorkerOverview } from "../workers/read-model";
 export interface TrainingReadiness {
   // Active training run for this model.
   active: TrainingRun | null;
-  reviewedSinceLastRun: number;
   workers: TrainingWorkerOverview[];
 }
 

@@ -33,5 +33,5 @@ Check each target image with `annotation-find` (never ask for a digest or model 
 - For all completed sweeps, report the returned `changesetId`, box and uncertainty counts, any coverage limitations (including excluded halo owners), and that its operations await human review.
 - For submitted calibration changesets, summarize `changeset-read` receipts grouped by:
   1. **Pending human review vs conflicted** (with exact conflict reasons), and
-  2. **Dataset and Train vs Validation split impact**.
+  2. **Model corpus membership and the training or validation split**.
 - Direct the user to the image workbench or the model's **AI suggestions** queue. Initial scans can be edited and confirmed on the canvas. Calibrations can be compared and decided in place. Confirmed annotations can change experiment readings and enter training snapshots.

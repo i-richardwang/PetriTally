@@ -12,6 +12,7 @@ import { Button } from "../../ui/kit/Button";
 import { Empty } from "../../ui/kit/Empty";
 import { PageHeaderSkeleton, TableSkeleton } from "../../ui/kit/PageSkeleton";
 import { Tabs } from "../../ui/kit/Tabs";
+import { formatCount } from "../../ui/numbers";
 import { Page, PageColumnSkeleton } from "../../ui/Page";
 
 export const Route = createFileRoute("/_workbench/experiments/")({
@@ -57,11 +58,17 @@ function ExperimentsPage() {
           items={[
             {
               key: "active",
-              label: `${m.exp_active()} (${activeExperiments.length})`,
+              label: m.exp_tab_count({
+                label: m.exp_active(),
+                count: formatCount(activeExperiments.length),
+              }),
             },
             {
               key: "archived",
-              label: `${m.exp_archived()} (${archivedExperiments.length})`,
+              label: m.exp_tab_count({
+                label: m.exp_archived(),
+                count: formatCount(archivedExperiments.length),
+              }),
             },
           ]}
         />

@@ -7,7 +7,7 @@ import {
   annotations,
   modelSamples,
 } from "../infra/db/schema";
-import { activeTrainingRun, latestTrainingRun } from "../training/public";
+import { activeTrainingRun, latestTrainingTime } from "../training/public";
 import { listTrainingWorkerOverviews } from "./list-training-worker-overviews";
 
 export async function trainingReadiness(
@@ -16,12 +16,15 @@ export async function trainingReadiness(
   at: Date,
   db: Executor,
 ): Promise<TrainingReadiness> {
-  const [active, latest, workers] = await Promise.all([
+  const [active, workers] = await Promise.all([
     activeTrainingRun(modelId, db),
-    latestTrainingRun(modelId, db),
     listTrainingWorkerOverviews(user, at, db),
   ]);
-  const cutoff = latest && new Date(latest.createdAt);
+  return { active, workers };
+}
+
+export async function reviewedSinceLastRun(modelId: string, db: Executor) {
+  const cutoff = await latestTrainingTime(modelId, db);
   const confirmedBefore =
     cutoff &&
     db
@@ -35,7 +38,7 @@ export async function trainingReadiness(
           lte(annotationRevisions.createdAt, cutoff),
         ),
       );
-  const newlyConfirmed = await db.$count(
+  return db.$count(
     modelSamples,
     and(
       eq(modelSamples.modelId, modelId),
@@ -56,5 +59,4 @@ export async function trainingReadiness(
         : undefined,
     ),
   );
-  return { active, workers, reviewedSinceLastRun: newlyConfirmed };
 }
