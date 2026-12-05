@@ -5,14 +5,10 @@ import { createModel } from "../../models/public";
 import { authorizeMcpClient, signInAs } from "../../testing/auth";
 import { observeImagesForModel } from "../../testing/experiments";
 import { legacyRequest, modernRequest, rpcMessage } from "../../testing/mcp";
-import { annotationResourceMetadata } from "./access";
-import { serveAnnotationMcp } from "./annotation";
-import { serveExperimentsMcp } from "./experiments";
+import { serveMcp } from "./server";
 
-const annotationEndpoint = () =>
-  `${process.env.BETTER_AUTH_URL}/api/annotation/mcp`;
-const experimentsEndpoint = () =>
-  `${process.env.BETTER_AUTH_URL}/api/experiments/mcp`;
+const annotationEndpoint = () => `${process.env.BETTER_AUTH_URL}/api/mcp`;
+const experimentsEndpoint = () => `${process.env.BETTER_AUTH_URL}/api/mcp`;
 
 async function toolNames(response: Response): Promise<string[]> {
   expect(response.status).toBe(200);
@@ -24,7 +20,7 @@ async function toolNames(response: Response): Promise<string[]> {
 const ANNOTATION_TOOLS = [
   "annotation-cancel",
   "annotation-context",
-  "annotation-find",
+  "find-images",
   "annotation-inspect",
   "annotation-next",
   "annotation-pending",
@@ -45,18 +41,15 @@ describe("annotation MCP authorization", () => {
     token: string,
     method: string,
     params?: Record<string, unknown>,
-  ) =>
-    serveAnnotationMcp(
-      modernRequest(annotationEndpoint(), method, params, token),
-    );
+  ) => serveMcp(modernRequest(annotationEndpoint(), method, params, token));
   const experiments = (token: string) =>
-    serveExperimentsMcp(
+    serveMcp(
       modernRequest(experimentsEndpoint(), "tools/list", undefined, token),
     );
   test("tool hints warn that cancellation discards progress, submission is idempotent and reads change nothing", async () => {
     const { headers } = await signInAs("member");
     const { accessToken } = await authorizeMcpClient(headers, {
-      server: "annotation",
+      scope: "annotation",
     });
     const response = await annotation(accessToken, "tools/list");
     expect(response.status).toBe(200);
@@ -97,53 +90,35 @@ describe("annotation MCP authorization", () => {
   });
 
   test("a request without a token is challenged toward the annotation resource metadata", async () => {
-    const response = await serveAnnotationMcp(
+    const response = await serveMcp(
       modernRequest(annotationEndpoint(), "tools/list"),
     );
     expect(response.status).toBe(401);
     expect(response.headers.get("www-authenticate")).toContain(
-      `${process.env.BETTER_AUTH_URL}/.well-known/oauth-protected-resource/api/annotation/mcp`,
+      `${process.env.BETTER_AUTH_URL}/.well-known/oauth-protected-resource/api/mcp`,
     );
-  });
-
-  test("the resource metadata differs from the experiment server's only in its resource", async () => {
-    const path = "/.well-known/oauth-protected-resource";
-    const own = await annotationResourceMetadata(
-      new Request(`${process.env.BETTER_AUTH_URL}${path}/api/annotation/mcp`),
-    );
-    expect(own?.status).toBe(200);
-    const shared = await fetch(
-      `${process.env.BETTER_AUTH_URL}${path}/api/experiments/mcp`,
-    );
-    expect(await own!.json()).toEqual({
-      ...(await shared.json()),
-      resource: annotationEndpoint(),
-    });
-    expect(
-      await annotationResourceMetadata(
-        new Request(
-          `${process.env.BETTER_AUTH_URL}${path}/api/experiments/mcp`,
-        ),
-      ),
-    ).toBeNull();
   });
 
   test("each server opens only to grants for it, and one client can hold both", async () => {
     const { user, headers } = await signInAs("member");
     const forExperiments = await authorizeMcpClient(headers);
     expect(
-      (await annotation(forExperiments.accessToken, "tools/list")).status,
-    ).toBe(401);
+      await toolNames(
+        await annotation(forExperiments.accessToken, "tools/list"),
+      ),
+    ).not.toContain("annotation-read");
 
     const forAnnotation = await authorizeMcpClient(headers, {
-      server: "annotation",
+      scope: "annotation",
     });
     expect(
       await toolNames(
         await annotation(forAnnotation.accessToken, "tools/list"),
       ),
-    ).toEqual(ANNOTATION_TOOLS);
-    expect((await experiments(forAnnotation.accessToken)).status).toBe(401);
+    ).toEqual([...ANNOTATION_TOOLS].sort());
+    expect(
+      await toolNames(await experiments(forAnnotation.accessToken)),
+    ).not.toContain("list-experiments");
     const experimentTools = await toolNames(
       await experiments(forExperiments.accessToken),
     );
@@ -153,7 +128,7 @@ describe("annotation MCP authorization", () => {
     );
 
     const both = await authorizeMcpClient(headers, {
-      server: "annotation",
+      scope: "annotation",
       clientId: forExperiments.clientId,
     });
     expect((await annotation(both.accessToken, "tools/list")).status).toBe(200);
@@ -161,7 +136,7 @@ describe("annotation MCP authorization", () => {
     const clients = await listMcpClients(user.id);
     expect(
       clients.find((client) => client.clientId === forExperiments.clientId)
-        ?.servers,
+        ?.scopes,
     ).toEqual(["experiments", "annotation"]);
 
     for (const client of clients) await disconnectMcpClient(user.id, client.id);
@@ -183,19 +158,20 @@ describe("annotation MCP authorization", () => {
           refresh_token: refreshToken!,
           client_id: clientId,
           resource: annotationEndpoint(),
+          scope: "annotation",
         }),
       },
     );
     expect(refreshed.ok).toBe(false);
     expect(((await refreshed.json()) as { error: string }).error).toBe(
-      "invalid_target",
+      "invalid_scope",
     );
   });
 
   test("an agent finds the images waiting for it and annotates them region by region", async () => {
     const { headers } = await signInAs("member");
     const { accessToken } = await authorizeMcpClient(headers, {
-      server: "annotation",
+      scope: "annotation",
     });
     const model = await createModel({
       id: "mcp-annotation",
@@ -213,7 +189,7 @@ describe("annotation MCP authorization", () => {
       ["mcp-annotation"],
       model.id,
     );
-    const ref = { digest: observed.digests[0]!, modelId: model.id };
+    const ref = { digest: observed.digests[0]!, model: model.id };
     const call = async (name: string, args: Record<string, unknown>) => {
       const response = await annotation(accessToken, "tools/call", {
         name,
@@ -224,8 +200,7 @@ describe("annotation MCP authorization", () => {
     };
     const pending = async () =>
       JSON.parse(
-        (await call("annotation-pending", { modelId: model.id })).content[0]
-          .text,
+        (await call("annotation-pending", { model: model.id })).content[0].text,
       );
     expect(await pending()).toMatchObject({
       total: 1,
@@ -253,7 +228,7 @@ describe("annotation MCP authorization", () => {
       expect.stringContaining("CANONICAL"),
     ]);
     const created = await call("changeset-create", {
-      modelId: model.id,
+      model: model.id,
       title: "Local doubt",
     });
     const { id } = JSON.parse(created.content[0].text);
@@ -347,7 +322,7 @@ describe("annotation MCP authorization", () => {
     expect((await call("annotation-next", { ref })).isError).toBe(true);
 
     for (const method of ["GET", "DELETE"]) {
-      const response = await serveAnnotationMcp(
+      const response = await serveMcp(
         new Request(annotationEndpoint(), {
           method,
           headers: {
@@ -364,7 +339,7 @@ describe("annotation MCP authorization", () => {
   test("advertises built-in annotation workflow prompts over MCP", async () => {
     const { headers } = await signInAs("member");
     const { accessToken } = await authorizeMcpClient(headers, {
-      server: "annotation",
+      scope: "annotation",
     });
     const listResponse = await annotation(accessToken, "prompts/list");
     expect(listResponse.status).toBe(200);
@@ -375,7 +350,7 @@ describe("annotation MCP authorization", () => {
 
     const initialResponse = await annotation(accessToken, "prompts/get", {
       name: "annotate-initial",
-      arguments: { modelId: "seed-detector", image: "dish-01.jpg" },
+      arguments: { model: "seed-detector", image: "dish-01.jpg" },
     });
     expect(initialResponse.status).toBe(200);
     const initialText: string = (await rpcMessage(initialResponse)).result
@@ -389,7 +364,7 @@ describe("annotation MCP authorization", () => {
     const calibrateResponse = await annotation(accessToken, "prompts/get", {
       name: "calibrate-annotations",
       arguments: {
-        modelId: "seed-detector",
+        model: "seed-detector",
         goal: "Fix duplicate detections",
         changesetId: "11111111-1111-4111-8111-111111111111",
       },
@@ -418,9 +393,9 @@ describe("annotation MCP authorization", () => {
 test("legacy annotation initialization negotiates tools without creating a session", async () => {
   const { headers } = await signInAs("member");
   const { accessToken } = await authorizeMcpClient(headers, {
-    server: "annotation",
+    scope: "annotation",
   });
-  const response = await serveAnnotationMcp(
+  const response = await serveMcp(
     legacyRequest(
       annotationEndpoint(),
       "initialize",
@@ -438,7 +413,7 @@ test("legacy annotation initialization negotiates tools without creating a sessi
     protocolVersion: "2025-06-18",
     capabilities: { tools: {}, prompts: {} },
   });
-  const notified = await serveAnnotationMcp(
+  const notified = await serveMcp(
     legacyRequest(
       annotationEndpoint(),
       "notifications/initialized",
@@ -449,7 +424,7 @@ test("legacy annotation initialization negotiates tools without creating a sessi
   expect(notified.status).toBe(202);
   expect(
     await toolNames(
-      await serveAnnotationMcp(
+      await serveMcp(
         legacyRequest(
           annotationEndpoint(),
           "tools/list",
@@ -458,5 +433,5 @@ test("legacy annotation initialization negotiates tools without creating a sessi
         ),
       ),
     ),
-  ).toEqual(ANNOTATION_TOOLS);
+  ).toEqual([...ANNOTATION_TOOLS].sort());
 });

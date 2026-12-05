@@ -11,8 +11,9 @@ import {
   decideImageSuggestions,
   submitChangeset,
 } from "../annotations/public";
-import { addExperimentObservationImagesToNewDataset } from "../datasets/datasets";
+import { addModelSamples } from "../corpus/samples";
 import { createModel, setModelSettings } from "../models/public";
+import { readAnnotationReading } from "../readings/public";
 import { observeImagesForModel } from "../testing/experiments";
 import { pendingAnnotationsDetail } from "./pending-annotations-detail";
 
@@ -34,8 +35,8 @@ test("an image waits once per model until someone reads it or while a run on it 
     ["awaiting-agent-a", "awaiting-agent-b"],
     model.id,
   );
-  await addExperimentObservationImagesToNewDataset({
-    name: "awaiting-agent",
+  await addModelSamples({
+    model: model.id,
     images: observed.images,
   });
   const listed = async () =>
@@ -68,7 +69,12 @@ test("an image waits once per model until someone reads it or while a run on it 
   await storeAnnotation(
     { digest: observed.digests[0]!, modelId: model.id },
     [box],
-    [box],
+    (
+      await readAnnotationReading({
+        digest: observed.digests[0]!,
+        modelId: model.id,
+      })
+    ).revisionId,
     "reviewer",
     true,
   );

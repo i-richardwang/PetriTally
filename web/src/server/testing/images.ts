@@ -101,7 +101,7 @@ export async function resultFor(
     }),
     producer: {
       modelVersionId: version.id,
-      artifactDigest: version.artifact.digest,
+      artifactDigest: version.artifact!.digest,
       runtime,
     },
   };
@@ -150,7 +150,7 @@ export function countedImageResult(
     ),
     producer: {
       modelVersionId: version.id,
-      artifactDigest: version.artifact.digest,
+      artifactDigest: version.artifact!.digest,
       runtime,
     },
   };

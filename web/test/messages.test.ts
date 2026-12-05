@@ -96,16 +96,17 @@ test("image and photo counts use locale numbers and singular English grammar", a
   expect<string>(m.observation_record_count({ count: 1 }, en)).not.toContain(
     "photos",
   );
-  expect<string>(m.dataset_hero_images({ count: 1 }, en)).toBe(
-    "1 image in all",
-  );
+  expect<string>(m.corpus_hero_images({ count: 1 }, en)).toBe("1 image in all");
   expect<string>(m.version_dialog_failed({ count: 1 }, en)).toContain(
     "image could not be read and is",
   );
   expect(
-    m.version_dialog_held_out({ count: 1, hasCurrent: "no" }, en),
-  ).toContain("1 reviewed image this");
+    m.version_dialog_validation_images({ count: 1, hasCurrent: "no" }, en),
+  ).toContain("1 confirmed validation image");
   expect(
-    m.version_dialog_held_out({ count: 2, hasCurrent: "yes" }, en),
-  ).toContain("2 reviewed images this");
+    m.version_dialog_validation_images({ count: 2, hasCurrent: "yes" }, en),
+  ).toContain("2 confirmed validation images");
+  expect(
+    m.version_dialog_validation_images({ count: 2, hasCurrent: "yes" }, en),
+  ).not.toContain("never trained");
 });

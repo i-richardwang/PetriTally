@@ -15,10 +15,12 @@ import { expect, test } from "bun:test";
 import { HostedWorker, type WorkerStatus, workerNameFor } from "./worker";
 
 const SEEDCTL = `#!/bin/sh
-profile="$SEEDBUDDY_HOME/profiles/$3"
+name=$3
+[ "$2" = run ] && name=$4
+profile="$SEEDBUDDY_HOME/profiles/$name"
 mkdir -p "$profile"
 status() {
-  printf '{"state":"%s","pid":%s,"hostRun":"%s"}\\n' "$1" "$$" "$SEEDBUDDY_HOST_RUN" > "$profile/status.json"
+  printf '{"state":"%s"}\\n' "$1"
 }
 case "$2" in
   setup)
@@ -28,26 +30,17 @@ case "$2" in
   run)
     echo "$* $$" > "$profile/run"
     if [ -f "$profile/removed" ]; then
-      printf '{"state":"unenrolled","detail":"removed","pid":%s,"hostRun":"%s"}\\n' "$$" "$SEEDBUDDY_HOST_RUN" > "$profile/status.json"
+      echo '{"state":"unenrolled","detail":"removed"}'
       exit 0
     fi
     [ -f "$profile/crashing" ] && exit 1
-    if [ -f "$profile/foreign" ]; then
-      SEEDBUDDY_HOST_RUN=previous-run
-      status unenrolled
-      exit 1
-    fi
     if [ -f "$profile/descendant" ]; then
       sleep 30 >&2 &
       echo $! > "$profile/descendant-pid"
       exit 1
     fi
-    if [ -f "$profile/stalling" ]; then
-      mkfifo "$profile/status.json"
-      exit 1
-    fi
     if [ -f "$profile/garbled" ]; then
-      echo '{"state": 3}' > "$profile/status.json"
+      echo '{"state": 3}'
       exit 1
     fi
     status running
@@ -162,8 +155,8 @@ test("a started Worker is hosted and reports its status until it is stopped", as
   const { command, pid } = await ran(home);
   await worker.stop();
 
-  expect(command).toBe("worker run lab-mac --hosted");
-  expect(heard.statuses).toEqual([{ state: "running" }]);
+  expect(command).toBe("worker run --hosted lab-mac");
+  expect(heard.statuses).toEqual([{ state: "running" }, { state: "stopped" }]);
   expect(await heard.exited).toEqual({ state: "stopped" });
   expect(alive(pid)).toBe(false);
 });
@@ -235,41 +228,10 @@ test("stopping immediately after launch waits for the child to exit", async () =
   expect(alive((await ran(home)).pid)).toBe(false);
 });
 
-test("stopping a process that ended on its own waits until its end is told", async () => {
-  const { home, worker } = await hosted();
-  const profile = await marked(home, "stalling");
-  const heard = listener();
-  await worker.start("lab-mac", heard.onStatus, heard.onExit);
-  const { pid } = await ran(home);
-  while (alive(pid)) await wait(5);
-  // Wait for exit handling to block on the status.json FIFO.
-  await wait(50);
-
-  const stopped = worker.stop().then(() => heard.told);
-  await writeFile(path.join(profile, "status.json"), '{"state": "failed"}');
-
-  expect(await stopped).toBe(true);
-  expect(await heard.exited).toEqual({
-    state: "failed",
-    detail: "Worker exited with 1",
-  });
-});
-
 test("stopping with no process running resolves", async () => {
   const { worker } = await hosted();
 
   await worker.stop();
-});
-
-test("a terminal status written during this run still needs this run's identity", async () => {
-  const { home, worker } = await hosted();
-  await marked(home, "foreign");
-  const heard = listener();
-  await worker.start("lab-mac", heard.onStatus, heard.onExit);
-  expect(await heard.exited).toEqual({
-    state: "failed",
-    detail: "Worker exited with 1",
-  });
 });
 
 test("an exited root is reported even when a descendant retains stderr", async () => {

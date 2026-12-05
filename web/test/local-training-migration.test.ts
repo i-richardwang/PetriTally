@@ -24,7 +24,7 @@ test("local training migration binds recovery to its owner and pauses active exe
       [
         model.id,
         model.name,
-        model.task,
+        "object_detection",
         JSON.stringify(model.classes),
         JSON.stringify(model.annotation),
       ],

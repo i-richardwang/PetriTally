@@ -1,0 +1,184 @@
+import { and, eq, sql } from "drizzle-orm";
+
+import type { SampleOverview } from "../../domain/corpus/read-model";
+import type { ModelArea } from "../../domain/models/area";
+import { resolveDishCoverage } from "../images/public";
+import { currentVersion } from "../inference/public";
+import { database, type Executor } from "../infra/db/client";
+import {
+  annotations,
+  images,
+  modelSamples,
+  modelSampleTagItems,
+} from "../infra/db/schema";
+import { imageDetection, imageReadings } from "../readings/public";
+import { sampleOrder, trainedWith, withTags } from "./samples";
+
+const sampleFields = {
+  digest: modelSamples.imageId,
+  filename: modelSamples.filename,
+  split: modelSamples.split,
+};
+const geometry = {
+  width: images.width,
+  height: images.height,
+  dishAnalysis: images.dishAnalysis,
+};
+const membershipFields = {
+  splitLocked: trainedWith(modelSamples.modelId, modelSamples.imageId),
+  tags: sql<
+    string[]
+  >`array(select ${modelSampleTagItems.tagId}::text from ${modelSampleTagItems} where ${modelSampleTagItems.modelId}=${modelSamples.modelId} and ${modelSampleTagItems.imageId}=${modelSamples.imageId} order by ${modelSampleTagItems.tagId})`,
+};
+const confirmedAnnotation = and(
+  eq(annotations.modelId, modelSamples.modelId),
+  eq(annotations.imageId, modelSamples.imageId),
+  eq(annotations.complete, true),
+);
+function scope(modelId: string, tagIds?: string[]) {
+  return and(eq(modelSamples.modelId, modelId), withTags(tagIds));
+}
+function sampleDetection() {
+  return imageDetection({
+    imageId: modelSamples.imageId,
+    version: currentVersion(modelSamples.modelId),
+  });
+}
+
+export async function listCorpusSamples(modelId: string, tagIds?: string[]) {
+  const db = await database();
+  return db
+    .select({
+      ...sampleFields,
+      ...membershipFields,
+      confirmed: sql<boolean>`${annotations.imageId} is not null`,
+    })
+    .from(modelSamples)
+    .leftJoin(annotations, confirmedAnnotation)
+    .where(scope(modelId, tagIds))
+    .orderBy(...sampleOrder());
+}
+
+export async function listManifestRecords(
+  modelId: string,
+  db: Executor,
+  tagIds: string[],
+  area: ModelArea,
+) {
+  const detection = sampleDetection();
+  const rows = await detection
+    .join(
+      db
+        .select({
+          ...sampleFields,
+          ...geometry,
+          bytes: images.bytes,
+          annotation: annotations.document,
+          detection: detection.detection,
+          unclear: images.unclear,
+        })
+        .from(modelSamples)
+        .innerJoin(images, eq(images.id, modelSamples.imageId))
+        .leftJoin(annotations, confirmedAnnotation)
+        .$dynamic(),
+    )
+    .where(scope(modelId, tagIds))
+    .orderBy(...sampleOrder());
+  return rows.map(({ dishAnalysis, ...image }) => ({
+    ...image,
+    coverage:
+      area === "dish"
+        ? resolveDishCoverage({ ...image, dishAnalysis }).coverage
+        : null,
+  }));
+}
+
+export async function listSampleOverviews(
+  modelId: string,
+  executor?: Executor,
+  tagIds?: string[],
+): Promise<SampleOverview[]> {
+  const db = executor ?? (await database());
+  const readings = imageReadings({
+    imageId: modelSamples.imageId,
+    modelId: modelSamples.modelId,
+  });
+  const detection = sampleDetection();
+  const rows = await detection
+    .join(
+      readings.join(
+        db
+          .select({
+            ...sampleFields,
+            ...membershipFields,
+            ...geometry,
+            complete: readings.complete,
+            annotationCount: sql<
+              number | null
+            >`jsonb_array_length(${readings.annotation}->'instances')`,
+            detectionCount: sql<
+              number | null
+            >`jsonb_array_length(${detection.detection}->'instances')`,
+            pendingAiCount: readings.pendingOpCount,
+            hasPendingScan: readings.hasPendingScan,
+            unclear: images.unclear,
+          })
+          .from(modelSamples)
+          .innerJoin(images, eq(images.id, modelSamples.imageId))
+          .$dynamic(),
+      ),
+    )
+    .where(scope(modelId, tagIds))
+    .orderBy(...sampleOrder());
+  return rows.map(
+    ({
+      width,
+      height,
+      dishAnalysis,
+      complete,
+      annotationCount,
+      ...sample
+    }) => ({
+      ...sample,
+      dish:
+        resolveDishCoverage({ width, height, dishAnalysis }).coverage !== null,
+      state: complete
+        ? "reviewed"
+        : annotationCount !== null
+          ? "draft"
+          : sample.detectionCount !== null
+            ? "detected"
+            : "unread",
+      reviewCount: complete ? annotationCount : null,
+      draftCount: complete ? null : annotationCount,
+      hasPendingAi: sample.pendingAiCount > 0 || sample.hasPendingScan,
+      pendingAiInitial: annotationCount === null && sample.hasPendingScan,
+    }),
+  );
+}
+
+export async function listReviewedRecords(
+  modelId: string,
+  db: Executor,
+  tagIds?: string[],
+) {
+  const query = db
+    .select({
+      digest: modelSamples.imageId,
+      split: modelSamples.split,
+      ...geometry,
+      annotation: annotations.document,
+    })
+    .from(modelSamples)
+    .innerJoin(images, eq(images.id, modelSamples.imageId))
+    .innerJoin(annotations, confirmedAnnotation)
+    .where(scope(modelId, tagIds))
+    .orderBy(...sampleOrder());
+  const rows = await query.for("share", { of: modelSamples });
+  return rows.map(({ digest, split, annotation, ...image }) => ({
+    digest,
+    split,
+    annotation,
+    dish: resolveDishCoverage(image),
+  }));
+}

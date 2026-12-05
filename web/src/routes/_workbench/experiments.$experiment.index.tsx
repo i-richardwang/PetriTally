@@ -1,5 +1,6 @@
 import {
   createFileRoute,
+  Link,
   notFound,
   redirect,
   stripSearchParams,
@@ -17,6 +18,7 @@ import {
   experimentIdSchema,
   treatmentIdSchema,
 } from "../../domain/experiments/schema";
+import { bindingLabel, joinFacts } from "../../features/experiments/copy";
 import { ExperimentMenu } from "../../features/experiments/ExperimentMenu";
 import {
   type PhotoPlacing,
@@ -37,6 +39,7 @@ import { m } from "../../paraglide/messages";
 import { formatDay } from "../../ui/Day";
 import { documentTitle } from "../../ui/documentTitle";
 import { useLoadedDialog } from "../../ui/hooks/useLoadedDialog";
+import { Alert } from "../../ui/kit/Alert";
 import { Button } from "../../ui/kit/Button";
 import { Empty, EmptyPlace } from "../../ui/kit/Empty";
 import {
@@ -45,6 +48,9 @@ import {
   TabsSkeleton,
 } from "../../ui/kit/PageSkeleton";
 import { Tabs } from "../../ui/kit/Tabs";
+import { Tag } from "../../ui/kit/Tag";
+import { TextLink } from "../../ui/kit/TextLink";
+import { modelName } from "../../ui/model-names";
 import { Page, PageColumnSkeleton } from "../../ui/Page";
 
 const searchDefaults = {
@@ -123,7 +129,7 @@ export const Route = createFileRoute("/_workbench/experiments/$experiment/")({
 });
 
 function ExperimentPage() {
-  const { frame, models, view } = Route.useLoaderData();
+  const { frame, models, versions, view } = Route.useLoaderData();
   const navigate = Route.useNavigate();
   const { experiment, treatments, observations } = frame;
   const recording = useLoadedDialog<{ record: PhotoPlacing }>();
@@ -142,6 +148,18 @@ function ExperimentPage() {
       title={experiment.name}
       icon={Beaker}
       meta={[
+        <TextLink
+          key="model"
+          render={
+            <Link to="/models/$model" params={{ model: experiment.modelId }} />
+          }
+        >
+          {joinFacts([
+            modelName(frame.model),
+            bindingLabel(experiment.pinnedVersionId, frame.effectiveVersionId),
+          ])}
+        </TextLink>,
+        experiment.archivedAt && <Tag key="archived">{m.exp_archived()}</Tag>,
         experiment.plantMaterial,
         experiment.explantType,
         experiment.baseMedium,
@@ -162,12 +180,46 @@ function ExperimentPage() {
             </Button>
           ) : null}
           <ExperimentMenu
+            modelFixed={frame.observations.length > 0}
             experiment={experiment}
+            models={models}
+            versions={versions}
+            defaultVersionId={frame.defaultVersionId}
             hasRecords={frame.hasRecords}
           />
         </>
       }
     >
+      {frame.pendingAiImages > 0 &&
+        frame.firstPendingUnit &&
+        frame.firstPendingObservation && (
+          <Alert
+            type="warning"
+            title={m.exp_review_pending({ count: frame.pendingAiImages })}
+            action={
+              <Button
+                size="small"
+                type="primary"
+                render={
+                  <Link
+                    to="/experiments/$experiment/$unit"
+                    params={{
+                      experiment: experiment.id,
+                      unit: frame.firstPendingUnit,
+                    }}
+                    search={{
+                      observation: frame.firstPendingObservation,
+                      queue: "pending",
+                      treatment: undefined,
+                    }}
+                  />
+                }
+              >
+                {m.history_review_action()}
+              </Button>
+            }
+          />
+        )}
       <Tabs
         activeKey={view.tab}
         items={[
@@ -183,7 +235,6 @@ function ExperimentPage() {
           // Reset row selection when the filter or page changes.
           key={`${view.units.treatment ?? ""}:${view.units.page}:${view.units.pageSize}`}
           frame={frame}
-          models={models}
           units={view.units}
           onPage={(next) =>
             void navigate({
@@ -222,7 +273,7 @@ function ExperimentPage() {
         <RecordObservationDialog
           experiment={experiment.id}
           inoculatedOn={experiment.inoculatedOn}
-          models={models}
+          model={frame.model}
           observations={observations}
           placing={recording.last.value}
           open={recording.open}

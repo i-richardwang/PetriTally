@@ -1,0 +1,41 @@
+{
+  "$id": "https://seedbuddy.local/contracts/worker-package.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "filename": {
+      "type": "string",
+      "pattern": "^seedctl-[^/\\\\]+\\.whl$"
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "hostProtocol": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "python": {
+      "type": "string",
+      "pattern": "^3\\.\\d+\\.\\d+$"
+    },
+    "requirements": {
+      "type": "string",
+      "pattern": "\\S"
+    }
+  },
+  "required": [
+    "id",
+    "filename",
+    "digest",
+    "hostProtocol",
+    "python",
+    "requirements"
+  ],
+  "additionalProperties": false
+}

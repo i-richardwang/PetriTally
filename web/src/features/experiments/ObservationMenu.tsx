@@ -1,14 +1,14 @@
 import { FolderPlus, Images, Pencil, PencilLine, Trash2 } from "lucide-react";
 import { useState } from "react";
 
-import type { NamedDataset } from "../../domain/datasets/schema";
+import type { ModelTag } from "../../domain/corpus/schema";
 import type { ObservationFrame } from "../../domain/experiments/read-model";
 import type {
   ExperimentObservation,
   Treatment,
 } from "../../domain/experiments/schema";
 import type { Model } from "../../domain/models/schema";
-import { getModelDatasets } from "../../functions/datasets";
+import { getModelTags } from "../../functions/corpus";
 import { removeObservation } from "../../functions/experiments";
 import { m } from "../../paraglide/messages";
 import { useConfirmDestructive } from "../../ui/confirmDestructive";
@@ -18,7 +18,7 @@ import type { DropdownItem } from "../../ui/kit/DropdownMenu";
 import { TableHeadMenu } from "../../ui/kit/Table";
 import { Text } from "../../ui/kit/Text";
 import { toast } from "../../ui/kit/Toast";
-import { AddToDatasetDialog } from "../datasets/AddToDatasetDialog";
+import { AddSamplesDialog } from "../corpus/AddSamplesDialog";
 import { AddPhotosDialog } from "./AddPhotosDialog";
 import { observationQuestion } from "./copy";
 import {
@@ -33,7 +33,7 @@ import { type PhotoPlacing, readPhotoPlacing } from "./observation-photos";
 type DayReads = {
   images: PhotoPlacing;
   readings: ManualEntry;
-  dataset: NamedDataset[];
+  corpus: ModelTag[];
 };
 
 export function ObservationMenu({
@@ -43,7 +43,7 @@ export function ObservationMenu({
   observations,
   treatments,
   treatment,
-  models,
+  model,
 }: {
   experiment: string;
   inoculatedOn: string;
@@ -51,18 +51,14 @@ export function ObservationMenu({
   observations: readonly ExperimentObservation[];
   treatments: readonly Treatment[];
   treatment: string | null;
-  models: readonly Model[];
+  model: Model;
 }) {
   const confirmDestructive = useConfirmDestructive();
   const [editing, setEditing] = useState(false);
   const day = useLoadedDialog<DayReads>();
   const ref = { experiment, observation: observation.id };
   const name = observationLabel(observation);
-  const question = observationQuestion(
-    observation,
-    models.find((model) => model.id === observation.modelId),
-    { nameModel: new Set(observations.map((item) => item.modelId)).size > 1 },
-  );
+  const question = observationQuestion(observation, model);
   const addPhotos = () =>
     day.show("images", () => readPhotoPlacing(ref), m.observation_not_loaded());
   // Only offered when observation.available > 0, so treatments is non-empty.
@@ -72,10 +68,10 @@ export function ObservationMenu({
       () => readManualEntry(ref, treatment ?? treatments[0]!.id),
       m.observation_not_loaded(),
     );
-  const addToDataset = () =>
+  const addToCorpus = () =>
     day.show(
-      "dataset",
-      () => getModelDatasets({ data: { model: observation.modelId } }),
+      "corpus",
+      () => getModelTags({ data: { model: model.id } }),
       m.observation_not_loaded(),
     );
 
@@ -98,10 +94,10 @@ export function ObservationMenu({
   }
   if (observation.photographed > 0) {
     items.push({
-      key: "dataset",
+      key: "corpus",
       icon: FolderPlus,
-      label: m.observation_menu_add_to_dataset(),
-      onClick: addToDataset,
+      label: m.corpus_add_menu(),
+      onClick: addToCorpus,
     });
   }
   items.push({
@@ -159,6 +155,7 @@ export function ObservationMenu({
 
       {day.last ? (
         <ObservationDayDialog
+          model={model.id}
           experiment={experiment}
           observation={observation}
           treatments={treatments}
@@ -171,7 +168,7 @@ export function ObservationMenu({
       <ObservationDialog
         experiment={experiment}
         inoculatedOn={inoculatedOn}
-        models={models}
+        model={model}
         observation={observation}
         observations={observations}
         open={editing}
@@ -182,6 +179,7 @@ export function ObservationMenu({
 }
 
 function ObservationDayDialog({
+  model,
   experiment,
   observation,
   treatments,
@@ -192,6 +190,7 @@ function ObservationDayDialog({
   experiment: string;
   observation: ExperimentObservation;
   treatments: readonly Treatment[];
+  model: string;
   dialog: ShownDialog<DayReads>;
   open: boolean;
   onClose: () => void;
@@ -210,6 +209,7 @@ function ObservationDayDialog({
     case "readings":
       return (
         <EnterManualReadingsDialog
+          modelId={model}
           experiment={experiment}
           observation={observation}
           treatments={treatments}
@@ -218,13 +218,13 @@ function ObservationDayDialog({
           onClose={onClose}
         />
       );
-    case "dataset":
+    case "corpus":
       return (
-        <AddToDatasetDialog
+        <AddSamplesDialog
+          model={model}
           open={open}
           images={{ experiment, observation: observation.id }}
-          datasets={dialog.value}
-          heading={m.observation_add_to_dataset()}
+          tags={dialog.value}
           onClose={onClose}
         />
       );

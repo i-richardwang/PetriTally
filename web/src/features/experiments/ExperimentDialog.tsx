@@ -10,15 +10,20 @@ import {
 } from "../../ui/hooks/useAsyncAction";
 import { Form } from "../../ui/kit/Form";
 import { ExperimentFields, readExperimentFields } from "./ExperimentFields";
+import { ModelField, type ModelOption } from "./ModelField";
 
 const FORM_ID = "edit-experiment";
 
 export function ExperimentDialog({
   experiment,
+  modelFixed,
+  models,
   open,
   onClose,
 }: {
   experiment: Experiment;
+  modelFixed: boolean;
+  models: ModelOption[];
   open: boolean;
   onClose: () => void;
 }) {
@@ -33,7 +38,9 @@ export function ExperimentDialog({
       busy={action.busy}
     >
       <EditExperimentForm
+        modelFixed={modelFixed}
         experiment={experiment}
+        models={models}
         action={action}
         onDone={onClose}
       />
@@ -43,13 +50,18 @@ export function ExperimentDialog({
 
 function EditExperimentForm({
   experiment,
+  modelFixed,
+  models,
   action,
   onDone,
 }: {
   experiment: Experiment;
+  modelFixed: boolean;
+  models: ModelOption[];
   action: AsyncAction;
   onDone: () => void;
 }) {
+  const [modelId, setModelId] = useState(experiment.modelId);
   const [inoculatedOn, setInoculatedOn] = useState(experiment.inoculatedOn);
   const [countsUnclear, setCountsUnclear] = useState(experiment.countsUnclear);
   return (
@@ -64,6 +76,7 @@ function EditExperimentForm({
               data: {
                 experiment: experiment.id,
                 ...fields,
+                ...(!modelFixed && { modelId }),
                 inoculatedOn,
                 countsUnclear,
               },
@@ -75,6 +88,13 @@ function EditExperimentForm({
         );
       }}
     >
+      <ModelField
+        desc={modelFixed ? m.experiment_model_fixed() : undefined}
+        models={models}
+        value={modelId}
+        onChange={setModelId}
+        disabled={action.busy || modelFixed}
+      />
       <ExperimentFields
         disabled={action.busy}
         defaults={experiment}

@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 
 import {
   cultureEventRefSchema,
@@ -10,6 +11,7 @@ import {
   experimentRefSchema,
   experimentRequestSchema,
   experimentUpdateSchema,
+  experimentVersionPinSchema,
   manualEntryRequestSchema,
   manualReadingsRequestSchema,
   observationImageAssignmentSchema,
@@ -31,6 +33,7 @@ import {
 import {
   addReplicates,
   addTreatment,
+  archiveExperiment as archiveExperimentService,
   assignObservationImages,
   createExperiment as createExperimentService,
   deleteCultureEvent,
@@ -43,7 +46,9 @@ import {
   recordManualReadings,
   recordObservation,
   retryObservationImageAnalysis,
+  setExperimentVersionPin as setExperimentVersionPinService,
   setUnitBaselines,
+  unarchiveExperiment as unarchiveExperimentService,
   unassignObservationImage,
   updateExperiment as updateExperimentService,
   updateObservation as updateObservationService,
@@ -60,6 +65,7 @@ import {
   photoSlotsDetail,
   unitWorkbench,
 } from "../server/queries/public";
+import { requireAccount } from "./access";
 
 export const getExperiments = createServerFn({ method: "GET" }).handler(() =>
   listExperimentOverviews(),
@@ -119,9 +125,11 @@ export const createReplicates = createServerFn({ method: "POST" })
   .handler(({ data }) => addReplicates(data));
 
 export const getUnitDetail = createServerFn({ method: "GET" })
-  .validator(unitRequestSchema)
-  .handler(({ data: { observation, treatment, ...ref } }) =>
-    unitWorkbench(ref, { observation, treatment }),
+  .validator(
+    unitRequestSchema.extend({ queue: z.literal("pending").optional() }),
+  )
+  .handler(({ data: { observation, treatment, queue, ...ref } }) =>
+    unitWorkbench(ref, { observation, treatment, queue }),
   );
 
 export const updateUnit = createServerFn({ method: "POST" })
@@ -150,7 +158,9 @@ export const removeCultureEvent = createServerFn({ method: "POST" })
 
 export const createObservation = createServerFn({ method: "POST" })
   .validator(observationRecordSchema)
-  .handler(({ data }) => recordObservation(data));
+  .handler(async ({ data }) =>
+    recordObservation(data, undefined, (await requireAccount()).id),
+  );
 
 export const updateObservation = createServerFn({ method: "POST" })
   .validator(observationUpdateSchema)
@@ -166,7 +176,9 @@ export const updateManualReadings = createServerFn({ method: "POST" })
 
 export const updateObservationImages = createServerFn({ method: "POST" })
   .validator(observationImageAssignmentSchema)
-  .handler(({ data }) => assignObservationImages(data));
+  .handler(async ({ data }) =>
+    assignObservationImages(data, undefined, (await requireAccount()).id),
+  );
 
 export const removeObservationImage = createServerFn({ method: "POST" })
   .validator(observationImageRefSchema)
@@ -177,3 +189,15 @@ export const createImageAnalysisRetry = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     await retryObservationImageAnalysis(data);
   });
+
+export const archiveExperiment = createServerFn({ method: "POST" })
+  .validator(experimentRefSchema)
+  .handler(({ data }) => archiveExperimentService(data));
+
+export const unarchiveExperiment = createServerFn({ method: "POST" })
+  .validator(experimentRefSchema)
+  .handler(({ data }) => unarchiveExperimentService(data));
+
+export const setExperimentVersionPin = createServerFn({ method: "POST" })
+  .validator(experimentVersionPinSchema)
+  .handler(({ data }) => setExperimentVersionPinService(data));

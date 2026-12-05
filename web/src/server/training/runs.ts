@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 
 import { and, asc, desc, eq, gt, inArray, not, or } from "drizzle-orm";
 
-import { DatasetNotFoundError } from "../../domain/datasets/errors";
 import {
   TrainingRunConflictError,
   TrainingRunNotFoundError,
@@ -15,12 +14,8 @@ import {
   type TrainingRun,
   trainingRunId,
 } from "../../domain/training/schema";
-import {
-  type AttemptOwner,
-  canTrain,
-  type WorkerIdentity,
-} from "../../domain/workers/schema";
-import { readDataset } from "../datasets/public";
+import type { AttemptOwner, WorkerIdentity } from "../../domain/workers/schema";
+import { resolveTags } from "../corpus/public";
 import {
   type Executor,
   operationTime,
@@ -28,12 +23,12 @@ import {
   transaction,
 } from "../infra/db/client";
 import {
-  datasetSnapshots,
   inferenceAttempts,
   trainingAttempts,
   trainingJobs,
   trainingRecords,
 } from "../infra/db/schema";
+import { lockCorpus } from "../models/public";
 import { leaseIsHeld, lockWorkerSession } from "../workers/public";
 import { finishAttempt } from "./attempts";
 import { latestTrainingEpoch, saveTrainingEpochs } from "./epochs";
@@ -44,7 +39,7 @@ import {
   toTrainingRun,
 } from "./records";
 import { ownershipConflict, requireTrainingRun } from "./runs-access";
-import { createDatasetSnapshot } from "./snapshots";
+import { createTrainingSnapshot } from "./snapshots";
 import { sentToWorker, validateTrainingTarget } from "./targets";
 
 const MESSAGE_LIMIT = 2000;
@@ -193,19 +188,18 @@ export async function trainingLeaseIsHeld(
   return row?.held === true;
 }
 
-export async function latestTrainingRun(
-  datasetId: string,
+export async function latestTrainingTime(
+  modelId: string,
   db: Executor,
-): Promise<TrainingRun | null> {
-  const [row] = await selectTrainingJob(db)
-    .innerJoin(
-      datasetSnapshots,
-      eq(datasetSnapshots.id, trainingJobs.datasetSnapshotId),
-    )
-    .where(eq(datasetSnapshots.datasetId, datasetId))
-    .orderBy(desc(trainingRecords.createdAt), desc(trainingJobs.id))
+): Promise<Date | null> {
+  const [latest] = await db
+    .select({ at: trainingRecords.createdAt })
+    .from(trainingJobs)
+    .innerJoin(trainingRecords, eq(trainingJobs.id, trainingRecords.id))
+    .where(eq(trainingJobs.modelId, modelId))
+    .orderBy(desc(trainingRecords.createdAt))
     .limit(1);
-  return row ? toTrainingRun(row) : null;
+  return latest?.at ?? null;
 }
 
 export async function activeTrainingRun(
@@ -222,39 +216,56 @@ export async function activeTrainingRun(
 }
 
 export async function createTrainingRun(
-  datasetId: string,
-  recipe: TrainingRecipe,
-  targetWorkerId: string | null,
+  modelId: string,
+  {
+    tagIds,
+    recipe,
+    targetWorkerId,
+  }: {
+    tagIds?: string[];
+    recipe: TrainingRecipe;
+    targetWorkerId: string | null;
+  },
   user: string,
 ): Promise<TrainingRun> {
   return transaction(async (db) => {
     await validateTrainingTarget(targetWorkerId, user, db);
-    const dataset = await readDataset(datasetId, db);
-    if (!dataset)
-      throw new DatasetNotFoundError(`Unknown dataset: ${datasetId}`);
-    const active = await activeTrainingRun(dataset.modelId, db);
+    const model = await lockCorpus(modelId, db);
+    const active = await activeTrainingRun(modelId, db);
     if (active) {
       throw new TrainingRunConflictError(
-        `Training run ${active.id} is still active for ${dataset.modelId}`,
+        `Training run ${active.id} is still active for ${modelId}`,
       );
     }
     const at = await operationTime(db);
-    const snapshot = await createDatasetSnapshot(datasetId, at, db);
+    const tags = await resolveTags(modelId, tagIds ?? [], db);
+    const snapshot = await createTrainingSnapshot(
+      model,
+      tags.map((tag) => tag.id),
+      at,
+      db,
+    );
+    const scopeLabel = tags
+      .map((tag) => tag.name)
+      .sort()
+      .join(", ");
     const runId = trainingRunId(randomUUID());
     await db.insert(trainingRecords).values({
+      kind: "managed",
+      trainMembershipKnown: true,
       id: runId,
       modelId: snapshot.modelId,
       createdAt: at,
       recipe,
-      datasetSnapshotId: snapshot.id,
+      snapshotId: snapshot.id,
     });
     const row = single(
       await db
         .insert(trainingJobs)
         .values({
           id: runId,
+          scopeLabel,
           modelId: snapshot.modelId,
-          datasetSnapshotId: snapshot.id,
           attempt: 0,
           targetWorkerId,
           senderId: user,
@@ -263,7 +274,12 @@ export async function createTrainingRun(
         .returning(),
       "training_jobs",
     );
-    return toTrainingRun({ ...row, createdAt: at, recipe });
+    return toTrainingRun({
+      ...row,
+      snapshotId: snapshot.id,
+      createdAt: at,
+      recipe,
+    });
   });
 }
 
@@ -273,9 +289,8 @@ export async function claimTrainingRun(
   suppliedAt?: Date,
 ): Promise<TrainingRun | null> {
   return transaction(async (db) => {
-    const worker = await lockWorkerSession(owner, db);
+    await lockWorkerSession(owner, db);
     const at = await operationTime(db, suppliedAt);
-    if (!canTrain(worker)) return null;
     const [inference] = await db
       .select({ attempt: inferenceAttempts.attempt })
       .from(inferenceAttempts)
@@ -345,6 +360,7 @@ export async function claimTrainingRun(
     );
     return toTrainingRun({
       ...row,
+      snapshotId: candidate.snapshotId,
       createdAt: candidate.createdAt,
       recipe: candidate.recipe,
     });

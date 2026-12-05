@@ -1,15 +1,16 @@
 import type { SemanticOp } from "../../domain/annotation/changesets";
-import type {
-  getChangeset,
-  getChangesetList,
-} from "../../functions/changesets";
+import type { getModelDetail } from "../../functions/models";
 import { m } from "../../paraglide/messages";
 
-export type BatchSummary = Awaited<
-  ReturnType<typeof getChangesetList>
->["batches"][number];
-export type BatchView = NonNullable<Awaited<ReturnType<typeof getChangeset>>>;
-export function batchKindLabel(batch: Pick<BatchSummary, "kind">): string {
+export type ModelReviewData = Extract<
+  NonNullable<Awaited<ReturnType<typeof getModelDetail>>>,
+  { tab: "review" }
+>;
+export type ReviewTaskSummary = ModelReviewData["tasks"][number];
+export type ReviewTaskView = NonNullable<ModelReviewData["task"]>;
+export function reviewTaskKindLabel(
+  batch: Pick<ReviewTaskSummary, "kind">,
+): string {
   switch (batch.kind) {
     case "initial":
       return m.batch_kind_initial();
@@ -20,9 +21,9 @@ export function batchKindLabel(batch: Pick<BatchSummary, "kind">): string {
   }
 }
 
-export function batchTitle(batch: BatchSummary): string {
+export function reviewTaskTitle(batch: ReviewTaskSummary): string {
   if (batch.title) return batch.title;
-  const kind = batchKindLabel(batch);
+  const kind = reviewTaskKindLabel(batch);
   return batch.images === 1 && batch.filename
     ? m.batch_untitled_file({ kind, file: batch.filename })
     : m.batch_untitled_images({ kind, count: batch.images });

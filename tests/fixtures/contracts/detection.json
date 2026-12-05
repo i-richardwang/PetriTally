@@ -6,10 +6,9 @@
     "height": 80
   },
   "producer": {
-    "modelVersionId": "set.traditional-v1",
+    "modelVersionId": "set.yolo-v1",
     "artifactDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     "runtime": {
-      "adapter": "traditional",
       "fingerprint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
     }
   },
@@ -25,9 +24,5 @@
       },
       "score": 0.9
     }
-  ],
-  "quality": {
-    "status": "ok",
-    "warnings": []
-  }
+  ]
 }

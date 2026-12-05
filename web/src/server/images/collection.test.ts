@@ -1,13 +1,22 @@
 import { describe, expect, test } from "bun:test";
+import { eq } from "drizzle-orm";
 
+import {
+  cancelAnnotationRun,
+  createAnnotationRun,
+  nextAnnotationTask,
+} from "../annotation-runs/public";
+import { savePreview } from "../annotation-runs/tasks";
+import { addModelSamples, removeModelSamples } from "../corpus/public";
 import { createObservation } from "../experiments/observations";
 import { blobExists, listBlobs, putImmutableBlob } from "../infra/blobs/store";
+import { database } from "../infra/db/client";
+import { annotationPreviews } from "../infra/db/schema";
 import {
   assignImages,
   createExperiment,
   INOCULATED,
   observeImages,
-  reading,
   unitsOf,
 } from "../testing/experiments";
 import { imageBytes, imageDigest, storeTexts } from "../testing/images";
@@ -89,6 +98,7 @@ test("an unclear mark keeps no image alive", async () => {
 test("an experiment observation image is a garbage-collection root", async () => {
   const version = await trainedVersion("exp-gc");
   const experiment = await createExperiment({
+    modelId: version.modelId,
     name: "GC",
     inoculatedOn: INOCULATED,
     treatments: [{ name: "E", replicates: 1 }],
@@ -98,7 +108,6 @@ test("an experiment observation image is a garbage-collection root", async () =>
     experiment: experiment.id,
     observedOn: "2026-08-08",
     note: "",
-    ...reading(version),
   });
   await assignImages(experiment.id, observation.id, units, {
     "E-1": "gc-e1",
@@ -111,4 +120,36 @@ test("an experiment observation image is a garbage-collection root", async () =>
   expect(collected).toContain(loose!);
   expect(collected).not.toContain(kept);
   expect(await blobExists(imageBlobKey(kept))).toBeTrue();
+});
+
+test("a directly uploaded sample roots its image until removed from the model corpus", async () => {
+  const [digest] = await storeTexts(["gc-corpus-only"]);
+  const model = "seed-detector";
+  await addModelSamples({
+    model,
+    images: [{ digest: digest!, filename: "gc.jpg" }],
+  });
+  const later = new Date(Date.now() + 25 * 60 * 60 * 1000);
+  expect(await collectImages(later)).not.toContain(digest);
+  await removeModelSamples({ model, digests: [digest!] });
+  expect(await collectImages(later)).toContain(digest!);
+});
+
+test("a running annotation pins the image and cancels its previews before collection", async () => {
+  const [digest] = await storeTexts(["gc-cancelled"]);
+  const ref = { modelId: "seed-detector", digest: digest! };
+  const run = await createAnnotationRun({ ref, input: null, scope: null });
+  const { taskId } = await nextAnnotationTask(ref);
+  await savePreview(taskId, { instances: [] });
+  const previews = async () =>
+    (await database()).$count(
+      annotationPreviews,
+      eq(annotationPreviews.runId, run.id),
+    );
+  expect(await previews()).toBe(1);
+  const later = new Date(Date.now() + 25 * 3600000);
+  expect(await collectImages(later)).not.toContain(digest);
+  await cancelAnnotationRun(ref);
+  expect(await previews()).toBe(0);
+  expect(await collectImages(later)).toContain(digest);
 });

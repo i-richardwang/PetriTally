@@ -20,7 +20,7 @@ const FORM_ID = "observation";
 export function ObservationDialog({
   experiment,
   inoculatedOn,
-  models,
+  model,
   observation,
   observations,
   open,
@@ -28,7 +28,7 @@ export function ObservationDialog({
 }: {
   experiment: string;
   inoculatedOn: CalendarDay;
-  models: readonly Model[];
+  model: Model;
   observation: ExperimentObservation;
   observations: readonly ExperimentObservation[];
   open: boolean;
@@ -47,7 +47,7 @@ export function ObservationDialog({
       <EditObservationForm
         experiment={experiment}
         inoculatedOn={inoculatedOn}
-        models={models}
+        model={model}
         observation={observation}
         observations={observations}
         action={action}
@@ -60,7 +60,7 @@ export function ObservationDialog({
 function EditObservationForm({
   experiment,
   inoculatedOn,
-  models,
+  model,
   observation,
   observations,
   action,
@@ -68,7 +68,7 @@ function EditObservationForm({
 }: {
   experiment: string;
   inoculatedOn: CalendarDay;
-  models: readonly Model[];
+  model: Model;
   observation: ExperimentObservation;
   observations: readonly ExperimentObservation[];
   action: AsyncAction;
@@ -76,7 +76,6 @@ function EditObservationForm({
 }) {
   const [value, setValue] = useState<ObservationValue>(() => ({
     observedOn: observation.observedOn,
-    modelId: observation.modelId,
     countedClasses: observation.countedClasses,
     note: observation.note,
   }));
@@ -104,7 +103,7 @@ function EditObservationForm({
         taken={observations
           .filter((other) => other.id !== observation.id)
           .map((other) => other.observedOn)}
-        models={models}
+        model={model}
         disabled={action.busy}
       />
     </Form>

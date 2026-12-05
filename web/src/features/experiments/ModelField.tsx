@@ -4,23 +4,34 @@ import { Form } from "../../ui/kit/Form";
 import { Select } from "../../ui/kit/Select";
 import { modelName } from "../../ui/model-names";
 
+export type ModelOption = Pick<Model, "id" | "name"> & {
+  currentVersionId: string | null;
+};
+
 export function ModelField({
+  desc,
   disabled,
   models,
   value,
   onChange,
 }: {
+  desc?: string;
   disabled: boolean;
-  models: readonly Model[];
+  models: readonly ModelOption[];
   value: string;
   onChange: (modelId: string) => void;
 }) {
   return (
-    <Form.Field label={m.observation_model_label()} required>
+    <Form.Field desc={desc} label={m.model_label()} required>
       <Select
         disabled={disabled}
         options={models.map((model) => ({
-          label: modelName(model),
+          label: [
+            modelName(model),
+            !model.currentVersionId && m.exp_no_version(),
+          ]
+            .filter(Boolean)
+            .join(" · "),
           value: model.id,
         }))}
         value={value}

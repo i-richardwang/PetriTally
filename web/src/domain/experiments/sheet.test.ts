@@ -15,6 +15,9 @@ import {
 const experiment: Experiment = {
   id: "experiment",
   name: "Sheet",
+  modelId: "seed-detector",
+  pinnedVersionId: null,
+  archivedAt: null,
   plantMaterial: "",
   explantType: "",
   baseMedium: "",

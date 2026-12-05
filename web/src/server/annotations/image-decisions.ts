@@ -16,7 +16,7 @@ import type {
   AnnotationRef,
 } from "../../domain/annotation/schema";
 import { lockImage } from "../images/public";
-import { type Executor, transaction } from "../infra/db/client";
+import { type Executor, inTransaction, transaction } from "../infra/db/client";
 import {
   pendingImageOps,
   pendingImageScans,
@@ -28,7 +28,6 @@ import { observedBoxes, settleFullScans } from "./changesets";
 import { pendingConflict, refreshImagePendingConflicts } from "./conflicts";
 import {
   annotationDocument,
-  assertAnnotationBase,
   assertAnnotationRevision,
   settleEditedSuggestions,
 } from "./documents";
@@ -126,6 +125,7 @@ export async function decideImageSuggestions(
   ref: AnnotationRef,
   actor: string,
   decision: ImageDecision,
+  executor?: Executor,
 ) {
   const ids = new Set(decision.ids);
   if (
@@ -137,7 +137,7 @@ export async function decideImageSuggestions(
       decision.scope !== "focused")
   )
     throw new AnnotationConflictError("Select the exact suggestions to review");
-  return transaction(async (db) => {
+  return inTransaction(executor, async (db) => {
     await lockImage(ref.digest, db);
     const current = await canonical(ref, db);
     assertAnnotationRevision(current, decision.expectedRevisionId);
@@ -195,6 +195,25 @@ function scanRows(ref: AnnotationRef, changesetId: string, db: Executor) {
       ),
     )
     .orderBy(asc(changesetOps.position));
+}
+
+export async function scanProposal(
+  ref: AnnotationRef,
+  scan: Scan,
+  db: Executor,
+  existingRows?: ScanOp[],
+) {
+  const [base, rows] = await Promise.all([
+    observedBoxes(ref, scan.baseRevisionId, db),
+    existingRows ?? scanRows(ref, scan.changesetId, db),
+  ]);
+  return projectScan(
+    base,
+    rows
+      .filter(({ status }) => status === "pending" || status === "applied")
+      .map(({ delta }) => delta),
+    "human",
+  );
 }
 
 async function commitScan(
@@ -266,16 +285,15 @@ export async function confirmImageScan(
   actor: string,
   input: {
     changesetId: string;
-    scanOpIds: string[];
+    opIds: string[];
     instances: AnnotationInstance[];
-    base: AnnotationInstance[] | null;
-    revisionId: string | null;
+    expectedRevisionId: string | null;
   },
 ) {
   return transaction(async (db) => {
     await lockImage(ref.digest, db);
     const current = await canonical(ref, db);
-    assertAnnotationBase(current, input.base, input.revisionId);
+    assertAnnotationRevision(current, input.expectedRevisionId);
     const scan = (await pendingImageScans(ref, db)).find(
       ({ changesetId }) => changesetId === input.changesetId,
     );
@@ -283,22 +301,15 @@ export async function confirmImageScan(
       throw new AnnotationConflictError("The AI scan is no longer pending");
     const rows = await scanRows(ref, scan.changesetId, db);
     const pending = rows.filter(({ status }) => status === "pending");
-    const observed = new Set(input.scanOpIds);
+    const observed = new Set(input.opIds);
     if (
-      pending.length !== input.scanOpIds.length ||
+      pending.length !== input.opIds.length ||
       pending.some(({ id }) => !observed.has(id))
     )
       throw new AnnotationConflictError(
         "The AI suggestions changed. Refresh the image and review again.",
       );
-    const base = await observedBoxes(ref, scan.baseRevisionId, db);
-    const proposal = projectScan(
-      base,
-      rows
-        .filter(({ status }) => status === "pending" || status === "applied")
-        .map(({ delta }) => delta),
-      "human",
-    );
+    const proposal = await scanProposal(ref, scan, db, rows);
     const revisionId = await commitScan(
       ref,
       current,
@@ -354,6 +365,7 @@ export async function adoptClearImageSuggestions(
     await lockImage(ref.digest, db);
     let current = await canonical(ref, db);
     let pending = await pendingImageOps(ref, db);
+    let accepted = 0;
     const [scan] = await pendingImageScans(ref, db);
     const { classes } = await requireModel(ref.modelId, db);
     const clear = (row: PendingOp) =>
@@ -394,12 +406,13 @@ export async function adoptClearImageSuggestions(
             actor,
             db,
           );
+          accepted += rows.length || 1;
           current = await canonical(ref, db);
           pending = await pendingImageOps(ref, db);
         }
       }
     }
-    await applyPatches(
+    accepted += await applyPatches(
       ref,
       current,
       pending,
@@ -409,6 +422,11 @@ export async function adoptClearImageSuggestions(
       "protected",
     );
     await refreshImagePendingConflicts(ref, db);
-    return pendingOutcome(ref, db);
+    const outcome = await pendingOutcome(ref, db);
+    return {
+      ...outcome,
+      accepted,
+      skipped: outcome.remaining || Number(outcome.hasPendingScan),
+    };
   });
 }

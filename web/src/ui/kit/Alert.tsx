@@ -1,5 +1,6 @@
 import {
   ChevronRight,
+  Info,
   type LucideIcon,
   TriangleAlert,
   XCircle,
@@ -11,7 +12,7 @@ import { cn } from "./cn";
 import { Icon } from "./Icon";
 import { Snippet } from "./Snippet";
 
-type AlertType = "warning" | "error";
+type AlertType = "info" | "warning" | "error";
 
 interface AlertProps {
   action?: ReactNode;
@@ -23,11 +24,13 @@ interface AlertProps {
 
 const TONE = {
   error: "ui-alert-tone-error",
+  info: "ui-alert-tone-info",
   warning: "ui-alert-tone-warning",
 } satisfies Record<AlertType, string>;
 
 const TYPE_ICONS = {
   error: XCircle,
+  info: Info,
   warning: TriangleAlert,
 } satisfies Record<AlertType, LucideIcon>;
 

@@ -1,9 +1,6 @@
 export {
-  addBatchPhoto,
-  createPhotoBatch,
-  deletePhotoBatch,
-  listPhotoBatchOverviews,
-  photoBatchDetail,
+  addInboxPhoto,
+  listInboxPhotos,
   releasePlacedPhotos,
-  removeBatchPhoto,
-} from "./batches";
+  removeInboxPhotos,
+} from "./inbox";

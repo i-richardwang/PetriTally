@@ -4,9 +4,9 @@ import { expect, test } from "bun:test";
 
 import { observationCells } from "../../domain/experiments/cell-reading";
 import {
+  ExperimentModelConflictError,
   ManualReadingConflictError,
   ObservationConflictError,
-  ObservationModelCountsConflictError,
   ObservationNotFoundError,
   UnitConflictError,
   UnitNotFoundError,
@@ -19,7 +19,6 @@ import {
   assignImages,
   createExperiment,
   INOCULATED,
-  reading,
   unitSeries,
   unitsOf,
 } from "../testing/experiments";
@@ -28,7 +27,7 @@ import { seedDetectionResult } from "../testing/inference";
 import { trainedVersion } from "../testing/models";
 import { ultralyticsWorker as worker } from "../testing/workers";
 import { recordCultureEvents } from "./culture-events";
-import { deleteUnit } from "./design";
+import { deleteUnit, updateExperiment } from "./design";
 import { recordManualReadings } from "./manual-readings";
 import {
   createObservation,
@@ -39,6 +38,7 @@ import {
 test("a unit counted by hand has a number with no photograph, and the count outranks the photograph's", async () => {
   const version = await trainedVersion("exp-manual-counts");
   const experiment = await createExperiment({
+    modelId: version.modelId,
     name: "Transplanting counts",
     inoculatedOn: INOCULATED,
     treatments: [{ name: "A", replicates: 2 }],
@@ -48,14 +48,12 @@ test("a unit counted by hand has a number with no photograph, and the count outr
     experiment: experiment.id,
     observedOn: INOCULATED,
     note: "",
-    ...reading(version),
     countedClasses: ["ungerminated", "germinated"],
   });
   const day14 = await createObservation({
     experiment: experiment.id,
     observedOn: "2026-08-15",
     note: "",
-    ...reading(version),
     countedClasses: ["germinated"],
   });
   await assignImages(experiment.id, day0.id, units, { "A-1": "m-a1" });
@@ -156,6 +154,7 @@ test("a unit counted by hand has a number with no photograph, and the count outr
 test("a count answers the day's question in the model's classes", async () => {
   const version = await trainedVersion("exp-manual-classes");
   const experiment = await createExperiment({
+    modelId: version.modelId,
     name: "Manual classes",
     inoculatedOn: INOCULATED,
   });
@@ -164,7 +163,6 @@ test("a count answers the day's question in the model's classes", async () => {
     experiment: experiment.id,
     observedOn: INOCULATED,
     note: "",
-    ...reading(version),
   });
   const unit = units.get("A-1")!;
   await expect(
@@ -205,6 +203,7 @@ test("a count answers the day's question in the model's classes", async () => {
 test("a count is a record: it keeps its observation and unit, and holds a unit on the bench", async () => {
   const version = await trainedVersion("exp-manual-records");
   const experiment = await createExperiment({
+    modelId: version.modelId,
     name: "Manual records",
     inoculatedOn: INOCULATED,
     treatments: [{ name: "A", replicates: 2 }],
@@ -214,13 +213,11 @@ test("a count is a record: it keeps its observation and unit, and holds a unit o
     experiment: experiment.id,
     observedOn: "2026-08-08",
     note: "",
-    ...reading(version),
   });
   const day14 = await createObservation({
     experiment: experiment.id,
     observedOn: "2026-08-15",
     note: "",
-    ...reading(version),
     countedClasses: ["ungerminated", "germinated"],
   });
   const unit = units.get("A-1")!;
@@ -279,6 +276,7 @@ test("a count is a record: it keeps its observation and unit, and holds a unit o
 test("a new model cannot reinterpret existing manual counts", async () => {
   const version = await trainedVersion("manual-model-identity");
   const experiment = await createExperiment({
+    modelId: version.modelId,
     name: "Manual model identity",
     inoculatedOn: INOCULATED,
   });
@@ -287,7 +285,6 @@ test("a new model cannot reinterpret existing manual counts", async () => {
     experiment: experiment.id,
     observedOn: INOCULATED,
     note: "",
-    ...reading(version),
     countedClasses: ["ungerminated", "germinated"],
   });
   const other = await createModel({
@@ -301,25 +298,30 @@ test("a new model cannot reinterpret existing manual counts", async () => {
     readings: [{ unit, tally: { ungerminated: 4, germinated: 1 } }],
   });
   const update = {
+    name: experiment.name,
+    plantMaterial: experiment.plantMaterial,
+    explantType: experiment.explantType,
+    notes: experiment.notes,
+    baseMedium: experiment.baseMedium,
+    inoculatedOn: experiment.inoculatedOn,
+    countsUnclear: experiment.countsUnclear,
     experiment: experiment.id,
-    observation: observation.id,
-    observedOn: INOCULATED,
-    note: "",
     modelId: other.id,
-    countedClasses: other.classes,
   };
-  await expect(updateObservation(update)).rejects.toThrow(
-    ObservationModelCountsConflictError,
+  await expect(updateExperiment(update)).rejects.toThrow(
+    ExperimentModelConflictError,
   );
   const records = (await experimentRecordsDetail(experiment.id))!;
-  expect(records.observations[0]!.modelId).toBe(version.modelId);
+  expect(records.experiment.modelId).toBe(version.modelId);
   expect(records.manualReadings[0]!.tally).toEqual({
     ungerminated: 4,
     germinated: 1,
   });
   const recounted = await updateObservation({
-    ...update,
-    modelId: version.modelId,
+    experiment: experiment.id,
+    observation: observation.id,
+    observedOn: INOCULATED,
+    note: "",
     countedClasses: ["germinated"],
   });
   expect(recounted.countedClasses).toEqual(["germinated"]);
@@ -328,5 +330,12 @@ test("a new model cannot reinterpret existing manual counts", async () => {
     observation: observation.id,
     readings: [{ unit, tally: null }],
   });
-  expect((await updateObservation(update)).modelId).toBe(other.id);
+  await expect(updateExperiment(update)).rejects.toThrow(
+    ExperimentModelConflictError,
+  );
+  await deleteObservation({
+    experiment: experiment.id,
+    observation: observation.id,
+  });
+  expect((await updateExperiment(update)).modelId).toBe(other.id);
 });

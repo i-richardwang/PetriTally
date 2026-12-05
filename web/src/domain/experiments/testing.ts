@@ -1,3 +1,4 @@
+import { SEED_DETECTOR } from "../models/builtins";
 import { cellReading, type ObservationCells, unitDays } from "./cell-reading";
 import type { CultureEvent } from "./culture-events";
 import type {
@@ -12,14 +13,13 @@ import type { ExperimentObservation, ManualReading } from "./schema";
 export function observation(
   ordinal: number,
   counted = ["ungerminated", "germinated"],
-  modelId = "seed-detector",
 ): ExperimentObservation {
   return {
     id: `day-${ordinal}`,
     ordinal,
     observedOn: `2026-09-0${ordinal}`,
     note: "",
-    modelId,
+
     countedClasses: counted,
     hasRecords: true,
   };
@@ -73,9 +73,15 @@ export function records(
   overrides: Partial<ExperimentRecords> = {},
 ): ExperimentRecords {
   return {
+    model: SEED_DETECTOR,
+    defaultVersionId: null,
+    effectiveVersionId: null,
     experiment: {
       id: "experiment",
       name: "Experiment",
+      modelId: "seed-detector",
+      pinnedVersionId: null,
+      archivedAt: null,
       plantMaterial: "",
       explantType: "",
       baseMedium: "",

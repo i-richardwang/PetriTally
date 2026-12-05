@@ -15,7 +15,6 @@ import {
   annotationSchema,
 } from "../../domain/annotation/schema";
 import { assertInstanceClasses } from "../../domain/models/classes";
-import { canonicalJson } from "../../lib/json/canonical";
 import { lockImage, requireStoredImage } from "../images/public";
 import { type Executor, transaction } from "../infra/db/client";
 import {
@@ -44,35 +43,19 @@ export async function annotationDocument(
   return document;
 }
 
-export function assertAnnotationBase(
-  current: Awaited<ReturnType<typeof canonical>>,
-  base: AnnotationInstance[] | null,
-  revisionId?: string | null,
-) {
-  if (
-    (revisionId !== undefined &&
-      revisionId !== (current?.revisionId ?? null)) ||
-    canonicalJson(current?.document.instances ?? null) !== canonicalJson(base)
-  )
-    throw new AnnotationConflictError();
-}
-
 /** Edits under the image lock; explicit confirmation promotes a draft. */
 export async function storeAnnotation(
   ref: AnnotationRef,
   instances: AnnotationInstance[],
-  base: AnnotationInstance[] | null,
+  expectedRevisionId: string | null,
   actor = "workbench",
-  complete?: true,
-  options?: {
-    settleScanId?: string;
-    revisionId?: string | null;
-  },
+  complete = false,
+  settleScanId?: string,
 ) {
   return transaction(async (db) => {
     await lockImage(ref.digest, db);
     const current = await canonical(ref, db);
-    assertAnnotationBase(current, base, options?.revisionId);
+    assertAnnotationRevision(current, expectedRevisionId);
     const document = await annotationDocument(ref, instances, db);
     const diff = diffBoxes(
       current?.document.instances ?? [],
@@ -88,8 +71,8 @@ export async function storeAnnotation(
       Boolean(complete || current?.complete),
     );
     if (complete) await settleFullScans(ref, actor, db);
-    else if (options?.settleScanId)
-      await settleFullScans(ref, actor, db, { only: options.settleScanId });
+    else if (settleScanId)
+      await settleFullScans(ref, actor, db, { only: settleScanId });
     await settleEditedSuggestions(ref, diff, actor, db);
     await refreshImagePendingConflicts(ref, db);
     const { remaining, hasPendingScan } = await pendingOutcome(ref, db);
@@ -183,6 +166,7 @@ export async function insertImportedAnnotations(
   documents: readonly AnnotationDocument[],
   at: Date,
   db: Executor,
+  actor = "corpus-import",
 ): Promise<void> {
   for (const document of documents) {
     const ref = { modelId, digest: document.image.digest };
@@ -192,11 +176,11 @@ export async function insertImportedAnnotations(
       null,
       document,
       diffBoxes([], document.instances),
-      { actor: "dataset-import", source: "import" },
+      { actor, source: "import" },
       true,
       at,
     );
-    await settleFullScans(ref, "dataset-import", db);
+    await settleFullScans(ref, actor, db);
     await refreshImagePendingConflicts(ref, db);
   }
 }

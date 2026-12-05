@@ -1,51 +1,26 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 
+import { inboxPhotoSchema } from "../domain/photos/schema";
 import {
-  batchPhotoAdditionSchema,
-  batchPhotoRefSchema,
-  photoBatchRefSchema,
-  photoBatchRequestSchema,
-} from "../domain/photos/schema";
-import {
-  addBatchPhoto,
-  createPhotoBatch as createPhotoBatchService,
-  deletePhotoBatch,
-  listPhotoBatchOverviews,
-  photoBatchDetail,
-  removeBatchPhoto as removeBatchPhotoService,
+  addInboxPhoto,
+  listInboxPhotos,
+  removeInboxPhotos,
 } from "../server/photos/public";
 import { requireAccount } from "./access";
 
-export const getPhotoBatches = createServerFn({ method: "GET" }).handler(
-  async () => listPhotoBatchOverviews((await requireAccount()).id),
+export const getInboxPhotos = createServerFn({ method: "GET" }).handler(
+  async () => listInboxPhotos((await requireAccount()).id),
 );
-
-export const getPhotoBatchDetail = createServerFn({ method: "GET" })
-  .validator(photoBatchRefSchema)
+export const addPhoto = createServerFn({ method: "POST" })
+  .validator(inboxPhotoSchema)
   .handler(async ({ data }) =>
-    photoBatchDetail((await requireAccount()).id, data),
+    addInboxPhoto((await requireAccount()).id, data),
   );
-
-export const createPhotoBatch = createServerFn({ method: "POST" })
-  .validator(photoBatchRequestSchema)
+export const removePhotos = createServerFn({ method: "POST" })
+  .validator(
+    z.strictObject({ digests: z.array(inboxPhotoSchema.shape.digest).min(1) }),
+  )
   .handler(async ({ data }) =>
-    createPhotoBatchService((await requireAccount()).id, data),
-  );
-
-export const removePhotoBatch = createServerFn({ method: "POST" })
-  .validator(photoBatchRefSchema)
-  .handler(async ({ data }) =>
-    deletePhotoBatch((await requireAccount()).id, data),
-  );
-
-export const createBatchPhoto = createServerFn({ method: "POST" })
-  .validator(batchPhotoAdditionSchema)
-  .handler(async ({ data }) =>
-    addBatchPhoto((await requireAccount()).id, data),
-  );
-
-export const removeBatchPhoto = createServerFn({ method: "POST" })
-  .validator(batchPhotoRefSchema)
-  .handler(async ({ data }) =>
-    removeBatchPhotoService((await requireAccount()).id, data),
+    removeInboxPhotos((await requireAccount()).id, data.digests),
   );

@@ -1,9 +1,9 @@
 # Architecture
 
 SeedBuddy has four top-level components:
-- **`web/`**: Workbench UI, API server, PostgreSQL schema, Agent API, and MCP servers (TypeScript, React 19, TanStack Start, Bun).
-- **`src/seedctl/`**: Python Worker runtime, dataset transfer CLI, detectors, and training runner.
-- **`desktop/`**: Electron app wrapping the workbench UI and hosting a local personal Worker. Communicates strictly via HTTP, the `seedctl` CLI, and `status.json` (no shared imports).
+- **`web/`**: Workbench UI, API server, PostgreSQL schema, Agent API, and the MCP server (TypeScript, React 19, TanStack Start, Bun).
+- **`src/seedctl/`**: Python Worker runtime, corpus transfer CLI, detectors, and training runner.
+- **`desktop/`**: Electron app wrapping the workbench UI and hosting a local personal Worker. Uses HTTP and the `seedctl` host protocol. Hosted workers emit status transitions as JSON lines on stdout. The generated package and protocol contracts are shared across runtimes.
 - **`packages/seedbuddy/`**: Standalone Python CLI for photograph sorting and review (zero dependencies on `seedctl` or `web/`; pins its `dish-recipe.json` copy to `seedctl`'s via test).
 
 ## Web boundaries
@@ -22,19 +22,25 @@ See [Backend architecture](backend-architecture.md) for server rules.
 - Zod schemas in `web/src/domain/` are the single source of truth for UI forms, server validation, and generated Python JSON Schemas ([Wire contracts](backend-architecture.md#wire-contracts)).
 - Domain errors inherit `web/src/domain/errors.ts` with stable codes. Server Functions serialize expected refusals as `business_failure` for UI translation; HTTP/MCP adapters map them to protocol status codes.
 
+## Models, corpora and experiment versions
+
+The corpus module owns sample membership, tags and archive transfer. Training freezes confirmed samples and their assigned splits into content-addressed snapshots. Inference scheduling and version comparison use the same live validation benchmark.
+
+Each experiment uses its pinned version when present. An active experiment without a pin follows the model default. Archiving preserves the effective version, including the absence of a version. An archived experiment without a pin therefore stays versionless when a default is later selected. Reopening preserves a pin and lets an unpinned experiment follow the default again. Archive and model changes serialize with observation creation on the experiment row.
+
 ## Annotation lifetime
 
 - `ImageWorkbench` keeps one `ImageViewport` mounted across edits, saves, and conflicts (preserving layers, zoom, pan, and preview-to-full layering).
-- Edit lock is module-global: starts locked on page load and persists across image switches until reload.
+- An image initially opens locked when it has a canonical annotation and no pending review work. Other images open unlocked. An explicit lock choice applies across image switches until reload.
 - Drafts track the loaded base revision (`null` if unreviewed). Unedited drafts track live refreshes; once edited, saves send the base revision so external edits fail with a conflict without closing the draft.
-- Confirming an image (`Enter`) saves full coverage and settles pending whole-image AI scan proposals; `Mod+S` saves a partial draft only (or preserves full coverage on already-verified images).
+- Enter or Mod+S confirms an unverified image. Save draft preserves partial coverage. Whole-image confirmation submits the edited scan candidate with its observed revision and operation IDs.
 
 ## Python boundaries and execution identity
 
 - Python layer dependencies and cycle freedom are enforced by `scripts/check_architecture.py` (the authoritative layer graph).
-- **Runtime fingerprint** identifies execution code: traditional detection hashes all behavior-relevant source modules (checked by import-closure test); Ultralytics hashes the framework version plus adapter/contract/validator files.
+- The Worker reports one Ultralytics runtime fingerprint derived from its framework version and execution code.
 - **Artifact digest** identifies model weights and inference configuration ([`seedctl`](seedctl.md#training-and-model-delivery)).
 
 ## Database schema
 
-Startup applies forward migrations in `web/drizzle/` via [database bootstrap](backend-architecture.md#persistence-and-startup). Applied migrations are immutable.
+Startup applies forward migrations in `web/drizzle/` via [database bootstrap](backend-architecture.md#persistence-and-startup). Applied migrations are immutable. Managed and offline deliveries reference `training_records`. Managed records link to `training_snapshots` and `training_snapshot_images`. Offline records can also declare image digests in `training_record_train_images` before those images are uploaded. Retired versions retain their detection boxes and remain readable through existing experiment pins.

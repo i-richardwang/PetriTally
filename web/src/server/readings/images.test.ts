@@ -8,10 +8,9 @@ import { setCurrentVersion } from "../models/public";
 import { observeImages } from "../testing/experiments";
 import { resultFor } from "../testing/images";
 import { seedDetectionResult } from "../testing/inference";
-import { registerTrainedVersion, traditionalVersion } from "../testing/models";
+import { registerTrainedVersion, singleClassVersion } from "../testing/models";
 import {
   recordTestHeartbeat,
-  TEST_RUNTIME,
   testHeartbeat,
   ULTRALYTICS_RUNTIME,
 } from "../testing/workers";
@@ -20,15 +19,15 @@ import { readAnnotationReading, readReview } from "./images";
 test("a review shows the current version's detection and the stored annotation", async () => {
   const worker = await recordTestHeartbeat({
     ...testHeartbeat("review-worker"),
-    runtimes: [TEST_RUNTIME, ULTRALYTICS_RUNTIME],
+    runtime: ULTRALYTICS_RUNTIME,
   });
-  const baseline = await traditionalVersion("review-detector", "review-v1");
+  const baseline = await singleClassVersion("review-detector", "review-v1");
   const first = await observeImages("review v1", ["rv"], baseline);
   const next = await registerTrainedVersion(first.version.modelId, "review-v2");
   await observeImages("review v2", ["rv"], next);
   const digest = first.digests[0]!;
   const ref = { digest, modelId: first.version.modelId };
-  const older = await resultFor(first.version, "rv");
+  const older = await resultFor(first.version, "rv", ULTRALYTICS_RUNTIME);
   const newer = await resultFor(next, "rv", ULTRALYTICS_RUNTIME);
   await seedDetectionResult(
     { versionId: first.version.id, digest },

@@ -1,32 +1,72 @@
-import type { DatasetOverview } from "../datasets/read-model";
+import type { SampleOverview, TrainingReadiness } from "../corpus/read-model";
+import type { ModelTag } from "../corpus/schema";
 import type { TrainingRunOverview } from "../training/read-model";
 import type { Tally } from "./classes";
 import type { ModelRecords } from "./contracts";
 import type { Model, ModelVersion } from "./schema";
 
 export interface ModelOverview {
+  confirmed: number;
+  validation: number;
+  activeTraining: "queued" | "running" | null;
   model: Model;
   records: ModelRecords;
+  currentVersionId: string | null;
+  pendingAiImages: number;
 }
-export interface ModelDetail extends ModelOverview {
-  versions: VersionOverview[];
-  datasets: DatasetOverview[];
-  runs: TrainingRunOverview[];
-  aiReview: AiReviewSummary;
-}
+export const MODEL_TABS = [
+  "versions",
+  "samples",
+  "review",
+  "experiments",
+] as const;
+export type ModelTab = (typeof MODEL_TABS)[number];
 
-export interface AiReviewSummary {
-  batches: number;
-  pendingImages: number;
-  firstPendingImage: string | null;
+interface ModelHeader {
+  model: Model;
+  records: ModelRecords;
+  aiReview: { pendingImages: number };
 }
+export type ModelDetail<Review = unknown> = ModelHeader &
+  (
+    | ({ tab: "review" } & Review)
+    | {
+        tab: "versions";
+        versions: VersionOverview[];
+        tags: ModelTag[];
+        training: TrainingReadiness;
+        runs: TrainingRunOverview[];
+        confirmed: number;
+        activeExperimentsCount: number;
+      }
+    | {
+        tab: "samples";
+        samples: SampleOverview[];
+        tags: ModelTag[];
+        experiments: { id: string; name: string }[];
+        reviewedSinceLastRun: number;
+        confirmed: number;
+        confirmedTrain: number;
+        validation: number;
+        currentVersionId: string | null;
+      }
+    | {
+        tab: "experiments";
+        experiments: {
+          id: string;
+          name: string;
+          pinnedVersionId: string | null;
+          effectiveVersionId: string | null;
+          archivedAt: string | null;
+          units: number;
+          observations: number;
+        }[];
+      }
+  );
 
 export interface VersionOverview {
   version: ModelVersion;
-  training: {
-    runId: string;
-    images: number | null;
-  } | null;
+  trainingRunId: string | null;
   current: boolean;
   /** Null for the current version or versions without held-out validation images. */
   comparison: VersionComparison | null;
@@ -36,8 +76,7 @@ export type ComparedReading = Tally | "failed" | null;
 
 export interface ComparedImage {
   digest: string;
-  /** Null if the image was removed from its source dataset. */
-  dataset: { id: string; filename: string } | null;
+  filename: string;
   reviewed: Tally;
   candidate: ComparedReading;
   /** Always null when the model has no current version. */
@@ -67,6 +106,18 @@ export interface VersionComparison {
   } | null;
 }
 
-export interface VersionComparisonDetail extends VersionComparison {
+export interface VersionComparisonImages extends VersionComparison {
   images: ComparedImage[];
+}
+
+export interface VersionComparisonDetail extends VersionComparisonImages {
+  unknownTrainingOverlap: boolean;
+  impact: {
+    followingExperiments: {
+      id: string;
+      name: string;
+      unconfirmedPhotos: number;
+    }[];
+    unaffectedExperimentsCount: number;
+  };
 }

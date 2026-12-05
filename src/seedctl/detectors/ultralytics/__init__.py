@@ -1,6 +1,4 @@
 from seedctl.detectors.ultralytics.dataset import (
-    DEFAULT_SEED,
-    DEFAULT_VALIDATION_FRACTION,
     DatasetImage,
     export_dataset_images,
     export_yolo_dataset,
@@ -14,8 +12,6 @@ from seedctl.detectors.ultralytics.training import (
 )
 
 __all__ = [
-    "DEFAULT_SEED",
-    "DEFAULT_VALIDATION_FRACTION",
     "DatasetImage",
     "DetectionLosses",
     "EpochReport",

@@ -10,7 +10,6 @@ import {
 } from "../../domain/inference/errors";
 import { sameRuntimeDescriptor } from "../../domain/inference/schema";
 import { assertInstanceClasses } from "../../domain/models/classes";
-import { supportsRuntime } from "../../domain/models/schema";
 import type { Worker } from "../../domain/workers/schema";
 import { canonicalJson } from "../../lib/json/canonical";
 import { assertDocumentImage } from "../images/public";
@@ -25,7 +24,7 @@ function sameDocument(left: DetectionResult, right: DetectionResult): boolean {
 async function assertProducer(
   target: InferenceTarget,
   outcome: DetectionResult,
-  worker: Pick<Worker, "runtimes">,
+  worker: Pick<Worker, "runtime">,
   db: Executor,
 ): Promise<string[]> {
   const { producer } = outcome;
@@ -37,7 +36,6 @@ async function assertProducer(
   const [version] = await db
     .select({
       artifact: modelVersions.artifact,
-      artifactDigest: modelVersions.artifactDigest,
       classes: modelVersions.classes,
     })
     .from(modelVersions)
@@ -47,21 +45,12 @@ async function assertProducer(
       `Unknown model version: ${target.versionId}`,
     );
   }
-  if (version.artifactDigest !== producer.artifactDigest) {
+  if (version.artifact?.digest !== producer.artifactDigest) {
     throw new ProducerMismatchError(
       `Outcome was produced by an artifact ${target.versionId} does not have`,
     );
   }
-  if (!supportsRuntime(version.artifact, producer.runtime)) {
-    throw new ProducerMismatchError(
-      `Runtime ${producer.runtime.adapter} cannot execute ${version.artifact.kind} artifacts`,
-    );
-  }
-  if (
-    !worker.runtimes.some((runtime) =>
-      sameRuntimeDescriptor(runtime, producer.runtime),
-    )
-  ) {
+  if (!sameRuntimeDescriptor(worker.runtime, producer.runtime)) {
     throw new ProducerMismatchError(
       "Outcome was produced by a runtime the worker does not advertise",
     );
@@ -73,7 +62,7 @@ async function assertProducer(
 export async function storeInferenceOutcome(
   target: InferenceTarget,
   outcome: DetectionResult,
-  worker: Pick<Worker, "runtimes">,
+  worker: Pick<Worker, "runtime">,
   at: Date,
   db: Executor,
 ): Promise<void> {

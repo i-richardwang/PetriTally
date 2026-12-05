@@ -5,6 +5,7 @@ import getpass
 import json
 import sys
 from contextlib import redirect_stdout
+from dataclasses import replace
 from typing import Any, Protocol
 
 from seedctl.worker.host.launchd import (
@@ -16,6 +17,7 @@ from seedctl.worker.host.launchd import (
 from seedctl.worker.host.operations import (
     doctor_profile,
     preflight_profile,
+    probe_device,
     profile_summary,
     run_profile,
     tail_log,
@@ -118,6 +120,20 @@ def _doctor(args: argparse.Namespace) -> int:
     return 0
 
 
+def _probe_device(_args: argparse.Namespace) -> int:
+    with redirect_stdout(sys.stderr):
+        result = probe_device()
+    print(json.dumps(result))
+    return 0
+
+
+def _set_device(args: argparse.Namespace) -> int:
+    profile = replace(load_profile(args.profile), device=args.device)
+    profile.settings(args.profile)
+    save_profile(args.profile, profile)
+    return 0
+
+
 def _runtime(_args: argparse.Namespace) -> int:
     # Keep stdout reserved for the JSON host response; dependencies may print on import.
     with redirect_stdout(sys.stderr):
@@ -137,6 +153,15 @@ def add_worker_commands(commands: SubparserCollection) -> None:
         "runtime", help="Check the installed hosted runtime"
     )
     runtime.set_defaults(handler=_runtime)
+    worker_commands.add_parser(
+        "probe-device", help="Verify a CUDA or MPS training device"
+    ).set_defaults(handler=_probe_device)
+    bind = worker_commands.add_parser(
+        "set-device", help="Set a profile training device"
+    )
+    bind.add_argument("profile")
+    bind.add_argument("device")
+    bind.set_defaults(handler=_set_device)
     setup = worker_commands.add_parser(
         "setup", help="Create a Worker profile and start its service"
     )

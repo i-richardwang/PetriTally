@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { resourceIdSchema, sha256Schema } from "../identifiers/schema";
 import { timestampSchema } from "../time";
-import { externalDatasetSchema } from "../training/history";
+import { externalCorpusSchema } from "../training/history";
 import {
   detectionValidationSchema,
   trainingRecipeSchema,
@@ -12,26 +12,20 @@ import { inferenceSettingsSchema } from "./inference";
 import { MAX_MODEL_WEIGHTS_BYTES } from "./transfer";
 
 /** Executable settings supported by the Ultralytics adapter. Unsupported pipelines fail closed. */
-const bundleInferenceSchema = inferenceSettingsSchema.extend({
+export const bundleInferenceSchema = inferenceSettingsSchema.extend({
   imageSize: z.int().positive().max(8192),
   tileSize: z.int().positive().max(8192).optional(),
   maxDetections: z.int().positive().max(10000),
-  iou: z.literal(0.7),
 });
 
 export const bundleProvenanceSchema = z.strictObject({
-  dataset: externalDatasetSchema,
+  corpus: externalCorpusSchema,
   selectedEpoch: z.int().positive().nullable(),
   codeRevision: z.string().max(200).nullable(),
   effectiveParameters: z.record(
     z.string(),
     z.union([z.string(), z.number(), z.boolean(), z.null()]),
   ),
-  evaluation: z.strictObject({
-    description: z.string().min(1).max(4000),
-    calibration: z.string().min(1).max(4000),
-    metrics: z.record(z.string(), z.number()),
-  }),
 });
 
 /** Portable, immutable delivery document; weights are transferred separately as bytes. */

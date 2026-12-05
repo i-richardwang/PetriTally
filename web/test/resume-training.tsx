@@ -21,10 +21,10 @@ const { m } = await import("../src/paraglide/messages");
 type Run = import("../src/domain/training/schema").TrainingRun;
 
 const paused: Run = {
-  schemaVersion: 1,
+  kind: "managed",
   id: "train-run",
   modelId: "model",
-  datasetSnapshotId: "snapshot",
+  snapshotId: "snapshot",
   createdAt: "2026-08-28T00:00:00.000Z",
   attempt: 2,
   targetWorkerId: "gpu-1",
@@ -34,7 +34,6 @@ const paused: Run = {
   state: { status: "paused" },
 };
 const detail = (run: Run, workerId = "gpu-1") => ({
-  dataset: { id: "test", name: "Test", modelId: run.modelId },
   run,
   workers: [{ workerId, online: true, personal: false }],
 });
@@ -114,7 +113,7 @@ try {
     targetWorkerId: string | null = "gpu-1",
   ) => ({
     data: {
-      dataset: "test",
+      model: paused.modelId,
       runId: "train-run",
       attempt: 2,
       control: { action: "resume", targetWorkerId, restart },

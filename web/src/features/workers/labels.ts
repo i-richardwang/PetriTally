@@ -2,6 +2,7 @@ import type { WorkerPresence } from "../../domain/workers/presence";
 import type { WorkerActivity } from "../../domain/workers/schema";
 import { m } from "../../paraglide/messages";
 import type { StatusTone } from "../../ui/kit/Status";
+import { modelName } from "../../ui/model-names";
 
 const PRESENCE = {
   online: { label: m.worker_presence_online, tone: "success" },
@@ -23,7 +24,12 @@ export function workerPresenceTone(value: WorkerPresence): StatusTone {
 export function workerActivityLabel(activity: WorkerActivity): string {
   if (activity.kind === "training")
     return m.worker_activity_training({
-      dataset: activity.subject.datasetName,
+      scope:
+        activity.subject.scopeLabel ||
+        modelName({
+          id: activity.subject.modelId,
+          name: activity.subject.modelName,
+        }),
     });
   return activity.subject.filename === null
     ? m.worker_activity_inference_unnamed()

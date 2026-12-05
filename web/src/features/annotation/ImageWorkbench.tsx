@@ -6,6 +6,7 @@ import {
   type Review,
   sourceInstances,
 } from "../../domain/annotation/readings";
+import type { AnnotationInstance } from "../../domain/annotation/schema";
 import { tally } from "../../domain/models/classes";
 import type { Model } from "../../domain/models/schema";
 import { rejectScan } from "../../functions/changesets";
@@ -47,8 +48,14 @@ import {
   EditableBoxLayer,
   SuggestionLayer,
 } from "./box-layers";
+import { HoldBeforeButton } from "./HoldBeforeButton";
 import { ChecksSection, CountsSection, DetailsSection } from "./inspector";
-import { usePeekKey, useSaveKey, useWorkbenchKeys } from "./keys";
+import {
+  usePeekKey,
+  useReviewKeys,
+  useSaveKey,
+  useWorkbenchKeys,
+} from "./keys";
 import { standingStatus } from "./labels";
 import type { LayerKey } from "./layers";
 import { setEditLocked, useEditLocked } from "./lock";
@@ -62,7 +69,6 @@ interface ImageSubjectProps {
   model: Model;
   review: Review;
   unclear: boolean;
-
   onNext?: () => unknown;
   stepping?: boolean;
   compareDetection?: boolean;
@@ -109,6 +115,13 @@ export function ImageWorkbenchSkeleton({
 
 const NOTHING_DRAWN: ReadonlySet<LayerKey> = new Set();
 
+const BOXES_ONLY = new Set<LayerKey>(["boxes"]);
+function primaryCommand(confirm: boolean, dirty: boolean, next: boolean) {
+  if (confirm) return "confirm";
+  if (dirty) return "save";
+  if (next) return "next";
+}
+
 export function ImageSubject({
   model,
   review,
@@ -122,7 +135,21 @@ export function ImageSubject({
     () => new Set(["boxes", "checks"]),
   );
   const [detecting, setDetecting] = useState(compareDetection);
+  const [requestedDetection, setRequestedDetection] =
+    useState(compareDetection);
+  if (requestedDetection !== compareDetection) {
+    setRequestedDetection(compareDetection);
+    setDetecting(compareDetection);
+  }
   const [history, setHistory] = useState(false);
+  const [preview, setPreview] = useState<{
+    id: string;
+    instances: AnnotationInstance[];
+  } | null>(null);
+  const closeHistory = () => {
+    setHistory(false);
+    setPreview(null);
+  };
   const [before, setBefore] = useState(false);
   const [visit, setVisit] = useState<{ id: string; count: number } | null>(
     null,
@@ -131,26 +158,35 @@ export function ImageSubject({
   const decision = useAsyncAction();
   const peeking = usePeekKey();
   const drawn = peeking ? NOTHING_DRAWN : layers;
-  const initial = review.pendingScan?.initial ?? false;
+  const scan = review.pendingScan;
+  const redraw = Boolean(scan && !scan.initial);
+  const [comparing, setComparing] = useState(false);
   const extraPatches = review.pendingAi.filter((row) => !row.fullScan);
   const pending = review.pendingAi.length > 0 || review.pendingScan !== null;
   const locked = useEditLocked(!pending && review.annotation !== null);
-  const focused = !initial
+  const focused = !scan
     ? review.pendingAi.find((row) => row.id === visit?.id)
     : undefined;
   const focusedBeforeIds =
-    !initial && focused && focused.delta.before.length > 0
+    !scan && focused && focused.delta.before.length > 0
       ? new Set(focused.delta.before.map((box) => box.id))
       : undefined;
   const session = useImageSession({
     review,
     model,
-    locked,
+    locked: locked || history || (redraw && comparing),
     reviewing: !!focused,
   });
   const { standing, saving, instances } = session;
   const busy = saving || decision.busy;
-  const initialDraft = initial && session.origin === "pending";
+  const scanDraft = Boolean(scan && session.origin === "pending");
+  const scanMissing = Boolean(scanDraft && scan?.instances === null);
+  const redrawDraft = scanDraft && redraw;
+  useReviewKeys({ before: redrawDraft && !history ? setComparing : undefined });
+  const compare = redrawDraft && comparing;
+  const shownInstances =
+    preview?.instances ??
+    (compare ? (review.annotation?.instances ?? []) : instances);
   const showingBefore = before && !!focused;
   const revealImage = useRevealWorkbenchImage();
   const flagged = new Map(
@@ -164,7 +200,7 @@ export function ImageSubject({
         row.delta.after.map((box) => [box.id, canonicalJson(box)] as const),
       ),
   );
-  const checks = initialDraft
+  const checks = scanDraft
     ? instances.filter(
         (box) =>
           flagged.has(box.id) && flagged.get(box.id) === canonicalJson(box),
@@ -191,7 +227,7 @@ export function ImageSubject({
   };
 
   const dirty = standing === "edited";
-  const ready = !busy && !session.conflict;
+  const ready = !history && !busy && !session.conflict && !compare;
   const unverified = !review.complete;
   const status = standingStatus(standing);
   const detections = sourceInstances(review, "detection");
@@ -208,13 +244,13 @@ export function ImageSubject({
   };
   const save = () => confirm();
   const confirmWhole = () => confirm(true);
-  const rejectInitial = () =>
+  const rejectWholeScan = () =>
     confirmDestructive({
-      title: m.ai_reject_scan(),
+      title: redraw ? m.ai_reject_redraw() : m.ai_reject_scan(),
       content: dirty
         ? m.annotation_discard_description()
         : m.ai_reject_scan_description(),
-      confirmLabel: m.ai_reject_scan(),
+      confirmLabel: redraw ? m.ai_reject_redraw() : m.ai_reject_scan(),
       failure: m.ai_decision_failed(),
       onConfirm: async () => {
         if (!review.pendingScan) return;
@@ -232,8 +268,8 @@ export function ImageSubject({
       },
     });
   const loadDetections = () => {
-    if (!detections) return;
-    if (!review.annotation && !initial && !dirty) {
+    if (!ready || !detections) return;
+    if (!review.annotation && !scan && !dirty) {
       session.loadDetection(detections);
       return;
     }
@@ -248,29 +284,28 @@ export function ImageSubject({
       invalidate: false,
     });
   };
-  const primary = unverified
-    ? {
-        label: initialDraft
-          ? context.queue && onNext && extraPatches.length === 0
-            ? m.ai_confirm_next()
-            : m.ai_adopt_confirm()
-          : m.annotation_save_confirm(),
-        run: confirmWhole,
-      }
-    : dirty
-      ? { label: m.save_action(), run: save }
-      : onNext && !pending
-        ? { label: m.annotation_next_unreviewed(), run: onNext }
-        : undefined;
-  useWorkbenchKeys({
-    Enter:
-      primary && ready && !focused && (unverified || !dirty)
-        ? primary.run
-        : undefined,
-  });
-  useSaveKey(
-    ready ? (unverified ? confirmWhole : dirty ? save : undefined) : undefined,
+  const command = primaryCommand(
+    unverified || scanDraft,
+    dirty,
+    !!onNext && !pending,
   );
+  const actions = { confirm: confirmWhole, save, next: onNext };
+  const primary = command && actions[command];
+  const enabled = ready && !scanMissing;
+  const label =
+    command === "confirm"
+      ? scanDraft
+        ? context.queue && onNext && extraPatches.length === 0
+          ? m.ai_confirm_next()
+          : m.ai_adopt_confirm()
+        : m.annotation_save_confirm()
+      : command === "save"
+        ? m.save_action()
+        : m.annotation_next_unreviewed();
+  useWorkbenchKeys({
+    Enter: enabled && !focused && command !== "save" ? primary : undefined,
+  });
+  useSaveKey(enabled && command !== "next" ? primary : undefined);
 
   return (
     <>
@@ -289,23 +324,23 @@ export function ImageSubject({
           </Button>
         ) : null}
         {context.actions}
-        {initial ? (
-          <Button type="text" disabled={!ready} onClick={rejectInitial}>
-            {m.ai_reject_scan()}
+        {scan ? (
+          <Button type="text" disabled={!ready} onClick={rejectWholeScan}>
+            {redraw ? m.ai_reject_redraw() : m.ai_reject_scan()}
           </Button>
         ) : null}
         {primary ? (
           <Tooltip
-            hotkey={dirty && !unverified ? "mod+s" : "enter"}
+            hotkey={command === "save" ? "mod+s" : "enter"}
             placement="bottom"
           >
             <Button
               type="primary"
               loading={saving}
-              disabled={!ready}
-              onClick={primary.run}
+              disabled={!enabled}
+              onClick={primary}
             >
-              {primary.label}
+              {label}
             </Button>
           </Tooltip>
         ) : null}
@@ -315,7 +350,10 @@ export function ImageSubject({
             size="header"
             title={m.annotation_history()}
             tooltipProps={{ placement: "bottom" }}
-            onClick={() => setHistory(true)}
+            onClick={() => {
+              setComparing(false);
+              setHistory(true);
+            }}
           />
           {context.menu}
         </div>
@@ -325,12 +363,31 @@ export function ImageSubject({
           reference={review.ref}
           head={review.revisionId}
           dirty={dirty}
-          onClose={() => setHistory(false)}
+          previewId={preview?.id ?? null}
+          onPreview={setPreview}
+          onClose={closeHistory}
           onRestore={() => {
-            setHistory(false);
+            closeHistory();
             visitBox();
           }}
         />
+      ) : null}
+      {preview || redrawDraft ? (
+        <WorkbenchAlert>
+          <Alert
+            type="info"
+            title={preview ? m.history_preview_banner() : m.ai_redraw_compare()}
+            action={
+              preview ? (
+                <Button size="small" onClick={() => setPreview(null)}>
+                  {m.history_preview_exit()}
+                </Button>
+              ) : (
+                <HoldBeforeButton before={compare} onBefore={setComparing} />
+              )
+            }
+          />
+        </WorkbenchAlert>
       ) : null}
       {session.conflict ? (
         <WorkbenchAlert>
@@ -352,7 +409,10 @@ export function ImageSubject({
           <UnclearAlert />
         </WorkbenchAlert>
       ) : null}
-      <WorkbenchToolbar label={m.annotation_tools()} inert={busy}>
+      <WorkbenchToolbar
+        label={m.annotation_tools()}
+        inert={busy || history || compare}
+      >
         <ToolbarButton
           render={
             <ActionIcon
@@ -371,6 +431,7 @@ export function ImageSubject({
           <>
             <ToolbarSeparator />
             <EditTools
+              modelId={model.id}
               classes={model.classes}
               tally={tally(instances)}
               boxClass={session.boxClass}
@@ -386,9 +447,10 @@ export function ImageSubject({
       </WorkbenchToolbar>
       <WorkbenchInspector>
         <CountsSection
+          modelId={model.id}
           classes={model.classes}
           counted={context.counted ?? model.classes}
-          counts={tally(instances)}
+          counts={tally(shownInstances)}
         >
           {detections ? (
             <Flexbox gap={10} className="border-t pt-3">
@@ -409,8 +471,8 @@ export function ImageSubject({
                 block
                 size="small"
                 icon={Download}
-                type={review.annotation || initial ? "dashed" : "default"}
-                disabled={busy}
+                type={review.annotation || scan ? "dashed" : "default"}
+                disabled={!ready}
                 onClick={loadDetections}
               >
                 {m.annotation_load_detection()}
@@ -418,7 +480,7 @@ export function ImageSubject({
             </Flexbox>
           ) : null}
         </CountsSection>
-        {initial && review.validation ? (
+        {scan && review.validation ? (
           <WorkbenchSection>
             <Alert type="warning" title={m.ai_validation_warning()} />
           </WorkbenchSection>
@@ -426,11 +488,21 @@ export function ImageSubject({
         <ChecksSection
           review={review}
           checks={checks.length}
-          proposed={initialDraft ? instances.length : undefined}
+          proposed={scanDraft ? instances.length : undefined}
           at={checkAt < 0 ? null : checkAt}
           onStep={stepCheck}
         />
-        {!initial && pending ? (
+        {scan && extraPatches.length > 0 && (
+          <WorkbenchSection>
+            <Alert
+              type="info"
+              title={m.annotation_queued_patches({
+                count: extraPatches.length,
+              })}
+            />
+          </WorkbenchSection>
+        )}
+        {!scan && pending ? (
           <SuggestionReview
             review={review}
             classes={model.classes}
@@ -461,7 +533,7 @@ export function ImageSubject({
         controls={
           <LayerControls
             available={
-              initialDraft ? ["boxes", "ids", "checks"] : ["boxes", "ids"]
+              scanDraft ? ["boxes", "ids", "checks"] : ["boxes", "ids"]
             }
             layers={layers}
             onLayersChange={setLayers}
@@ -471,18 +543,27 @@ export function ImageSubject({
         <EditableBoxLayer
           image={review}
           classes={model.classes}
-          instances={instances}
-          layers={drawn}
-          panning={session.panning || busy || locked || showingBefore}
-          muted={pending && !initial}
+          instances={shownInstances}
+          layers={preview || compare ? BOXES_ONLY : drawn}
+          panning={
+            session.panning ||
+            busy ||
+            history ||
+            compare ||
+            locked ||
+            showingBefore
+          }
+          muted={!preview && pending && !scan}
           hiddenIds={
-            !showingBefore && focused?.op.type !== "flag"
+            !preview && !showingBefore && focused?.op.type !== "flag"
               ? focusedBeforeIds
               : undefined
           }
-          highlightedIds={showingBefore ? focusedBeforeIds : undefined}
+          highlightedIds={
+            !preview && showingBefore ? focusedBeforeIds : undefined
+          }
           activeClass={session.activeClass}
-          selectedId={session.selectedId}
+          selectedId={preview || compare ? null : session.selectedId}
           onSelect={(id) => {
             if (id) visitBox();
             session.setSelectedId(id);
@@ -490,14 +571,14 @@ export function ImageSubject({
           onClassChange={session.changeClass}
           onInstancesChange={session.replaceInstances}
         />
-        {!peeking && detecting && detections ? (
+        {!preview && !compare && !peeking && detecting && detections ? (
           <DetectionLayer
             image={review}
             classes={model.classes}
             instances={detections}
           />
         ) : null}
-        {!peeking && !initial && drawn.has("boxes") ? (
+        {!preview && !peeking && !scan && drawn.has("boxes") ? (
           <SuggestionLayer
             image={review}
             classes={model.classes}
@@ -506,7 +587,11 @@ export function ImageSubject({
             hideFocused={showingBefore}
           />
         ) : null}
-        <ChecksLayer image={review} checks={checks} layers={drawn} />
+        <ChecksLayer
+          image={review}
+          checks={checks}
+          layers={preview || compare ? NOTHING_DRAWN : drawn}
+        />
       </ImageViewport>
     </>
   );

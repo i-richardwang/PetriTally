@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
-import type { NamedDataset } from "../../domain/datasets/schema";
+import type { ModelTag } from "../../domain/corpus/schema";
 import type {
   BaselineDay,
   ExperimentObservationImageDetail,
@@ -29,13 +29,13 @@ import { useConfirmDestructive } from "../../ui/confirmDestructive";
 import { useNavigateAfterWrite } from "../../ui/hooks/useNavigateAfterWrite";
 import type { DropdownItem } from "../../ui/kit/DropdownMenu";
 import { toast } from "../../ui/kit/Toast";
-import { AddToDatasetDialog } from "../datasets/AddToDatasetDialog";
+import { AddSamplesDialog } from "../corpus/AddSamplesDialog";
 import { ReplaceObservationImageDialog } from "./ReplaceObservationImageDialog";
 import { UnitBaselineDialog } from "./UnitBaselineDialog";
 import { UnitDialog } from "./UnitDialog";
 import { unitTableSearch } from "./unit-table";
 
-type Action = "replace" | "edit" | "baseline" | "dataset";
+type Action = "replace" | "edit" | "baseline" | "corpus";
 
 export function UnitMenu({
   experiment,
@@ -45,7 +45,7 @@ export function UnitMenu({
   baselineDays,
   canRemove,
   image,
-  datasets,
+  tags,
   table,
 }: {
   experiment: string;
@@ -55,7 +55,7 @@ export function UnitMenu({
   baselineDays: ReadonlyMap<string, BaselineDay>;
   canRemove: boolean;
   image: ExperimentObservationImageDetail | null;
-  datasets: NamedDataset[];
+  tags: ModelTag[];
   table: UnitPageRequest;
 }) {
   const confirmDestructive = useConfirmDestructive();
@@ -72,10 +72,10 @@ export function UnitMenu({
       onClick: () => setOpen("replace"),
     });
     items.push({
-      key: "dataset",
+      key: "corpus",
       icon: FolderPlus,
-      label: m.dataset_add_menu(),
-      onClick: () => setOpen("dataset"),
+      label: m.corpus_add_menu(),
+      onClick: () => setOpen("corpus"),
     });
   }
   items.push({
@@ -173,10 +173,11 @@ export function UnitMenu({
             open={open === "replace"}
             onClose={close}
           />
-          <AddToDatasetDialog
-            open={open === "dataset"}
+          <AddSamplesDialog
+            model={image.model.id}
+            open={open === "corpus"}
             images={[image.ref]}
-            datasets={datasets}
+            tags={tags}
             onClose={close}
           />
         </>

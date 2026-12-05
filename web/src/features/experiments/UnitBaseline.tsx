@@ -14,7 +14,6 @@ const BASELINE_GAP_LABELS = {
   unread: m.unit_baseline_gap_unread,
   unclear: m.unit_baseline_gap_unclear,
   event: m.unit_baseline_gap_event,
-  model: m.unit_baseline_gap_model,
 } as const satisfies Record<BaselineGap, () => string>;
 
 export function baselineGapLabel(gap: BaselineGap): string {

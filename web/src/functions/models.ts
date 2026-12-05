@@ -1,5 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 
+import { MODEL_TABS } from "../domain/models/read-model";
 import {
   modelRefSchema,
   modelRequestSchema,
@@ -15,16 +17,31 @@ import {
 import {
   listModelOverviews,
   modelDetail,
+  modelOptions,
   versionComparisonDetail,
 } from "../server/queries/public";
+import { requireAccount } from "./access";
 
 export const getModels = createServerFn({ method: "GET" }).handler(() =>
   listModelOverviews(),
 );
 
 export const getModelDetail = createServerFn({ method: "GET" })
-  .validator(modelRefSchema)
-  .handler(({ data }) => modelDetail(data.model));
+  .validator(
+    modelRefSchema.extend({
+      tab: z.enum(MODEL_TABS).optional(),
+      task: z.uuid().optional(),
+    }),
+  )
+  .handler(async ({ data }) =>
+    modelDetail(
+      data.model,
+      (await requireAccount()).id,
+      undefined,
+      data.tab ?? "versions",
+      data.task,
+    ),
+  );
 
 export const getVersionComparison = createServerFn({ method: "GET" })
   .validator(modelVersionRefSchema)
@@ -47,3 +64,6 @@ export const removeModel = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     await deleteModel(data);
   });
+export const getModelOptions = createServerFn({ method: "GET" }).handler(() =>
+  modelOptions(),
+);

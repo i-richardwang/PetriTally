@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from seedctl.contracts import validation
-from seedctl.datasets.manifest import DatasetManifest
+from seedctl.corpus.manifest import CorpusManifest
 from seedctl.training.documents import TrainingClaim, TrainingSnapshot
 from seedctl.training.recipe import TrainingRecipe
 from seedctl.worker.inference_protocol import Assignment
@@ -37,17 +37,15 @@ def _fixture(name: str):
             _fixture("inference-assignment-yolo.json"),
         ),
         (
-            "dataset-manifest",
-            DatasetManifest.from_document,
-            _fixture("dataset-manifest.json"),
+            "corpus-manifest",
+            CorpusManifest.from_document,
+            _fixture("corpus-manifest.json"),
         ),
         (
             "training-snapshot",
             TrainingSnapshot.from_document,
             {
-                "schemaVersion": 1,
                 "id": "snapshot-one",
-                "datasetId": "dataset-one",
                 "modelId": "model-one",
                 "createdAt": "2026-08-27T00:00:00.000Z",
                 "classes": ["seed"],
@@ -89,10 +87,10 @@ def test_external_document_validates_only_its_enclosing_schema(
 
 @pytest.mark.parametrize("field", ["annotation", "detection"])
 def test_manifest_semantic_errors_preserve_nested_caller_context(field):
-    document = _fixture("dataset-manifest.json")
+    document = _fixture("corpus-manifest.json")
     document["images"][0][field]["instances"][0]["bbox"]["x"] = 99
     with pytest.raises(ValueError) as error:
-        DatasetManifest.from_document(document, "downloaded batch")
+        CorpusManifest.from_document(document, "downloaded batch")
     assert str(error.value) == (
         f"downloaded batch.images[0].{field}.instances[0].bbox exceeds image bounds"
     )
@@ -102,9 +100,7 @@ def test_snapshot_semantic_errors_preserve_nested_caller_context():
     annotation = _fixture("annotation.json")
     annotation["instances"] *= 2
     document = {
-        "schemaVersion": 1,
         "id": "snapshot-one",
-        "datasetId": "dataset-one",
         "modelId": "model-one",
         "createdAt": "2026-08-27T00:00:00.000Z",
         "classes": ["seed"],

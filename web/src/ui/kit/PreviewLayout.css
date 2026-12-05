@@ -1,17 +1,20 @@
-.ui-preview-media {
+.ui-preview-thumb {
   overflow: hidden;
-  display: flex;
+  display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: center;
 
-  aspect-ratio: 4 / 3;
-  border-radius: var(--radius-md);
+  inline-size: 36px;
+  block-size: 36px;
+  border: 1px solid var(--color-border-secondary);
+  border-radius: var(--radius-sm);
 
   background: var(--color-fill-quaternary);
 
   > img {
-    max-inline-size: 100%;
-    max-block-size: 100%;
-    object-fit: contain;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
   }
 }

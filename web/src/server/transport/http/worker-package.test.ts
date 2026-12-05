@@ -9,7 +9,7 @@ import {
 const content = new TextEncoder().encode("wheel bytes");
 const shipped = {
   id: "cd".repeat(32),
-  hostProtocol: 1,
+  hostProtocol: 2,
   python: "3.13.14",
   requirements: "pillow==12.3.0\n",
   filename: "seedctl-0.1.0-py3-none-any.whl",

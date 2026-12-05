@@ -9,19 +9,12 @@ DEPENDENCIES: dict[str, set[str]] = {
     "io": set(),
     "detector_contracts": {"contracts"},
     "image_geometry": {"contracts"},
-    "datasets": {"contracts", "detector_contracts", "io"},
+    "corpus": {"contracts", "detector_contracts", "io"},
     "training": {"contracts"},
-    "traditional": {
-        "detector_contracts",
-        "contracts",
-        "datasets",
-        "io",
-        "image_geometry",
-    },
     "ultralytics": {
         "detector_contracts",
         "contracts",
-        "datasets",
+        "corpus",
         "io",
         "image_geometry",
     },
@@ -31,7 +24,6 @@ DEPENDENCIES: dict[str, set[str]] = {
         "contracts",
         "training",
         "io",
-        "traditional",
         "ultralytics",
     },
     "host": {"worker", "io"},
@@ -40,8 +32,7 @@ DEPENDENCIES: dict[str, set[str]] = {
         "contracts",
         "models",
         "host",
-        "datasets",
-        "traditional",
+        "corpus",
         "ultralytics",
         "io",
         "training",
@@ -55,7 +46,6 @@ def owner(module: str) -> str:
         return "entry"
     suffix = module.removeprefix("seedctl.")
     for prefix, name in (
-        ("detectors.traditional", "traditional"),
         ("detectors.ultralytics", "ultralytics"),
         ("detectors", "detector_contracts"),
         ("worker.host", "host"),
@@ -165,7 +155,7 @@ def main() -> int:
         module = ".".join(parts[:-1] if parts[-1] == "__init__" else parts)
         if file.name == "__init__.py":
             packages.add(module)
-        sources[module] = file.read_text()
+        sources[module] = file.read_text(encoding="utf-8")
     errors = check_architecture(sources, packages)
     if errors:
         print("\n".join(errors))

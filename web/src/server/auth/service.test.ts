@@ -43,7 +43,7 @@ test("a CIMD public client completes OAuth through the pinned HTTPS transport", 
   // Isolate built-in network mocks from the auth server and other tests.
   const setup = new URL("../../../test/setup.ts", import.meta.url).pathname;
   const fixtures = new URL("../testing/auth.ts", import.meta.url).pathname;
-  const annotation = new URL("../transport/mcp/annotation.ts", import.meta.url)
+  const annotation = new URL("../transport/mcp/server.ts", import.meta.url)
     .pathname;
   const requests = new URL("../testing/mcp.ts", import.meta.url).pathname;
   const child = Bun.spawn(
@@ -118,15 +118,15 @@ test("a CIMD public client completes OAuth through the pinned HTTPS transport", 
       connections = 0;
       await import(${JSON.stringify(setup)});
       const { signInAs, authorizeMcpClient } = await import(${JSON.stringify(fixtures)});
-      const { serveAnnotationMcp } = await import(${JSON.stringify(annotation)});
+      const { serveMcp } = await import(${JSON.stringify(annotation)});
       const { modernRequest } = await import(${JSON.stringify(requests)});
       const { headers } = await signInAs("member");
       const { accessToken } = await authorizeMcpClient(headers, {
-        server: "annotation", clientId,
+        scope: "annotation", clientId,
       });
       assert.ok(connections > 0, "CIMD must fetch through the configured transport");
-      const response = await serveAnnotationMcp(modernRequest(
-        process.env.BETTER_AUTH_URL + "/api/annotation/mcp",
+      const response = await serveMcp(modernRequest(
+        process.env.BETTER_AUTH_URL + "/api/mcp",
         "tools/list", undefined, accessToken,
       ));
       assert.equal(response.status, 200, await response.text());

@@ -7,6 +7,7 @@ from typing import Any
 
 from seedctl.contracts.coverage import ImageCoverage, decode_coverage
 from seedctl.contracts.validation import outbound, validate_wire_contract
+from seedctl.io.http import require_success
 from seedctl.worker.model_store import ModelManifest
 from seedctl.worker.session import WorkerClient
 
@@ -58,17 +59,13 @@ class InferenceClient:
     def __init__(self, worker: WorkerClient) -> None:
         self.worker = worker
 
-    def identity(self, assignment: Assignment) -> dict[str, str | int]:
-        return {**self.worker.identity, "attempt": assignment.attempt}
-
     def claim(self) -> Assignment | None:
         response = self.worker.request(
             "POST",
             "api/worker/inference/claim",
-            json=self.worker.identity,
             deadline=time.monotonic() + 20,
         )
-        response.raise_for_status()
+        require_success(response)
         assignment = response.json()["assignment"]
         return None if assignment is None else Assignment.from_document(assignment)
 
@@ -78,21 +75,21 @@ class InferenceClient:
             f"api/worker/inference/model-versions/{version_id}/weights",
             deadline=deadline,
         )
-        response.raise_for_status()
+        require_success(response)
         return response.content
 
     def download(self, digest: str, deadline: float) -> bytes:
         response = self.worker.request(
             "GET", f"api/worker/inference/images/{digest}", deadline=deadline
         )
-        response.raise_for_status()
+        require_success(response)
         return response.content
 
     def renew(self, assignment: Assignment, deadline: float) -> dict[str, str]:
         response = self.worker.request(
             "POST",
             f"api/worker/inference/claims/{assignment.version_id}/{assignment.image}/lease",
-            json=self.identity(assignment),
+            headers=self.worker.lease_headers(assignment.attempt),
             deadline=deadline,
         )
         self.worker.require_current_session(response)
@@ -108,7 +105,7 @@ class InferenceClient:
         response = self.worker.request(
             "PUT",
             f"api/worker/inference/results/{assignment.version_id}/{assignment.image}",
-            params=self.identity(assignment),
+            headers=self.worker.lease_headers(assignment.attempt),
             json=document,
             deadline=deadline,
         )
@@ -120,8 +117,8 @@ class InferenceClient:
         response = self.worker.request(
             "POST",
             f"api/worker/inference/claims/{assignment.version_id}/{assignment.image}/fail",
+            headers=self.worker.lease_headers(assignment.attempt),
             json={
-                **self.identity(assignment),
                 "failure": {"code": code, "message": message[:2000] or code},
             },
             deadline=deadline,

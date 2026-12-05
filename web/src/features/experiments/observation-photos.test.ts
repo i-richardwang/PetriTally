@@ -2,9 +2,9 @@ import { test } from "bun:test";
 
 import { expectIsolatedRun } from "../../../test/isolated";
 
-test("observation forms cannot submit a batch still being loaded or checked", () =>
+test("observation forms cannot submit an inbox photo still being checked", () =>
   expectIsolatedRun(
     "test/observation-photos.tsx",
     [],
-    "batch submission is gated",
+    "inbox submission is gated",
   ));

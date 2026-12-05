@@ -64,7 +64,7 @@ test("the model's instructions and region are frozen into the run definition", a
   expect(definition.config).toEqual({
     area: "image",
     classes: ["ungerminated", "germinated"],
-    rules: annotation.instructions,
+    instructions: annotation.instructions,
     coreSize: 16,
     halo: 8,
     displayScale: 4,

@@ -187,7 +187,7 @@ function serve(): void {
           signal,
         ),
       bindDevice: (name, device, signal) =>
-        bindTrainingDevice(runtime.directory, home, name, device, signal),
+        bindTrainingDevice(runtime.seedctl, home, name, device, signal),
       enroll: (name, signal) => enroll(sessionFetch, server, name, signal),
       configure: (name, token, device, signal) =>
         worker.configure(name, server, token, device?.id ?? "mps", signal),

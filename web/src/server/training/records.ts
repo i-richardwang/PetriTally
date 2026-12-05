@@ -11,6 +11,7 @@ import { trainingJobs, trainingRecords } from "../infra/db/schema";
 
 export const jobFields = {
   ...getTableColumns(trainingJobs),
+  snapshotId: trainingRecords.snapshotId,
   createdAt: trainingRecords.createdAt,
   recipe: trainingRecords.recipe,
 };
@@ -24,6 +25,7 @@ export function selectTrainingJob(db: Executor) {
 
 export function toTrainingRun(
   row: typeof trainingJobs.$inferSelect & {
+    snapshotId: string | null;
     createdAt: Date;
     recipe: TrainingRecipe;
   },
@@ -50,10 +52,11 @@ export function toTrainingRun(
     }
   })();
   return trainingRunSchema.parse({
-    schemaVersion: 1,
+    kind: "managed",
+
     id: row.id,
     modelId: row.modelId,
-    datasetSnapshotId: row.datasetSnapshotId,
+    snapshotId: row.snapshotId,
     createdAt: row.createdAt.toISOString(),
     attempt: row.attempt,
     targetWorkerId: row.targetWorkerId,
@@ -71,22 +74,25 @@ export function toTrainingRecord(
   if (job)
     return {
       kind: "managed",
+      scopeLabel: job.scopeLabel,
       run: toTrainingRun({
         ...job,
+        snapshotId: record.snapshotId,
         createdAt: record.createdAt,
         recipe: record.recipe,
       }),
     };
-  if (!record.externalDataset)
+  if (!record.externalCorpus)
     throw new Error("Managed training record has no job");
   return {
     kind: "offline",
     run: {
+      kind: "offline",
       id: record.id,
       modelId: record.modelId,
       createdAt: record.createdAt.toISOString(),
       recipe: record.recipe,
-      externalDataset: record.externalDataset,
+      externalCorpus: record.externalCorpus,
     },
   };
 }

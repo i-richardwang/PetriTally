@@ -7,12 +7,11 @@ import { authorizeMcpClient, signInAs } from "../../testing/auth";
 import { createDpopKey } from "../../testing/dpop";
 import { modernRequest, requestEras } from "../../testing/mcp";
 import { guardMcpRequest, serveAuthorized } from "./access";
-import { serveAnnotationMcp } from "./annotation";
-import { serveExperimentsMcp } from "./experiments";
+import { serveMcp } from "./server";
 
 describe("MCP request guard", () => {
   const request = (hostname: string, origin?: string): Request =>
-    new Request(`http://${hostname}/api/experiments/mcp`, {
+    new Request(`http://${hostname}/api/mcp`, {
       method: "POST",
       headers: {
         Host: hostname,
@@ -31,7 +30,7 @@ describe("MCP request guard", () => {
   });
 
   test("a missing or foreign Host is rejected", () => {
-    const missing = new Request("http://localhost/api/experiments/mcp", {
+    const missing = new Request("http://localhost/api/mcp", {
       method: "POST",
     });
     expect(guardMcpRequest(missing)?.status).toBe(403);
@@ -67,12 +66,11 @@ describe("MCP OAuth request lifecycle", () => {
         const key = await createDpopKey();
         const otherKey = await createDpopKey();
         const { accessToken } = await authorizeMcpClient(headers, {
-          server,
+          scope: server,
           dpop: key,
         });
-        const endpoint = `${process.env.BETTER_AUTH_URL}/api/${server}/mcp`;
-        const serve =
-          server === "experiments" ? serveExperimentsMcp : serveAnnotationMcp;
+        const endpoint = `${process.env.BETTER_AUTH_URL}/api/mcp`;
+        const serve = serveMcp;
         const call = async (proof?: string) => {
           const request = makeRequest(endpoint, "tools/list");
           request.headers.set("authorization", `DPoP ${accessToken}`);
@@ -103,17 +101,6 @@ describe("MCP OAuth request lifecycle", () => {
         expect((await call(proof)).status).toBe(200);
         expect((await call(proof)).status).toBe(401);
 
-        const otherEndpoint = `${process.env.BETTER_AUTH_URL}/api/${server === "experiments" ? "annotation" : "experiments"}/mcp`;
-        const otherRequest = makeRequest(otherEndpoint, "tools/list");
-        otherRequest.headers.set("authorization", `DPoP ${accessToken}`);
-        otherRequest.headers.set(
-          "dpop",
-          await key.proof(otherEndpoint, accessToken),
-        );
-        const otherServe =
-          server === "experiments" ? serveAnnotationMcp : serveExperimentsMcp;
-        expect((await otherServe(otherRequest)).status).toBe(401);
-
         const [client] = await listMcpClients(user.id);
         await disconnectMcpClient(user.id, client!.id);
         expect(
@@ -126,10 +113,9 @@ describe("MCP OAuth request lifecycle", () => {
   test("each accepted request uses the handler supplied by its caller", async () => {
     const { headers } = await signInAs("member");
     const { accessToken } = await authorizeMcpClient(headers);
-    const endpoint = `${process.env.BETTER_AUTH_URL}/api/experiments/mcp`;
+    const endpoint = `${process.env.BETTER_AUTH_URL}/api/mcp`;
     for (const label of ["first", "second"]) {
       const response = await serveAuthorized(
-        "experiments",
         modernRequest(endpoint, "tools/list", undefined, accessToken),
         { fetch: async () => Response.json({ label }) },
       );
@@ -147,16 +133,16 @@ describe("MCP OAuth request lifecycle", () => {
         "--eval",
         `
       const { serveAuthorized } = await import(${JSON.stringify(accessPath)});
-      const request = () => new Request(process.env.BETTER_AUTH_URL + "/api/experiments/mcp");
+      const request = () => new Request(process.env.BETTER_AUTH_URL + "/api/mcp");
       const handle = async () => new Response("unexpected");
       try {
-        await serveAuthorized("experiments", request(), handle);
+        await serveAuthorized(request(), handle);
         throw new Error("Expected initialization to fail");
       } catch (error) {
         if (!error.message.includes("Database is not configured")) throw error;
       }
       await import(${JSON.stringify(setupPath)});
-      const response = await serveAuthorized("experiments", request(), handle);
+      const response = await serveAuthorized(request(), handle);
       if (response.status !== 401) throw new Error("Expected an OAuth challenge after recovery");
       process.exit(0);
     `,
@@ -178,10 +164,8 @@ describe("MCP OAuth request lifecycle", () => {
 
 describe("MCP API keys", () => {
   for (const server of ["experiments", "annotation"] as const) {
-    const other = server === "experiments" ? "annotation" : "experiments";
-    const endpoint = () => `${process.env.BETTER_AUTH_URL}/api/${server}/mcp`;
-    const serve =
-      server === "experiments" ? serveExperimentsMcp : serveAnnotationMcp;
+    const endpoint = () => `${process.env.BETTER_AUTH_URL}/api/mcp`;
+    const serve = serveMcp;
 
     test.each(requestEras)(
       `${server} opens to a key holding its scope until the key is revoked (%s)`,
@@ -200,22 +184,6 @@ describe("MCP API keys", () => {
         expect((await call()).status).toBe(401);
       },
     );
-
-    test(`${server} challenges a key issued for another surface`, async () => {
-      const { user } = await signInAs("member");
-      const key = await issueApiKey(user.id, {
-        name: "Elsewhere",
-        scopes: [other, "transfer"],
-        expiresInDays: null,
-      });
-      const response = await serve(
-        modernRequest(endpoint(), "tools/list", undefined, key.secret),
-      );
-      expect(response.status).toBe(401);
-      expect(response.headers.get("www-authenticate")).toContain(
-        `/.well-known/oauth-protected-resource/api/${server}/mcp`,
-      );
-    });
 
     test(`${server} refuses the key of a suspended account`, async () => {
       const admin = await signInAs("admin");

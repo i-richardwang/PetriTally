@@ -1,9 +1,8 @@
 {
   "run": {
-    "schemaVersion": 1,
     "id": "train-one",
     "modelId": "seed-detector",
-    "datasetSnapshotId": "snapshot-one",
+    "snapshotId": "snapshot-one",
     "createdAt": "2026-08-27T00:00:00.000Z",
     "attempt": 1,
     "recipe": {
@@ -41,6 +40,7 @@
     },
     "targetWorkerId": null,
     "lastProgressAt": null,
-    "checkpoint": null
+    "checkpoint": null,
+    "kind": "managed"
   }
 }

@@ -20,8 +20,9 @@ import {
   TableRow,
 } from "../../ui/kit/Table";
 import { TextLink } from "../../ui/kit/TextLink";
+import { modelName } from "../../ui/model-names";
 import { formatCount } from "../../ui/numbers";
-import { joinFacts } from "./copy";
+import { bindingLabel, joinFacts } from "./copy";
 
 function searchable({ experiment }: ExperimentOverview): string {
   return [
@@ -80,6 +81,7 @@ export function ExperimentsTable({
       <TableHeader>
         <tr>
           <TableHead>{m.experiment_column_experiment()}</TableHead>
+          <TableHead>{m.model_label()}</TableHead>
           <TableHead>{m.experiment_column_material()}</TableHead>
           <TableHead>{m.base_medium_label()}</TableHead>
           <TableHead>{m.inoculated_label()}</TableHead>
@@ -97,7 +99,15 @@ export function ExperimentsTable({
       </TableHeader>
       <TableBody>
         {shown.map(
-          ({ experiment, treatments, units, observations, lastObservedOn }) => {
+          ({
+            model,
+            effectiveVersionId,
+            experiment,
+            treatments,
+            units,
+            observations,
+            lastObservedOn,
+          }) => {
             const material = joinFacts(
               [experiment.plantMaterial, experiment.explantType].filter(
                 Boolean,
@@ -117,6 +127,15 @@ export function ExperimentsTable({
                   >
                     {experiment.name}
                   </TextLink>
+                </TableCell>
+                <TableCell cellLabel={m.model_label()}>
+                  {joinFacts([
+                    modelName(model),
+                    bindingLabel(
+                      experiment.pinnedVersionId,
+                      effectiveVersionId,
+                    ),
+                  ])}
                 </TableCell>
                 <TableCell cellLabel={m.experiment_column_material()}>
                   {material || <Absent />}

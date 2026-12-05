@@ -8,17 +8,17 @@ import { revokeUserSessions, setUserStatus } from "../../auth/users";
 import { agentHeaders, authorizeMcpClient, signInAs } from "../../testing/auth";
 import { legacyRequest, modernRequest, rpcMessage } from "../../testing/mcp";
 import { enrollWorker } from "../../workers/public";
-import { serveExperimentsMcp } from "./experiments";
+import { serveMcp } from "./server";
 
 async function rpc(method: string, params?: unknown): Promise<unknown> {
   const request = modernRequest(
-    `${process.env.BETTER_AUTH_URL}/api/experiments/mcp`,
+    `${process.env.BETTER_AUTH_URL}/api/mcp`,
     method,
     params as Record<string, unknown> | undefined,
   );
   for (const [key, value] of await agentHeaders())
     request.headers.set(key, value);
-  const response = await serveExperimentsMcp(request);
+  const response = await serveMcp(request);
   expect(response.status).toBe(200);
   return (await rpcMessage(response)).result;
 }
@@ -58,6 +58,7 @@ describe("experiment MCP surface", () => {
     const created = (await rpc("tools/call", {
       name: "create-experiment",
       arguments: {
+        model: "seed-detector",
         name: `Transient ${crypto.randomUUID()}`,
         inoculatedOn: "2026-09-02",
         treatments: [{ name: "T1", replicates: 1 }],
@@ -88,6 +89,7 @@ describe("experiment MCP surface", () => {
     const params = {
       name: "create-experiment",
       arguments: {
+        model: "seed-detector",
         name,
         inoculatedOn: "2026-09-02",
         treatments: [{ name: "T1", replicates: 1 }],
@@ -103,12 +105,10 @@ describe("experiment MCP surface", () => {
 });
 
 describe("experiment MCP authorization", () => {
-  const endpoint = () => `${process.env.BETTER_AUTH_URL}/api/experiments/mcp`;
+  const endpoint = () => `${process.env.BETTER_AUTH_URL}/api/mcp`;
 
   const call = (token?: string): Promise<Response> =>
-    serveExperimentsMcp(
-      modernRequest(endpoint(), "tools/list", undefined, token),
-    );
+    serveMcp(modernRequest(endpoint(), "tools/list", undefined, token));
 
   test("a request without a token is challenged toward the resource metadata", async () => {
     const response = await call();
@@ -116,13 +116,13 @@ describe("experiment MCP authorization", () => {
     const challenge = response.headers.get("www-authenticate") ?? "";
     expect(challenge).toContain("Bearer");
     expect(challenge).toContain(
-      `${process.env.BETTER_AUTH_URL}/.well-known/oauth-protected-resource/api/experiments/mcp`,
+      `${process.env.BETTER_AUTH_URL}/.well-known/oauth-protected-resource/api/mcp`,
     );
   });
 
   test("the resource metadata names this workbench as the authorization server", async () => {
     const response = await fetch(
-      `${process.env.BETTER_AUTH_URL}/.well-known/oauth-protected-resource/api/experiments/mcp`,
+      `${process.env.BETTER_AUTH_URL}/.well-known/oauth-protected-resource/api/mcp`,
     );
     expect(response.status).toBe(200);
     const metadata = (await response.json()) as {
@@ -149,7 +149,7 @@ describe("experiment MCP authorization", () => {
     expect(client).toMatchObject({
       clientId,
       name: "Claude on the bench",
-      servers: ["experiments"],
+      scopes: ["experiments"],
     });
 
     const other = await signInAs("member");
@@ -182,7 +182,7 @@ describe("experiment MCP authorization", () => {
 
   test("a tool call acts for the account its credential belongs to", async () => {
     const offered = async (token: string) => {
-      const response = await serveExperimentsMcp(
+      const response = await serveMcp(
         modernRequest(
           endpoint(),
           "tools/call",
@@ -201,12 +201,17 @@ describe("experiment MCP authorization", () => {
     const other = await signInAs("member");
     await enrollWorker("mcp-laptop", owner.user.id);
 
-    const { accessToken } = await authorizeMcpClient(owner.headers);
+    const { accessToken } = await authorizeMcpClient(owner.headers, {
+      scope: "models",
+    });
     expect(await offered(accessToken)).toEqual([
       { workerId: "mcp-laptop", online: false, personal: true },
     ]);
     expect(
-      await offered((await authorizeMcpClient(other.headers)).accessToken),
+      await offered(
+        (await authorizeMcpClient(other.headers, { scope: "models" }))
+          .accessToken,
+      ),
     ).toEqual([]);
   });
 
@@ -217,10 +222,10 @@ describe("experiment MCP authorization", () => {
 });
 
 test("legacy initialization negotiates tools without creating a session", async () => {
-  const endpoint = () => `${process.env.BETTER_AUTH_URL}/api/experiments/mcp`;
+  const endpoint = () => `${process.env.BETTER_AUTH_URL}/api/mcp`;
   const { headers } = await signInAs("member");
   const { accessToken } = await authorizeMcpClient(headers);
-  const initialized = await serveExperimentsMcp(
+  const initialized = await serveMcp(
     legacyRequest(
       endpoint(),
       "initialize",
@@ -238,7 +243,7 @@ test("legacy initialization negotiates tools without creating a session", async 
     protocolVersion: "2025-06-18",
     capabilities: { tools: {} },
   });
-  const notified = await serveExperimentsMcp(
+  const notified = await serveMcp(
     legacyRequest(
       endpoint(),
       "notifications/initialized",
@@ -247,7 +252,7 @@ test("legacy initialization negotiates tools without creating a session", async 
     ),
   );
   expect(notified.status).toBe(202);
-  const listed = await serveExperimentsMcp(
+  const listed = await serveMcp(
     legacyRequest(endpoint(), "tools/list", undefined, accessToken),
   );
   expect(listed.status).toBe(200);
@@ -255,8 +260,13 @@ test("legacy initialization negotiates tools without creating a session", async 
     (await rpcMessage(listed)).result.tools
       .map((tool: { name: string }) => tool.name)
       .sort(),
-  ).toEqual([...agentOperations.keys()].sort());
-  const called = await serveExperimentsMcp(
+  ).toEqual(
+    [...agentOperations.values()]
+      .filter((op) => op.scopes.includes("experiments"))
+      .map((op) => op.name)
+      .sort(),
+  );
+  const called = await serveMcp(
     legacyRequest(
       endpoint(),
       "tools/call",
@@ -268,7 +278,7 @@ test("legacy initialization negotiates tools without creating a session", async 
   const result = (await rpcMessage(called)).result;
   expect(result.isError).toBeFalsy();
   expect(result.structuredContent).toBeDefined();
-  const unauthenticated = await serveExperimentsMcp(
+  const unauthenticated = await serveMcp(
     legacyRequest(endpoint(), "initialize", {
       protocolVersion: "2025-06-18",
       capabilities: {},

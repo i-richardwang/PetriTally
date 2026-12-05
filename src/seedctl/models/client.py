@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Any
 
 from seedctl.contracts.validation import outbound
-from seedctl.io.http import authorized_client
+from seedctl.io.http import authorized_client, require_success
 
 
 class WorkbenchClient:
@@ -15,7 +15,7 @@ class WorkbenchClient:
     def call(self, operation: str, arguments: dict[str, Any]) -> Any:
         with authorized_client(self.server, self.token, timeout=120) as client:
             response = client.post(f"api/agent/{operation}", json=arguments)
-        response.raise_for_status()
+        require_success(response)
         return response.json()["result"]
 
     def import_bundle(
@@ -51,7 +51,7 @@ class WorkbenchClient:
                     "Content-Length": str(weights.stat().st_size),
                 },
             )
-        response.raise_for_status()
+        require_success(response)
         return self.call(
             "register-model-upload",
             {

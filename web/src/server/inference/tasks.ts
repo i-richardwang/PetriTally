@@ -11,7 +11,11 @@ import {
   snapshot,
   transaction,
 } from "../infra/db/client";
-import { inferenceAttempts, inferenceTasks } from "../infra/db/schema";
+import {
+  inferenceAttempts,
+  inferenceTasks,
+  modelVersions,
+} from "../infra/db/schema";
 import { leaseIsHeld } from "../workers/public";
 import { materializeInferenceDemand } from "./demand";
 import { INFERENCE_MAX_ATTEMPTS, retryDelaySeconds } from "./policy";
@@ -206,6 +210,11 @@ export async function retryInferenceTask(
         finishedAt: null,
         error: null,
       })
-      .where(taskKey(target));
+      .where(
+        and(
+          taskKey(target),
+          sql`exists (select 1 from ${modelVersions} where ${modelVersions.id} = ${target.versionId} and ${modelVersions.artifact} is not null)`,
+        ),
+      );
   });
 }

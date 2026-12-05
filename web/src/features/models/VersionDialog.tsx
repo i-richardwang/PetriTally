@@ -23,7 +23,8 @@ import { updateCurrentVersion } from "../../functions/models";
 import { m } from "../../paraglide/messages";
 import { FormDialog } from "../../ui/FormDialog";
 import { useAsyncAction } from "../../ui/hooks/useAsyncAction";
-import { IdentifierName } from "../../ui/IdentifierName";
+import { Alert } from "../../ui/kit/Alert";
+import { Block } from "../../ui/kit/Block";
 import { CopyButton } from "../../ui/kit/CopyButton";
 import { Flexbox } from "../../ui/kit/Flex";
 import { Form } from "../../ui/kit/Form";
@@ -105,6 +106,18 @@ function VersionSession({
   const label = identifierLabel(version.id);
   const unfound = unfoundClasses(model.classes, version.classes);
 
+  if (!version.artifact)
+    return (
+      <FormDialog
+        open={open}
+        onClose={onClose}
+        title={m.version_dialog_title({ version: label })}
+        busy={false}
+      >
+        <Text>{m.version_source_retired()}</Text>
+      </FormDialog>
+    );
+
   const submit = () => {
     void run(
       () =>
@@ -139,7 +152,7 @@ function VersionSession({
           {version.source.kind === "import" ? (
             <Text type="secondary">
               {m.version_imported_provenance({
-                description: version.source.provenance.dataset.description,
+                description: version.source.provenance.corpus.description,
               })}
             </Text>
           ) : null}
@@ -159,12 +172,56 @@ function VersionSession({
           {unfound.length > 0 ? (
             <Text type="secondary">
               {m.version_dialog_unfound_classes({
-                classes: formatList(unfound.map(classLabel)),
+                classes: formatList(
+                  unfound.map((name) => classLabel(name, model.id)),
+                ),
               })}
             </Text>
           ) : null}
-          {comparison ? (
-            <Comparison model={model} comparison={comparison} />
+          {comparison &&
+          (comparison.impact.followingExperiments.length > 0 ||
+            comparison.impact.unaffectedExperimentsCount > 0) ? (
+            <Block variant="filled" padding={12} gap={8}>
+              <Text weight="medium">
+                {m.version_impact_follow({
+                  count: comparison.impact.followingExperiments.length,
+                })}
+              </Text>
+              {comparison.impact.followingExperiments.length > 0 ? (
+                <Flexbox gap={4}>
+                  {comparison.impact.followingExperiments.map((experiment) => (
+                    <Text key={experiment.id} size="sm" type="secondary">
+                      {m.version_impact_photos({
+                        name: experiment.name,
+                        count: experiment.unconfirmedPhotos,
+                      })}
+                    </Text>
+                  ))}
+                </Flexbox>
+              ) : null}
+              {comparison.impact.unaffectedExperimentsCount > 0 ? (
+                <Text size="sm" type="tertiary">
+                  {m.version_impact_unaffected({
+                    count: comparison.impact.unaffectedExperimentsCount,
+                  })}
+                </Text>
+              ) : null}
+            </Block>
+          ) : null}
+          {comparison &&
+          comparison.heldOut > 0 &&
+          comparison.unknownTrainingOverlap ? (
+            <Alert
+              type="warning"
+              title={m.version_dialog_import_overlap_warning()}
+            />
+          ) : null}
+          {comparison && comparison.heldOut > 0 ? (
+            <Comparison
+              version={version.id}
+              model={model}
+              comparison={comparison}
+            />
           ) : (
             <Text type="secondary">{m.version_dialog_no_comparison()}</Text>
           )}
@@ -176,10 +233,12 @@ function VersionSession({
 }
 
 function Comparison({
+  version,
   model,
   comparison,
 }: {
   model: Model;
+  version: string;
   comparison: VersionComparisonDetail;
 }) {
   const { heldOut, candidate, current, accuracy, currentVersionId } =
@@ -196,12 +255,14 @@ function Comparison({
         });
   return (
     <Flexbox gap={12}>
-      <Text type="secondary">
-        {m.version_dialog_held_out({
-          count: heldOut,
-          hasCurrent: currentVersionId === null ? "no" : "yes",
-        })}
-      </Text>
+      <Flexbox gap={4}>
+        <Text type="secondary">
+          {m.version_dialog_validation_images({
+            count: heldOut,
+            hasCurrent: currentVersionId === null ? "no" : "yes",
+          })}
+        </Text>
+      </Flexbox>
       {isReading(comparison) ? (
         <Text type="tertiary">
           {current
@@ -221,6 +282,7 @@ function Comparison({
       ) : null}
       {accuracy ? (
         <AccuracyTable
+          model={model.id}
           classes={model.classes}
           candidate={accuracy.candidate}
           current={
@@ -233,6 +295,8 @@ function Comparison({
         <Text type="tertiary">{m.version_dialog_waiting()}</Text>
       )}
       <ImageTable
+        version={version}
+        model={model.id}
         classes={model.classes}
         currentLabel={currentLabel}
         images={comparison.images}
@@ -242,10 +306,12 @@ function Comparison({
 }
 
 function AccuracyTable({
+  model,
   classes,
   candidate,
   current,
 }: {
+  model: string;
   classes: readonly string[];
   candidate: CountAccuracy;
   current: { label: string; accuracy: CountAccuracy } | null;
@@ -253,7 +319,7 @@ function AccuracyTable({
   const rows = [
     ...classes.map((name) => ({
       key: name,
-      label: m.version_dialog_mean_error({ class: classLabel(name) }),
+      label: m.version_dialog_mean_error({ class: classLabel(name, model) }),
       error: (accuracy: CountAccuracy) => accuracy.meanError[name] ?? 0,
     })),
     {
@@ -315,12 +381,16 @@ function errorOf(
 }
 
 function ImageTable({
+  version,
+  model,
   classes,
   currentLabel,
   images,
 }: {
   classes: readonly string[];
   currentLabel: string | null;
+  model: string;
+  version: string;
   images: readonly ComparedImage[];
 }) {
   const sorted = [...images].sort(
@@ -359,7 +429,7 @@ function ImageTable({
             {groups.flatMap((group) =>
               classes.map((name) => (
                 <TableHead key={`${group}:${name}`} numeric>
-                  {classLabel(name)}
+                  {classLabel(name, model)}
                 </TableHead>
               )),
             )}
@@ -369,14 +439,14 @@ function ImageTable({
           {sorted.map((image) => (
             <TableRow key={image.digest}>
               <TableCell cellSlot="title">
-                <ImageName image={image} />
+                <ImageName version={version} model={model} image={image} />
               </TableCell>
               {classes.map((name) => (
                 <TableCell
                   key={name}
                   cellLabel={m.version_dialog_cell_label({
                     column: reviewedLabel,
-                    class: classLabel(name),
+                    class: classLabel(name, model),
                   })}
                   numeric
                 >
@@ -385,6 +455,7 @@ function ImageTable({
               ))}
               {currentLabel ? (
                 <ReadingCells
+                  model={model}
                   classes={classes}
                   column={currentLabel}
                   reviewed={image.reviewed}
@@ -392,6 +463,7 @@ function ImageTable({
                 />
               ) : null}
               <ReadingCells
+                model={model}
                 classes={classes}
                 column={candidateLabel}
                 reviewed={image.reviewed}
@@ -408,34 +480,38 @@ function ImageTable({
   );
 }
 
-function ImageName({ image }: { image: ComparedImage }) {
-  if (!image.dataset) {
-    return (
-      <Text as="span" type="tertiary">
-        <IdentifierName id={image.digest} />
-      </Text>
-    );
-  }
+function ImageName({
+  version,
+  model,
+  image,
+}: {
+  version: string;
+  model: string;
+  image: ComparedImage;
+}) {
   return (
     <TextLink
       render={
         <Link
-          to="/datasets/$dataset/$digest"
-          params={{ dataset: image.dataset.id, digest: image.digest }}
+          to="/models/$model/images/$digest"
+          params={{ model, digest: image.digest }}
+          search={{ show: "detection", version }}
         />
       }
     >
-      {image.dataset.filename}
+      {image.filename}
     </TextLink>
   );
 }
 
 function ReadingCells({
+  model,
   classes,
   column,
   reviewed,
   reading,
 }: {
+  model: string;
   classes: readonly string[];
   column: string;
   reviewed: Tally;
@@ -463,7 +539,7 @@ function ReadingCells({
         key={name}
         cellLabel={m.version_dialog_cell_label({
           column,
-          class: classLabel(name),
+          class: classLabel(name, model),
         })}
         numeric
       >

@@ -19,7 +19,7 @@ from ultralytics.models.yolo.detect.train import DetectionTrainer
 
 from seedctl.contracts.annotation import AnnotationInstance, BoundingBox
 from seedctl.contracts.coverage import ImageCoverage
-from seedctl.datasets.manifest import blob_path
+from seedctl.corpus.manifest import blob_path
 from seedctl.detectors.ultralytics import image_loading
 from seedctl.detectors.ultralytics.dataset import (
     DatasetImage,
@@ -108,7 +108,7 @@ def _dataset(
         images,
         SEED_CLASSES,
         output,
-        mode="whole_image" if coverage is None else "dish",
+        area="image" if coverage is None else "dish",
     )
     trainer = object.__new__(StoredImageDetectionTrainer)
     trainer.tiling = tiling
@@ -120,7 +120,7 @@ def _dataset(
     return dataset
 
 
-def test_detection_dataset_reads_a_whole_image_as_inference_does(tmp_path, monkeypatch):
+def test_detection_dataset_reads_a_image_as_inference_does(tmp_path, monkeypatch):
     monkeypatch.setattr(image_loading, "read_image", _coordinates)
     dataset = _dataset(tmp_path, None, Tiling(100, 100))
 
@@ -338,7 +338,7 @@ def test_a_loader_process_started_afresh_reads_exported_images_the_same_way(tmp_
     ]
 
 
-def test_real_checkpoint_resumes_in_a_relocated_run_with_a_migrated_export(
+def test_real_checkpoint_resumes_in_a_relocated_run_with_its_frozen_export(
     tmp_path, monkeypatch
 ):
     import torch
@@ -351,9 +351,7 @@ def test_real_checkpoint_resumes_in_a_relocated_run_with_a_migrated_export(
     data = tmp_path / "sources"
     images = _annotated_blobs(data, 4, ("train", "train", "val", "val"))
     exported = tmp_path / "dataset"
-    manifest = export_yolo_dataset(
-        images, SEED_CLASSES, data, exported, mode="whole_image"
-    )
+    export_yolo_dataset(images, SEED_CLASSES, data, exported, area="image")
     model = tmp_path / "base.pt"
     YOLO("yolo26n.yaml").save(model)
     parameters = {
@@ -392,15 +390,10 @@ def test_real_checkpoint_resumes_in_a_relocated_run_with_a_migrated_export(
     state = torch_load(checkpoint, map_location="cpu")
     assert state["epoch"] == 0 and state["optimizer"] is not None
     frozen = file_digest(checkpoint)
-    manifest.pop("layout_version")
-    (exported / "manifest.json").write_text(json.dumps(manifest))
     shutil.rmtree(data)
-    dataset = prepare_yolo_dataset(
-        images, SEED_CLASSES, data, exported, mode="whole_image", seed=999
-    )
+    dataset = prepare_yolo_dataset(images, SEED_CLASSES, data, exported, area="image")
     moved_dataset = tmp_path / "frozen-dataset"
     shutil.move(dataset.parent, moved_dataset)
-    shutil.rmtree(exported)
     dataset = moved_dataset / "dataset.yaml"
     epochs = []
     executed = []

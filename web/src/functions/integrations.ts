@@ -1,22 +1,19 @@
 import { notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
-import { getRequestHeaders } from "@tanstack/react-start/server";
-import { APIError } from "better-auth/api";
 import { z } from "zod";
 
 import {
   apiKeyRefSchema,
   apiKeyRequestSchema,
-  MCP_SERVERS,
   mcpClientRefSchema,
 } from "../domain/auth/integrations";
 import type { IntegrationsDetail } from "../domain/auth/read-model";
 import {
-  auth,
   disconnectMcpClient,
   issueApiKey,
   listApiKeys,
   listMcpClients,
+  oauthClientInfo,
   revokeApiKey,
 } from "../server/auth/public";
 import { deploymentEndpoint } from "../server/infra/deployment";
@@ -32,7 +29,7 @@ export const getIntegrations = createServerFn({ method: "GET" }).handler(
     return {
       apiKeys,
       mcpClients,
-      mcpUrls: deploymentEndpoint().mcpResources,
+      mcpUrl: deploymentEndpoint().mcpResource,
     };
   },
 );
@@ -55,28 +52,13 @@ export const removeMcpClient = createServerFn({ method: "POST" })
 
 export const getOAuthClient = createServerFn({ method: "GET" })
   .validator(
-    z.strictObject({ clientId: z.string(), resources: z.array(z.string()) }),
+    z.strictObject({
+      clientId: z.string(),
+      scopes: z.array(z.string()).optional(),
+    }),
   )
   .handler(async ({ data }) => {
-    const { mcpResources } = deploymentEndpoint();
-    const client = await (
-      await auth()
-    ).api
-      .getOAuthClientPublic({
-        query: { client_id: data.clientId },
-        headers: getRequestHeaders(),
-      })
-      .catch((error: unknown) => {
-        if (error instanceof APIError && error.statusCode === 404) {
-          throw notFound();
-        }
-        throw error;
-      });
-    return {
-      name: client.client_name ?? data.clientId,
-      uri: client.client_uri ?? null,
-      servers: MCP_SERVERS.filter((server) =>
-        data.resources.includes(mcpResources[server]),
-      ),
-    };
+    const client = await oauthClientInfo(data.clientId, data.scopes);
+    if (!client) throw notFound();
+    return client;
   });

@@ -9,7 +9,7 @@ import { trainingAttempts } from "../infra/db/schema";
 
 export async function finishAttempt(
   run: TrainingRun,
-  outcome: Exclude<TrainingAttempt["outcome"], null>,
+  outcome: Exclude<TrainingAttempt["outcome"], null | "unrecorded">,
   error: string | null,
   at: Date,
   db: Executor,
@@ -21,7 +21,7 @@ export async function finishAttempt(
       and(
         eq(trainingAttempts.runId, run.id),
         eq(trainingAttempts.attempt, run.attempt),
-        isNull(trainingAttempts.finishedAt),
+        isNull(trainingAttempts.outcome),
       ),
     );
 }
@@ -37,7 +37,7 @@ export async function listTrainingAttempts(
     .orderBy(desc(trainingAttempts.attempt));
   return rows.map((row) => ({
     ...row,
-    startedAt: row.startedAt.toISOString(),
+    startedAt: row.startedAt?.toISOString() ?? null,
     finishedAt: row.finishedAt?.toISOString() ?? null,
   }));
 }

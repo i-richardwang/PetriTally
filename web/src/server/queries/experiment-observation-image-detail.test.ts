@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 
 import { storeAnnotation } from "../annotations/documents";
+import { setExperimentVersionPin } from "../experiments/lifecycle";
 import { createObservation } from "../experiments/observations";
 import { createModel, setCurrentVersion } from "../models/registry";
 import { experimentObservationImageDetail } from "../queries/experiment-observation-image-detail";
@@ -9,7 +10,6 @@ import {
   assignImages,
   createExperiment,
   INOCULATED,
-  reading,
   unitsOf,
 } from "../testing/experiments";
 import { countedImageResult, imageDigest } from "../testing/images";
@@ -20,6 +20,7 @@ import { ultralyticsWorker as worker } from "../testing/workers";
 test("a trained version reads only once it is made current, and the one left behind returns at once", async () => {
   const first = await trainedVersion("exp-retrained");
   const experiment = await createExperiment({
+    modelId: first.modelId,
     name: "Retrained",
     inoculatedOn: INOCULATED,
   });
@@ -28,7 +29,6 @@ test("a trained version reads only once it is made current, and the one left beh
     experiment: experiment.id,
     observedOn: "2026-08-08",
     note: "",
-    ...reading(first),
   });
   await assignImages(experiment.id, day7.id, units, {
     "A-1": "retrained-d7",
@@ -59,6 +59,17 @@ test("a trained version reads only once it is made current, and the one left beh
     (await experimentObservationImageDetail(ref))!.review.detection,
   ).toBeNull();
 
+  await setExperimentVersionPin({
+    experiment: experiment.id,
+    versionId: first.id,
+  });
+  expect((await imageOf()).state).toBe("analyzed");
+  expect(
+    (await experimentObservationImageDetail(ref))!.review.detection,
+  ).toEqual(read.review.detection);
+  await setExperimentVersionPin({ experiment: experiment.id, versionId: null });
+  expect((await imageOf()).state).toBe("pending");
+
   await setCurrentVersion({ model: "exp-retrained", version: first.id });
   expect((await imageOf()).state).toBe("analyzed");
   expect((await imageOf()).detectionTally).toEqual({ ungerminated: 3 });
@@ -71,6 +82,7 @@ test("an untrained model is observed and read by a reviewer alone", async () => 
     classes: ["rooted"],
   });
   const experiment = await createExperiment({
+    modelId: model.id,
     name: "Untrained",
     inoculatedOn: INOCULATED,
   });
@@ -79,7 +91,6 @@ test("an untrained model is observed and read by a reviewer alone", async () => 
     experiment: experiment.id,
     observedOn: "2026-08-15",
     note: "",
-    modelId: model.id,
   });
   await assignImages(experiment.id, observation.id, units, {
     "A-1": "untrained-d14",

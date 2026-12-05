@@ -7,7 +7,6 @@ import sys
 import threading
 import time
 from pathlib import Path
-from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -36,12 +35,12 @@ def test_runtime_probe_reserves_stdout_for_its_json_response(monkeypatch, capsys
     def describe():
         print("Creating runtime settings")
         print("Runtime diagnostic", file=sys.stderr)
-        return {"hostProtocol": 1}
+        return {"hostProtocol": 2}
 
     monkeypatch.setattr(command, "runtime_description", describe)
     assert main(["worker", "runtime"]) == 0
     response = capsys.readouterr()
-    assert json.loads(response.out) == {"hostProtocol": 1}
+    assert json.loads(response.out) == {"hostProtocol": 2}
     assert response.err == "Creating runtime settings\nRuntime diagnostic\n"
 
 
@@ -62,28 +61,20 @@ def _serve_ready(monkeypatch, respond) -> list[httpx.Request]:
 
 
 @pytest.mark.parametrize(
-    "adapters, device, expected",
+    "device, expected",
     [
-        (
-            ("traditional", "ultralytics"),
-            "cpu",
-            ("runtimes: traditional, ultralytics (cpu)", "device: cpu"),
-        ),
-        (("traditional",), None, ("runtimes: traditional",)),
+        ("cpu", ("runtime: ultralytics", "device: cpu")),
+        (None, ("runtime: ultralytics",)),
     ],
 )
-def test_preflight_checks_the_authenticated_server_and_runtimes(
-    tmp_path, monkeypatch, adapters, device, expected
-) -> None:
+def test_preflight_checks_the_authenticated_server_and_runtime(
+    tmp_path, monkeypatch, device, expected
+):
     monkeypatch.setenv("SEEDBUDDY_HOME", str(tmp_path))
     requests = _serve_ready(
         monkeypatch, lambda _: httpx.Response(200, json={"workerId": "trainer"})
     )
-    monkeypatch.setattr(
-        worker_host,
-        "available_runtimes",
-        lambda: tuple(SimpleNamespace(adapter=adapter) for adapter in adapters),
-    )
+    monkeypatch.setattr(worker_host, "load_worker_runtime", lambda: None)
     profile = WorkerProfile(
         server_url="https://example.test",
         token="training-secret",
@@ -110,7 +101,7 @@ def test_preflight_surfaces_an_installed_but_broken_runtime(
     def broken_runtime():
         raise RuntimeError("Ultralytics is installed but cannot be imported")
 
-    monkeypatch.setattr(worker_host, "available_runtimes", broken_runtime)
+    monkeypatch.setattr(worker_host, "load_worker_runtime", broken_runtime)
     profile = WorkerProfile(
         server_url="https://example.test",
         token="inference-secret",
@@ -143,7 +134,6 @@ def test_profile_host_passes_typed_settings_and_records_what_the_process_is_doin
     tmp_path, monkeypatch
 ) -> None:
     monkeypatch.setenv("SEEDBUDDY_HOME", str(tmp_path))
-    monkeypatch.setenv("SEEDBUDDY_HOST_RUN", "current-launch")
     save_profile(
         "trainer",
         WorkerProfile(
@@ -179,13 +169,12 @@ def test_profile_host_passes_typed_settings_and_records_what_the_process_is_doin
     assert received[0].server_url == "https://example.test"
     assert received[0].token == "secret"
     assert states == [
-        {"state": state, "pid": os.getpid(), "hostRun": "current-launch"}
+        {"state": state, "pid": os.getpid()}
         for state in ("starting", "running", "training", "running")
     ]
     assert status() == {
         "state": "stopped",
         "pid": os.getpid(),
-        "hostRun": "current-launch",
     }
 
 
@@ -227,7 +216,6 @@ def test_a_worker_the_workbench_turns_away_stops_cleanly_and_says_why(
     tmp_path, monkeypatch, refusal: Exception, state: str
 ) -> None:
     monkeypatch.setenv("SEEDBUDDY_HOME", str(tmp_path))
-    monkeypatch.setenv("SEEDBUDDY_HOST_RUN", "refused-launch")
     save_profile(
         "trainer",
         WorkerProfile(server_url="https://example.test", token="refused"),
@@ -247,7 +235,6 @@ def test_a_worker_the_workbench_turns_away_stops_cleanly_and_says_why(
         "state": state,
         "detail": str(refusal),
         "pid": os.getpid(),
-        "hostRun": "refused-launch",
     }
 
 
@@ -688,3 +675,61 @@ def test_failed_profile_acquisition_cannot_publish_another_owners_terminal_statu
     ):
         pytest.fail("The profile is already owned")
     assert published == []
+
+
+def test_hosted_status_pipe_separates_native_output_and_emits_transitions(tmp_path):
+    environment = {**os.environ, "SEEDBUDDY_HOME": str(tmp_path)}
+    script = """
+import os
+from seedctl.worker.host import operations, profiles
+
+def run(settings, control, *, on_ready, on_training):
+    print("library output")
+    os.write(1, b"native output\\n")
+    on_ready()
+    on_training(True)
+    assert "training" in operations.profile_summary("stream")
+    on_training(False)
+
+operations.run_worker = run
+profiles.save_profile("stream", profiles.WorkerProfile("http://localhost", "token"))
+raise SystemExit(operations.run_profile("stream", hosted=True))
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        input="",
+        capture_output=True,
+        text=True,
+        env=environment,
+        check=True,
+        timeout=15,
+    )
+    assert [json.loads(line) for line in result.stdout.splitlines()] == [
+        {"state": state}
+        for state in ("starting", "running", "training", "running", "stopped")
+    ]
+    assert "native output" in result.stderr and "library output" in result.stderr
+
+
+def test_host_commands_probe_and_update_only_the_selected_device(
+    tmp_path, monkeypatch, capsys
+):
+    from seedctl.cli import main
+    from seedctl.worker.host import command
+    from seedctl.worker.host.profiles import load_profile
+
+    def probe():
+        print("driver diagnostics")
+        return {"id": "cuda:0", "name": "test accelerator"}
+
+    monkeypatch.setattr(command, "probe_device", probe)
+    assert main(["worker", "probe-device"]) == 0
+    response = capsys.readouterr()
+    assert json.loads(response.out) == {"id": "cuda:0", "name": "test accelerator"}
+    assert "driver diagnostics" in response.err
+    monkeypatch.setenv("SEEDBUDDY_HOME", str(tmp_path))
+    save_profile("trainer", WorkerProfile("https://example.test", "token"))
+    assert main(["worker", "set-device", "trainer", "cuda:1"]) == 0
+    assert load_profile("trainer") == WorkerProfile(
+        "https://example.test", "token", device="cuda:1"
+    )

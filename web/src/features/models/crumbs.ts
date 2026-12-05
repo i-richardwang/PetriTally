@@ -9,13 +9,3 @@ export function modelCrumbs(model: Model): Crumb[] {
     { label: modelName(model), href: `/models/${model.id}` },
   ];
 }
-
-export function datasetCrumbs(
-  model: Model,
-  dataset: { id: string; name: string },
-): Crumb[] {
-  return [
-    ...modelCrumbs(model),
-    { label: dataset.name, href: `/datasets/${dataset.id}` },
-  ];
-}

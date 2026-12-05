@@ -68,14 +68,17 @@ mock.module("../src/ui/shell/Shell", () => ({
 }));
 type Save = {
   data: {
-    base: unknown;
+    decision: {
+      kind: string;
+      complete?: boolean;
+      settleScanId?: string;
+      opIds?: string[];
+    };
     instances: unknown[];
-    complete?: true;
-    settleScanId?: string;
-    scanOpIds?: string[];
-    revisionId: string | null;
+    expectedRevisionId: string | null;
   };
 };
+const pastRevision = crypto.randomUUID();
 let saved: Save | undefined;
 const savedRevisionId = crypto.randomUUID();
 let releaseSave:
@@ -83,9 +86,31 @@ let releaseSave:
 let scan: Save | undefined;
 let decision: unknown;
 mock.module("../src/functions/review", () => ({
-  getAnnotationHistory: async () => [],
+  getAnnotationHistory: async () => [
+    {
+      id: pastRevision,
+      source: "human",
+      complete: true,
+      createdAt: "2026-09-02T00:00:00Z",
+      actorName: "Reviewer",
+      addedCount: 0,
+      removedCount: 0,
+      updatedCount: 0,
+      boxCount: 0,
+    },
+  ],
+  getAnnotationRevision: async () => ({ complete: true, instances: [] }),
   restoreAnnotation: async () => {},
-  updateAnnotation: (request: Save) => {
+  saveAnnotation: (request: Save) => {
+    if (request.data.decision.kind === "confirmScan") {
+      scan = request;
+      return Promise.resolve({
+        status: "saved",
+        revisionId: savedRevisionId,
+        remaining: 0,
+        hasPendingScan: false,
+      });
+    }
     saved = request;
     return new Promise((resolve) => {
       releaseSave = (status, remaining = 0) =>
@@ -104,16 +129,6 @@ mock.module("../src/functions/changesets", () => ({
     pendingIds: [],
     hasPendingScan: false,
   }),
-  confirmScan: async (request: Save) => {
-    scan = request;
-    return {
-      status: "saved" as const,
-      revisionId: savedRevisionId,
-      remaining: 0,
-      pendingIds: [],
-      hasPendingScan: false,
-    };
-  },
   updateImageSuggestions: async (request: unknown) => {
     decision = request;
     return {
@@ -161,10 +176,9 @@ const review: Review = {
     producer: {
       modelVersionId: "seed-v1",
       artifactDigest: "c".repeat(64),
-      runtime: { adapter: "traditional", fingerprint: "d".repeat(64) },
+      runtime: { fingerprint: "d".repeat(64) },
     },
     instances: [{ ...existing, id: "detected", score: 0.8 }],
-    quality: { status: "ok", warnings: [] },
   },
   pendingAi: [],
   pendingScan: null,
@@ -172,12 +186,17 @@ const review: Review = {
   annotation,
   progress: null,
 };
-const render = (reading = review, onNext?: () => void) =>
+const render = (
+  reading = review,
+  onNext?: () => void,
+  compareDetection = false,
+) =>
   renderNode(
     createElement(ImageWorkbench, {
       title: "Seed",
       model: SEED_DETECTOR,
       review: reading,
+      compareDetection,
       unclear: false,
       context: { queue: !!onNext },
       onNext,
@@ -249,6 +268,20 @@ assert.equal(surface.querySelectorAll("rect[stroke-dasharray]").length, 1);
 await key({ key: "Enter" });
 assert.equal(saved, undefined, "viewing detection cannot save it");
 
+await render(review, undefined, true);
+await render(review, undefined, false);
+assert.equal(
+  compareSwitch.getAttribute("aria-checked"),
+  "false",
+  "closing the detection link hides its overlay on the same image",
+);
+await render(review, undefined, true);
+assert.equal(
+  compareSwitch.getAttribute("aria-checked"),
+  "true",
+  "opening a detection link shows its overlay on the same image",
+);
+
 const initial = surface.style.transform;
 await act(async () => {
   frame.dispatchEvent(
@@ -275,8 +308,8 @@ assert.equal(boxes(), 1);
 await tapEmpty();
 await key({ key: "s", ctrlKey: true });
 assert.equal(button(m.save_action())?.getAttribute("aria-busy"), "true");
-assert.deepEqual(saved!.data.base, annotation.instances);
-assert.equal(saved!.data.complete, undefined);
+assert.deepEqual(saved!.data.expectedRevisionId, review.revisionId);
+assert.equal(saved!.data.decision.complete, false);
 await act(async () => releaseSave?.("conflict"));
 assert.ok(says(m.annotation_conflict()));
 assert.equal(boxes(), 2, "conflicting edits survive until reload");
@@ -397,7 +430,11 @@ await render({
   revisionId: null,
   annotation: null,
   complete: false,
-  pendingScan: { changesetId: changesetId, initial: true },
+  pendingScan: {
+    changesetId: changesetId,
+    initial: true,
+    instances: [proposed],
+  },
   pendingAi: [{ ...suggestion, fullScan: true }],
 });
 assert.equal(boxes(), 1, "initial AI scan boxes are directly editable");
@@ -406,7 +443,7 @@ await tapEmpty();
 assert.equal(boxes(), 2);
 await click(m.annotation_save_draft());
 assert.equal(
-  saved!.data.settleScanId,
+  saved!.data.decision.settleScanId,
   changesetId,
   "saving a scan as draft settles that scan",
 );
@@ -421,14 +458,37 @@ const redrawOp = {
 };
 await render({
   ...review,
-  pendingScan: { changesetId: redrawId, initial: false },
+  pendingScan: {
+    changesetId: redrawId,
+    initial: false,
+    instances: [existing, proposed],
+  },
   pendingAi: [redrawOp, suggestion],
 });
-assert.ok(button(m.ai_confirm_scan()));
-assert.ok(button(m.ai_reject_scan()));
+assert.equal(boxes(), 2);
+await key({ key: "v" });
+assert.equal(boxes(), 1, "V shows the canonical boxes");
+const inspectorCount = () =>
+  body.querySelector(".ui-statistic-hero-value")?.textContent;
+assert.equal(inspectorCount(), "1");
+assert.ok(button(m.ai_adopt_confirm())?.disabled);
+assert.ok(button(m.ai_reject_redraw())?.disabled);
+const priorConfirmation = scan,
+  priorSave = saved;
+await key({ key: "Enter" });
+await key({ key: "s", ctrlKey: true });
+assert.equal(scan, priorConfirmation);
+assert.equal(saved, priorSave);
+await key({ key: "v" }, "keyup");
+assert.equal(boxes(), 2);
+assert.equal(inspectorCount(), "2");
+assert.equal(button(m.ai_adopt_confirm())?.disabled, false);
+assert.ok(button(m.ai_reject_redraw()));
 assert.equal(button(m.ai_accept_image()), undefined);
-await click(m.ai_confirm_scan());
-assert.deepEqual(scan?.data.scanOpIds, [redrawOp.id]);
+await tapEmpty();
+await key({ key: "Enter" });
+assert.equal(scan?.data.instances.length, 3);
+assert.deepEqual(scan?.data.decision.opIds, [redrawOp.id]);
 
 const secondScanId = crypto.randomUUID();
 await render({
@@ -436,7 +496,11 @@ await render({
   revisionId: null,
   annotation: null,
   complete: false,
-  pendingScan: { changesetId: secondScanId, initial: true },
+  pendingScan: {
+    changesetId: secondScanId,
+    initial: true,
+    instances: [proposed],
+  },
   pendingAi: [{ ...suggestion, changesetId: secondScanId, fullScan: true }],
 });
 await tapEmpty();
@@ -447,7 +511,7 @@ assert.equal(
   2,
   "confirmation sends the final canvas",
 );
-assert.equal(scan!.data.base, null);
+assert.equal(scan!.data.expectedRevisionId, null);
 
 const draft: Review = {
   ...review,
@@ -461,7 +525,7 @@ await render({ ...draft, pendingAi: [suggestion] }, () => {
 });
 assert.equal(boxes(), 0);
 await key({ key: "s", ctrlKey: true });
-assert.equal(saved!.data.complete, true, "Mod+S confirms a draft");
+assert.equal(saved!.data.decision.complete, true, "Mod+S confirms a draft");
 await act(async () => releaseSave?.("saved", 1));
 assert.equal(
   advances,
@@ -470,7 +534,7 @@ assert.equal(
 );
 await key({ key: "s", ctrlKey: true });
 assert.equal(
-  saved!.data.revisionId,
+  saved!.data.expectedRevisionId,
   savedRevisionId,
   "a subsequent save uses the committed revision",
 );
@@ -485,9 +549,24 @@ await render({ ...draft, revisionId: null, annotation: null });
 await click(m.annotation_load_detection());
 assert.equal(boxes(), 1);
 await key({ key: "Enter" });
-assert.equal(saved!.data.complete, true);
+assert.equal(saved!.data.decision.complete, true);
 assert.deepEqual(saved!.data.instances, [{ ...existing, id: "detected" }]);
 await act(async () => releaseSave?.("saved"));
 
+await render(review);
+await act(async () => {
+  (
+    body.querySelector(
+      `button[aria-label="${m.annotation_history()}"]`,
+    ) as unknown as { click(): void }
+  ).click();
+});
+assert.equal(button(m.annotation_load_detection())?.disabled, true);
+await click(m.history_preview());
+assert.equal(boxes(), 0);
+assert.ok(says(m.history_preview_banner()));
+await key({ key: "s", ctrlKey: true });
+await click(m.history_preview_exit());
+assert.equal(boxes(), 1);
 await unmount();
 console.log("The image page retains one viewport");

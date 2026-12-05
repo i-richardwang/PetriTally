@@ -1,8 +1,10 @@
 import type { z } from "zod";
 
+import type { ApiScope } from "../../domain/auth/integrations";
 import type { Executor } from "../infra/db/client";
 
 interface OperationMetadata {
+  scopes: readonly ApiScope[];
   name: string;
   description: string;
   input: z.ZodType;
@@ -39,6 +41,7 @@ export type AgentOperation = OperationMetadata &
   );
 
 interface Definition<Input extends z.ZodType, Output extends z.ZodType> {
+  scopes: readonly ApiScope[];
   name: string;
   description: string;
   input: Input;

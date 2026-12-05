@@ -12,9 +12,9 @@ export {
   createTrainingRun,
   enterTrainingPhase,
   failTrainingRun,
-  latestTrainingRun,
+  latestTrainingTime,
   recordTrainingEpoch,
   renewTrainingRun,
   trainingLeaseIsHeld,
 } from "./runs";
-export { readDatasetSnapshot, snapshotForRun } from "./snapshots";
+export { snapshotForRun, verifyTrainingSnapshotImage } from "./snapshots";

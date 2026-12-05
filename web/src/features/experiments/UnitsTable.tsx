@@ -9,7 +9,6 @@ import type {
   UnitPage,
 } from "../../domain/experiments/read-model";
 import { UNIT_PAGE_SIZES } from "../../domain/experiments/schema";
-import type { Model } from "../../domain/models/schema";
 import { m } from "../../paraglide/messages";
 import { useDialog } from "../../ui/hooks/useDialog";
 import { Button } from "../../ui/kit/Button";
@@ -43,12 +42,10 @@ interface UnitPageChange {
 
 export function UnitsTable({
   frame,
-  models,
   units,
   onPage,
 }: {
   frame: ExperimentFrame;
-  models: readonly Model[];
   units: UnitPage;
   onPage: (change: UnitPageChange) => void;
 }) {
@@ -163,7 +160,7 @@ export function UnitsTable({
                   observations={observations}
                   treatments={treatments}
                   treatment={treatment}
-                  models={models}
+                  model={frame.model}
                 />
               </TableHead>
             ))}
@@ -232,6 +229,7 @@ export function UnitsTable({
                 {cells.map((cell) => (
                   <TableCell key={cell.observation}>
                     <UnitDayCount
+                      modelId={frame.model.id}
                       cell={cell}
                       link={(content) => (
                         <TextLink

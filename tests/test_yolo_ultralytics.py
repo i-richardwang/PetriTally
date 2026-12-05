@@ -10,7 +10,7 @@ from conftest import (
     write_manifest,
 )
 
-from seedctl.datasets.manifest import load_dataset_manifest
+from seedctl.corpus.manifest import load_corpus_manifest
 from seedctl.detectors.ultralytics import export_yolo_dataset
 
 ultralytics = pytest.importorskip("ultralytics")
@@ -43,13 +43,19 @@ def test_yolo_resolves_exported_dataset_from_its_yaml(
     entries = []
     for variant in range(2):
         digest = write_blob(data_root, encoded_image(variant=variant))
-        entries.append(manifest_entry(digest, annotation=annotation_document(digest)))
-    annotated = load_dataset_manifest(
+        entries.append(
+            manifest_entry(
+                digest,
+                split=("train" if variant == 0 else "val"),
+                annotation=annotation_document(digest),
+            )
+        )
+    annotated = load_corpus_manifest(
         write_manifest(data_root, "batch", entries)
     ).annotated
 
     output = tmp_path / "dataset"
-    export_yolo_dataset(annotated, SEED_CLASSES, data_root, output, mode="whole_image")
+    export_yolo_dataset(annotated, SEED_CLASSES, data_root, output, area="image")
 
     loaded = data_utils.check_det_dataset(str((output / "dataset.yaml").resolve()))
 

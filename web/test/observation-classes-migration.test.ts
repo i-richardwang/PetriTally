@@ -20,7 +20,7 @@ test("an observation recorded before days named their classes counts every class
       [
         model.id,
         model.name,
-        model.task,
+        "object_detection",
         JSON.stringify(model.classes),
         JSON.stringify(model.annotation),
       ],

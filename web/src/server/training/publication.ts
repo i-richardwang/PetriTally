@@ -1,34 +1,39 @@
-import type { ModelBundle } from "../../domain/models/bundle";
-import { sameClasses } from "../../domain/models/classes";
-import { inferenceModeForArea } from "../../domain/models/inference";
+import type { TrainingArtifactCompletion } from "../../domain/training/artifact";
 import {
   TrainingArtifactInvalidError,
   TrainingRunConflictError,
 } from "../../domain/training/errors";
 import type { TrainingRun } from "../../domain/training/schema";
 import type { AttemptOwner } from "../../domain/workers/schema";
-import { canonicalJson } from "../../lib/json/canonical";
+import { putImmutableBlob } from "../infra/blobs/store";
 import {
   database,
   type Executor,
   operationTime,
   transaction,
 } from "../infra/db/client";
+import { documentDigest } from "../infra/digest";
 import {
-  modelBundleVersionId,
-  prepareModelUpload,
+  artifactDigest,
   readModelVersion,
-  registerUploadedModel,
-  uploadModelWeights,
+  registerModelVersion,
 } from "../models/public";
 import { readTrainingArtifactParts } from "./artifacts";
 import { lockTrainingRun, transitionTrainingRun } from "./runs";
 import { requireOwnedRunningRun, requireTrainingRun } from "./runs-access";
 import { readSnapshotTask } from "./snapshots";
 
+function publicationId(
+  runId: string,
+  attempt: number,
+  completion: TrainingArtifactCompletion,
+) {
+  return `version-${documentDigest({ runId, attempt, completion })}`;
+}
+
 async function completedPublication(
   run: TrainingRun,
-  document: ModelBundle,
+  document: TrainingArtifactCompletion,
   owner: AttemptOwner,
   db: Executor,
 ): Promise<TrainingRun | null> {
@@ -36,10 +41,7 @@ async function completedPublication(
   if (run.attempt !== owner.attempt)
     throw new TrainingRunConflictError("Training attempt was superseded");
   const version = await readModelVersion(run.state.modelVersionId, db);
-  if (
-    !version ||
-    version.id !== modelBundleVersionId(run.modelId, document, version.source)
-  )
+  if (!version || version.id !== publicationId(run.id, owner.attempt, document))
     throw new TrainingRunConflictError(
       "Training already published different contents",
     );
@@ -48,28 +50,22 @@ async function completedPublication(
 
 export async function completeTrainingRun(
   runId: string,
-  document: ModelBundle,
+  document: TrainingArtifactCompletion,
   owner: AttemptOwner,
 ) {
   const db = await database();
   const current = await requireTrainingRun(runId, db);
-  if (canonicalJson(document.training) !== canonicalJson(current.recipe))
+  if (
+    document.selectedEpoch !== null &&
+    document.selectedEpoch > current.recipe.parameters.epochs
+  )
     throw new TrainingArtifactInvalidError(
-      "Training artifact identity does not match the run recipe",
+      "Selected epoch exceeds the planned training length",
     );
-  if (document.provenance.dataset.snapshotId !== current.datasetSnapshotId)
+  const task = await readSnapshotTask(current.snapshotId, db);
+  if (document.inference.area !== task.area)
     throw new TrainingArtifactInvalidError(
-      "Bundle does not describe this training snapshot",
-    );
-  const task = await readSnapshotTask(current.datasetSnapshotId, db);
-  if (!sameClasses(document.classes, task.classes))
-    throw new TrainingArtifactInvalidError(
-      "Bundle classes differ from the classes the snapshot froze",
-    );
-  const mode = inferenceModeForArea(task.area);
-  if (document.inference.mode !== mode)
-    throw new TrainingArtifactInvalidError(
-      `Bundle reads in ${document.inference.mode} mode; the snapshot was framed for ${mode}`,
+      "Inference area differs from the frozen snapshot",
     );
   const completed = await completedPublication(current, document, owner, db);
   if (completed) return completed;
@@ -81,24 +77,42 @@ export async function completeTrainingRun(
     document.weights,
     owner,
   );
-  const upload = await prepareModelUpload(current.modelId, document);
-  await uploadModelWeights(upload.uploadId, weights);
+  const weightsKey = `model-weights/${document.weights.digest}`;
+  const digest = artifactDigest(weights, document.inference);
   return transaction(async (db) => {
     const locked = await lockTrainingRun(runId, db);
     const at = await operationTime(db);
     const completed = await completedPublication(locked, document, owner, db);
     if (completed) return completed;
     await requireOwnedRunningRun(locked, owner, db, at);
-    const version = await registerUploadedModel(
-      upload.uploadId,
+    await putImmutableBlob(weightsKey, weights);
+    const version = await registerModelVersion(
       {
-        kind: "training_run",
-        trainingRunId: runId,
-        trainingAttempt: owner.attempt,
-        datasetSnapshotId: current.datasetSnapshotId,
+        id: publicationId(runId, owner.attempt, document),
+        modelId: locked.modelId,
+        classes: task.classes,
+        createdAt: at.toISOString(),
+        source: {
+          kind: "training_run",
+          trainingRunId: runId,
+          trainingAttempt: owner.attempt,
+          snapshotId: locked.snapshotId,
+        },
+        artifact: {
+          kind: "ultralytics",
+          digest,
+          weights: document.weights,
+          inference: document.inference,
+          training: locked.recipe,
+          validation: document.validation,
+        },
       },
-      at,
       db,
+      {
+        weightsKey,
+        trainingRecordId: runId,
+        selectedEpoch: document.selectedEpoch,
+      },
     );
     return transitionTrainingRun(
       runId,

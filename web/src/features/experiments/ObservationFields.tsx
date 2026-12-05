@@ -5,11 +5,10 @@ import { Form } from "../../ui/kit/Form";
 import { Input } from "../../ui/kit/Input";
 import { CountedClassesField } from "../models/CountedClassesField";
 import { DayField } from "./DayField";
-import { ModelField } from "./ModelField";
 
 export interface ObservationValue {
   observedOn: CalendarDay;
-  modelId: string;
+
   countedClasses: string[];
   note: string;
 }
@@ -19,17 +18,16 @@ export function ObservationFields({
   onChange,
   inoculatedOn,
   taken,
-  models,
+  model,
   disabled,
 }: {
   value: ObservationValue;
   onChange: (value: ObservationValue) => void;
   inoculatedOn: CalendarDay;
   taken: readonly CalendarDay[];
-  models: readonly Model[];
+  model: Model;
   disabled: boolean;
 }) {
-  const modelOf = (id: string) => models.find((model) => model.id === id)!;
   return (
     <>
       <DayField
@@ -43,23 +41,11 @@ export function ObservationFields({
         taken={{ days: taken, error: m.observation_day_taken() }}
         onChange={(observedOn) => onChange({ ...value, observedOn })}
       />
-      <ModelField
-        disabled={disabled}
-        models={models}
-        value={value.modelId}
-        onChange={(modelId) =>
-          onChange({
-            ...value,
-            modelId,
-            countedClasses: modelOf(modelId).countedClasses,
-          })
-        }
-      />
       <CountedClassesField
         label={m.observation_counted_classes_label()}
         desc={m.observation_counted_classes_description()}
         disabled={disabled}
-        model={modelOf(value.modelId)}
+        model={model}
         value={value.countedClasses}
         onChange={(countedClasses) => onChange({ ...value, countedClasses })}
       />

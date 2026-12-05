@@ -40,18 +40,18 @@ describe("API keys", () => {
     const { user } = await signInAs("member");
     const issued = await issueApiKey(user.id, {
       name: "Transfer",
-      scopes: ["transfer"],
+      scopes: ["models"],
       expiresInDays: null,
     });
-    expect(
-      await apiKeyPrincipal(requestWith(issued.secret), "transfer"),
-    ).toEqual({ user: user.id, client: issued.id });
+    expect(await apiKeyPrincipal(requestWith(issued.secret), "models")).toEqual(
+      { user: user.id, client: issued.id, scopes: ["models"] },
+    );
     expect(
       await apiKeyPrincipal(requestWith(issued.secret), "experiments"),
     ).toBeNull();
-    expect(await apiKeyPrincipal(requestWith(null), "transfer")).toBeNull();
+    expect(await apiKeyPrincipal(requestWith(null), "models")).toBeNull();
     expect(
-      await apiKeyPrincipal(requestWith("vf_nonsense"), "transfer"),
+      await apiKeyPrincipal(requestWith("vf_nonsense"), "models"),
     ).toBeNull();
     const [listed] = await listApiKeys(user.id);
     expect(listed?.lastUsedAt).not.toBeNull();

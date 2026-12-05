@@ -8,4 +8,3 @@ export {
   readReadings,
   readReview,
 } from "./images";
-export { documentTally } from "./tally";

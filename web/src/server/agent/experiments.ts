@@ -23,6 +23,7 @@ import {
   experimentRequestSchema,
   experimentSchema,
   experimentUpdateSchema,
+  experimentVersionPinSchema,
   manualReadingSchema,
   manualReadingsRequestSchema,
   observationImageAssignmentResultSchema,
@@ -50,6 +51,7 @@ import {
 import {
   addReplicates,
   addTreatment,
+  archiveExperiment,
   assignObservationImages,
   createExperiment,
   deleteCultureEvent,
@@ -62,7 +64,9 @@ import {
   recordManualReadings,
   recordObservation,
   retryObservationImageAnalysis,
+  setExperimentVersionPin,
   setUnitBaselines,
+  unarchiveExperiment,
   unassignObservationImage,
   updateExperiment,
   updateObservation,
@@ -79,7 +83,40 @@ import {
 import { command, query } from "./definition";
 
 export const experimentOperations = [
+  command({
+    scopes: ["experiments"],
+    transaction: "operation",
+    name: "set-experiment-version-pin",
+    description:
+      "Pin a version of the experiment model or pass null to follow its default. Reopen archived experiments before removing a pin.",
+    destructive: true,
+    input: experimentVersionPinSchema,
+    output: experimentSchema,
+    handler: (input, db) => setExperimentVersionPin(input, db),
+  }),
+  command({
+    scopes: ["experiments"],
+    transaction: "operation",
+    name: "unarchive-experiment",
+    description: "Reopen an experiment, retaining its version binding.",
+    destructive: true,
+    input: experimentRefSchema,
+    output: experimentSchema,
+    handler: (input, db) => unarchiveExperiment(input, db),
+  }),
+  command({
+    scopes: ["experiments"],
+    transaction: "operation",
+    name: "archive-experiment",
+    description:
+      "Archive an experiment and pin its effective version when available.",
+    destructive: true,
+    input: experimentRefSchema,
+    output: experimentSchema,
+    handler: (input, db) => archiveExperiment(input, db),
+  }),
   query({
+    scopes: ["experiments"],
     name: "list-experiments",
     description:
       "List all experiments with design counts and observation progress.",
@@ -88,6 +125,7 @@ export const experimentOperations = [
     handler: () => listExperimentOverviews(),
   }),
   query({
+    scopes: ["experiments"],
     name: "get-experiment",
     description:
       "Read an experiment's design and a paginated sheet of resolved unit rows (counts, rates, exclusions, baselines, and sources). Filter optionally by treatment; unknown treatments return not_found, and pages past the end return empty rows.",
@@ -102,6 +140,7 @@ export const experimentOperations = [
     },
   }),
   query({
+    scopes: ["experiments"],
     name: "get-experiment-summary",
     description:
       "Read full-experiment treatment statistics (n, mean, SD, SE for counts and rates) across all units, plus units missing a usable rate baseline (`unrated`).",
@@ -116,6 +155,7 @@ export const experimentOperations = [
     },
   }),
   query({
+    scopes: ["experiments"],
     name: "get-unit",
     description:
       "Read a single unit's resolved row (treatment, culture events, observation cells, and rate baseline).",
@@ -132,26 +172,35 @@ export const experimentOperations = [
     },
   }),
   command({
+    scopes: ["experiments"],
     transaction: "operation",
     name: "create-experiment",
     description:
       "Create an experiment and its initial design. `countsUnclear` controls whether unclear photos stay in statistics (default false).",
     destructive: false,
-    input: experimentRequestSchema,
+    input: experimentRequestSchema
+      .omit({ modelId: true })
+      .extend({ model: experimentRequestSchema.shape.modelId }),
     output: experimentSchema,
-    handler: (input, db) => createExperiment(input, db),
+    handler: ({ model: modelId, ...input }, db) =>
+      createExperiment({ ...input, modelId }, db),
   }),
   command({
+    scopes: ["experiments"],
     transaction: "operation",
     name: "update-experiment",
     description:
-      "Update an experiment's metadata, inoculation date, or `countsUnclear` setting (changing `countsUnclear` does not re-run inference).",
+      "Update experiment metadata, inoculation date and countsUnclear. Set model before the first observation. Changing countsUnclear preserves existing inference results.",
     destructive: true,
-    input: experimentUpdateSchema,
+    input: experimentUpdateSchema
+      .omit({ modelId: true })
+      .extend({ model: experimentUpdateSchema.shape.modelId }),
     output: experimentSchema,
-    handler: (input, db) => updateExperiment(input, db),
+    handler: ({ model: modelId, ...input }, db) =>
+      updateExperiment({ ...input, modelId }, db),
   }),
   command({
+    scopes: ["experiments"],
     transaction: "operation",
     name: "delete-experiment",
     description: "Delete an experiment that has no recorded data.",
@@ -161,6 +210,7 @@ export const experimentOperations = [
     handler: (input, db) => deleteExperiment(input, db),
   }),
   command({
+    scopes: ["experiments"],
     transaction: "operation",
     name: "create-treatment",
     description: "Add a treatment and its initial replicate units.",
@@ -170,6 +220,7 @@ export const experimentOperations = [
     handler: (input, db) => addTreatment(input, db),
   }),
   command({
+    scopes: ["experiments"],
     transaction: "operation",
     name: "add-replicates",
     description: "Add replicate units to an existing treatment.",
@@ -179,6 +230,7 @@ export const experimentOperations = [
     handler: (input, db) => addReplicates(input, db),
   }),
   command({
+    scopes: ["experiments"],
     transaction: "operation",
     name: "update-treatment",
     description: "Update a treatment's name, factor, or note.",
@@ -188,6 +240,7 @@ export const experimentOperations = [
     handler: (input, db) => updateTreatment(input, db),
   }),
   command({
+    scopes: ["experiments"],
     transaction: "operation",
     name: "delete-treatment",
     description:
@@ -198,6 +251,7 @@ export const experimentOperations = [
     handler: (input, db) => deleteTreatment(input, db),
   }),
   command({
+    scopes: ["experiments"],
     transaction: "operation",
     name: "update-unit",
     description:
@@ -208,6 +262,7 @@ export const experimentOperations = [
     handler: (input, db) => updateUnit(input, db),
   }),
   command({
+    scopes: ["experiments"],
     transaction: "operation",
     name: "move-units",
     description:
@@ -218,6 +273,7 @@ export const experimentOperations = [
     handler: (input, db) => moveUnits(input, db),
   }),
   command({
+    scopes: ["experiments"],
     transaction: "operation",
     name: "set-unit-baselines",
     description:
@@ -228,6 +284,7 @@ export const experimentOperations = [
     handler: (input, db) => setUnitBaselines(input, db),
   }),
   command({
+    scopes: ["experiments"],
     transaction: "operation",
     name: "delete-unit",
     description:
@@ -238,26 +295,29 @@ export const experimentOperations = [
     handler: (input, db) => deleteUnit(input, db),
   }),
   command({
+    scopes: ["experiments"],
     transaction: "operation",
     name: "create-observation",
     description:
-      "Create an observation for a date and model, optionally assigning uploaded photos atomically. `countedClasses` defaults to the model's default counted classes.",
+      "Create an observation for a date, optionally assigning uploaded photos atomically. `countedClasses` defaults to the model's default counted classes.",
     destructive: false,
     input: observationRecordSchema,
     output: experimentObservationSchema,
-    handler: (input, db) => recordObservation(input, db),
+    handler: (input, db, user) => recordObservation(input, db, user),
   }),
   command({
+    scopes: ["experiments"],
     transaction: "operation",
     name: "update-observation",
     description:
-      "Update an observation's date, note, model, or `countedClasses`. Changing the model re-queues inference; changing `countedClasses` recounts existing tallies only.",
+      "Update an observation's date, note, or `countedClasses`. Changing `countedClasses` recounts existing tallies only.",
     destructive: true,
     input: observationUpdateSchema,
     output: experimentObservationSchema,
     handler: (input, db) => updateObservation(input, db),
   }),
   command({
+    scopes: ["experiments"],
     transaction: "operation",
     name: "delete-observation",
     description: "Delete an observation that has no recorded data.",
@@ -267,16 +327,18 @@ export const experimentOperations = [
     handler: (input, db) => deleteObservation(input, db),
   }),
   command({
+    scopes: ["experiments"],
     transaction: "operation",
     name: "assign-images-to-observation",
     description:
-      "Assign uploaded image digests to units in an observation (replacing any existing photo for that unit). Upload bytes via `POST /api/agent/images` first. Setting `unclear: true` marks the image unclear without clearing existing flags.",
+      "Assign uploaded image digests to units in an observation (replacing any existing photo for that unit). Upload bytes via `POST /api/images` first. Setting `unclear: true` marks the image unclear without clearing existing flags.",
     destructive: false,
     input: observationImageAssignmentSchema,
     output: observationImageAssignmentResultSchema,
-    handler: (input, db) => assignObservationImages(input, db),
+    handler: (input, db, user) => assignObservationImages(input, db, user),
   }),
   command({
+    scopes: ["experiments"],
     transaction: "operation",
     name: "unassign-observation-image",
     description:
@@ -287,6 +349,7 @@ export const experimentOperations = [
     handler: (input, db) => unassignObservationImage(input, db),
   }),
   command({
+    scopes: ["experiments"],
     transaction: "operation",
     name: "retry-observation-image-analysis",
     description: "Re-queue a failed inference task for an observation photo.",
@@ -296,6 +359,7 @@ export const experimentOperations = [
     handler: (input, db) => retryObservationImageAnalysis(input, db),
   }),
   command({
+    scopes: ["experiments"],
     transaction: "operation",
     name: "mark-image-unclear",
     description:
@@ -306,6 +370,7 @@ export const experimentOperations = [
     handler: (input, db) => markImageUnclear(input, db),
   }),
   command({
+    scopes: ["experiments"],
     transaction: "operation",
     name: "clear-image-unclear",
     description:
@@ -316,6 +381,7 @@ export const experimentOperations = [
     handler: (input, db) => clearImageUnclear(input, db),
   }),
   command({
+    scopes: ["experiments"],
     transaction: "operation",
     name: "enter-manual-readings",
     description:
@@ -326,6 +392,7 @@ export const experimentOperations = [
     handler: (input, db) => recordManualReadings(input, db),
   }),
   command({
+    scopes: ["experiments"],
     transaction: "operation",
     name: "record-culture-events",
     description:
@@ -336,6 +403,7 @@ export const experimentOperations = [
     handler: (input, db) => recordCultureEvents(input, db),
   }),
   command({
+    scopes: ["experiments"],
     transaction: "operation",
     name: "delete-culture-event",
     description: "Remove a recorded culture event.",

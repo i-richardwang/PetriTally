@@ -9,12 +9,12 @@ import {
 import { ClassInvalidError } from "../../domain/models/errors";
 import type { Worker } from "../../domain/workers/schema";
 import { storeAnnotation } from "../annotations/documents";
-import { addExperimentObservationImagesToNewDataset } from "../datasets/datasets";
+import { addModelSamples } from "../corpus/samples";
 import { retryObservationImageAnalysis } from "../experiments/observation-images";
 import { database } from "../infra/db/client";
 import { inferenceTasks } from "../infra/db/schema";
 import { setCurrentVersion } from "../models/public";
-import { observeTextsIntoDataset } from "../testing/datasets";
+import { observeSamples } from "../testing/corpus";
 import {
   listObservationImageRefs,
   observeImages,
@@ -24,7 +24,7 @@ import {
   seedDetectionResult,
   seedInferenceTaskFailure,
 } from "../testing/inference";
-import { traditionalVersion } from "../testing/models";
+import { singleClassVersion } from "../testing/models";
 import { testHeartbeat } from "../testing/workers";
 
 const worker: Worker = {
@@ -35,9 +35,9 @@ const worker: Worker = {
 import { readImageRecord, storedDetection } from "../testing/records";
 
 const outcomeVersion = (slug: string, createdAt?: string) =>
-  traditionalVersion("outcome-detector", slug, createdAt);
+  singleClassVersion("outcome-detector", slug, createdAt);
 
-async function isReviewed(ref: { dataset: string; digest: string }) {
+async function isReviewed(ref: { model: string; digest: string }) {
   const record = await readImageRecord(ref);
   if (!record) throw new Error(`missing image ${ref.digest}`);
   return record.annotation !== null;
@@ -96,7 +96,17 @@ describe("detections", () => {
     await expect(
       seedDetectionResult(
         target,
-        { ...result, quality: { status: "review_required", warnings: [] } },
+        {
+          ...result,
+          instances: [
+            {
+              id: "new",
+              class: "ungerminated",
+              score: 0.5,
+              bbox: { x: 0, y: 0, width: 1, height: 1 },
+            },
+          ],
+        },
         worker,
       ),
     ).rejects.toBeInstanceOf(DetectionConflictError);
@@ -184,19 +194,8 @@ describe("detections", () => {
     ).rejects.toBeInstanceOf(ProducerMismatchError);
     await expect(
       seedDetectionResult(target, result, {
-        runtimes: [{ adapter: "ultralytics", fingerprint: "c".repeat(64) }],
+        runtime: { fingerprint: "c".repeat(64) },
       }),
-    ).rejects.toBeInstanceOf(ProducerMismatchError);
-    const wrongRuntime = {
-      adapter: "ultralytics" as const,
-      fingerprint: "c".repeat(64),
-    };
-    await expect(
-      seedDetectionResult(
-        target,
-        { ...result, producer: { ...result.producer, runtime: wrongRuntime } },
-        { runtimes: [wrongRuntime] },
-      ),
     ).rejects.toBeInstanceOf(ProducerMismatchError);
     expect(await storedDetection(target)).toBeNull();
   });
@@ -206,17 +205,13 @@ describe("detections", () => {
       "shown-v1",
       "2026-08-26T01:00:00.000Z",
     );
-    const {
-      version: next,
-      digests,
-      dataset,
-    } = await observeTextsIntoDataset(
+    const { version: next, digests } = await observeSamples(
       "shown",
       ["shown"],
       await outcomeVersion("shown-v2", "2026-08-27T02:00:00.000Z"),
     );
     const digest = digests[0]!;
-    const ref = { dataset: dataset.id, digest };
+    const ref = { model: next.modelId, digest };
     await setCurrentVersion({ model: baseline.modelId, version: baseline.id });
     expect(await isReviewed(ref)).toBe(false);
     expect((await readImageRecord(ref))?.detection).toBeNull();
@@ -263,14 +258,12 @@ describe("detections", () => {
   });
 
   test("a review is one document per image and model, wherever it is opened", async () => {
-    const {
-      version,
-      digests,
-      images,
-      dataset: one,
-    } = await observeTextsIntoDataset("ctx-one", ["ctx"]);
-    const { dataset: two } = await addExperimentObservationImagesToNewDataset({
-      name: "ctx-two",
+    const { version, digests, images } = await observeSamples("ctx-one", [
+      "ctx",
+    ]);
+    await addModelSamples({
+      model: version.modelId,
+      newTag: "ctx-two",
       images,
     });
     const digest = digests[0]!;
@@ -288,7 +281,6 @@ describe("detections", () => {
       "reviewer",
       true,
     );
-    expect(await isReviewed({ dataset: one.id, digest })).toBe(true);
-    expect(await isReviewed({ dataset: two.id, digest })).toBe(true);
+    expect(await isReviewed({ model: version.modelId, digest })).toBe(true);
   });
 });

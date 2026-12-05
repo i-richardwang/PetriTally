@@ -1,18 +1,31 @@
 import { YOLO26N_WHOLE_RECIPE } from "../../domain/training/recipes";
-import { database, operationTime } from "../infra/db/client";
-import { reviewedDataset as reviewed } from "./datasets";
-import { traditionalVersion } from "./models";
+import { database, operationTime, transaction } from "../infra/db/client";
+import { lockCorpus } from "../models/public";
+import { createTrainingSnapshot } from "../training/snapshots";
+import { reviewedCorpus as reviewed } from "./corpus";
+import { singleClassVersion } from "./models";
 import { recordTestHeartbeat, trainingHeartbeat } from "./workers";
 
 export const CONTENTS = ["first-image", "second-image"];
 
-export async function trainingDataset(name: string) {
-  const { dataset } = await reviewed(
-    name,
+export async function trainingModel(name: string) {
+  const { version } = await reviewed(
+    `${name}-samples`,
     CONTENTS,
-    await traditionalVersion("training-detector", "training-v1"),
+    await singleClassVersion(name, "training-v1"),
   );
-  return dataset;
+  return version.modelId;
+}
+
+export function freezeSamples(modelId: string, tags: string[] = []) {
+  return transaction(async (db) =>
+    createTrainingSnapshot(
+      await lockCorpus(modelId, db),
+      tags,
+      await operationTime(db),
+      db,
+    ),
+  );
 }
 
 export function owner(

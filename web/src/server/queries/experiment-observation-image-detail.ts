@@ -3,21 +3,19 @@ import { and, eq } from "drizzle-orm";
 import type { ExperimentObservationImageDetail } from "../../domain/experiments/read-model";
 import type { ObservationImageRef } from "../../domain/experiments/schema";
 import {
-  atImageObservation,
   atImageUnit,
   atObservationImage,
   listObservations,
   requireObservation,
   toExperiment,
 } from "../experiments/public";
-import { markedUnclear } from "../images/public";
-import { currentVersion } from "../inference/public";
+import { effectiveExperimentVersion } from "../inference/public";
 import { type Executor, inSnapshot } from "../infra/db/client";
 import {
   experimentObservationImages,
-  experimentObservations,
   experiments,
   experimentUnits,
+  images,
   inferenceTasks,
   models,
   modelVersions,
@@ -45,19 +43,16 @@ async function readObservationImage(
       taskStatus: inferenceTasks.status,
       taskError: inferenceTasks.error,
       versionId: modelVersions.id,
-      unclear: markedUnclear(experimentObservationImages.imageId),
+      unclear: images.unclear,
     })
     .from(experimentObservationImages)
+    .innerJoin(images, eq(images.id, experimentObservationImages.imageId))
     .innerJoin(
       experiments,
       eq(experiments.id, experimentObservationImages.experimentId),
     )
-    .innerJoin(experimentObservations, atImageObservation())
-    .innerJoin(models, eq(models.id, experimentObservations.modelId))
-    .leftJoin(
-      modelVersions,
-      eq(modelVersions.id, currentVersion(experimentObservations.modelId)),
-    )
+    .innerJoin(models, eq(models.id, experiments.modelId))
+    .leftJoin(modelVersions, eq(modelVersions.id, effectiveExperimentVersion))
     .innerJoin(experimentUnits, atImageUnit())
     .leftJoin(
       inferenceTasks,
@@ -77,6 +72,7 @@ async function readObservationImage(
       { digest: row.observationImage.imageId, modelId: row.model.id },
       row.observationImage.filename,
       db,
+      row.versionId,
     ),
   ]);
   if (!review) return null;
@@ -91,6 +87,7 @@ async function readObservationImage(
     observation,
     model: toModel(row.model),
     review,
+    effectiveVersionId: row.versionId,
     failure:
       row.taskStatus === "failed" && row.taskError && row.versionId
         ? {

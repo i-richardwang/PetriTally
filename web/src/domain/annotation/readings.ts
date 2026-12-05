@@ -38,7 +38,11 @@ const imageReadingsSchema = z.strictObject({
   progress: annotationProgressSchema.nullable(),
   pendingAi: z.array(pendingSuggestionSchema),
   pendingScan: z
-    .strictObject({ changesetId: z.uuid(), initial: z.boolean() })
+    .strictObject({
+      changesetId: z.uuid(),
+      initial: z.boolean(),
+      instances: z.array(annotationInstanceSchema).nullable(),
+    })
     .nullable(),
   validation: z.boolean(),
 });

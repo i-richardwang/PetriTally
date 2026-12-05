@@ -3,7 +3,6 @@ import {
   Ban,
   Check,
   CheckCheck,
-  Eye,
   Flag,
   GitMerge,
   Pencil,
@@ -12,19 +11,15 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useRef } from "react";
 
-import { locationFlag, projectScan } from "../../domain/annotation/changesets";
+import { locationFlag } from "../../domain/annotation/changesets";
 import type {
   PendingSuggestion,
   Review,
 } from "../../domain/annotation/readings";
 import { boundingRectangle, sourcePixel } from "../../domain/images/geometry";
-import {
-  confirmScan,
-  rejectScan,
-  updateImageSuggestions,
-} from "../../functions/changesets";
+import { updateImageSuggestions } from "../../functions/changesets";
 import { m } from "../../paraglide/messages";
 import { useConfirmDestructive } from "../../ui/confirmDestructive";
 import type { AsyncAction } from "../../ui/hooks/useAsyncAction";
@@ -44,14 +39,11 @@ import { classLabel } from "../../ui/model-names";
 import { Stepper } from "../../ui/Stepper";
 import { WorkbenchReviewBar, WorkbenchSection } from "../../ui/shell/Workbench";
 import { ClassLabel } from "./ClassLabel";
+import { HoldBeforeButton } from "./HoldBeforeButton";
 import { useReviewKeys } from "./keys";
 import { changeLabel, conflictLabel } from "./review-queue";
 
-type DecisionOutcome =
-  | ({ target: "scan" } & Awaited<ReturnType<typeof rejectScan>>)
-  | ({ target: "patches" } & Awaited<
-      ReturnType<typeof updateImageSuggestions>
-    >);
+type DecisionOutcome = Awaited<ReturnType<typeof updateImageSuggestions>>;
 
 const OP_ICONS = {
   add: { icon: Plus, tone: "success" as const },
@@ -98,9 +90,7 @@ export function SuggestionReview({
 }) {
   const confirm = useConfirmDestructive();
   const listRef = useRef<HTMLOListElement>(null);
-  const [heldWithPointer, setHeldWithPointer] = useState(false);
-  const rows = review.pendingAi;
-  const patchRows = rows.filter((item) => !item.fullScan);
+  const rows = review.pendingAi.filter((item) => !item.fullScan);
   const index = focused ? rows.findIndex((row) => row.id === focused.id) : -1;
   const focusRow = (next?: PendingSuggestion, syncDomFocus = false) => {
     onFocus(next);
@@ -126,73 +116,29 @@ export function SuggestionReview({
         : (index + offset + rows.length) % rows.length;
     focusRow(rows[nextIndex], true);
   };
-  const scanId = review.pendingScan?.changesetId;
-  const base = review.annotation?.instances ?? null;
-  const scanRows = rows.filter(
-    (row) => row.fullScan && row.changesetId === scanId,
-  );
-  const scanInstances = scanId
-    ? projectScan(
-        base ?? [],
-        scanRows.map(({ delta }) => delta),
-        "human",
-      )
-    : null;
   const expectedRevisionId = review.revisionId;
   const submitDecision = async (
     kind: "apply" | "reject",
     row?: PendingSuggestion,
     reclassify?: string,
   ): Promise<DecisionOutcome> => {
-    if (!row && scanId) {
-      if (kind === "reject")
-        return {
-          target: "scan",
-          ...(await rejectScan({
-            data: { ref: review.ref, changesetId: scanId, expectedRevisionId },
-          })),
-        };
-      if (!scanInstances) throw new Error(m.ai_decision_failed());
-      return {
-        target: "scan",
-        ...(await confirmScan({
-          data: {
-            ref: review.ref,
-            changesetId: scanId,
-            scanOpIds: scanRows.map(({ id }) => id),
-            revisionId: expectedRevisionId,
-            base,
-            instances: scanInstances,
-          },
-        })),
-      };
-    }
-    return {
-      target: "patches",
-      ...(await updateImageSuggestions({
-        data: {
-          ref: review.ref,
-          kind,
-          scope: row ? "focused" : "bulk",
-          ids: row ? [row.id] : patchRows.map(({ id }) => id),
-          expectedRevisionId,
-          reclassify,
-        },
-      })),
-    };
+    return updateImageSuggestions({
+      data: {
+        ref: review.ref,
+        kind,
+        scope: row ? "focused" : "bulk",
+        ids: row ? [row.id] : rows.map(({ id }) => id),
+        expectedRevisionId,
+        reclassify,
+      },
+    });
   };
   const notifyOutcome = (
     kind: "apply" | "reject",
     row: PendingSuggestion | undefined,
     outcome: DecisionOutcome,
   ) => {
-    if (
-      kind !== "apply" ||
-      row ||
-      outcome.target !== "patches" ||
-      outcome.skippedCount === 0
-    )
-      return;
+    if (kind !== "apply" || row || outcome.skippedCount === 0) return;
     if (outcome.appliedCount > 0) {
       toast.success(
         m.ai_accept_partial_toast({
@@ -234,19 +180,15 @@ export function SuggestionReview({
     await finishOutcome(row, result.value);
   };
   const ready = !disabled && !action.busy;
-  const canBulk = ready && (!!scanId || patchRows.length > 0);
+  const canBulk = ready && rows.length > 0;
   const isFlagOnly = !!focused && locationFlag(focused.op);
   const canAccept =
     !!focused &&
     ready &&
-    !focused.fullScan &&
     (!focused.conflict || focused.conflict === "site-occupied") &&
     !isFlagOnly;
   const accept = canAccept ? () => decide("apply", focused) : undefined;
-  const reject =
-    focused && ready && !focused.fullScan
-      ? () => decide("reject", focused)
-      : undefined;
+  const reject = focused && ready ? () => decide("reject", focused) : undefined;
   const reclassify =
     canAccept && canReclassify(focused)
       ? (at: number) => {
@@ -269,8 +211,8 @@ export function SuggestionReview({
     before: focused ? onBefore : undefined,
   });
 
-  const acceptLabel = scanId ? m.ai_confirm_scan() : m.ai_accept_image();
-  const rejectLabel = scanId ? m.ai_reject_scan() : m.ai_reject_image();
+  const acceptLabel = m.ai_accept_image();
+  const rejectLabel = m.ai_reject_image();
   const decideAll = (kind: "apply" | "reject") => {
     const label = kind === "apply" ? acceptLabel : rejectLabel;
     if (kind === "apply" && !review.validation) {
@@ -282,9 +224,7 @@ export function SuggestionReview({
       content:
         kind === "apply"
           ? m.ai_validation_warning()
-          : scanId
-            ? m.ai_reject_scan_description()
-            : m.ai_reject_description(),
+          : m.ai_reject_description(),
       confirmLabel: label,
       failure: m.ai_decision_failed(),
       onConfirm: async () => {
@@ -297,13 +237,7 @@ export function SuggestionReview({
 
   return (
     <>
-      <WorkbenchSection
-        title={
-          rows.length === 0 && review.pendingScan
-            ? m.batch_progress_scan()
-            : m.ai_suggestions_count({ count: rows.length })
-        }
-      >
+      <WorkbenchSection title={m.ai_suggestions_count({ count: rows.length })}>
         {review.validation ? (
           <Alert type="warning" title={m.ai_validation_warning()} />
         ) : null}
@@ -314,7 +248,7 @@ export function SuggestionReview({
           <Button
             size="small"
             icon={CheckCheck}
-            disabled={!canBulk || (!!scanId && !scanInstances)}
+            disabled={!canBulk}
             onClick={() => decideAll("apply")}
           >
             {acceptLabel}
@@ -373,7 +307,11 @@ export function SuggestionReview({
                           </Tag>
                         ) : null}
                       </Flexbox>
-                      <ChangeSummary row={row} classes={classes} />
+                      <ChangeSummary
+                        modelId={review.ref.modelId}
+                        row={row}
+                        classes={classes}
+                      />
                       {row.op.reason ? (
                         <Text size="sm" type="secondary">
                           {row.op.reason}
@@ -404,7 +342,7 @@ export function SuggestionReview({
             {m.ui_step_position({ index: index + 1, total: rows.length })}
           </Stepper>
           <span aria-hidden className="h-4 w-px flex-none bg-divider" />
-          {!isFlagOnly && !focused.fullScan ? (
+          {!isFlagOnly ? (
             <Button
               size="small"
               type="primary"
@@ -416,34 +354,13 @@ export function SuggestionReview({
               <Hotkey compact keys="enter" />
             </Button>
           ) : null}
-          {!focused.fullScan ? (
+          {
             <Button size="small" icon={X} disabled={!reject} onClick={reject}>
               {isFlagOnly ? m.ai_dismiss_flag() : m.ai_reject_change()}
               <Hotkey compact keys="backspace" />
             </Button>
-          ) : null}
-          <Button
-            size="small"
-            icon={Eye}
-            aria-pressed={before}
-            onClick={() => {
-              if (!heldWithPointer) onBefore(!before);
-              setHeldWithPointer(false);
-            }}
-            onPointerDown={(event) => {
-              event.currentTarget.setPointerCapture(event.pointerId);
-              setHeldWithPointer(true);
-              onBefore(true);
-            }}
-            onPointerUp={() => onBefore(false)}
-            onPointerCancel={() => {
-              onBefore(false);
-              setHeldWithPointer(false);
-            }}
-          >
-            {m.ai_hold_before()}
-            <Hotkey compact keys="v" />
-          </Button>
+          }
+          <HoldBeforeButton before={before} onBefore={onBefore} />
           {reclassify ? (
             <>
               <span aria-hidden className="h-4 w-px flex-none bg-divider" />
@@ -451,7 +368,9 @@ export function SuggestionReview({
                 {classes.slice(0, 4).map((name, at) => (
                   <Tooltip
                     key={name}
-                    title={m.ai_accept_as({ name: classLabel(name) })}
+                    title={m.ai_accept_as({
+                      name: classLabel(name, review.ref.modelId),
+                    })}
                   >
                     <Button
                       size="small"
@@ -459,7 +378,11 @@ export function SuggestionReview({
                       aria-pressed={name === proposedClass}
                       onClick={() => reclassify(at)}
                     >
-                      <ClassLabel classes={classes} name={name} />
+                      <ClassLabel
+                        modelId={review.ref.modelId}
+                        classes={classes}
+                        name={name}
+                      />
                       <Hotkey compact keys={String(at + 1)} />
                     </Button>
                   </Tooltip>
@@ -483,15 +406,17 @@ export function SuggestionReview({
 }
 
 function ChangeSummary({
+  modelId,
   row,
   classes,
 }: {
   row: PendingSuggestion;
+  modelId: string;
   classes: readonly string[];
 }) {
   const { op, delta } = row;
   const label = (name: string) => (
-    <ClassLabel key={name} classes={classes} name={name} />
+    <ClassLabel modelId={modelId} key={name} classes={classes} name={name} />
   );
   const arrow = (
     <Text as="span" type="tertiary" className="inline-flex items-center">

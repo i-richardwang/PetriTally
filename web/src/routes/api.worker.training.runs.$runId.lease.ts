@@ -1,9 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { attemptClaimSchema } from "../domain/workers/schema";
 import { renewTrainingRun } from "../server/training/public";
 import {
-  parseWorkerSessionJson,
+  parseAttemptOwner,
   workerErrorResponse,
 } from "../server/transport/http/worker";
 
@@ -12,11 +11,7 @@ export const Route = createFileRoute("/api/worker/training/runs/$runId/lease")({
     handlers: {
       POST: async ({ params, request, context }) => {
         try {
-          const owner = await parseWorkerSessionJson(
-            request,
-            attemptClaimSchema,
-            context.workerId,
-          );
+          const owner = parseAttemptOwner(request, context.workerId);
           return Response.json(await renewTrainingRun(params.runId, owner));
         } catch (error) {
           return workerErrorResponse(error, "Training lease renewal failed");

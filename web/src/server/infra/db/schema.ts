@@ -29,7 +29,6 @@ import {
 import type { AnnotationDocument } from "../../../domain/annotation/schema";
 import {
   ANNOTATION_RUN_STATUSES,
-  type AnnotationContent,
   type AnnotationDefinition,
 } from "../../../domain/annotation-runs/schema";
 import type { RegionProposal } from "../../../domain/annotation-runs/tasks";
@@ -52,7 +51,7 @@ import type {
   ModelArtifact,
   ModelVersion,
 } from "../../../domain/models/schema";
-import type { ExternalDataset } from "../../../domain/training/history";
+import type { ExternalCorpus } from "../../../domain/training/history";
 import {
   IMAGE_SPLITS,
   TRAINING_ATTEMPT_OUTCOMES,
@@ -395,7 +394,6 @@ export const models = pgTable(
   {
     id: text("id").primaryKey(),
     name: text("name").notNull(),
-    task: text("task").notNull(),
     classes: jsonb("classes").$type<string[]>().notNull(),
     countedClasses: jsonb("counted_classes").$type<string[]>().notNull(),
     area: text("area", { enum: MODEL_AREAS }).notNull(),
@@ -429,34 +427,11 @@ export const modelVersions = pgTable(
     classes: jsonb("classes").$type<string[]>().notNull(),
     createdAt: instant("created_at"),
     source: jsonb("source").$type<ModelVersion["source"]>().notNull(),
-    artifact: jsonb("artifact").$type<ModelArtifact>().notNull(),
+    artifact: jsonb("artifact").$type<ModelArtifact>(),
     trainingRecordId: text("training_record_id"),
     selectedEpoch: integer("selected_epoch"),
     weightsKey: text("weights_key"),
-    artifactDigest: text("artifact_digest")
-      .notNull()
-      .generatedAlwaysAs(sql`artifact->>'digest'`),
-    sourceKind: text("source_kind")
-      .notNull()
-      .generatedAlwaysAs(sql`source->>'kind'`),
-    sourceTrainingRunId: text("source_training_run_id")
-      .generatedAlwaysAs(sql`source->>'trainingRunId'`)
-      .references((): AnyPgColumn => trainingJobs.id),
-    sourceTrainingAttempt: integer("source_training_attempt").generatedAlwaysAs(
-      sql`(source->>'trainingAttempt')::integer`,
-    ),
-    sourceDatasetSnapshotId: text("source_dataset_snapshot_id")
-      .generatedAlwaysAs(sql`source->>'datasetSnapshotId'`)
-      .references((): AnyPgColumn => datasetSnapshots.id),
-    artifactKind: text("artifact_kind")
-      .notNull()
-      .generatedAlwaysAs(sql`artifact->>'kind'`),
-    weightsDigest: text("weights_digest").generatedAlwaysAs(
-      sql`artifact->'weights'->>'digest'`,
-    ),
-    weightsBytes: integer("weights_bytes").generatedAlwaysAs(
-      sql`(artifact->'weights'->>'bytes')::integer`,
-    ),
+    trainingAttempt: integer("training_attempt"),
   },
   (table) => [
     foreignKey({
@@ -465,36 +440,32 @@ export const modelVersions = pgTable(
       foreignColumns: [trainingRecords.id, trainingRecords.modelId],
     }).onDelete("restrict"),
     index("model_versions_record_idx").on(table.trainingRecordId),
+    index("model_versions_model_idx").on(table.modelId, table.createdAt),
+    unique("model_versions_id_model").on(table.id, table.modelId),
+    unique("model_versions_training_output").on(
+      table.id,
+      table.trainingRecordId,
+      table.trainingAttempt,
+    ),
     check(
-      "model_versions_managed_record_check",
-      sql`${table.sourceTrainingRunId} is null or ${table.trainingRecordId} is not distinct from ${table.sourceTrainingRunId}`,
+      "model_versions_delivery_check",
+      sql`(${table.artifact} is null) = (${table.weightsKey} is null) and (${table.artifact} is null) = (${table.trainingRecordId} is null)`,
+    ),
+    check(
+      "model_versions_source_check",
+      sql`case ${table.source}->>'kind'
+      when 'retired' then ${table.artifact} is null and ${table.trainingAttempt} is null
+      when 'import' then ${table.artifact} is not null and ${table.trainingAttempt} is null
+      when 'training_run' then coalesce(${table.artifact} is not null and ${table.trainingAttempt} is not null and ${table.trainingAttempt} > 0 and ${table.trainingRecordId} = ${table.source}->>'trainingRunId' and ${table.trainingAttempt} = (${table.source}->>'trainingAttempt')::int, false)
+      else false end`,
+    ),
+    check(
+      "model_versions_artifact_check",
+      sql`${table.artifact} is null or coalesce(${table.artifact}->>'kind' = 'ultralytics' and ${table.artifact}->>'digest' ~ '^[0-9a-f]{64}$' and ${table.artifact}->'weights'->>'digest' ~ '^[0-9a-f]{64}$' and (${table.artifact}->'weights'->>'bytes')::bigint > 0, false)`,
     ),
     check(
       "model_versions_selected_epoch_check",
-      sql`${table.selectedEpoch} is null or (${table.artifactKind} = 'ultralytics' and ${table.selectedEpoch} between 1 and coalesce((${table.artifact}->'training'->'parameters'->>'epochs')::integer, 0))`,
-    ),
-    index("model_versions_model_idx").on(table.modelId, table.createdAt),
-    unique("model_versions_id_model").on(table.id, table.modelId),
-    unique("model_versions_id_digest").on(table.id, table.artifactDigest),
-    unique("model_versions_publication_identity").on(
-      table.id,
-      table.sourceTrainingRunId,
-      table.sourceTrainingAttempt,
-      table.sourceDatasetSnapshotId,
-      table.modelId,
-    ),
-    check(
-      "model_versions_digest_check",
-      sql`${table.artifactDigest} ~ '^[0-9a-f]{64}$'`,
-    ),
-    check(
-      "model_versions_source_artifact_check",
-      sql`case ${table.sourceKind}
-        when 'builtin' then ${table.artifactKind} = 'traditional' and ${table.sourceTrainingRunId} is null and ${table.sourceTrainingAttempt} is null and ${table.sourceDatasetSnapshotId} is null and ${table.weightsDigest} is null and ${table.weightsBytes} is null
-        when 'training_run' then ${table.artifactKind} = 'ultralytics' and ${table.sourceTrainingRunId} is not null and ${table.sourceTrainingAttempt} >= 1 and ${table.sourceDatasetSnapshotId} is not null and ${table.weightsDigest} ~ '^[0-9a-f]{64}$' and ${table.weightsBytes} > 0
-        when 'import' then ${table.artifactKind} = 'ultralytics' and ${table.sourceTrainingRunId} is null and ${table.sourceTrainingAttempt} is null and ${table.sourceDatasetSnapshotId} is null and ${table.weightsDigest} ~ '^[0-9a-f]{64}$' and ${table.weightsBytes} > 0
-        else false
-      end`,
+      sql`${table.selectedEpoch} is null or (${table.artifact} is not null and ${table.selectedEpoch} between 1 and coalesce((${table.artifact}->'training'->'parameters'->>'epochs')::integer,0))`,
     ),
   ],
 );
@@ -514,23 +485,25 @@ export const modelUploads = pgTable("model_uploads", {
   versionId: text("version_id").references(() => modelVersions.id),
 });
 
-export const datasets = pgTable(
-  "datasets",
+export const modelSampleTags = pgTable(
+  "model_sample_tags",
   {
     id: uuid("id").primaryKey(),
     name: text("name").notNull(),
     modelId: text("model_id")
       .notNull()
-      .references(() => models.id),
+      .references(() => models.id, { onDelete: "cascade" }),
     createdAt: instant("created_at"),
   },
   (table) => [
-    unique("datasets_id_model").on(table.id, table.modelId),
-    // Case-insensitive uniqueness so dataset names map safely to filesystem directories.
-    uniqueIndex("datasets_name").on(sql`lower(${table.name})`),
+    unique("model_sample_tags_id_model").on(table.id, table.modelId),
+    uniqueIndex("model_sample_tags_name").on(
+      table.modelId,
+      sql`lower(${table.name})`,
+    ),
     check(
-      "datasets_name_check",
-      sql`${table.name} ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$'`,
+      "model_sample_tags_name_check",
+      sql`${table.name} = btrim(${table.name}) and length(${table.name}) between 1 and 80`,
     ),
   ],
 );
@@ -548,6 +521,7 @@ export const images = pgTable(
       withTimezone: true,
       mode: "date",
     }),
+    unclear: boolean("unclear").notNull().default(false),
     receivedAt: instant("received_at"),
   },
   (table) => [
@@ -583,33 +557,47 @@ export const images = pgTable(
   ],
 );
 
-export const unclearImages = pgTable("unclear_images", {
-  imageId: text("image_id")
-    .primaryKey()
-    .references(() => images.id, { onDelete: "cascade" }),
-});
-
-export const datasetImages = pgTable(
-  "dataset_images",
+export const modelSamples = pgTable(
+  "model_samples",
   {
-    datasetId: uuid("dataset_id")
+    modelId: text("model_id")
       .notNull()
-      .references(() => datasets.id, { onDelete: "cascade" }),
+      .references(() => models.id),
     imageId: text("image_id")
       .notNull()
       .references(() => images.id),
     filename: text("filename").notNull(),
     addedAt: instant("added_at"),
-    // Assigned on first snapshot entry and immutable thereafter.
-    split: text("split", { enum: IMAGE_SPLITS }),
+    split: text("split", { enum: IMAGE_SPLITS }).notNull(),
   },
   (table) => [
-    primaryKey({ columns: [table.datasetId, table.imageId] }),
-    index("dataset_images_image_idx").on(table.imageId),
-    check(
-      "dataset_images_split_check",
-      sql`${table.split} is null or ${table.split} in ('train', 'val')`,
-    ),
+    primaryKey({ columns: [table.modelId, table.imageId] }),
+    index("model_samples_image_idx").on(table.imageId),
+    index("model_samples_split_idx").on(table.modelId, table.split),
+    check("model_samples_split_check", sql`${table.split} in ('train', 'val')`),
+  ],
+);
+
+export const modelSampleTagItems = pgTable(
+  "model_sample_tag_items",
+  {
+    tagId: uuid("tag_id").notNull(),
+    modelId: text("model_id").notNull(),
+    imageId: text("image_id").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.tagId, table.imageId] }),
+    foreignKey({
+      name: "tag_items_tag_fk",
+      columns: [table.tagId, table.modelId],
+      foreignColumns: [modelSampleTags.id, modelSampleTags.modelId],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "tag_items_sample_fk",
+      columns: [table.modelId, table.imageId],
+      foreignColumns: [modelSamples.modelId, modelSamples.imageId],
+    }).onDelete("cascade"),
+    index("tag_items_sample_idx").on(table.modelId, table.imageId),
   ],
 );
 
@@ -619,24 +607,19 @@ export const inferenceOutcomes = pgTable(
     imageId: text("image_id")
       .notNull()
       .references(() => images.id, { onDelete: "cascade" }),
-    modelVersionId: text("model_version_id").notNull(),
+    modelVersionId: text("model_version_id")
+      .notNull()
+      .references(() => modelVersions.id),
     document: jsonb("document").$type<DetectionResult>().notNull(),
     tally: jsonb("tally")
       .$type<Tally>()
       .notNull()
       .generatedAlwaysAs(sql`document_tally(document)`),
     recordedAt: instant("recorded_at"),
-    artifactDigest: text("artifact_digest")
-      .notNull()
-      .generatedAlwaysAs(sql`document->'producer'->>'artifactDigest'`),
   },
   (table) => [
     primaryKey({ columns: [table.imageId, table.modelVersionId] }),
     index("inference_outcomes_version_idx").on(table.modelVersionId),
-    foreignKey({
-      columns: [table.modelVersionId, table.artifactDigest],
-      foreignColumns: [modelVersions.id, modelVersions.artifactDigest],
-    }),
     check(
       "inference_outcomes_document_check",
       sql`document->'image'->>'digest' = ${table.imageId} and document->'producer'->>'modelVersionId' = ${table.modelVersionId}`,
@@ -688,10 +671,9 @@ export const annotationChangesets = pgTable("annotation_changesets", {
   id: uuid("id").primaryKey(),
   modelId: text("model_id")
     .notNull()
-    .references(() => models.id, { onDelete: "cascade" }),
+    .references(() => models.id),
   title: text("title").notNull(),
   actor: text("actor").notNull(),
-  instructionsHash: text("instructions_hash").notNull(),
   frozen: boolean("frozen").notNull().default(false),
   createdAt: instant("created_at"),
 });
@@ -703,11 +685,10 @@ export const changesetImages = pgTable(
       .references(() => annotationChangesets.id, { onDelete: "cascade" }),
     imageId: text("image_id")
       .notNull()
-      .references(() => images.id, { onDelete: "cascade" }),
+      .references(() => images.id),
     baseRevisionId: uuid("base_revision_id").references(
       () => annotationRevisions.id,
     ),
-    fullScan: boolean("full_scan").notNull().default(false),
     scanStatus: text("scan_status", {
       enum: ["pending", "confirmed", "rejected", "reverted"],
     }),
@@ -719,7 +700,7 @@ export const changesetImages = pgTable(
     primaryKey({ columns: [t.changesetId, t.imageId] }),
     check(
       "changeset_image_scan_status",
-      sql`(not ${t.fullScan} and ${t.scanStatus} is null) or (${t.fullScan} and ${t.scanStatus} is not null and ${t.scanStatus} in ('pending','confirmed','rejected','reverted'))`,
+      sql`${t.scanStatus} in ('pending','confirmed','rejected','reverted')`,
     ),
   ],
 );
@@ -770,10 +751,9 @@ export const annotationRevisions = pgTable(
       .references(() => models.id),
     actor: text("actor").notNull(),
     source: text("source", {
-      enum: ["human", "import", "legacy", "revert"],
+      enum: ["human", "import", "revert"],
     }).notNull(),
     changesetId: uuid("changeset_id").references(() => annotationChangesets.id),
-    opId: uuid("op_id").references((): AnyPgColumn => changesetOps.id),
     beforeComplete: boolean("before_complete").notNull(),
     complete: boolean("complete").notNull(),
     ops: jsonb("ops").$type<SemanticOp[]>().notNull(),
@@ -789,10 +769,7 @@ export const annotationRevisions = pgTable(
       columns: [t.parentRevisionId, t.imageId, t.modelId],
       foreignColumns: [t.id, t.imageId, t.modelId],
     }),
-    check(
-      "revision_source",
-      sql`${t.source} in ('human','import','legacy','revert')`,
-    ),
+    check("revision_source", sql`${t.source} in ('human','import','revert')`),
   ],
 );
 export const experiments = pgTable(
@@ -805,10 +782,22 @@ export const experiments = pgTable(
     baseMedium: text("base_medium").notNull(),
     notes: text("notes").notNull(),
     inoculatedOn: date("inoculated_on", { mode: "string" }).notNull(),
+    modelId: text("model_id")
+      .notNull()
+      .references(() => models.id),
+    pinnedVersionId: text("pinned_version_id"),
+    archivedAt: timestamp("archived_at", { withTimezone: true, mode: "date" }),
     countsUnclear: boolean("counts_unclear").notNull().default(false),
     createdAt: instant("created_at"),
   },
   (table) => [
+    foreignKey({
+      name: "experiments_pinned_version_fk",
+      columns: [table.pinnedVersionId, table.modelId],
+      foreignColumns: [modelVersions.id, modelVersions.modelId],
+    }),
+    index("experiments_model_idx").on(table.modelId),
+    index("experiments_archived_idx").on(table.archivedAt),
     unique("experiments_id_inoculated").on(table.id, table.inoculatedOn),
     uniqueIndex("experiments_name").on(sql`lower(${table.name})`),
     check(
@@ -885,15 +874,11 @@ export const experimentObservations = pgTable(
     inoculatedOn: date("inoculated_on", { mode: "string" }).notNull(),
     observedOn: date("observed_on", { mode: "string" }).notNull(),
     note: text("note").notNull(),
-    modelId: text("model_id")
-      .notNull()
-      .references(() => models.id),
     countedClasses: jsonb("counted_classes").$type<string[]>().notNull(),
     createdAt: instant("created_at"),
   },
   (table) => [
     primaryKey({ columns: [table.experimentId, table.id] }),
-    index("experiment_observations_model_idx").on(table.modelId),
     foreignKey({
       columns: [table.experimentId, table.inoculatedOn],
       foreignColumns: [experiments.id, experiments.inoculatedOn],
@@ -1027,14 +1012,14 @@ export const experimentObservationImages = pgTable(
     foreignKey({
       columns: [table.experimentId, table.unitId],
       foreignColumns: [experimentUnits.experimentId, experimentUnits.id],
-    }).onDelete("cascade"),
+    }),
     foreignKey({
       columns: [table.experimentId, table.observationId],
       foreignColumns: [
         experimentObservations.experimentId,
         experimentObservations.id,
       ],
-    }).onDelete("cascade"),
+    }),
     unique("experiment_observation_images_cell").on(
       table.experimentId,
       table.unitId,
@@ -1068,14 +1053,14 @@ export const experimentManualReadings = pgTable(
     foreignKey({
       columns: [table.experimentId, table.unitId],
       foreignColumns: [experimentUnits.experimentId, experimentUnits.id],
-    }).onDelete("cascade"),
+    }),
     foreignKey({
       columns: [table.experimentId, table.observationId],
       foreignColumns: [
         experimentObservations.experimentId,
         experimentObservations.id,
       ],
-    }).onDelete("cascade"),
+    }),
     index("experiment_manual_readings_observation_idx").on(
       table.experimentId,
       table.observationId,
@@ -1087,39 +1072,21 @@ export const experimentManualReadings = pgTable(
   ],
 );
 
-export const photoBatches = pgTable(
-  "photo_batches",
+export const photoInbox = pgTable(
+  "photo_inbox",
   {
-    id: uuid("id").primaryKey(),
     ownerId: text("owner_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    name: text("name").notNull(),
-    createdAt: instant("created_at"),
-  },
-  (table) => [
-    index("photo_batches_owner_idx").on(table.ownerId, table.createdAt),
-    check(
-      "photo_batches_name_check",
-      sql`${table.name} = btrim(${table.name}) and length(${table.name}) between 1 and 120`,
-    ),
-  ],
-);
-
-export const photoBatchPhotos = pgTable(
-  "photo_batch_photos",
-  {
-    batchId: uuid("batch_id")
-      .notNull()
-      .references(() => photoBatches.id, { onDelete: "cascade" }),
     imageId: text("image_id")
       .notNull()
       .references(() => images.id),
     filename: text("filename").notNull(),
+    addedAt: instant("added_at"),
   },
   (table) => [
-    primaryKey({ columns: [table.batchId, table.imageId] }),
-    index("photo_batch_photos_image_idx").on(table.imageId),
+    primaryKey({ columns: [table.ownerId, table.imageId] }),
+    index("photo_inbox_image_idx").on(table.imageId),
   ],
 );
 
@@ -1145,7 +1112,7 @@ export const workerSessions = pgTable(
       .references(() => workers.id, { onDelete: "cascade" }),
     sessionId: text("session_id").notNull(),
     startedAt: instant("started_at"),
-    runtimes: jsonb("runtimes").$type<RuntimeDescriptor[]>().notNull(),
+    runtime: jsonb("runtime").$type<RuntimeDescriptor>().notNull(),
     lastSeenAt: instant("last_seen_at"),
   },
   (table) => [index("worker_sessions_seen_idx").on(table.lastSeenAt)],
@@ -1239,32 +1206,29 @@ export const inferenceAttempts = pgTable(
   ],
 );
 
-export const datasetSnapshots = pgTable(
-  "dataset_snapshots",
+export const trainingSnapshots = pgTable(
+  "training_snapshots",
   {
     id: text("id").primaryKey(),
-    datasetId: uuid("dataset_id").notNull(),
-    modelId: text("model_id").notNull(),
+    modelId: text("model_id")
+      .notNull()
+      .references(() => models.id),
     classes: jsonb("classes").$type<string[]>().notNull(),
     area: text("area", { enum: MODEL_AREAS }).notNull(),
     createdAt: instant("created_at"),
   },
   (table) => [
-    foreignKey({
-      columns: [table.datasetId, table.modelId],
-      foreignColumns: [datasets.id, datasets.modelId],
-    }),
-    unique("dataset_snapshots_id_model").on(table.id, table.modelId),
-    index("dataset_snapshots_dataset_idx").on(table.datasetId),
+    unique("training_snapshots_id_model").on(table.id, table.modelId),
+    index("training_snapshots_model_idx").on(table.modelId),
     check(
-      "dataset_snapshots_area_check",
+      "training_snapshots_area_check",
       sql`${table.area} in ('image', 'dish')`,
     ),
   ],
 );
 
-export const datasetSnapshotImages = pgTable(
-  "dataset_snapshot_images",
+export const trainingSnapshotImages = pgTable(
+  "training_snapshot_images",
   {
     snapshotId: text("snapshot_id").notNull(),
     modelId: text("model_id").notNull(),
@@ -1279,15 +1243,15 @@ export const datasetSnapshotImages = pgTable(
     primaryKey({ columns: [table.snapshotId, table.imageId] }),
     foreignKey({
       columns: [table.snapshotId, table.modelId],
-      foreignColumns: [datasetSnapshots.id, datasetSnapshots.modelId],
+      foreignColumns: [trainingSnapshots.id, trainingSnapshots.modelId],
     }).onDelete("cascade"),
-    index("dataset_snapshot_images_image_idx").on(table.imageId),
+    index("training_snapshot_images_image_idx").on(table.imageId),
     check(
-      "dataset_snapshot_images_split_check",
+      "training_snapshot_images_split_check",
       sql`${table.split} in ('train', 'val')`,
     ),
     check(
-      "dataset_snapshot_images_annotation_check",
+      "training_snapshot_images_annotation_check",
       sql`annotation->'image'->>'digest' = ${table.imageId}`,
     ),
   ],
@@ -1302,26 +1266,46 @@ export const trainingRecords = pgTable(
       .references((): AnyPgColumn => models.id),
     createdAt: instant("created_at"),
     recipe: jsonb("recipe").$type<TrainingRecipe>().notNull(),
-    datasetSnapshotId: text("dataset_snapshot_id"),
-    externalDataset: jsonb("external_dataset").$type<ExternalDataset>(),
+    snapshotId: text("snapshot_id"),
+    kind: text("kind", { enum: ["managed", "offline"] }).notNull(),
+    trainMembershipKnown: boolean("train_membership_known").notNull(),
+    externalCorpus: jsonb("external_corpus").$type<ExternalCorpus>(),
   },
   (t): PgTableExtraConfigValue[] => [
     unique("training_records_id_model").on(t.id, t.modelId),
-    unique("training_records_job_input").on(
-      t.id,
-      t.modelId,
-      t.datasetSnapshotId,
-    ),
+    unique("training_records_id_model_kind").on(t.id, t.modelId, t.kind),
+    unique("training_records_id_kind").on(t.id, t.kind),
     foreignKey({
       name: "training_records_snapshot_fk",
-      columns: [t.datasetSnapshotId, t.modelId],
-      foreignColumns: [datasetSnapshots.id, datasetSnapshots.modelId],
+      columns: [t.snapshotId, t.modelId],
+      foreignColumns: [trainingSnapshots.id, trainingSnapshots.modelId],
     }),
     check(
-      "training_records_dataset_check",
-      sql`${t.datasetSnapshotId} is not null or ${t.externalDataset} is not null`,
+      "training_records_kind_check",
+      sql`case ${t.kind} when 'managed' then ${t.snapshotId} is not null and ${t.externalCorpus} is null and ${t.trainMembershipKnown} when 'offline' then ${t.externalCorpus} is not null else false end`,
     ),
     index("training_records_model_idx").on(t.modelId, t.createdAt),
+  ],
+);
+
+export const trainingRecordTrainImages = pgTable(
+  "training_record_train_images",
+  {
+    recordId: text("record_id").notNull(),
+    modelId: text("model_id").notNull(),
+    imageId: text("image_id").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.recordId, t.imageId] }),
+    foreignKey({
+      name: "training_record_train_images_record_fk",
+      columns: [t.recordId, t.modelId],
+      foreignColumns: [trainingRecords.id, trainingRecords.modelId],
+    }).onDelete("cascade"),
+    index("training_record_train_images_model_image_idx").on(
+      t.modelId,
+      t.imageId,
+    ),
   ],
 );
 
@@ -1330,9 +1314,9 @@ export const trainingJobs = pgTable(
   {
     id: text("id").primaryKey(),
     modelId: text("model_id").notNull(),
-    datasetSnapshotId: text("dataset_snapshot_id").notNull(),
-    // Retains provenance for training jobs created before trial training was removed.
-    legacyTrialConfig: jsonb("legacy_trial_config"),
+    recordKind: text("record_kind").generatedAlwaysAs(sql`'managed'`),
+    // Distinct tag selections can produce identical content-addressed snapshots.
+    scopeLabel: text("scope_label").notNull().default(""),
     attempt: integer("attempt").notNull(),
     targetWorkerId: text("target_worker_id"),
     // User who started or last resumed the run; personal workers only accept runs from their owner.
@@ -1359,28 +1343,20 @@ export const trainingJobs = pgTable(
   (table) => [
     foreignKey({
       name: "training_jobs_record_fk",
-      columns: [table.id, table.modelId, table.datasetSnapshotId],
+      columns: [table.id, table.modelId, table.recordKind],
       foreignColumns: [
         trainingRecords.id,
         trainingRecords.modelId,
-        trainingRecords.datasetSnapshotId,
+        trainingRecords.kind,
       ],
     }),
     foreignKey({
       name: "training_jobs_published_version_fk",
-      columns: [
-        table.modelVersionId,
-        table.id,
-        table.attempt,
-        table.datasetSnapshotId,
-        table.modelId,
-      ],
+      columns: [table.modelVersionId, table.id, table.attempt],
       foreignColumns: [
         modelVersions.id,
-        modelVersions.sourceTrainingRunId,
-        modelVersions.sourceTrainingAttempt,
-        modelVersions.sourceDatasetSnapshotId,
-        modelVersions.modelId,
+        modelVersions.trainingRecordId,
+        modelVersions.trainingAttempt,
       ],
     }),
     check("training_jobs_attempt_check", sql`${table.attempt} >= 0`),
@@ -1409,8 +1385,8 @@ export const trainingAttempts = pgTable(
       .notNull()
       .references(() => trainingJobs.id),
     attempt: integer("attempt").notNull(),
-    workerId: text("worker_id").notNull(),
-    startedAt: instant("started_at"),
+    workerId: text("worker_id"),
+    startedAt: timestamp("started_at", { withTimezone: true, mode: "date" }),
     finishedAt: timestamp("finished_at", { withTimezone: true, mode: "date" }),
     outcome: text("outcome", {
       enum: TRAINING_ATTEMPT_OUTCOMES,
@@ -1421,12 +1397,13 @@ export const trainingAttempts = pgTable(
     primaryKey({ columns: [table.runId, table.attempt] }),
     uniqueIndex("training_attempts_active_idx")
       .on(table.runId)
-      .where(sql`${table.finishedAt} is null`),
+      .where(sql`${table.finishedAt} is null and ${table.outcome} is null`),
     check("training_attempts_number_check", sql`${table.attempt} >= 1`),
     check(
       "training_attempts_outcome_check",
       sql`
-      (${table.finishedAt} is null and ${table.outcome} is null and ${table.error} is null)
+      (${table.outcome} is not distinct from 'unrecorded' and ${table.workerId} is null and ${table.startedAt} is null and ${table.finishedAt} is null and ${table.error} is null)
+      or (${table.workerId} is not null and ${table.startedAt} is not null and ((${table.finishedAt} is null and ${table.outcome} is null and ${table.error} is null)
       or (${table.finishedAt} is not null and ${table.outcome} is not null and
         case ${table.outcome}
           when 'failed' then ${table.error} is not null and length(${table.error}) between 1 and 2000
@@ -1435,7 +1412,7 @@ export const trainingAttempts = pgTable(
           when 'cancelled' then ${table.error} is null
           when 'expired' then ${table.error} is null
           else false
-        end)
+        end)))
     `,
     ),
   ],
@@ -1448,6 +1425,9 @@ export const trainingEpochs = pgTable(
       .notNull()
       .references(() => trainingRecords.id),
     attempt: integer("attempt"),
+    recordKind: text("record_kind").generatedAlwaysAs(
+      sql`case when attempt is null then 'offline' else 'managed' end`,
+    ),
     epoch: integer("epoch").notNull(),
     recordedAt: instant("recorded_at"),
     trainBoxLoss: doublePrecision("train_box_loss"),
@@ -1464,6 +1444,16 @@ export const trainingEpochs = pgTable(
     learningRate: doublePrecision("learning_rate"),
   },
   (table) => [
+    foreignKey({
+      name: "training_epochs_attempt_fk",
+      columns: [table.runId, table.attempt],
+      foreignColumns: [trainingAttempts.runId, trainingAttempts.attempt],
+    }),
+    foreignKey({
+      name: "training_epochs_record_kind_fk",
+      columns: [table.runId, table.recordKind],
+      foreignColumns: [trainingRecords.id, trainingRecords.kind],
+    }),
     unique("training_epochs_stream_epoch")
       .on(table.runId, table.attempt, table.epoch)
       .nullsNotDistinct(),
@@ -1485,7 +1475,7 @@ export const trainingEpochs = pgTable(
 export const annotationRuns = pgTable(
   "annotation_runs",
   {
-    id: text("id").primaryKey(),
+    id: uuid("id").primaryKey(),
     imageId: text("image_id")
       .notNull()
       .references(() => images.id),
@@ -1498,12 +1488,7 @@ export const annotationRuns = pgTable(
     total: integer("total").notNull(),
     createdAt: instant("created_at"),
     updatedAt: instant("updated_at"),
-    result: jsonb("result").$type<
-      AnnotationContent & { changesetId?: string }
-    >(),
-    tally: jsonb("tally")
-      .$type<Tally>()
-      .generatedAlwaysAs(sql`document_tally(result->'document')`),
+    changesetId: uuid("changeset_id").references(() => annotationChangesets.id),
   },
   (table) => [
     index("annotation_runs_image_model_idx").on(
@@ -1522,17 +1507,13 @@ export const annotationRuns = pgTable(
       "annotation_runs_progress_check",
       sql`${table.completed} >= 0 and ${table.total} > 0 and ${table.completed} <= ${table.total}`,
     ),
-    check(
-      "annotation_runs_result_check",
-      sql`(${table.status} = 'succeeded') = (${table.result} is not null)`,
-    ),
   ],
 );
 
 export const annotationTasks = pgTable(
   "annotation_tasks",
   {
-    runId: text("run_id")
+    runId: uuid("run_id")
       .notNull()
       .references(() => annotationRuns.id, { onDelete: "cascade" }),
     taskId: text("task_id").notNull(),
@@ -1553,7 +1534,7 @@ export const annotationTasks = pgTable(
 export const annotationPreviews = pgTable(
   "annotation_previews",
   {
-    runId: text("run_id")
+    runId: uuid("run_id")
       .notNull()
       .references(() => annotationRuns.id, { onDelete: "cascade" }),
     taskId: text("task_id").notNull(),

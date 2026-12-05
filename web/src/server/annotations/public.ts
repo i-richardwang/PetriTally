@@ -1,14 +1,16 @@
 export { pendingImageStats } from "../infra/db/pending-annotations";
 export { revertChangeset, submitChangeset } from "./adoption";
+export { adoptClearSuggestions } from "./bulk-review";
 export {
   annotationImageName,
   changesetDetail,
   changesetSummaries,
   changesetTask,
-  countFrozenChangesets,
   listChangesets,
+  pendingImageCount,
   pendingImageDigests,
   pendingImageQueue,
+  taskImageMembers,
 } from "./changeset-queries";
 export { appendChanges, createChangeset, recordSweep } from "./changesets";
 export {
@@ -17,9 +19,9 @@ export {
   storeAnnotation,
 } from "./documents";
 export {
-  adoptClearImageSuggestions,
   confirmImageScan,
   decideImageSuggestions,
   rejectImageScan,
+  scanProposal,
 } from "./image-decisions";
-export { listAnnotationRevisions } from "./revisions";
+export { listAnnotationRevisions, revisionAt } from "./revisions";

@@ -49,6 +49,9 @@ export function toExperiment(row: typeof experiments.$inferSelect): Experiment {
   return experimentSchema.parse({
     id: row.id,
     name: row.name,
+    modelId: row.modelId,
+    pinnedVersionId: row.pinnedVersionId,
+    archivedAt: row.archivedAt?.toISOString() ?? null,
     plantMaterial: row.plantMaterial,
     explantType: row.explantType,
     baseMedium: row.baseMedium,
@@ -105,7 +108,6 @@ function toObservation(
     ordinal,
     observedOn: row.observedOn,
     note: row.note,
-    modelId: row.modelId,
     countedClasses: row.countedClasses,
     hasRecords,
   });

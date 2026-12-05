@@ -72,7 +72,13 @@ export async function unitDetail(
   if (view.observation !== undefined && !viewing) return null;
   const treatment = view.treatment ?? null;
   const [navigation, deletionRefusal, shown] = await Promise.all([
-    readNavigation(ref, treatment, viewing?.observation ?? null, db),
+    readNavigation(
+      ref,
+      design.experiment.modelId,
+      treatment,
+      viewing?.observation ?? null,
+      db,
+    ),
     unitDeletionRefusal(ref.experiment, unit, db),
     viewing?.image
       ? experimentObservationImageDetail(
@@ -95,6 +101,7 @@ export async function unitDetail(
 
 async function readNavigation(
   { experiment: experimentId, unit: unitId }: UnitRef,
+  modelId: string,
   treatment: string | null,
   observation: ExperimentObservation | null,
   db: Executor,
@@ -111,7 +118,14 @@ async function readNavigation(
     .where(eq(ranked.id, unitId));
   const { position, total, previous, next } = stand!;
   const review = observation
-    ? await readReviewQueue(ranked, experimentId, position, observation, db)
+    ? await readReviewQueue(
+        ranked,
+        experimentId,
+        modelId,
+        position,
+        observation,
+        db,
+      )
     : { toReview: 0, nextToReview: null };
   return { treatment, position, total, previous, next, ...review };
 }
@@ -158,6 +172,7 @@ function rankUnits(
 async function readReviewQueue(
   ranked: ReturnType<typeof rankUnits>,
   experimentId: string,
+  modelId: string,
   position: number,
   observation: ExperimentObservation,
   db: Executor,
@@ -181,7 +196,7 @@ async function readReviewQueue(
               annotations,
               and(
                 eq(annotations.imageId, experimentObservationImages.imageId),
-                eq(annotations.modelId, observation.modelId),
+                eq(annotations.modelId, modelId),
               ),
             )
             .where(
@@ -192,7 +207,7 @@ async function readReviewQueue(
                 or(
                   pendingImageStats(
                     experimentObservationImages.imageId,
-                    observation.modelId,
+                    modelId,
                   ).hasPendingAi,
                   isNull(annotations.imageId),
                   eq(annotations.complete, false),

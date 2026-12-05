@@ -8,9 +8,10 @@ import {
   AnnotationRunConflictError,
   AnnotationRunNotFoundError,
 } from "../../domain/annotation-runs/errors";
+import { collectRegions } from "../../domain/annotation-runs/results";
 import { storeAnnotation } from "../annotations/documents";
+import { adoptClearImageSuggestions } from "../annotations/image-decisions";
 import {
-  adoptClearImageSuggestions,
   changesetDetail,
   changesetSummaries,
   confirmImageScan,
@@ -20,7 +21,11 @@ import {
 } from "../annotations/public";
 import { storeImage } from "../images/public";
 import { database } from "../infra/db/client";
-import { annotationRuns } from "../infra/db/schema";
+import {
+  annotationPreviews,
+  annotationRuns,
+  annotationTasks,
+} from "../infra/db/schema";
 import { createModel, setModelSettings } from "../models/public";
 import { readAnnotationReading, readReadings } from "../readings/public";
 import { observeImages } from "../testing/experiments";
@@ -34,6 +39,23 @@ import {
   readAnnotationContext,
   viewAnnotationTask,
 } from "./views";
+
+async function resultOf(id: string) {
+  const db = await database();
+  const [run] = await db
+    .select()
+    .from(annotationRuns)
+    .where(eq(annotationRuns.id, id));
+  const rows = await db
+    .select()
+    .from(annotationTasks)
+    .where(eq(annotationTasks.runId, id))
+    .orderBy(annotationTasks.taskId);
+  return collectRegions(
+    run!.definition,
+    rows.map((row) => ({ ...row, response: row.response! })),
+  );
+}
 
 async function setup(name: string) {
   const observed = await observeImages(name, [name]);
@@ -66,9 +88,8 @@ async function acceptPendingBatch(ref: AnnotationRef, changesetId: string) {
     await confirmImageScan(ref, "reviewer", {
       changesetId,
       instances: instances!,
-      scanOpIds: ids,
-      revisionId: reading.revisionId,
-      base: reading.review,
+      opIds: ids,
+      expectedRevisionId: reading.revisionId,
     });
     return;
   }
@@ -93,7 +114,7 @@ test("image-to-preview-to-submit is durable, idempotent and remains an unreviewe
     value: {
       contextId: run.id,
       classes: access.run.definition.config.classes,
-      rules: access.run.definition.config.rules,
+      instructions: access.run.definition.config.instructions,
     },
   });
   const content = await viewAnnotationTask(taskId);
@@ -135,7 +156,13 @@ test("image-to-preview-to-submit is durable, idempotent and remains an unreviewe
     .select()
     .from(annotationRuns)
     .where(eq(annotationRuns.id, run.id));
-  expect(stored!.result!.document.instances[0]!.bbox.x).toBe(
+  expect(stored!.changesetId).toBe(run.id);
+  expect(
+    await (
+      await database()
+    ).$count(annotationPreviews, eq(annotationPreviews.runId, run.id)),
+  ).toBe(0);
+  expect((await resultOf(run.id)).document.instances[0]!.bbox.x).toBe(
     access.run.definition.image.width * 0.1,
   );
   const batch = await changesetDetail(run.id, await database());
@@ -263,7 +290,7 @@ test("twenty regions reuse frozen context across views and reconnects before fin
   expect(later.id).not.toBe(second.id);
   expect((await readAnnotationContext(laterTask))[0]).toMatchObject({
     kind: "description",
-    value: { contextId: later.id, rules: "Changed future rules" },
+    value: { contextId: later.id, instructions: "Changed future rules" },
   });
   await cancelAnnotationRun(ref);
 });
@@ -335,15 +362,10 @@ test("a run scoped to part of the image redraws only the regions it touches and 
   });
   const receipt = await submitProposal(next.taskId, preview.proposalId);
   expect(receipt.status).toBe("succeeded");
-  const [done] = await (
-    await database()
-  )
-    .select()
-    .from(annotationRuns)
-    .where(eq(annotationRuns.id, partial.id));
-  expect(
-    done!.result!.document.instances.map((instance) => instance.id).sort(),
-  ).toEqual([`${partial.id}/tile-003-003/fresh`, "kept"]);
+  const done = await resultOf(partial.id);
+  expect(done.document.instances.map((instance) => instance.id).sort()).toEqual(
+    [`${partial.id}/tile-003-003/fresh`, "kept"],
+  );
   expect(receipt.changesetId).toBe(partial.id);
   const reading = await readAnnotationReading(ref);
   expect(reading.pendingAi.map((row) => row.changesetId)).toContain(partial.id);
@@ -357,9 +379,7 @@ test("a run scoped to part of the image redraws only the regions it touches and 
   ).toBe(true);
   expect((await readAnnotation(ref))!.instances).toEqual([kept, stale]);
   await acceptPendingBatch(ref, partial.id);
-  const fresh = done!.result!.document.instances.find(
-    (box) => box.id !== kept.id,
-  )!;
+  const fresh = done.document.instances.find((box) => box.id !== kept.id)!;
   expect((await readAnnotation(ref))!.instances).toEqual([
     kept,
     {
@@ -467,13 +487,6 @@ test("partial redraw keeps untouched boxes awaiting confirmation, replaces redra
     await submitProposal(taskId, preview.proposalId);
   }
   const db = await database();
-  const resultOf = async (id: string) =>
-    (
-      await db
-        .select({ result: annotationRuns.result })
-        .from(annotationRuns)
-        .where(eq(annotationRuns.id, id))
-    )[0]!.result!;
   const before = await resultOf(base.id);
   expect(before.uncertainIds).toHaveLength(2);
   expect(before.document.instances).toHaveLength(3);
@@ -558,7 +571,7 @@ test("a sweep retains its recorded empty base revision when the image is edited 
     class: "ungerminated",
     bbox: { x: 45, y: 45, width: 3, height: 3 },
   };
-  await storeAnnotation(ref, [later], []);
+  await storeAnnotation(ref, [later], revisionId);
   const { taskId } = await nextAnnotationTask(ref);
   const preview = await savePreview(taskId, proposal);
   await submitProposal(taskId, preview.proposalId);
@@ -593,7 +606,7 @@ test("automatic adoption leaves a conflicted full refit and its current draft in
   const run = await createAnnotationRun({ ref, input: "review", scope: null });
   const changed = { ...old, bbox: { ...old.bbox, x: 51 } };
   const added = { ...old, id: "human", bbox: { ...old.bbox, x: 34 } };
-  await storeAnnotation(ref, [changed, added], [old]);
+  await storeAnnotation(ref, [changed, added], revisionId);
   const { taskId } = await nextAnnotationTask(ref);
   const preview = await savePreview(taskId, proposal);
   expect((await submitProposal(taskId, preview.proposalId)).changesetId).toBe(
@@ -634,7 +647,13 @@ test("confirming a scanned image as a whole settles what its scan still proposes
   const boxes = pendingAi.flatMap((row) => row.delta.after);
   await storeAnnotation(ref, boxes.slice(0, 0), null, "reviewer");
   expect((await summary())?.pending).toBe(1);
-  await storeAnnotation(ref, boxes, [], "reviewer", true);
+  await storeAnnotation(
+    ref,
+    boxes,
+    (await readAnnotationReading(ref)).revisionId,
+    "reviewer",
+    true,
+  );
   expect((await changesetDetail(run.id, db)).ops).toMatchObject([
     { status: "rejected", conflict: "superseded", decidedBy: "reviewer" },
   ]);
@@ -664,7 +683,13 @@ test("an empty scan stays pending until explicit whole-image confirmation", asyn
     unconfirmedScans: 1,
     waitingImages: 1,
   });
-  await storeAnnotation(ref, [], [], "reviewer", true);
+  await storeAnnotation(
+    ref,
+    [],
+    (await readAnnotationReading(ref)).revisionId,
+    "reviewer",
+    true,
+  );
   expect(await summary()).toMatchObject({
     unconfirmedScans: 0,
     waitingImages: 0,

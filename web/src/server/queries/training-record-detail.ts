@@ -27,7 +27,6 @@ export async function trainingRecordDetail(
       await db.select().from(models).where(eq(models.id, modelId)),
       "models",
     );
-    const { dataset } = history;
     const detail = {
       model: toModel(model),
       currentVersionId: model.currentVersionId,
@@ -35,8 +34,7 @@ export async function trainingRecordDetail(
       outputs: history.outputs,
     };
     if (history.kind === "offline")
-      return { ...detail, kind: "offline", run: history.run, dataset };
-    if (!dataset) throw new Error("Managed run has no dataset");
+      return { ...detail, kind: "offline", run: history.run };
     const { run } = history;
     const at = await operationTime(db, suppliedAt);
     const resumable = isTrainingRunResumable(run);
@@ -44,7 +42,7 @@ export async function trainingRecordDetail(
       ...detail,
       kind: "managed",
       run,
-      dataset,
+      scopeLabel: history.scopeLabel,
       stall: trainingRunStall(run, {
         at,
         leaseHeld:

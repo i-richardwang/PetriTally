@@ -1,27 +1,21 @@
 import { createHash } from "node:crypto";
 
+import Ajv2020 from "ajv/dist/2020";
+
+import host from "../../src/seedctl/contracts/host-protocol.json";
+import schema from "../../src/seedctl/contracts/worker-package.schema.json";
+import type { WorkerPackageDescription } from "../../web/src/domain/workers/package";
+
 export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
-export interface WorkerPackage {
-  // Composite SHA-256 of wheel, pinned requirements, Python version, and host protocol.
-  id: string;
-  filename: string;
-  digest: string;
-  hostProtocol: number;
-  python: string;
-  requirements: string;
-}
-
+export type WorkerPackage = WorkerPackageDescription;
 export class IncompatibleRuntime extends Error {}
-export const HOST_PROTOCOL = 1;
-
+export const HOST_PROTOCOL = host.hostProtocol;
 export type Enrollment =
   | { kind: "enrolled"; token: string }
   | { kind: "signed-out" }
   | { kind: "taken" };
-
-const WHEEL = /^seedctl-[^/\\]+\.whl$/;
-const SHA256 = /^[a-f0-9]{64}$/;
+const validPackage = new Ajv2020().compile<WorkerPackage>(schema);
 const ANSWER_MS = 10_000;
 const DOWNLOAD_MS = 5 * 60_000;
 
@@ -70,26 +64,15 @@ export async function describePackage(
     throw new Error(
       `The workbench did not describe its Worker package (${response.status})`,
     );
-  const { id, filename, digest, hostProtocol, python, requirements } =
-    await fieldsOf(response);
+  const body = await fieldsOf(response);
+  const { hostProtocol } = body;
   if (hostProtocol !== HOST_PROTOCOL)
     throw new IncompatibleRuntime(
       "This workbench and Desktop use different Worker host protocols. Update the workbench and Desktop before serving.",
     );
-  if (
-    typeof id !== "string" ||
-    !SHA256.test(id) ||
-    typeof python !== "string" ||
-    !/^3\.\d+\.\d+$/.test(python) ||
-    typeof requirements !== "string" ||
-    !requirements.trim() ||
-    typeof filename !== "string" ||
-    typeof digest !== "string" ||
-    !WHEEL.test(filename) ||
-    !SHA256.test(digest)
-  )
+  if (!validPackage(body))
     throw new Error("The workbench described no Worker package this app reads");
-  return { id, filename, digest, hostProtocol, python, requirements };
+  return body;
 }
 
 export async function downloadPackage(

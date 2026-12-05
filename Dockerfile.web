@@ -5,7 +5,7 @@ ENV CI=true
 RUN bun install --frozen-lockfile --network-concurrency=4
 COPY web .
 COPY configs /app/configs
-COPY src/seedctl/image_geometry/dish-recipe.json /app/src/seedctl/image_geometry/dish-recipe.json
+COPY src/seedctl/contracts/dish-recipe.json /app/src/seedctl/contracts/dish-recipe.json
 RUN bun run build
 
 # The Worker package the workbench ships: seedctl built from this same source,

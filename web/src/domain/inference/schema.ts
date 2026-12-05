@@ -3,7 +3,6 @@ import { z } from "zod";
 import { resourceIdSchema, sha256Schema } from "../identifiers/schema";
 
 export const runtimeDescriptorSchema = z.strictObject({
-  adapter: z.enum(["traditional", "ultralytics"]),
   fingerprint: sha256Schema,
 });
 
@@ -19,7 +18,5 @@ export function sameRuntimeDescriptor(
   left: RuntimeDescriptor,
   right: RuntimeDescriptor,
 ): boolean {
-  return (
-    left.adapter === right.adapter && left.fingerprint === right.fingerprint
-  );
+  return left.fingerprint === right.fingerprint;
 }

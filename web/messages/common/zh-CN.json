@@ -10,7 +10,6 @@
   "column_actions": "操作",
   "counts_label": "计数",
   "create_action": "创建",
-  "dataset_label": "训练集",
   "delete_action": "删除",
   "document_title": "{page} · {app}",
   "dropzone_label": "将照片拖到此处或从文件夹选择",
@@ -31,15 +30,18 @@
   "dropzone_select": "选择照片",
   "email_label": "邮箱",
   "error_conflict": "当前状态不允许此操作，请刷新页面后重试。",
-  "error_dataset_model": "图片和训练集必须使用同一个模型。",
+  "error_experiment_archived_pin": "请先重新打开实验，再取消版本固定。",
   "error_experiment_has_records": "此实验已有记录，无法进行此修改。",
+  "error_experiment_model_locked": "实验已有观测记录，无法更换识别模型。",
+  "error_experiment_retired_pin": "请选择可用的模型版本来固定此实验的识别版本。",
   "error_image_already_used": "已在本实验中使用：{images}。",
   "error_image_already_used_item": "{file}（{unit} · {day}）",
   "error_invalid_request": "提交的数据不符合要求，请检查后重试。",
   "error_model_id_taken": "该标识已被占用。",
   "error_model_in_use": "只有尚无任何记录的模型才能删除。",
   "error_not_found": "记录已不存在，请刷新页面后重试。",
-  "error_observation_model_has_counts": "观测日已有手工计数。更换模型前，请先撤销这些计数；仍可调整同一模型下的统计类别。",
+  "error_sample_model": "这些图片属于另一个模型。",
+  "error_tag_conflict": "该标签名称已存在。",
   "error_training_artifact": "训练产物不符合本次训练的要求。",
   "error_training_conflict": "当前状态无法启动或更新训练，请检查已确认的图片和进行中的训练。",
   "error_user_rejected": "此修改会影响你自己的访问权限，或导致没有可用的管理员。",
@@ -49,13 +51,26 @@
   "explant_type_label": "外植体类型",
   "failed_label": "失败",
   "image_copy_id": "复制图片 ID",
+  "image_dimensions_label": "尺寸",
+  "image_dimensions_value": [
+    {
+      "declarations": [
+        "input width",
+        "input height",
+        "local formattedWidth = width: number",
+        "local formattedHeight = height: number"
+      ],
+      "match": {
+        "width=*": "{formattedWidth} × {formattedHeight}"
+      }
+    }
+  ],
   "image_label": "图片",
   "inoculated_label": "接种日期",
   "integrations_label": "集成",
   "item_actions": "{name} 的操作",
   "item_delete_title": "删除 {name}？",
   "item_deleted": "已删除 {name}",
-  "metric_best_map50": "最佳 mAP50",
   "metric_best_map50_95": "最佳 mAP50-95",
   "metric_map50": "mAP50",
   "metric_map50_95": "mAP50-95",
@@ -92,10 +107,6 @@
       }
     }
   ],
-  "quality_dish_detection_failed": "未检测到培养皿",
-  "quality_exposure_clipping": "曝光溢出",
-  "quality_low_focus": "对焦不足",
-  "quality_unknown_warning": "图片质量需要检查",
   "relative_time_days": [
     {
       "declarations": ["input count", "local formattedCount = count: number"],

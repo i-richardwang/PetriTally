@@ -1,7 +1,6 @@
 import {
   and,
   asc,
-  count,
   desc,
   eq,
   exists,
@@ -24,28 +23,25 @@ import {
   annotationChangesets as batches,
   changesetImages,
   changesetOps,
-  datasetImages,
-  datasets,
   experimentObservationImages,
-  experimentObservations,
+  experiments,
   images,
   inferenceOutcomes,
+  modelSamples,
   models,
 } from "../infra/db/schema";
 import { requireBatch } from "./changesets";
 
 // `imageId` must come from a joined query so Drizzle qualifies the column for correlated subqueries.
 function imageFilename(imageId: SQLWrapper, modelId: string) {
-  const cell = experimentObservationImages,
-    obs = experimentObservations;
+  const cell = experimentObservationImages;
   return sql<string | null>`coalesce(
-    (select ${datasetImages.filename} from ${datasetImages}
-      inner join ${datasets} on ${datasets.id} = ${datasetImages.datasetId}
-      where ${datasetImages.imageId} = ${imageId} and ${datasets.modelId} = ${modelId}
-      order by ${datasetImages.filename} limit 1),
+    (select ${modelSamples.filename} from ${modelSamples}
+      where ${modelSamples.imageId} = ${imageId} and ${modelSamples.modelId} = ${modelId}
+      order by ${modelSamples.filename} limit 1),
     (select ${cell.filename} from ${cell}
-      inner join ${obs} on ${obs.id} = ${cell.observationId} and ${obs.experimentId} = ${cell.experimentId}
-      where ${cell.imageId} = ${imageId} and ${obs.modelId} = ${modelId}
+      inner join ${experiments} on ${experiments.id} = ${cell.experimentId}
+      where ${cell.imageId} = ${imageId} and ${experiments.modelId} = ${modelId}
       order by ${cell.filename} limit 1))`;
 }
 
@@ -69,12 +65,37 @@ export async function listChangesets(modelId: string, executor?: Executor) {
     .where(eq(batches.modelId, modelId))
     .orderBy(desc(batches.createdAt));
 }
-export async function countFrozenChangesets(modelId: string, db: Executor) {
-  const [row] = await db
-    .select({ total: count() })
-    .from(batches)
-    .where(and(eq(batches.modelId, modelId), eq(batches.frozen, true)));
-  return row?.total ?? 0;
+function hasPendingTaskOps(db: Executor) {
+  return exists(
+    db
+      .select({ one: sql`1` })
+      .from(changesetOps)
+      .where(
+        and(
+          eq(changesetOps.changesetId, changesetImages.changesetId),
+          eq(changesetOps.imageId, changesetImages.imageId),
+          eq(changesetOps.status, "pending"),
+        ),
+      ),
+  );
+}
+
+export function taskImageMembers(modelId: string, task: string, db: Executor) {
+  return db
+    .select({
+      digest: changesetImages.imageId,
+      pending: sql<boolean>`coalesce(${changesetImages.scanStatus} = 'pending',false) or ${hasPendingTaskOps(db)}`,
+    })
+    .from(changesetImages)
+    .innerJoin(batches, eq(batches.id, changesetImages.changesetId))
+    .where(
+      and(
+        eq(batches.id, task),
+        eq(batches.modelId, modelId),
+        eq(batches.frozen, true),
+      ),
+    )
+    .orderBy(changesetImages.imageId);
 }
 
 export async function changesetSummaries(modelId: string, db: Executor) {
@@ -89,23 +110,12 @@ async function summarizeChangesets(modelId: string, db: Executor, id?: string) {
   );
   const valMember = db
     .select({ one: sql`1` })
-    .from(datasetImages)
-    .innerJoin(datasets, eq(datasets.id, datasetImages.datasetId))
+    .from(modelSamples)
     .where(
       and(
-        eq(datasetImages.imageId, changesetImages.imageId),
-        eq(datasets.modelId, modelId),
-        eq(datasetImages.split, "val"),
-      ),
-    );
-  const pendingOfImage = db
-    .select({ one: sql`1` })
-    .from(changesetOps)
-    .where(
-      and(
-        eq(changesetOps.changesetId, changesetImages.changesetId),
-        eq(changesetOps.imageId, changesetImages.imageId),
-        eq(changesetOps.status, "pending"),
+        eq(modelSamples.imageId, changesetImages.imageId),
+        eq(modelSamples.modelId, modelId),
+        eq(modelSamples.split, "val"),
       ),
     );
   const unconfirmedScan = eq(changesetImages.scanStatus, "pending");
@@ -118,15 +128,15 @@ async function summarizeChangesets(modelId: string, db: Executor, id?: string) {
           "val_images",
         ),
       kind: sql<"initial" | "redraw" | "calibration">`case
-        when bool_and(${changesetImages.fullScan} and ${changesetImages.baseRevisionId} is null) then 'initial'
-        when bool_and(${changesetImages.fullScan}) then 'redraw'
+        when bool_and(${changesetImages.scanStatus} is not null and ${changesetImages.baseRevisionId} is null) then 'initial'
+        when bool_and(${changesetImages.scanStatus} is not null) then 'redraw'
         else 'calibration' end`.as("kind"),
       unconfirmedScans:
         sql<number>`(count(*) filter (where ${unconfirmedScan}))::int`.as(
           "unconfirmed_scans",
         ),
       waitingImages:
-        sql<number>`(count(*) filter (where ${unconfirmedScan} or ${exists(pendingOfImage)}))::int`.as(
+        sql<number>`(count(*) filter (where ${unconfirmedScan} or ${hasPendingTaskOps(db)}))::int`.as(
           "waiting_images",
         ),
       filename: sql<
@@ -225,6 +235,7 @@ async function changesetItems(id: string, modelId: string, db: Executor) {
   return {
     images: images.map((image) => ({
       ...image,
+      fullScan: image.scanStatus !== null,
       filename: image.filename ?? identifierLabel(image.imageId),
     })),
     ops,
@@ -243,22 +254,16 @@ async function changesetMemberships(
   const { id } = batch;
   return db
     .select({
-      imageId: datasetImages.imageId,
-      datasetId: datasets.id,
-      name: datasets.name,
-      split: datasetImages.split,
-      filename: datasetImages.filename,
+      imageId: modelSamples.imageId,
+      split: modelSamples.split,
+      filename: modelSamples.filename,
     })
     .from(changesetImages)
-    .innerJoin(
-      datasetImages,
-      eq(datasetImages.imageId, changesetImages.imageId),
-    )
-    .innerJoin(datasets, eq(datasets.id, datasetImages.datasetId))
+    .innerJoin(modelSamples, eq(modelSamples.imageId, changesetImages.imageId))
     .where(
       and(
         eq(changesetImages.changesetId, id),
-        eq(datasets.modelId, batch.modelId),
+        eq(modelSamples.modelId, batch.modelId),
       ),
     );
 }
@@ -266,8 +271,7 @@ export async function changesetDetail(id: string, db: Executor) {
   const batch = await requireBatch(id, db);
   const { images, ops } = await changesetItems(id, batch.modelId, db);
   const memberships = await changesetMemberships(batch, db);
-  const cell = experimentObservationImages,
-    obs = experimentObservations;
+  const cell = experimentObservationImages;
   const cells = await db
     .select({
       imageId: cell.imageId,
@@ -278,21 +282,16 @@ export async function changesetDetail(id: string, db: Executor) {
     })
     .from(changesetImages)
     .innerJoin(cell, eq(cell.imageId, changesetImages.imageId))
-    .innerJoin(
-      obs,
-      and(
-        eq(obs.id, cell.observationId),
-        eq(obs.experimentId, cell.experimentId),
-      ),
-    )
+    .innerJoin(experiments, eq(experiments.id, cell.experimentId))
     .where(
-      and(eq(changesetImages.changesetId, id), eq(obs.modelId, batch.modelId)),
+      and(
+        eq(changesetImages.changesetId, id),
+        eq(experiments.modelId, batch.modelId),
+      ),
     );
   const receipts = await db
     .select({
-      opId: sql<
-        string | null
-      >`coalesce(${changesetOps.id}, ${annotationRevisions.opId})`,
+      opId: changesetOps.id,
       actor: annotationRevisions.actor,
       source: annotationRevisions.source,
       revisionId: annotationRevisions.id,
@@ -316,28 +315,25 @@ export async function changesetDetail(id: string, db: Executor) {
   return { batch, images, ops, memberships, cells, receipts };
 }
 
-function queueMembers(modelId: string, db: Executor) {
-  const pendingOps = db
-    .select({ one: sql`1` })
-    .from(changesetOps)
-    .where(
-      and(
-        eq(changesetOps.changesetId, changesetImages.changesetId),
-        eq(changesetOps.imageId, changesetImages.imageId),
-        eq(changesetOps.status, "pending"),
-      ),
-    );
+function queueMembers(modelId: string | SQLWrapper | undefined, db: Executor) {
   return db
-    .selectDistinct({ digest: changesetImages.imageId })
+    .selectDistinct({ digest: changesetImages.imageId, model: batches.modelId })
     .from(changesetImages)
     .innerJoin(batches, eq(batches.id, changesetImages.changesetId))
     .where(
       and(
-        eq(batches.modelId, modelId),
+        modelId === undefined ? undefined : eq(batches.modelId, modelId),
         eq(batches.frozen, true),
-        or(eq(changesetImages.scanStatus, "pending"), exists(pendingOps)),
+        or(eq(changesetImages.scanStatus, "pending"), hasPendingTaskOps(db)),
       ),
     );
+}
+
+export function pendingImageCount(
+  modelId: Parameters<typeof queueMembers>[0],
+  db: Executor,
+) {
+  return db.$count(queueMembers(modelId, db).as("pending_images"));
 }
 
 export async function pendingImageDigests(modelId: string, db: Executor) {

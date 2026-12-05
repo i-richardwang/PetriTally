@@ -15,8 +15,7 @@ from seedctl.worker.connection import WorkerNotEnrolledError, WorkerProtocolErro
 from seedctl.worker.service import Worker
 from seedctl.worker.session import DEFAULT_POLL_SECONDS, WorkerSettings
 
-TRADITIONAL = RuntimeDescriptor(adapter="traditional", fingerprint="b" * 64)
-ULTRALYTICS = RuntimeDescriptor(adapter="ultralytics", fingerprint="c" * 64)
+ULTRALYTICS = RuntimeDescriptor(fingerprint="c" * 64)
 
 
 class Workbench:
@@ -45,11 +44,13 @@ class Workbench:
 def _worker(
     tmp_path: Path,
     monkeypatch,
-    runtimes: tuple[RuntimeDescriptor, ...],
+    runtime: RuntimeDescriptor,
     processes,
     on_training: Callable[[bool], None] = lambda _active: None,
 ) -> tuple[Worker, Workbench]:
-    monkeypatch.setattr(worker_session, "available_runtimes", lambda: runtimes)
+    monkeypatch.setattr(
+        worker_session, "ultralytics_runtime_descriptor", lambda: runtime
+    )
     workbench = Workbench()
     settings = WorkerSettings(
         server_url="https://example.test",
@@ -70,9 +71,7 @@ def _worker(
 def test_a_worker_that_can_train_asks_for_a_run_before_an_image(
     tmp_path: Path, monkeypatch, processes
 ) -> None:
-    served, workbench = _worker(
-        tmp_path, monkeypatch, (TRADITIONAL, ULTRALYTICS), processes
-    )
+    served, workbench = _worker(tmp_path, monkeypatch, ULTRALYTICS, processes)
     try:
         assert served.serve_once(threading.Event()) is False
     finally:
@@ -84,23 +83,10 @@ def test_a_worker_that_can_train_asks_for_a_run_before_an_image(
     ]
 
 
-def test_a_worker_without_ultralytics_only_detects(
-    tmp_path: Path, monkeypatch, processes
-) -> None:
-    served, workbench = _worker(tmp_path, monkeypatch, (TRADITIONAL,), processes)
-    try:
-        assert served.serve_once(threading.Event()) is False
-    finally:
-        served.close()
-    assert workbench.calls == ["/api/worker/heartbeat", "/api/worker/inference/claim"]
-
-
 def test_a_stopping_worker_takes_nothing(
     tmp_path: Path, monkeypatch, processes
 ) -> None:
-    served, workbench = _worker(
-        tmp_path, monkeypatch, (TRADITIONAL, ULTRALYTICS), processes
-    )
+    served, workbench = _worker(tmp_path, monkeypatch, ULTRALYTICS, processes)
     stopped = threading.Event()
     stopped.set()
     try:
@@ -115,9 +101,7 @@ def test_drain_during_claim_finishes_that_task_and_takes_no_more(
 ):
     from seedctl.worker import service
 
-    served, workbench = _worker(
-        tmp_path, monkeypatch, (TRADITIONAL, ULTRALYTICS), processes
-    )
+    served, workbench = _worker(tmp_path, monkeypatch, ULTRALYTICS, processes)
     draining, stopped = threading.Event(), threading.Event()
     completed = []
 
@@ -143,7 +127,7 @@ def test_drain_during_claim_finishes_that_task_and_takes_no_more(
 def test_a_removed_worker_stops_instead_of_retrying(
     tmp_path: Path, monkeypatch, processes
 ) -> None:
-    served, workbench = _worker(tmp_path, monkeypatch, (TRADITIONAL,), processes)
+    served, workbench = _worker(tmp_path, monkeypatch, ULTRALYTICS, processes)
     workbench.enrolled = False
     try:
         with pytest.raises(WorkerNotEnrolledError):
@@ -156,7 +140,7 @@ def test_a_removed_worker_stops_instead_of_retrying(
 def test_a_worker_of_another_protocol_revision_stops_instead_of_retrying(
     tmp_path: Path, monkeypatch, processes
 ) -> None:
-    served, workbench = _worker(tmp_path, monkeypatch, (TRADITIONAL,), processes)
+    served, workbench = _worker(tmp_path, monkeypatch, ULTRALYTICS, processes)
     workbench.protocol = WORKER_PROTOCOL + 1
     try:
         with pytest.raises(
@@ -174,9 +158,7 @@ def test_training_stops_the_inference_process_and_releases_its_own_allocations(
     from seedctl.worker import service as worker
 
     reported: list[bool] = []
-    served, _ = _worker(
-        tmp_path, monkeypatch, (TRADITIONAL, ULTRALYTICS), processes, reported.append
-    )
+    served, _ = _worker(tmp_path, monkeypatch, ULTRALYTICS, processes, reported.append)
     events: list[str] = []
     claims = iter([None, object(), object()])
     monkeypatch.setattr(served.training, "claim", lambda: next(claims))

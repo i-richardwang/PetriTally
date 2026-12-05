@@ -5,30 +5,20 @@ import { resourceIdSchema } from "../identifiers/schema";
 import { runtimeDescriptorSchema } from "../inference/schema";
 import { timestampSchema } from "../time";
 
-const runtimesSchema = z
-  .array(runtimeDescriptorSchema)
-  .min(1)
-  .refine(
-    (runtimes) =>
-      new Set(runtimes.map((runtime) => runtime.adapter)).size ===
-      runtimes.length,
-    "each adapter appears once",
-  );
-
 /** Worker identity is derived from the auth token, not from the request payload. */
 export const workerSessionSchema = z.strictObject({
   sessionId: resourceIdSchema,
 });
 
 export const attemptClaimSchema = workerSessionSchema.extend({
-  attempt: z.number().int().positive(),
+  attempt: z.int().positive(),
 });
 type AttemptClaim = z.infer<typeof attemptClaimSchema>;
 export type AttemptOwner = WorkerIdentity & AttemptClaim;
 
 export const workerReportSchema = workerSessionSchema.extend({
   startedAt: timestampSchema,
-  runtimes: runtimesSchema,
+  runtime: runtimeDescriptorSchema,
 });
 
 export const workerSchema = workerReportSchema.extend({
@@ -58,7 +48,12 @@ export type WorkerActivity =
   | { kind: "inference"; subject: { digest: string; filename: string | null } }
   | {
       kind: "training";
-      subject: { runId: string; modelId: string; datasetName: string };
+      subject: {
+        runId: string;
+        modelId: string;
+        modelName: string;
+        scopeLabel: string;
+      };
     };
 
 export interface WorkerIdentity {
@@ -84,8 +79,4 @@ export function removesWorker(
   owner: string | null,
 ): boolean {
   return isAdmin(user) || owner === user.id;
-}
-
-export function canTrain(worker: Pick<Worker, "runtimes">): boolean {
-  return worker.runtimes.some((runtime) => runtime.adapter === "ultralytics");
 }

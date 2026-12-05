@@ -1,5 +1,4 @@
-import { useNavigate } from "@tanstack/react-router";
-import { ListChecks, Settings2, Trash2 } from "lucide-react";
+import { Settings2, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import type { ModelArea } from "../../domain/models/area";
@@ -31,33 +30,16 @@ const FORM_ID = "model-settings";
 export function ModelMenu({
   model,
   records,
-  aiBatches,
 }: {
   model: Model;
   records: ModelRecords;
-  aiBatches: number;
 }) {
-  const navigate = useNavigate();
   const confirmDestructive = useConfirmDestructive();
   const navigateAfterWrite = useNavigateAfterWrite();
   const [editing, setEditing] = useState(false);
   const name = modelName(model);
 
   const items: DropdownItem[] = [
-    ...(aiBatches > 0
-      ? [
-          {
-            key: "ai-review",
-            icon: ListChecks,
-            label: m.batch_history(),
-            onClick: () =>
-              void navigate({
-                to: "/models/$model/changesets",
-                params: { model: model.id },
-              }),
-          },
-        ]
-      : []),
     {
       key: "settings",
       icon: Settings2,

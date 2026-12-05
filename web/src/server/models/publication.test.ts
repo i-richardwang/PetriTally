@@ -7,10 +7,19 @@ import {
 } from "../../domain/models/bundle";
 import { ModelUploadNotFoundError } from "../../domain/models/errors";
 import { YOLO26N_WHOLE_RECIPE } from "../../domain/training/recipes";
+import { storeAnnotation } from "../annotations/public";
+import { addModelSamples, setSampleSplit } from "../corpus/public";
 import { blobExists } from "../infra/blobs/store";
 import { database } from "../infra/db/client";
-import { modelUploads, modelVersions } from "../infra/db/schema";
+import {
+  modelUploads,
+  modelVersions,
+  trainingSnapshotImages,
+  trainingSnapshots,
+} from "../infra/db/schema";
 import { contentDigest } from "../infra/digest";
+import { modelDetail, versionComparisonDetail } from "../queries/public";
+import { storeTexts } from "../testing/images";
 import { importModelUpload } from "../training/public";
 import {
   collectUnreferencedModelWeights,
@@ -31,8 +40,7 @@ function bundle(): ModelBundle {
     classes: ["seed"],
     weights: { digest: contentDigest(weights), bytes: weights.length },
     inference: {
-      mode: "whole_image",
-      iou: 0.7,
+      area: "image",
       confidence: 0.26,
       imageSize: 1536,
       maxDetections: 500,
@@ -47,7 +55,7 @@ function bundle(): ModelBundle {
       fitness: 0.4,
     },
     provenance: {
-      dataset: {
+      corpus: {
         fingerprint: null,
         snapshotId: null,
         description: "External experiment; training membership unavailable",
@@ -55,11 +63,6 @@ function bundle(): ModelBundle {
       selectedEpoch: 50,
       codeRevision: null,
       effectiveParameters: { nbs: 8 },
-      evaluation: {
-        description: "15 comparison images",
-        calibration: "8 separate calibration images",
-        metrics: { countMae: 17.5 },
-      },
     },
   };
 }
@@ -67,7 +70,7 @@ async function model(name: string) {
   return createModel({ id: name, name, classes: ["seed"] });
 }
 
-test("local artifacts register idempotently without a training run or changing the current version", async () => {
+test("local artifacts register idempotently with an offline record or changing the current version", async () => {
   const m = await model("import-independent");
   const manifest = bundle();
   await expect(
@@ -99,7 +102,10 @@ test("local artifacts register idempotently without a training run or changing t
       .from(modelVersions)
       .where(eq(modelVersions.id, v.id)),
   ).toEqual([
-    { selectedEpoch: manifest.provenance.selectedEpoch, runId: null },
+    {
+      selectedEpoch: manifest.provenance.selectedEpoch,
+      runId: expect.stringMatching(/^train-[a-f0-9]{64}$/),
+    },
   ]);
   expect(v.source.kind).toBe("import");
   expect(await readCurrentVersionId(m.id, await database())).toBeNull();
@@ -184,6 +190,12 @@ test("only expired unregistered reservations are collected; renewal and committe
   expect(await collectUnreferencedModelWeights()).not.toContain(
     row!.weightsKey,
   );
+  expect(
+    await db
+      .select()
+      .from(modelUploads)
+      .where(eq(modelUploads.id, renewed.uploadId)),
+  ).toEqual([]);
   expect((await openModelWeights(v.id)).size).toBe(weights.length);
 });
 
@@ -194,4 +206,86 @@ test("an unknown upload has its own typed refusal", async () => {
   await expect(importModelUpload("unknown-upload")).rejects.toMatchObject({
     code: "model_upload_not_found",
   });
+});
+
+test("comparisons exclude either import's training digests and flag unknown overlap on either side", async () => {
+  const { id } = await model("offline-benchmark");
+  const [first, second, snapshotTrain, heldOut] = await storeTexts([
+    "offline-a",
+    "offline-b",
+    "offline-snapshot",
+    "offline-c",
+  ]);
+  for (const digest of [first!, second!, snapshotTrain!, heldOut!]) {
+    await addModelSamples({
+      model: id,
+      images: [{ digest, filename: `${digest}.jpg` }],
+    });
+    await setSampleSplit({ model: id, digest, split: "val" });
+    await storeAnnotation({ digest, modelId: id }, [], null, "reviewer", true);
+  }
+  async function imported(trainDigests?: string[], snapshotId?: string) {
+    const manifest = bundle();
+    if (snapshotId) manifest.provenance.corpus.snapshotId = snapshotId;
+    if (trainDigests) manifest.provenance.corpus.trainDigests = trainDigests;
+    const reservation = await prepareModelUpload(id, manifest);
+    await uploadModelWeights(reservation.uploadId, weights);
+    return importModelUpload(reservation.uploadId);
+  }
+  const current = await imported([first!]),
+    candidate = await imported([second!]),
+    legacy = await imported();
+  await setCurrentVersion({ model: id, version: current.id });
+  expect(await versionComparisonDetail(id, candidate.id)).toMatchObject({
+    heldOut: 2,
+    images: [heldOut!, snapshotTrain!].sort().map((digest) => ({ digest })),
+    unknownTrainingOverlap: false,
+  });
+  expect(await versionComparisonDetail(id, legacy.id)).toMatchObject({
+    heldOut: 2,
+    unknownTrainingOverlap: true,
+  });
+  const db = await database();
+  const snap = "snapshot-local-comparison";
+  await db.insert(trainingSnapshots).values({
+    id: snap,
+    modelId: id,
+    classes: ["seed"],
+    area: "image",
+    createdAt: new Date(),
+  });
+  await db.insert(trainingSnapshotImages).values({
+    snapshotId: snap,
+    modelId: id,
+    imageId: snapshotTrain!,
+    split: "train",
+    annotation: {
+      schemaVersion: 1,
+      image: { digest: snapshotTrain!, width: 1, height: 1 },
+      instances: [],
+    },
+  });
+  const local = await imported(undefined, snap);
+  expect(await versionComparisonDetail(id, local.id)).toMatchObject({
+    heldOut: 1,
+    unknownTrainingOverlap: false,
+    images: [{ digest: heldOut }],
+  });
+  await setCurrentVersion({ model: id, version: legacy.id });
+  expect(await versionComparisonDetail(id, candidate.id)).toMatchObject({
+    heldOut: 1,
+    images: [{ digest: heldOut }],
+    unknownTrainingOverlap: true,
+  });
+  for (const tab of ["samples", "experiments"] as const) {
+    const detail = await modelDetail(id, "viewer", undefined, tab);
+    expect(detail).not.toHaveProperty("versions");
+    expect(detail).toMatchObject({ tab, records: { samples: 4 } });
+    if (tab === "samples")
+      expect(detail).toMatchObject({
+        confirmed: 4,
+        confirmedTrain: 3,
+        validation: 1,
+      });
+  }
 });

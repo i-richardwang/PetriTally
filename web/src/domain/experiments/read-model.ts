@@ -56,7 +56,14 @@ const observationImageCellSchema = z.strictObject({
 
 export type ObservationImageCell = z.infer<typeof observationImageCellSchema>;
 
+const experimentBinding = {
+  model: modelSchema,
+  effectiveVersionId: z.string().nullable(),
+};
+
 const experimentDesignSchema = z.strictObject({
+  ...experimentBinding,
+  defaultVersionId: z.string().nullable(),
   experiment: experimentSchema,
   treatments: z.array(treatmentSchema),
   observations: z.array(experimentObservationSchema),
@@ -74,8 +81,8 @@ const unitObservationSchema = z.strictObject({
   observation: experimentObservationSchema,
   image: observationImageCellSchema
     .extend({
-      width: z.number().int().positive(),
-      height: z.number().int().positive(),
+      width: z.int().positive(),
+      height: z.int().positive(),
     })
     .nullable(),
   manual: manualReadingSchema.nullable(),
@@ -91,13 +98,13 @@ export type ReviewState = "reviewed" | "unreviewed";
 
 const unitNavigationSchema = z.strictObject({
   treatment: treatmentIdSchema.nullable(),
-  position: z.number().int().min(1),
-  total: z.number().int().min(1),
+  position: z.int().min(1),
+  total: z.int().min(1),
   previous: unitNavigationEntrySchema.nullable(),
   next: unitNavigationEntrySchema.nullable(),
   // Next unit needing review on the active observation (wraps around); toReview excludes the current unit.
   nextToReview: unitNavigationEntrySchema.nullable(),
-  toReview: z.number().int().min(0),
+  toReview: z.int().min(0),
 });
 
 export type UnitNavigation = z.infer<typeof unitNavigationSchema>;
@@ -111,6 +118,7 @@ const experimentObservationImageSchema = z.strictObject({
   observation: experimentObservationSchema,
   model: modelSchema,
   review: reviewSchema,
+  effectiveVersionId: z.string().nullable(),
   failure: inferenceTaskFailureSchema.nullable(),
   unclear: z.boolean(),
 });
@@ -137,17 +145,19 @@ export type UnitDetailRead =
   UnitDetail | { instead: Pick<UnitNavigation, "treatment"> };
 
 export const experimentOverviewSchema = z.strictObject({
+  ...experimentBinding,
+  pendingAiImages: z.int().nonnegative(),
   experiment: experimentSchema,
-  treatments: z.number().int().min(0),
-  units: z.number().int().min(0),
-  observations: z.number().int().min(0),
+  treatments: z.int().min(0),
+  units: z.int().min(0),
+  observations: z.int().min(0),
   lastObservedOn: calendarDaySchema.nullable(),
 });
 
 export type ExperimentOverview = z.infer<typeof experimentOverviewSchema>;
 
 const cellReadingSchema = z.strictObject({
-  count: z.number().int().min(0),
+  count: z.int().min(0),
   source: z.enum([...REVIEW_SOURCES, "manual"]),
   unfound: z.array(classNameSchema),
 });
@@ -160,7 +170,7 @@ const exclusionSchema = z.discriminatedUnion("reason", [
 export type Exclusion = z.infer<typeof exclusionSchema>;
 
 const statisticSchema = z.strictObject({
-  n: z.number().int().min(1),
+  n: z.int().min(1),
   mean: z.number(),
   sd: z.number().nullable(),
   se: z.number().nullable(),
@@ -177,13 +187,13 @@ const treatmentDaySummarySchema = z.strictObject({
 
 export type TreatmentDaySummary = z.infer<typeof treatmentDaySummarySchema>;
 
-const baselineGapSchema = z.enum(["unread", "unclear", "event", "model"]);
+const baselineGapSchema = z.enum(["unread", "unclear", "event"]);
 
 export type BaselineGap = z.infer<typeof baselineGapSchema>;
 
 const baselineDaySchema = z.strictObject({
   observation: observationIdSchema,
-  count: z.number().int().min(0).nullable(),
+  count: z.int().min(0).nullable(),
   source: cellReadingSchema.shape.source.nullable(),
   gap: baselineGapSchema.nullable(),
 });
@@ -238,7 +248,7 @@ export type SheetRow = z.infer<typeof sheetRowSchema>;
 
 export const unitPageRequestSchema = z.strictObject({
   treatment: treatmentIdSchema.nullable().default(null),
-  page: z.number().int().min(1).default(1),
+  page: z.int().min(1).default(1),
   pageSize: z
     .number()
     .int()
@@ -252,10 +262,10 @@ export type UnitPageRequest = z.infer<typeof unitPageRequestSchema>;
 const unitPageSchema = z.strictObject({
   rows: z.array(sheetRowSchema),
   treatment: treatmentIdSchema.nullable(),
-  total: z.number().int().min(0),
-  page: z.number().int().min(1),
-  pageSize: z.number().int().min(1).max(MAX_UNIT_PAGE_SIZE),
-  pages: z.number().int().min(1),
+  total: z.int().min(0),
+  page: z.int().min(1),
+  pageSize: z.int().min(1).max(MAX_UNIT_PAGE_SIZE),
+  pages: z.int().min(1),
 });
 
 export type UnitPage = z.infer<typeof unitPageSchema>;
@@ -291,28 +301,33 @@ export const experimentSheetSchema = experimentDesignSchema.extend({
 export type ExperimentSheetDetail = z.infer<typeof experimentSheetSchema>;
 
 const treatmentFrameSchema = treatmentSchema.extend({
-  units: z.number().int().min(0),
+  units: z.int().min(0),
 });
 
 export type TreatmentFrame = z.infer<typeof treatmentFrameSchema>;
 
 // available: units on bench this day; vacant: available units without a photo.
 const observationFrameSchema = experimentObservationSchema.extend({
-  photographed: z.number().int().min(0),
-  available: z.number().int().min(0),
-  vacant: z.number().int().min(0),
+  photographed: z.int().min(0),
+  available: z.int().min(0),
+  vacant: z.int().min(0),
 });
 
 export type ObservationFrame = z.infer<typeof observationFrameSchema>;
 
 const experimentProgressSchema = z.strictObject({
-  photographs: z.number().int().min(0),
-  waiting: z.number().int().min(0),
+  photographs: z.int().min(0),
+  waiting: z.int().min(0),
 });
 
 export type ExperimentProgress = z.infer<typeof experimentProgressSchema>;
 
 const experimentFrameSchema = z.strictObject({
+  ...experimentBinding,
+  defaultVersionId: z.string().nullable(),
+  pendingAiImages: z.int().nonnegative(),
+  firstPendingUnit: unitIdSchema.nullable(),
+  firstPendingObservation: observationIdSchema.nullable(),
   experiment: experimentSchema,
   treatments: z.array(treatmentFrameSchema),
   observations: z.array(observationFrameSchema),

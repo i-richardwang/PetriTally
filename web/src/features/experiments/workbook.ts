@@ -39,17 +39,9 @@ import {
 import { m } from "../../paraglide/messages";
 import { formatDay } from "../../ui/Day";
 import { formatList } from "../../ui/lists";
+import { countedClassesLabel, modelName } from "../../ui/model-names";
 import { observationQuestion } from "./copy";
 import { exclusionLabel, summaryMeasureLabel } from "./labels";
-
-export type ExperimentWorkbookSource = ExperimentRecords & {
-  models: readonly Model[];
-};
-
-interface Day {
-  observation: ExperimentObservation;
-  model: Model | undefined;
-}
 
 const DESIGN_COLUMNS = [
   { width: 22 },
@@ -79,7 +71,7 @@ export function experimentWorkbookFilename(experiment: Experiment): string {
 }
 
 export function experimentWorkbook(
-  source: ExperimentWorkbookSource,
+  source: ExperimentRecords,
   exportedOn: CalendarDay,
 ): Workbook {
   return {
@@ -91,22 +83,18 @@ export function experimentWorkbook(
 }
 
 export function recordsSheet(
-  source: ExperimentWorkbookSource,
+  source: ExperimentRecords,
   exportedOn: CalendarDay,
 ): WorkbookSheet {
-  const { experiment, treatments, observations, models } = source;
-  const days = observations.map((observation): Day => ({
-    observation,
-    model: models.find((model) => model.id === observation.modelId),
-  }));
+  const { experiment, treatments, observations, model } = source;
 
   const rows: WorkbookCell[][] = [
     [textCell(experiment.name, { strong: true })],
-    ...provenance(experiment, exportedOn),
+    ...provenance(source, exportedOn),
     [],
   ];
   const stickyRows = rows.length + HEADING_ROWS;
-  rows.push(...heading(days));
+  rows.push(...heading(observations, model));
   const units = sheetRows(source);
   for (const treatment of treatments) {
     for (const row of units.filter(
@@ -118,7 +106,10 @@ export function recordsSheet(
 
   return {
     name: sheetName(experiment.name, m.experiments_label()),
-    columns: [...DESIGN_COLUMNS, ...days.map(() => ({ width: DAY_WIDTH }))],
+    columns: [
+      ...DESIGN_COLUMNS,
+      ...observations.map(() => ({ width: DAY_WIDTH })),
+    ],
     rows,
     stickyRows,
     stickyColumns: DESIGN_COLUMNS.length,
@@ -126,7 +117,7 @@ export function recordsSheet(
 }
 
 export function summarySheet(
-  source: ExperimentWorkbookSource,
+  source: ExperimentRecords,
   exportedOn: CalendarDay,
 ): WorkbookSheet {
   const { experiment, treatments, units, observations } = source;
@@ -139,7 +130,7 @@ export function summarySheet(
   );
   const rows: WorkbookCell[][] = [
     [textCell(experiment.name, { strong: true })],
-    ...provenance(experiment, exportedOn),
+    ...provenance(source, exportedOn),
     [],
   ];
   const stickyRows = rows.length + SUMMARY_HEADING_ROWS;
@@ -259,10 +250,16 @@ function fieldCell(value: string): WorkbookCell {
 }
 
 function provenance(
-  experiment: Experiment,
+  { experiment, model, effectiveVersionId }: ExperimentRecords,
   exportedOn: CalendarDay,
 ): WorkbookCell[][] {
   const fields: [label: string, value: WorkbookCell][] = [
+    [m.model_label(), textCell(modelName(model))],
+    [
+      m.model_counted_classes_label(),
+      textCell(countedClassesLabel(model.countedClasses, model.id)),
+    ],
+    [m.version_label(), textCell(effectiveVersionId ?? m.exp_no_version())],
     [m.experiment_field_plant_material(), fieldCell(experiment.plantMaterial)],
     [m.explant_type_label(), fieldCell(experiment.explantType)],
     [m.base_medium_label(), fieldCell(experiment.baseMedium)],
@@ -274,7 +271,10 @@ function provenance(
     .map(([label, value]) => [textCell(label, { strong: true }), value]);
 }
 
-function heading(days: readonly Day[]): WorkbookCell[][] {
+function heading(
+  days: readonly ExperimentObservation[],
+  model: Model,
+): WorkbookCell[][] {
   const covering = { strong: true, rows: HEADING_ROWS };
   return [
     [
@@ -282,18 +282,11 @@ function heading(days: readonly Day[]): WorkbookCell[][] {
       textCell(m.treatment_factor_label(), covering),
       textCell(m.experiment_column_unit(), covering),
       textCell(m.unit_baseline(), covering),
-      ...days.map((day) =>
-        calendarCell(day.observation.observedOn, { strong: true }),
-      ),
+      ...days.map((day) => calendarCell(day.observedOn, { strong: true })),
     ],
     [
       ...DESIGN_COLUMNS.map(() => blankCell),
-      // Always include the model name in exported sheets so columns stay self-describing offline.
-      ...days.map((day) =>
-        fieldCell(
-          observationQuestion(day.observation, day.model, { nameModel: true }),
-        ),
-      ),
+      ...days.map((day) => fieldCell(observationQuestion(day, model))),
     ],
   ];
 }

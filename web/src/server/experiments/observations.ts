@@ -3,10 +3,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 
 import { resolveCountedClasses } from "../../domain/experiments/cell-reading";
-import {
-  ObservationConflictError,
-  ObservationModelCountsConflictError,
-} from "../../domain/experiments/errors";
+import { ObservationConflictError } from "../../domain/experiments/errors";
 import type {
   Experiment,
   ExperimentObservation,
@@ -20,17 +17,12 @@ import {
   operationTime,
   single,
 } from "../infra/db/client";
-import {
-  experimentManualReadings,
-  experimentObservations,
-  experimentUnits,
-} from "../infra/db/schema";
+import { experimentObservations, experimentUnits } from "../infra/db/schema";
 import { requireModel } from "../models/public";
 import { assertRecordsEndOffBench } from "./culture-events";
 import {
   atObservation,
   benchExits,
-  hasRecords,
   listObservations,
   listUnits,
   lockExperiment,
@@ -74,18 +66,12 @@ export async function createObservation(
   value: ObservationRequest,
   db?: Executor,
 ): Promise<ExperimentObservation> {
-  const {
-    experiment: experimentId,
-    observedOn,
-    note,
-    modelId,
-    countedClasses,
-  } = value;
+  const { experiment: experimentId, observedOn, note, countedClasses } = value;
   return inTransaction(db, async (db) => {
     const experiment = await lockExperiment(experimentId, db);
     rejectBeforeInoculation(experiment, observedOn);
     await rejectSameDay(experimentId, observedOn, null, db);
-    const model = await requireModel(modelId, db);
+    const model = await requireModel(experiment.modelId, db);
     const row = single(
       await db
         .insert(experimentObservations)
@@ -95,7 +81,6 @@ export async function createObservation(
           inoculatedOn: experiment.inoculatedOn,
           observedOn,
           note,
-          modelId,
           countedClasses: resolveCountedClasses(model, countedClasses),
           createdAt: await operationTime(db),
         })
@@ -115,7 +100,6 @@ export async function updateObservation(
     observation: observationId,
     observedOn,
     note,
-    modelId,
     countedClasses,
   } = value;
   return inTransaction(db, async (db) => {
@@ -124,29 +108,15 @@ export async function updateObservation(
       await listObservations(experimentId, db),
       observationId,
     );
-    if (
-      previous.modelId !== modelId &&
-      (await hasRecords(
-        experimentId,
-        { units: "all", observation: observationId },
-        db,
-        [experimentManualReadings],
-      ))
-    ) {
-      throw new ObservationModelCountsConflictError(
-        "Withdraw the observation's manual counts before changing its model",
-      );
-    }
     rejectBeforeInoculation(experiment, observedOn);
     await rejectSameDay(experimentId, observedOn, observationId, db);
-    const model = await requireModel(modelId, db);
+    const model = await requireModel(experiment.modelId, db);
     const row = single(
       await db
         .update(experimentObservations)
         .set({
           observedOn,
           note,
-          modelId,
           countedClasses: resolveCountedClasses(model, countedClasses),
         })
         .where(atObservation(experimentId, observationId))

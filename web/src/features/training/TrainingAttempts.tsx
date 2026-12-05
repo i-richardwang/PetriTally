@@ -108,10 +108,14 @@ export function TrainingAttempts({
                 {m.attempt_number({ attempt: attempt.attempt })}
               </TableCell>
               <TableCell className="whitespace-nowrap">
-                {attempt.workerId}
+                {attempt.workerId ?? <Absent />}
               </TableCell>
               <TableCell className="whitespace-nowrap">
-                <Timestamp value={attempt.startedAt} />
+                {attempt.startedAt ? (
+                  <Timestamp value={attempt.startedAt} />
+                ) : (
+                  <Absent />
+                )}
               </TableCell>
               <TableCell>
                 <TrainingAttemptState

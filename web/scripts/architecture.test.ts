@@ -19,17 +19,17 @@ test("business modules expose public operations, while tests may inspect interna
     ["src/server/images/public.ts", 'export { store } from "./store";'],
     ["src/server/images/store.ts", "export const store = () => {};"],
     [
-      "src/server/datasets/datasets.ts",
+      "src/server/corpus/corpus.ts",
       'import { store } from "../images/public";',
     ],
     [
-      "src/server/datasets/datasets.test.ts",
+      "src/server/corpus/corpus.test.ts",
       'import { store } from "../images/store";',
     ],
   ]);
   expect(checkArchitecture(sources)).toEqual([]);
   sources.set(
-    "src/server/datasets/datasets.ts",
+    "src/server/corpus/corpus.ts",
     'import { store } from "../images/store";',
   );
   expect(checkArchitecture(sources).join("\n")).toContain(
@@ -37,17 +37,17 @@ test("business modules expose public operations, while tests may inspect interna
   );
 });
 
-test("page queries may compose training and datasets, but datasets must not depend back on training", () => {
+test("page queries may compose training and corpus, but corpus must not depend back on training", () => {
   const sources = new Map([
     [
       "src/server/queries/overview.ts",
-      'import "../datasets/public"; import "../training/public";',
+      'import "../corpus/public"; import "../training/public";',
     ],
-    ["src/server/datasets/public.ts", "export {};"],
-    ["src/server/training/public.ts", 'import "../datasets/public";'],
+    ["src/server/corpus/public.ts", "export {};"],
+    ["src/server/training/public.ts", 'import "../corpus/public";'],
   ]);
   expect(checkArchitecture(sources)).toEqual([]);
-  sources.set("src/server/datasets/public.ts", 'import "../training/public";');
+  sources.set("src/server/corpus/public.ts", 'import "../training/public";');
   const errors = checkArchitecture(sources).join("\n");
   expect(errors).toContain("dependency direction is not allowed");
   expect(errors).toContain("Dependency cycle:");

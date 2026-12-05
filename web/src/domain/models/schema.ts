@@ -2,7 +2,6 @@ import { z } from "zod";
 
 import { canonicalJson } from "../../lib/json/canonical";
 import { resourceIdSchema, sha256Schema } from "../identifiers/schema";
-import type { RuntimeDescriptor } from "../inference/schema";
 import { timestampSchema } from "../time";
 import {
   detectionValidationSchema,
@@ -34,10 +33,8 @@ export const DEFAULT_MODEL_AREA = "image" satisfies ModelArea;
 
 export const modelSchema = z
   .strictObject({
-    schemaVersion: z.literal(1),
     id: resourceIdSchema,
     name: z.string().min(1),
-    task: z.literal("object_detection"),
     classes: classListSchema,
     /** Default subset of `classes` included in observation counts. */
     countedClasses: classListSchema,
@@ -73,30 +70,20 @@ export const modelVersionRefSchema = z.strictObject({
   version: resourceIdSchema,
 });
 
-const traditionalArtifactSchema = z.strictObject({
-  kind: z.literal("traditional"),
-  digest: sha256Schema,
-});
-
-const ultralyticsArtifactSchema = z.strictObject({
+export const modelArtifactSchema = z.strictObject({
   kind: z.literal("ultralytics"),
+  legacyDigest: z.literal(true).optional(),
   digest: sha256Schema,
   weights: z.strictObject({
     digest: sha256Schema,
-    bytes: z.number().int().positive(),
+    bytes: z.int().positive(),
   }),
   inference: inferenceSettingsSchema,
   validation: detectionValidationSchema,
   training: trainingRecipeSchema,
 });
 
-export const modelArtifactSchema = z.discriminatedUnion("kind", [
-  traditionalArtifactSchema,
-  ultralyticsArtifactSchema,
-]);
-
 const modelVersionIdentity = {
-  schemaVersion: z.literal(1),
   id: resourceIdSchema,
   modelId: resourceIdSchema,
   /** Subset of the model's `classes`, preserved in the model's declared order. */
@@ -108,20 +95,20 @@ export const modelVersionSchema = z.union([
   z.strictObject({
     ...modelVersionIdentity,
     source: z.strictObject({
-      kind: z.literal("builtin"),
+      kind: z.literal("retired"),
       definition: resourceIdSchema,
     }),
-    artifact: traditionalArtifactSchema,
+    artifact: z.null(),
   }),
   z.strictObject({
     ...modelVersionIdentity,
     source: z.strictObject({
       kind: z.literal("training_run"),
       trainingRunId: resourceIdSchema,
-      trainingAttempt: z.number().int().positive(),
-      datasetSnapshotId: resourceIdSchema,
+      trainingAttempt: z.int().positive(),
+      snapshotId: resourceIdSchema,
     }),
-    artifact: ultralyticsArtifactSchema,
+    artifact: modelArtifactSchema,
   }),
   z.strictObject({
     ...modelVersionIdentity,
@@ -129,8 +116,15 @@ export const modelVersionSchema = z.union([
       kind: z.literal("import"),
       bundleDigest: sha256Schema,
       provenance: bundleProvenanceSchema,
+      historicalEvaluation: z
+        .object({
+          description: z.string(),
+          calibration: z.string(),
+          metrics: z.record(z.string(), z.number()),
+        })
+        .optional(),
     }),
-    artifact: ultralyticsArtifactSchema,
+    artifact: modelArtifactSchema,
   }),
 ]);
 
@@ -152,22 +146,4 @@ export function sameModelVersion(
   right: ModelVersion,
 ): boolean {
   return canonicalJson(left) === canonicalJson(right);
-}
-
-export function supportsRuntime(
-  artifact: ModelArtifact,
-  runtime: RuntimeDescriptor,
-): boolean {
-  return (
-    (artifact.kind === "traditional" && runtime.adapter === "traditional") ||
-    (artifact.kind === "ultralytics" && runtime.adapter === "ultralytics")
-  );
-}
-
-export function validationMetric(
-  artifact: ModelArtifact,
-  name: "map50" | "map50To95",
-): number | null {
-  if (artifact.kind !== "ultralytics") return null;
-  return artifact.validation[name];
 }

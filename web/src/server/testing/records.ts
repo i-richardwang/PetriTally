@@ -1,18 +1,15 @@
 import { and, eq } from "drizzle-orm";
 
 import type { AnnotationRef } from "../../domain/annotation/schema";
-import { listImageRecords } from "../datasets/records";
+import { listManifestRecords } from "../corpus/records";
 import { database } from "../infra/db/client";
 import { inferenceOutcomes } from "../infra/db/schema";
 import { readReadings } from "../readings/public";
 
-export async function readImageRecord(ref: {
-  dataset: string;
-  digest: string;
-}) {
+export async function readImageRecord(ref: { model: string; digest: string }) {
   return (
-    (await listImageRecords(ref.dataset)).find(
-      (record) => record.image.digest === ref.digest,
+    (await listManifestRecords(ref.model, await database(), [], "image")).find(
+      (record) => record.digest === ref.digest,
     ) ?? null
   );
 }

@@ -16,14 +16,19 @@ import type {
   ObservationImageRef,
   ObservationRecord,
 } from "../../domain/experiments/schema";
-import { insertUnclearImages, lockImage } from "../images/public";
-import { currentVersion, retryInferenceTask } from "../inference/public";
+import { lockImage, markImagesUnclear } from "../images/public";
+import {
+  effectiveExperimentVersion,
+  retryInferenceTask,
+} from "../inference/public";
 import { type Executor, inTransaction } from "../infra/db/client";
 import {
   experimentObservationImages,
   experimentObservations,
+  experiments,
   experimentUnits,
   images,
+  models,
 } from "../infra/db/schema";
 import { releasePlacedPhotos } from "../photos/public";
 import { createObservation } from "./observations";
@@ -40,6 +45,7 @@ import {
 export async function recordObservation(
   { images: photos, ...request }: ObservationRecord,
   db?: Executor,
+  owner?: string,
 ): Promise<ExperimentObservation> {
   return inTransaction(db, async (db) => {
     const observation = await createObservation(request, db);
@@ -51,6 +57,7 @@ export async function recordObservation(
         images: photos,
       },
       db,
+      owner,
     );
     return assigned.observation;
   });
@@ -59,6 +66,7 @@ export async function recordObservation(
 export async function assignObservationImages(
   value: ObservationImageAssignment,
   db?: Executor,
+  owner?: string,
 ): Promise<ObservationImageAssignmentResult> {
   const {
     experiment: experimentId,
@@ -150,9 +158,9 @@ export async function assignObservationImages(
         filename: assignment.filename,
       })),
     );
-    await releasePlacedPhotos(digests, db);
+    if (owner) await releasePlacedPhotos(owner, digests, db);
     // Unclear status is keyed by image digest, so it persists if the image is moved.
-    await insertUnclearImages(
+    await markImagesUnclear(
       assignments
         .filter((assignment) => assignment.unclear)
         .map((assignment) => assignment.digest),
@@ -196,12 +204,14 @@ export async function retryObservationImageAnalysis(
     const [image] = await db
       .select({
         digest: experimentObservationImages.imageId,
-        versionId: currentVersion(experimentObservations.modelId).mapWith(
-          String,
-        ),
+        versionId: effectiveExperimentVersion,
       })
       .from(experimentObservationImages)
-      .innerJoin(experimentObservations, atImageObservation())
+      .innerJoin(
+        experiments,
+        eq(experiments.id, experimentObservationImages.experimentId),
+      )
+      .innerJoin(models, eq(models.id, experiments.modelId))
       .where(atObservationImage(ref.experiment, ref.observationImage));
     if (!image) {
       throw new ExperimentObservationImageNotFoundError(

@@ -16,12 +16,12 @@ export const Route = createFileRoute("/consent")({
   validateSearch: z
     .object({
       client_id: z.string(),
-      resource: z.union([z.string(), z.array(z.string())]).optional(),
+      scope: z.string().optional(),
     })
     .loose(),
   loaderDeps: ({ search }) => ({
     clientId: search.client_id,
-    resources: [search.resource ?? []].flat(),
+    scopes: search.scope?.split(" "),
   }),
   loader: ({ deps }) => getOAuthClient({ data: deps }),
   head: ({ loaderData }) => ({

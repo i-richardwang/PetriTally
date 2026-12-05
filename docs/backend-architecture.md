@@ -9,7 +9,7 @@ Routes / Server Functions / HTTP & MCP adapters
      Agent operations & Worker control planes
                       │
                       ▼
-    Domain services (experiments, datasets, models,
+    Domain services (experiments, corpus, models,
     annotations, annotation-runs, readings, photos,
     images, inference, training, workers, auth)
                       │
@@ -21,7 +21,8 @@ Routes / Server Functions / HTTP & MCP adapters
 
 Enforced by `web/scripts/architecture.ts` (`bun run architecture:check`):
 - **Public entries**: Domain modules and `queries/` expose a minimal `public.ts` for cross-module callers; internal siblings import directly.
-- **Queries**: Cross-module read models live in `queries/` and compose domain modules; domain modules never import `queries/`. Filenames belong to observation/dataset memberships, never the global `images` table.
+- **Queries**: Cross-module read models live in `queries/` and compose domain modules; domain modules never import `queries/`. Each model tab loads its own projection. Image search resolves model–digest pairs and reads filenames from experiment placements and corpus membership.
+- **Corpus writes**. The operation locks the model row before resolving tags and locking image digests in order. Training freezes the selected scope under that same model lock. Each job stores its scope label independently of snapshot identity.
 - **Time & transactions**: Write paths and lease-sensitive reads sample DB wall clock once via `operationTime(tx)` and reuse it for ownership and expiry fences. Multi-module writes share a transaction executor and follow consistent lock ordering.
 
 ## Agent control plane
@@ -34,14 +35,14 @@ Enforced by `web/scripts/architecture.ts` (`bun run architecture:check`):
 
 ## Worker control planes
 
-- **Identity & sessions**: Workers authenticate via bearer token (stored hashed; Worker ID is never read from payloads). `workers.owner_id` is `null` for shared Workers and set for personal Workers. Each running process gets a fresh session ID in `worker_sessions`, immediately fencing prior incarnations without waiting for lease expiry.
+- **Identity & sessions**: Workers authenticate via bearer token (stored hashed; Worker ID is never read from payloads). `workers.owner_id` is `null` for shared Workers and set for personal Workers. Protocol 4 carries the session in `SeedBuddy-Worker-Session` and the leased attempt in `SeedBuddy-Attempt`. Each running process gets a fresh session ID in `worker_sessions`, immediately fencing prior incarnations without waiting for lease expiry.
 - **Inference**: Separates durable tasks (`inference_tasks`), attempts (`inference_attempts`), and immutable results (`inference_outcomes`, including zero-box outcomes).
   - **Lock order**: `worker_sessions` → `inference_tasks` → detection/outcome storage. Claims refuse allocation if training holds the Worker.
   - **Reclamation & idempotency**: Expiry sweeps use `FOR UPDATE SKIP LOCKED`, re-read after locking, and commit before slot allocation. Identical result re-submissions replay the receipt; terminal failures are never fabricated as zero-box detections.
 - **Training**:
   - **Target auth**: Shared Workers accept runs from any user; personal Workers only from their owner (`takesTrainingFrom`, enforced at both submission and claim so runs never follow a reused Worker name across owners). Unpinned runs claim only on shared Workers.
   - **Fencing**: Phase updates, epoch reports, lease renewals, and artifact publication use `fencedUpdate` checking Worker, active session, attempt, and unexpired lease in SQL.
-  - **Snapshots**: Freeze dataset images, splits, classes, model area, and per-image dish coverage via canonical JSON digest; publication rejects bundles whose `inference.mode` mismatches the snapshot area.
+  - **Snapshots**: Freeze confirmed model samples in the selected tag scope, model-level splits, classes, model area, and per-image dish coverage via canonical JSON digest; managed publication requires the worker's `inference.area` to match the frozen snapshot area.
 
 ## Annotation and batch locking
 
@@ -49,8 +50,8 @@ Enforced by `web/scripts/architecture.ts` (`bun run architecture:check`):
 - **Combined layers (`readings/`)**: `imageReadings` and `imageDetection` join DB-generated `tally` columns (`document_tally`) so counts are read without parsing full annotation documents.
 - **Revisions & changesets (`annotations/`)**. Canonical writes and suggestion decisions share the image lock. Each image commit appends one immutable revision. Applied operations link to that revision and store their effective box delta. Restores verify the observed head and replay prior state into a revision. Batch revert locks the batch, then images in ascending digest order.
 - **Whole-image scans**. Each scan member records a `scan_status` of `pending`, `confirmed`, `rejected`, or `reverted`. As-is confirmation records `confirmed_revision_id`, which must still be the head for batch revert to restore the prior image. Canvas-edited confirmation records the final boxes in each surviving operation’s effective delta and rejects deleted suggestions as superseded. The revision belongs to the reviewer and the scan has no whole-image revert receipt. Image writes refresh conflicts throughout the frozen pending queue under the same lock.
-- **Legacy annotation data**. Migration 0021 backfills per-operation revision links and scan status, and converts eligible legacy sweep results on images without a canonical row. Full-area results become pending scans. Scoped results become calibration suggestions. Historical trial jobs retain their original snapshots and archived `legacy_trial_config`.
-- **Photo batches (`photos/`)**: Owner-private staging. Lock order: `images` → `photo_batches` → `photo_batch_photos`.
+- **Annotation history**. Applied operations link to their revisions. Full-area suggestions carry a scan status and scoped suggestions can be reviewed individually. Completed sweeps link to their changesets. Only active runs retain region previews.
+- **Photo inbox (`photos/`)** stores one row per owner and digest. Placement releases the acting user’s entry in the same transaction.
 
 ## Wire contracts
 
@@ -65,8 +66,8 @@ Enforced by `web/scripts/architecture.ts` (`bun run architecture:check`):
 
 Four isolated principal types authenticate at the transport adapter layer:
 1. **Browser sessions** (Better Auth) — UI and `POST /api/personal-workers` (JSON-only CSRF gate).
-2. **Personal API keys** (`vf_…`) — scoped (`Experiment records`, `Image annotation`, `Dataset transfer`).
-3. **MCP OAuth 2.1 tokens** (Bearer/DPoP) — audience-bound per MCP server.
+2. **Personal API keys** (`vf_…`) — scoped (`Experiment records`, `Image annotation`, `Models & training`).
+3. **MCP OAuth 2.1 tokens** (Bearer/DPoP) — bound to the `/api/mcp` audience. Each request receives only the tools authorized by its scopes.
 4. **Worker tokens** — checked after verifying `SeedBuddy-Worker-Protocol` (`426` on mismatch, `401` unknown, `403` suspended owner).
 
 Unauthenticated endpoints are limited to auth/OAuth metadata, `/healthz`, `/worker-package.json`, and `/worker-package/<file>`.

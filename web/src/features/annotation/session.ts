@@ -12,8 +12,7 @@ import type { Review } from "../../domain/annotation/readings";
 import type { AnnotationInstance } from "../../domain/annotation/schema";
 import { businessFailureSchema } from "../../domain/errors";
 import type { Model } from "../../domain/models/schema";
-import { confirmScan } from "../../functions/changesets";
-import { updateAnnotation } from "../../functions/review";
+import { saveAnnotation } from "../../functions/review";
 import { canonicalJson } from "../../lib/json/canonical";
 import { m } from "../../paraglide/messages";
 import { useConfirmDestructive } from "../../ui/confirmDestructive";
@@ -25,8 +24,7 @@ interface Opening {
   key: string;
   origin: DraftOrigin | null;
   revisionId: string | null;
-  scan: { changesetId: string; scanOpIds: string[] } | null;
-  base: AnnotationInstance[] | null;
+  scan: { changesetId: string; opIds: string[] } | null;
   instances: AnnotationInstance[];
 }
 
@@ -50,7 +48,7 @@ type SessionAction =
 function opened(opening: Opening, activeClass: string): SessionState {
   return {
     opening,
-    draft: openDraft(opening.base, {
+    draft: openDraft({
       instances: opening.instances,
       origin: opening.origin,
     }),
@@ -95,7 +93,7 @@ export type Standing =
   "edited" | "reviewed" | "draft" | "pending" | "detection" | "unread";
 
 type SaveOutcome =
-  | Awaited<ReturnType<typeof updateAnnotation>>
+  | Awaited<ReturnType<typeof saveAnnotation>>
   | { status: "conflict" | "failed" };
 
 interface ImageSession {
@@ -121,25 +119,22 @@ interface ImageSession {
 }
 
 function openingOf(review: Review): Opening {
-  const base = review.annotation?.instances ?? null;
+  const saved = review.annotation?.instances;
   const { pendingScan } = review;
-  const scanRows = pendingScan?.initial
+  const scanRows = pendingScan
     ? review.pendingAi.filter(
         (row) => row.changesetId === pendingScan.changesetId,
       )
     : [];
-  const scan = pendingScan?.initial
+  const scan = pendingScan
     ? {
         changesetId: pendingScan.changesetId,
-        scanOpIds: scanRows.map(({ id }) => id),
+        opIds: scanRows.map(({ id }) => id),
       }
     : null;
-  const instances = scan
-    ? scanRows.flatMap(({ delta }) => delta.after)
-    : (base ?? []);
+  const instances = pendingScan?.instances ?? saved ?? [];
   const opening = {
-    origin: scan ? ("pending" as const) : base ? ("review" as const) : null,
-    base,
+    origin: scan ? ("pending" as const) : saved ? ("review" as const) : null,
     instances,
     revisionId: review.revisionId,
     scan,
@@ -257,24 +252,23 @@ export function useImageSession({
         () => {
           const data = {
             ref: review.ref,
-            base: draft.base,
             instances: draft.instances,
-            revisionId: session.opening.revisionId,
+            expectedRevisionId: session.opening.revisionId,
           };
           const scan = draft.origin === "pending" ? session.opening.scan : null;
-          return (
-            complete && scan
-              ? confirmScan({ data: { ...data, ...scan } })
-              : updateAnnotation({
-                  data: {
-                    ...data,
-                    ...(complete && { complete }),
-                    ...(scan && {
-                      settleScanId: scan.changesetId,
-                    }),
-                  },
-                })
-          ).catch((error: unknown) => {
+          return saveAnnotation({
+            data: {
+              ...data,
+              decision:
+                complete && scan
+                  ? { kind: "confirmScan", ...scan }
+                  : {
+                      kind: "save",
+                      complete: !!complete,
+                      settleScanId: scan?.changesetId,
+                    },
+            },
+          }).catch((error: unknown) => {
             const failure = businessFailureSchema.safeParse(error);
             if (failure.success && failure.data.code === "annotation_conflict")
               return { status: "conflict" } as const;
@@ -297,7 +291,6 @@ export function useImageSession({
                 revisionId: value.revisionId,
                 origin: "review",
                 scan: null,
-                base: draft.instances,
                 instances: draft.instances,
               },
               activeClass: session.activeClass,

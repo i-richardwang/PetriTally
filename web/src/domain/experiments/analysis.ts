@@ -69,7 +69,7 @@ export function dayAnalysis(
   return { reading, exclusion: unclear ? { reason: "unclear" } : null };
 }
 
-// Evaluate a day as a baseline over the first observation's countedClasses; rejects mismatched models.
+// Evaluate a day as a baseline over the first observation's countedClasses.
 function dayBaseline(
   events: readonly CultureEvent[],
   day: EvidenceDay,
@@ -78,9 +78,7 @@ function dayBaseline(
 ): BaselineDay {
   const { reading, exclusion } = dayAnalysis(events, day, frame, first);
   const gap: BaselineGap | null =
-    day.observation.modelId !== first.modelId
-      ? "model"
-      : (exclusion?.reason ?? (reading ? null : "unread"));
+    exclusion?.reason ?? (reading ? null : "unread");
   return {
     observation: day.observation.id,
     count: gap === null ? reading!.count : null,
@@ -105,7 +103,7 @@ export function baselineDays(
   );
 }
 
-// Compute per-day rates against the named baseline (or first observation); first day and other-model days are unrated.
+// Compute per-day rates against the named baseline (or first observation); the first day is unrated.
 export function unitAnalysis(
   unit: { events: readonly CultureEvent[]; baseline: string | null },
   days: readonly EvidenceDay[],
@@ -123,8 +121,7 @@ export function unitAnalysis(
     const rated =
       analysis.reading !== null &&
       analysis.exclusion === null &&
-      day.observation.id !== first.id &&
-      day.observation.modelId === first.modelId;
+      day.observation.id !== first.id;
     return { analysis, rated };
   });
   return {

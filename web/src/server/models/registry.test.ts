@@ -1,10 +1,7 @@
 import { expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 
-import {
-  SEED_DETECTOR_BASELINE_VERSION_ID,
-  SEED_DETECTOR_MODEL_ID,
-} from "../../domain/models/builtins";
+import { SEED_DETECTOR_MODEL_ID } from "../../domain/models/builtins";
 import {
   ClassInvalidError,
   ModelNameTakenError,
@@ -17,13 +14,22 @@ import {
   modelVersionSchema,
   sameModelVersion,
 } from "../../domain/models/schema";
+import {
+  cancelAnnotationRun,
+  createAnnotationRun,
+} from "../annotation-runs/public";
 import { createChangeset, storeAnnotation } from "../annotations/public";
 import { unassignObservationImage } from "../experiments/observation-images";
 import { deleteObservation } from "../experiments/public";
 import { collectImages } from "../images/public";
 import { database } from "../infra/db/client";
 import { connect } from "../infra/db/connection";
-import { annotations, images, modelVersions } from "../infra/db/schema";
+import {
+  annotations,
+  images,
+  modelVersions,
+  trainingSnapshots,
+} from "../infra/db/schema";
 import {
   contendedTest,
   testDatabaseUrl,
@@ -31,7 +37,11 @@ import {
 } from "../testing/contention";
 import { observeImagesForModel } from "../testing/experiments";
 import { storeTexts } from "../testing/images";
-import { registerTrainedVersion, traditionalVersion } from "../testing/models";
+import {
+  registerTrainedVersion,
+  seedVersion,
+  singleClassVersion,
+} from "../testing/models";
 import {
   createModel,
   deleteModel,
@@ -49,10 +59,8 @@ import {
 test("a version is registered once and its contents may not change", async () => {
   const model = await registerModel(
     {
-      schemaVersion: 1,
       id: "registry-detector",
       name: "Registry detector",
-      task: "object_detection",
       classes: ["seed"],
       countedClasses: ["seed"],
       area: "image",
@@ -60,36 +68,23 @@ test("a version is registered once and its contents may not change", async () =>
     },
     await database(),
   );
-  const candidate = {
-    schemaVersion: 1 as const,
-    id: "registry-detector-v1",
-    modelId: model.id,
-    classes: model.classes,
-    createdAt: "2026-08-27T00:00:00.000Z",
-    source: {
-      kind: "builtin" as const,
-      definition: "registry-v1",
-    },
-    artifact: {
-      kind: "traditional" as const,
-      digest: "d".repeat(64),
-    },
+  const candidate = await registerTrainedVersion(model.id);
+  const delivery = {
+    trainingRecordId:
+      candidate.source.kind === "training_run"
+        ? candidate.source.trainingRunId
+        : "",
+    weightsKey: "test",
+    selectedEpoch: null,
   };
-  const version = await registerModelVersion(candidate, await database());
-
+  const version = await registerModelVersion(
+    candidate,
+    await database(),
+    delivery,
+  );
   expect(await listModels()).toContainEqual(model);
   expect(await readModelVersion(version.id, await database())).toEqual(version);
-  expect(
-    sameModelVersion(version, {
-      artifact: candidate.artifact,
-      source: candidate.source,
-      createdAt: candidate.createdAt,
-      classes: candidate.classes,
-      modelId: candidate.modelId,
-      id: candidate.id,
-      schemaVersion: candidate.schemaVersion,
-    }),
-  ).toBeTrue();
+  expect(sameModelVersion(version, candidate)).toBeTrue();
   expect(
     modelVersionSchema.safeParse({
       ...candidate,
@@ -107,6 +102,7 @@ test("a version is registered once and its contents may not change", async () =>
         artifact: { ...candidate.artifact, digest: "e".repeat(64) },
       },
       await database(),
+      delivery,
     ),
   ).rejects.toThrow(/already registered with different contents/);
 });
@@ -115,10 +111,8 @@ test("a version finds only classes its model declares, in the model's order", as
   const db = await database();
   const model = await registerModel(
     {
-      schemaVersion: 1,
       id: "class-bound-detector",
       name: "Class-bound detector",
-      task: "object_detection",
       classes: ["seed", "germinated", "dead"],
       countedClasses: ["seed", "germinated", "dead"],
       area: "image",
@@ -126,34 +120,39 @@ test("a version finds only classes its model declares, in the model's order", as
     },
     db,
   );
+  const original = await registerTrainedVersion(model.id);
+  if (original.source.kind !== "training_run")
+    throw new Error("Missing managed fixture");
+  const delivery = {
+    trainingRecordId: original.source.trainingRunId,
+    weightsKey: "test",
+    selectedEpoch: null,
+  };
   const version = (suffix: string, classes: string[]) => ({
-    schemaVersion: 1 as const,
-    id: `class-bound-detector-${suffix}`,
-    modelId: model.id,
+    ...original,
+    id: `class-bound-${suffix}`,
     classes,
-    createdAt: "2026-08-27T00:00:00.000Z",
-    source: { kind: "builtin" as const, definition: `class-bound-${suffix}` },
-    artifact: { kind: "traditional" as const, digest: "d".repeat(64) },
   });
-
-  const fewer = await registerModelVersion(version("fewer", ["seed"]), db);
+  const fewer = await registerModelVersion(
+    version("fewer", ["seed"]),
+    db,
+    delivery,
+  );
   expect(fewer.classes).toEqual(["seed"]);
   expect(await readModelVersion(fewer.id, db)).toEqual(fewer);
   await expect(
-    registerModelVersion(version("unknown", ["seed", "shoot"]), db),
+    registerModelVersion(version("unknown", ["seed", "shoot"]), db, delivery),
   ).rejects.toThrow(/declares, in its order/);
   await expect(
-    registerModelVersion(version("reordered", ["dead", "seed"]), db),
+    registerModelVersion(version("reordered", ["dead", "seed"]), db, delivery),
   ).rejects.toThrow(/declares, in its order/);
 });
 
 test("every registered version is listed newest first", async () => {
   const model = await registerModel(
     {
-      schemaVersion: 1,
       id: "listing-detector",
       name: "Listing detector",
-      task: "object_detection",
       classes: ["seed"],
       countedClasses: ["seed"],
       area: "image",
@@ -161,24 +160,18 @@ test("every registered version is listed newest first", async () => {
     },
     await database(),
   );
-  const version = (createdAt: string, suffix: string) => ({
-    schemaVersion: 1 as const,
-    id: `listing-detector-${suffix}`,
-    modelId: model.id,
-    classes: model.classes,
-    createdAt,
-    source: { kind: "builtin" as const, definition: `listing-${suffix}` },
-    artifact: { kind: "traditional" as const, digest: "d".repeat(64) },
-  });
-  const older = await registerModelVersion(
-    version("2026-08-27T00:00:00.000Z", "v1"),
-    await database(),
+  const older = await registerTrainedVersion(
+    model.id,
+    "v1",
+    "image",
+    "2026-08-27T00:00:00.000Z",
   );
-  const newer = await registerModelVersion(
-    version("2026-08-28T00:00:00.000Z", "v2"),
-    await database(),
+  const newer = await registerTrainedVersion(
+    model.id,
+    "v2",
+    "image",
+    "2026-08-28T00:00:00.000Z",
   );
-
   const listed = (await listModelVersions(model.id)).map(({ id }) => id);
   expect(listed).toContain(older.id);
   expect(listed.indexOf(newer.id)).toBeLessThan(listed.indexOf(older.id));
@@ -191,10 +184,8 @@ test("a task exists as soon as it is named, before anything can answer it", asyn
     classes: ["germinated"],
   });
   expect(model).toEqual({
-    schemaVersion: 1,
     id: "germination-detector",
     name: "Germination detector",
-    task: "object_detection",
     classes: ["germinated"],
     countedClasses: ["germinated"],
     area: "image",
@@ -310,10 +301,8 @@ contendedTest(
   async () => {
     const model = await registerModel(
       {
-        schemaVersion: 1,
         id: "contended-detector",
         name: "Contended detector",
-        task: "object_detection",
         classes: ["seed"],
         countedClasses: ["seed"],
         area: "image",
@@ -336,8 +325,8 @@ contendedTest(
         modelId: model.id,
         classes: model.classes,
         createdAt: new Date("2026-09-11T00:00:00.000Z"),
-        source: { kind: "builtin", definition: "contended-v1" },
-        artifact: { kind: "traditional", digest: "f".repeat(64) },
+        source: { kind: "retired", definition: "contended-v1" },
+        artifact: null,
       });
       record();
       await committed;
@@ -361,7 +350,7 @@ contendedTest(
 );
 
 test("the current version is one of the model's own, and a restart keeps the one chosen", async () => {
-  const other = await traditionalVersion("registry-other", "other-v1");
+  const other = await singleClassVersion("registry-other", "other-v1");
   await expect(
     setCurrentVersion({ model: SEED_DETECTOR_MODEL_ID, version: other.id }),
   ).rejects.toBeInstanceOf(ModelVersionNotFoundError);
@@ -382,16 +371,16 @@ test("the current version is one of the model's own, and a restart keeps the one
   } finally {
     await setCurrentVersion({
       model: SEED_DETECTOR_MODEL_ID,
-      version: SEED_DETECTOR_BASELINE_VERSION_ID,
+      version: (await seedVersion()).id,
     });
   }
 });
 
-test.each(["revision", "changeset"])(
+test.each(["revision", "changeset", "annotation run", "dataset snapshot"])(
   "standalone %s history holds its model",
   async (record) => {
     const model = await createModel({
-      id: `held-by-${record}`,
+      id: `held-by-${record.replaceAll(" ", "-")}`,
       name: `Held by ${record}`,
       classes: ["seed"],
     });
@@ -412,6 +401,28 @@ test.each(["revision", "changeset"])(
           .from(images)
           .where(eq(images.id, ref.digest)),
       ).toEqual([{ id: ref.digest }]);
+    } else if (record === "dataset snapshot") {
+      await db.insert(trainingSnapshots).values({
+        id: "unreferenced-snapshot",
+        modelId: model.id,
+        classes: model.classes,
+        area: model.area,
+        createdAt: new Date(),
+      });
+    } else if (record === "annotation run") {
+      const [digest] = await storeTexts(["isolated-run"]);
+      const ref = { digest: digest!, modelId: model.id };
+      await setModelSettings({
+        model: model.id,
+        countedClasses: model.classes,
+        area: "image",
+        annotation: { ...model.annotation, instructions: "Box seeds" },
+      });
+      await createAnnotationRun({ ref, input: null, scope: null });
+      await expect(deleteModel({ model: model.id })).rejects.toBeInstanceOf(
+        ModelUsageConflictError,
+      );
+      await cancelAnnotationRun(ref);
     } else {
       await createChangeset(model.id, "Draft", "agent");
     }

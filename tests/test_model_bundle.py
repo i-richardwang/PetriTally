@@ -5,7 +5,7 @@ from unittest.mock import Mock
 
 import httpx
 import pytest
-from conftest import model_bundle
+from conftest import model_bundle, write_manifest
 
 from seedctl.cli import main
 from seedctl.detectors.ultralytics import YoloTrainingResult
@@ -32,8 +32,8 @@ def test_bundle_preserves_weights_and_rejects_corruption_and_unknown_inference_m
     copied.write_bytes(b"corrupt")
     with pytest.raises(ValueError, match="digest or size"):
         read_bundle(target)
-    document["inference"]["mode"] = "tiled"
-    with pytest.raises(ValueError, match="inference.mode.*whole_image"):
+    document["inference"]["area"] = "tiled"
+    with pytest.raises(ValueError, match="inference.area.*image"):
         validate_bundle(document, weights)
 
 
@@ -99,12 +99,18 @@ def test_cli_routes_remote_training_and_version_selection_to_shared_operations(
 
     monkeypatch.setattr(WorkbenchClient, "call", call)
     spec = tmp_path / "spec.json"
-    spec.write_text(json.dumps({"dataset": "dataset-id", "recipe": recipe}))
-    assert main(["training", "run", "--spec", str(spec), "--worker", "local-gpu"]) == 0
+    spec.write_text(json.dumps({"model": "seed", "recipe": recipe}))
+    assert (
+        main(["training", "start", "--spec", str(spec), "--worker", "local-gpu"]) == 0
+    )
     assert operations[-1] == (
         "start-training-run",
-        {"dataset": "dataset-id", "recipe": recipe, "targetWorkerId": "local-gpu"},
+        {"model": "seed", "recipe": recipe, "targetWorkerId": "local-gpu"},
     )
+    tags = ["0a77fb5e-578b-4d64-b160-f9a729557b3d"]
+    spec.write_text(json.dumps({"model": "seed", "tagIds": tags, "recipe": recipe}))
+    assert main(["training", "start", "--spec", str(spec)]) == 0
+    assert operations[-1][1]["tagIds"] == tags
     assert main(["training", "workers"]) == 0
     assert operations[-1] == ("list-training-workers", {})
     assert main(["models", "use", "--model", "seed", "--version", "version-123"]) == 0
@@ -118,8 +124,8 @@ def test_cli_routes_remote_training_and_version_selection_to_shared_operations(
                 "training",
                 "resume",
                 "train-id",
-                "--dataset",
-                "dataset-id",
+                "--model",
+                "seed",
                 "--attempt",
                 "2",
                 "--worker",
@@ -143,21 +149,27 @@ def test_local_training_produces_a_portable_bundle_once_and_refuses_changed_resu
     from seedctl.cli import training
 
     spec = tmp_path / "training.json"
-    spec.write_text(json.dumps({"dataset": "local", "recipe": recipe}))
-    manifest = SimpleNamespace(
-        dataset="local",
-        annotated=(),
-        classes=("seed",),
-        area="image",
-        to_dict=lambda: {"images": [], "classes": ["seed"]},
-    )
-    monkeypatch.setattr(training, "load_dataset_manifest", lambda _: manifest)
+    spec.write_text(json.dumps({"model": "local", "tag": "Spring", "recipe": recipe}))
+    write_manifest(tmp_path, "local", [], classes=["seed"], tag="Spring")
 
     def export(_annotations, _classes, _root, destination, **_options):
-        destination.mkdir(parents=True)
+        destination.mkdir(parents=True, exist_ok=True)
         (destination / "dataset.yaml").write_text("train: images/train")
         (destination / "manifest.json").write_text(
-            json.dumps({"class_names": ["seed"], "mode": "whole_image", "images": []})
+            json.dumps(
+                {
+                    "class_names": ["seed"],
+                    "area": "image",
+                    "images": [
+                        {"digest": value * 64, "split": split}
+                        for value, split in [
+                            ("b", "train"),
+                            ("c", "val"),
+                            ("a", "train"),
+                        ]
+                    ],
+                }
+            )
         )
         return destination / "dataset.yaml"
 
@@ -166,7 +178,7 @@ def test_local_training_produces_a_portable_bundle_once_and_refuses_changed_resu
 
     def train(_dataset, output, **options):
         calls.append(options)
-        output.mkdir()
+        output.mkdir(exist_ok=True)
         (output / "epochs.jsonl").write_text('{"epoch":1,"fitness":0.2}\n')
         weights = output / "best.pt"
         weights.write_bytes(b"trained once")
@@ -197,22 +209,43 @@ def test_local_training_produces_a_portable_bundle_once_and_refuses_changed_resu
 
     monkeypatch.setattr(training, "train_yolo_detector", train)
     output = tmp_path / "run"
-    args = ["training", "run", "--local", "--spec", str(spec), "--output", str(output)]
+    args = [
+        "training",
+        "local",
+        "--spec",
+        str(spec),
+        "--output",
+        str(output),
+        "--data-root",
+        str(tmp_path),
+    ]
     assert main(args) == 0
     document, weights = read_bundle(output / "bundle")
     history = json.loads((output / "bundle/history.json").read_text())
     assert history["epochs"] == [{"epoch": 1, "fitness": 0.2}]
     assert history["runId"] == json.loads((output / "record.json").read_text())["runId"]
     assert document["classes"] == ["seed"]
-    assert document["provenance"]["dataset"]["fingerprint"] is not None
+    assert document["provenance"]["corpus"]["trainDigests"] == ["a" * 64, "b" * 64]
+    assert document["provenance"]["corpus"]["fingerprint"] is not None
     assert document["provenance"]["codeRevision"] == "sha256:" + "a" * 64
     assert document["provenance"]["effectiveParameters"] == recipe["parameters"]
     assert weights.read_bytes() == b"trained once"
     assert main(args) == 2
+    record_path = output / "record.json"
+    record = json.loads(record_path.read_text())
+    assert record["corpus"] == document["provenance"]["corpus"]
+    (output / "bundle").rename(output / "first-bundle")
+    assert main(args + ["--resume"]) == 0
+    resumed, _ = read_bundle(output / "bundle")
+    assert resumed["provenance"]["corpus"] == record["corpus"]
+    assert (
+        json.loads((output / "bundle/history.json").read_text())["runId"]
+        == record["runId"]
+    )
     recipe["parameters"]["epochs"] += 1
-    spec.write_text(json.dumps({"dataset": "local", "recipe": recipe}))
+    spec.write_text(json.dumps({"model": "local", "tag": "Spring", "recipe": recipe}))
     assert main(args + ["--resume"]) == 2
-    assert len(calls) == 1
+    assert len(calls) == 2
 
 
 @pytest.mark.parametrize("size", [2560, 3072])
@@ -237,7 +270,7 @@ def test_training_bundle_refuses_unusable_validation(tmp_path):
             YoloTrainingResult(tmp_path / "best.pt", summary, {}),
             ["seed"],
             {},
-            mode="whole_image",
+            area="image",
         )
 
 
@@ -299,27 +332,19 @@ def test_remote_training_rejects_invalid_recipe_before_send(
     monkeypatch.setattr(WorkbenchClient, "call", lambda *args: calls.append(args))
     recipe["parameters"]["epochs"] = 0
     spec = tmp_path / "spec.json"
-    spec.write_text(json.dumps({"dataset": "dataset-id", "recipe": recipe}))
-    assert main(["training", "run", "--spec", str(spec)]) == 2
+    spec.write_text(json.dumps({"model": "seed", "recipe": recipe}))
+    assert main(["training", "start", "--spec", str(spec)]) == 2
     assert calls == []
 
 
 @pytest.mark.parametrize(
-    "arguments, message",
-    [
-        (["--data-root", "data"], "apply only to --local"),
-        (["--local", "--worker", "other"], "cannot be combined"),
-        (["--local"], "requires --output"),
-    ],
+    "arguments",
+    [["start", "--data-root", "data"], ["local", "--worker", "other"], ["local"]],
 )
-def test_training_mode_conflicts_fail_before_reading_the_spec(
-    tmp_path, capsys, arguments, message
-):
-    assert (
-        main(["training", "run", "--spec", str(tmp_path / "absent.json"), *arguments])
-        == 2
-    )
-    assert message in capsys.readouterr().err
+def test_training_commands_enforce_their_options(arguments):
+    with pytest.raises(SystemExit) as caught:
+        main(["training", *arguments, "--spec", "absent.json"])
+    assert caught.value.code == 2
 
 
 def test_training_bundle_uses_result_context_and_one_metric_source(tmp_path, recipe):
@@ -348,14 +373,14 @@ def test_training_bundle_uses_result_context_and_one_metric_source(tmp_path, rec
     provenance = training_provenance(
         fingerprint=None,
         snapshot_id="snapshot-one",
-        dataset_description="dataset",
-        evaluation_description="validation",
+        corpus_description="dataset",
     )
-    document = training_bundle(result, ["seed"], provenance, mode="dish")
-    assert document["inference"]["mode"] == "dish"
+    document = training_bundle(result, ["seed"], provenance, area="dish")
+    assert document["inference"]["area"] == "dish"
     assert document["provenance"]["codeRevision"] == "supplied revision"
     assert document["provenance"]["effectiveParameters"] == {"batch": 2}
-    assert document["provenance"]["evaluation"]["metrics"] is document["validation"]
+    assert "evaluation" not in document["provenance"]
+    assert document["validation"] == template["validation"]
 
 
 def test_training_import_declares_the_saved_run_then_appends_by_identity(
@@ -364,7 +389,15 @@ def test_training_import_declares_the_saved_run_then_appends_by_identity(
     workbench = Mock()
     workbench.call.return_value = {"runId": "trial-1"}
     monkeypatch.setattr("seedctl.cli.training.client", lambda _: workbench)
-    spec = {"runId": "trial-1", "recipe": recipe, "dataset": "Greenhouse images"}
+    spec = {
+        "runId": "trial-1",
+        "recipe": recipe,
+        "corpus": {
+            "description": "Greenhouse images",
+            "fingerprint": None,
+            "snapshotId": None,
+        },
+    }
     path = tmp_path / "record.json"
     path.write_text(json.dumps(spec))
     epochs = tmp_path / "epochs.jsonl"
@@ -373,11 +406,7 @@ def test_training_import_declares_the_saved_run_then_appends_by_identity(
     assert main([*command, "--spec", str(path)]) == 0
     inputs = {
         "recipe": recipe,
-        "dataset": {
-            "description": spec["dataset"],
-            "fingerprint": None,
-            "snapshotId": None,
-        },
+        "corpus": spec["corpus"],
     }
     payload = {"model": "detector", "epochs": [{"epoch": 1, "recall": 0}]}
     workbench.call.assert_called_with(

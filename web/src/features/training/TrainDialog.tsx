@@ -1,6 +1,7 @@
 import { useState } from "react";
 
-import type { DatasetTrainingReadiness } from "../../domain/datasets/read-model";
+import type { TrainingReadiness } from "../../domain/corpus/read-model";
+import type { ModelTag } from "../../domain/corpus/schema";
 import {
   effectiveOverrides,
   type TrainingOverrides,
@@ -15,6 +16,8 @@ import { m } from "../../paraglide/messages";
 import { DialogSession, FormDialog } from "../../ui/FormDialog";
 import { useAsyncAction } from "../../ui/hooks/useAsyncAction";
 import { Alert } from "../../ui/kit/Alert";
+import { Checkbox } from "../../ui/kit/Checkbox";
+import { Flexbox } from "../../ui/kit/Flex";
 import { Form } from "../../ui/kit/Form";
 import { Select } from "../../ui/kit/Select";
 import { toast } from "../../ui/kit/Toast";
@@ -28,10 +31,11 @@ import {
 const FORM_ID = "train";
 
 interface TrainingSet {
-  dataset: string;
+  model: string;
+  tags: ModelTag[];
   trainingPresets: readonly TrainingPreset[];
   defaultTrainingPresetId: TrainingPresetId;
-  training: DatasetTrainingReadiness;
+  training: TrainingReadiness;
 }
 
 export function TrainDialog({
@@ -58,7 +62,7 @@ export function TrainDialog({
 }
 
 function TrainSession({
-  set: { dataset, trainingPresets, defaultTrainingPresetId, training },
+  set: { model, tags, trainingPresets, defaultTrainingPresetId, training },
   open,
   onClose,
   afterClose,
@@ -74,7 +78,13 @@ function TrainSession({
   const presetOf = (id: TrainingPresetId) =>
     trainingPresets.find((candidate) => candidate.id === id)!;
   const preset = presetOf(presetId);
-  const [targetWorkerId, setTargetWorkerId] = useState<string | null>(null);
+  const [targetWorkerId, setTargetWorkerId] = useState<string | null>(() =>
+    training.workers.some((w) => w.online && !w.personal)
+      ? null
+      : (training.workers.find((w) => w.online && w.personal)?.workerId ??
+        null),
+  );
+  const [scope, setScope] = useState<string[]>([]);
   const valid = trainingOverridesSchema.safeParse(overrides).success;
   // Automatic assignment only schedules onto shared (non-personal) workers.
   const awaitsSharedWorker =
@@ -85,7 +95,7 @@ function TrainSession({
     void action.run(
       () =>
         createTrainingRun({
-          data: { dataset, presetId, overrides, targetWorkerId },
+          data: { model, tags: scope, presetId, overrides, targetWorkerId },
         }),
       m.training_not_started(),
       {
@@ -118,6 +128,30 @@ function TrainSession({
         {awaitsSharedWorker ? (
           <Alert type="warning" title={m.training_worker_unavailable()} />
         ) : null}
+        {tags.length > 0 && (
+          <Form.Field
+            label={m.corpus_training_scope()}
+            desc={m.corpus_scope_hint()}
+          >
+            <Flexbox horizontal gap={12} wrap="wrap">
+              {tags.map((t) => (
+                <Checkbox
+                  key={t.id}
+                  checked={scope.includes(t.id)}
+                  onChange={(checked) =>
+                    setScope(
+                      checked
+                        ? [...scope, t.id]
+                        : scope.filter((id) => id !== t.id),
+                    )
+                  }
+                >
+                  {t.name}
+                </Checkbox>
+              ))}
+            </Flexbox>
+          </Form.Field>
+        )}
         <Form.Field
           label={m.training_preset()}
           desc={trainingPresetDescription(presetId)}

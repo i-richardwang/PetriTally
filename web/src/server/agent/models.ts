@@ -28,6 +28,7 @@ import { command, query } from "./definition";
 
 export const modelOperations = [
   query({
+    scopes: ["models"],
     name: "list-models",
     description: "List all models and their declared classes.",
     input: z.strictObject({}),
@@ -35,6 +36,7 @@ export const modelOperations = [
     handler: () => listModels(),
   }),
   command({
+    scopes: ["models"],
     transaction: "operation",
     name: "create-model",
     description:
@@ -45,6 +47,7 @@ export const modelOperations = [
     handler: (input, db) => createModel(input, db),
   }),
   command({
+    scopes: ["models"],
     transaction: "operation",
     name: "update-model-settings",
     description:
@@ -55,16 +58,18 @@ export const modelOperations = [
     handler: (input, db) => setModelSettings(input, db),
   }),
   command({
+    scopes: ["models"],
     transaction: "operation",
     name: "delete-model",
     description:
-      "Delete a model that has no versions, observations, reviews, datasets, or runs.",
+      "Delete a model that has no versions, experiments, reviews, samples, or runs.",
     destructive: true,
     input: modelRefSchema,
     output: z.null(),
     handler: (input, db) => deleteModel(input, db),
   }),
   query({
+    scopes: ["models"],
     name: "list-model-versions",
     description:
       "List up to 100 newest immutable versions for a recognition model, including locally trained imports",
@@ -73,16 +78,18 @@ export const modelOperations = [
     handler: ({ model }) => listModelVersions(model),
   }),
   command({
+    scopes: ["models"],
     transaction: "service",
     name: "prepare-model-upload",
     description:
-      "Validate a model bundle and reserve an idempotent upload. Send weight bytes to uploadPath with an experiments-scoped API key, then call register-model-upload. Does not activate the model.",
+      "Validate a model bundle and reserve an idempotent upload. Send weight bytes to uploadPath with a models-scoped API key, then call register-model-upload. Does not activate the model.",
     destructive: false,
     input: modelImportSchema,
     output: modelUploadSchema,
     handler: ({ model, bundle }) => prepareModelUpload(model, bundle),
   }),
   command({
+    scopes: ["models"],
     transaction: "service",
     name: "register-model-upload",
     description:
@@ -95,6 +102,7 @@ export const modelOperations = [
     handler: ({ uploadId, history }) => importModelUpload(uploadId, history),
   }),
   command({
+    scopes: ["models"],
     transaction: "service",
     name: "use-model-version",
     description:

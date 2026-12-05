@@ -48,7 +48,7 @@ export async function createChangeset(
   actor: string,
 ) {
   return transaction(async (db) => {
-    const model = await requireModel(modelId, db);
+    await requireModel(modelId, db);
     return single(
       await db
         .insert(batches)
@@ -57,7 +57,6 @@ export async function createChangeset(
           title,
           modelId,
           actor,
-          instructionsHash: documentDigest(model.annotation.instructions),
           createdAt: await operationTime(db),
         })
         .returning(),
@@ -128,14 +127,13 @@ async function recordOps(
     );
   if (existing && existing.baseRevisionId !== baseRevisionId)
     refuse("Use the same observed base for this image");
-  if (existing && existing.fullScan !== fullScan)
+  if (existing && (existing.scanStatus !== null) !== fullScan)
     refuse("Use the same scan scope for this image");
   if (!existing)
     await db.insert(changesetImages).values({
       changesetId: id,
       imageId: ref.digest,
       baseRevisionId,
-      fullScan,
       scanStatus: fullScan ? "pending" : null,
     });
   // Batch row is locked; replaying an identical append returns the original op IDs.
@@ -199,7 +197,7 @@ export async function recordSweep(
 ) {
   const ref = { modelId, digest: definition.image.digest };
   await lockImage(ref.digest, db);
-  const baseRevisionId = definition.baseRevisionId ?? null;
+  const baseRevisionId = definition.baseRevisionId;
   const base = await observedBoxes(ref, baseRevisionId, db);
   const scanned = regions(definition);
   const observed = (boxes: AnnotationInstance[]) =>
@@ -216,7 +214,6 @@ export async function recordSweep(
     modelId,
     title: "",
     actor,
-    instructionsHash: documentDigest(definition.config.rules),
     createdAt: await operationTime(db),
   });
   await recordOps(id, ref, baseRevisionId, base, ops, !definition.scope, db);

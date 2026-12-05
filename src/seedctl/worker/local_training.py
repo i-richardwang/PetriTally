@@ -18,7 +18,7 @@ def attempt_directory(runs: Path, run_id: str, attempt: int) -> Path:
 def prepare_local_training(claim: TrainingClaim, root: Path) -> None:
     identity = {
         "runId": claim.run_id,
-        "snapshotId": claim.dataset_snapshot_id,
+        "snapshotId": claim.snapshot_id,
         "workerId": claim.worker_id,
         "recipe": claim.recipe.to_dict(),
     }
@@ -30,12 +30,14 @@ def prepare_local_training(claim: TrainingClaim, root: Path) -> None:
             )
         source = attempt_directory(root.parent, claim.run_id, checkpoint.attempt)
         try:
-            saved = json.loads((source / LOCAL_TRAINING_IDENTITY).read_text())
+            saved = json.loads(
+                (source / LOCAL_TRAINING_IDENTITY).read_text(encoding="utf-8")
+            )
             if saved != identity:
                 raise ValueError(
                     "Local checkpoint identity differs from this training run"
                 )
-            if not (source / "bundle").is_dir():
+            if not (source / "artifact").is_dir():
                 if not all(
                     (source / "run" / name).is_file() for name in CHECKPOINT_FILES
                 ):
@@ -43,7 +45,7 @@ def prepare_local_training(claim: TrainingClaim, root: Path) -> None:
                 journal = [
                     json.loads(line)
                     for line in (source / "run" / EPOCH_JOURNAL)
-                    .read_text()
+                    .read_text(encoding="utf-8")
                     .splitlines()
                 ]
                 if not journal or journal[-1]["epoch"] < checkpoint.epoch:
@@ -51,7 +53,7 @@ def prepare_local_training(claim: TrainingClaim, root: Path) -> None:
                         "Local checkpoint is older than the reported progress"
                     )
             if source != root:
-                for name in ("run", "bundle"):
+                for name in ("run", "artifact"):
                     if (source / name).is_dir() and not (root / name).exists():
                         with atomic_directory(root / name) as staging:
                             shutil.copytree(source / name, staging, dirs_exist_ok=True)

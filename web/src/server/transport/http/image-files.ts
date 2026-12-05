@@ -2,6 +2,7 @@ import { CANONICAL_IMAGE_MEDIA_TYPE } from "../../../domain/images/canonical";
 import { imageDigestSchema } from "../../../domain/images/schema";
 import { imageBlobKey, openImagePreview } from "../../images/public";
 import { type OpenBlob, openBlob } from "../../infra/blobs/store";
+import { httpFailure } from "./failure";
 
 export function imageResponse(digest: unknown): Promise<Response> {
   return served(digest, (image) => openBlob(imageBlobKey(image)));
@@ -16,9 +17,9 @@ async function served(
   open: (digest: string) => Promise<OpenBlob | null>,
 ): Promise<Response> {
   const parsed = imageDigestSchema.safeParse(digest);
-  if (!parsed.success) return new Response("Not found", { status: 404 });
+  if (!parsed.success) return httpFailure("Not found", 404);
   const blob = await open(parsed.data);
-  if (!blob) return new Response("Not found", { status: 404 });
+  if (!blob) return httpFailure("Not found", 404);
   return new Response(blob.stream, {
     headers: {
       "Content-Type": CANONICAL_IMAGE_MEDIA_TYPE,

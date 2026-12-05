@@ -13,7 +13,6 @@ import {
 
 import {
   API_KEY_PREFIX,
-  type McpServerName,
   type Principal,
 } from "../../../domain/auth/integrations";
 import {
@@ -69,12 +68,11 @@ export function admittedAccount(authInfo: AuthInfo | undefined): string {
 }
 
 export async function serveAuthorized(
-  server: McpServerName,
   request: Request,
   handler: Pick<McpHttpHandler, "fetch">,
 ): Promise<Response> {
   const deployment = deploymentEndpoint();
-  const resource = deployment.mcpResources[server];
+  const resource = deployment.mcpResource;
   const refuse = (message: string): Response =>
     bearerAuthChallengeResponse(
       new OAuthError(OAuthErrorCode.InvalidToken, message),
@@ -85,7 +83,7 @@ export async function serveAuthorized(
   const admit = async (
     accepted: Request,
     principal: Principal | null,
-    credential: Pick<AuthInfo, "token" | "scopes">,
+    token: string,
     refusal: string,
   ): Promise<Response> => {
     if (principal === null) return refuse(refusal);
@@ -93,7 +91,8 @@ export async function serveAuthorized(
       rejectUnsupportedMcpMethod(accepted) ??
       handler.fetch(accepted, {
         authInfo: {
-          ...credential,
+          token,
+          scopes: principal.scopes,
           clientId: principal.client,
           extra: { user: principal.user },
         },
@@ -105,8 +104,8 @@ export async function serveAuthorized(
   if (key?.startsWith(API_KEY_PREFIX)) {
     return admit(
       request,
-      await apiKeyPrincipal(request, server),
-      { token: key, scopes: [server] },
+      await apiKeyPrincipal(request),
+      key,
       "The API key is not active or does not open this MCP server",
     );
   }
@@ -116,42 +115,9 @@ export async function serveAuthorized(
       admit(
         accepted,
         await mcpClientPrincipal(claims),
-        {
-          token: verifiedAccessToken(accepted),
-          scopes:
-            typeof claims.scope === "string" ? claims.scope.split(" ") : [],
-        },
+        verifiedAccessToken(accepted),
         "The account or MCP authorization is no longer active",
       ),
     { resource },
   )(request);
-}
-
-// Better Auth only publishes RFC 9728 metadata for the experiments resource; rewrite `resource` for annotation.
-export async function annotationResourceMetadata(
-  request: Request,
-): Promise<Response | null> {
-  const { origin, mcpResources } = deploymentEndpoint();
-  const annotation = new URL(mcpResources.annotation);
-  if (
-    new URL(request.url).pathname !== `${METADATA_PATH}${annotation.pathname}`
-  )
-    return null;
-  const experiments = await (
-    await auth()
-  ).handler(
-    new Request(
-      `${origin}${METADATA_PATH}${new URL(mcpResources.experiments).pathname}`,
-    ),
-  );
-  if (!experiments.ok) return experiments;
-  const metadata = (await experiments.json()) as Record<string, unknown>;
-  const headers = new Headers(experiments.headers);
-  headers.delete("content-length");
-  return new Response(
-    request.method === "HEAD"
-      ? null
-      : JSON.stringify({ ...metadata, resource: mcpResources.annotation }),
-    { headers },
-  );
 }

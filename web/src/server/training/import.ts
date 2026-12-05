@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
 import {
   TrainingArtifactInvalidError,
@@ -7,18 +7,14 @@ import {
 import type {
   RecordImport,
   TrainingHistoryBatch,
-  TrainingInputs,
 } from "../../domain/training/history";
-import { trainingRunId } from "../../domain/training/schema";
-import { canonicalJson } from "../../lib/json/canonical";
 import { type Executor, operationTime, transaction } from "../infra/db/client";
+import { modelVersions } from "../infra/db/schema";
 import {
-  datasetSnapshots,
-  modelVersions,
-  trainingRecords,
-} from "../infra/db/schema";
-import { documentDigest } from "../infra/digest";
-import { registerUploadedModel, requireModel } from "../models/public";
+  lockCorpus,
+  lockOfflineRecord,
+  registerUploadedModel,
+} from "../models/public";
 import { saveTrainingEpochs } from "./epochs";
 
 type VersionTarget = Extract<RecordImport["target"], { kind: "version" }>;
@@ -30,7 +26,7 @@ export function importModelUpload(
   return transaction(async (db) => {
     const version = await registerUploadedModel(
       uploadId,
-      null,
+      history?.runId,
       await operationTime(db),
       db,
     );
@@ -66,7 +62,8 @@ async function versionRecord(
     !version ||
     version.modelId !== modelId ||
     version.source.kind !== "import" ||
-    version.artifact.kind !== "ultralytics"
+    !version.trainingRecordId ||
+    !version.artifact
   )
     throw new TrainingArtifactInvalidError(
       "Choose an imported version of this model",
@@ -89,13 +86,10 @@ async function versionRecord(
       "Version already has a different selected epoch",
     );
   return {
-    runId:
-      target.runId ??
-      version.trainingRecordId ??
-      trainingRunId(documentDigest({ version: version.id })),
+    runId: version.trainingRecordId,
     inputs: {
       recipe: version.artifact.training,
-      dataset: version.source.provenance.dataset,
+      corpus: version.source.provenance.corpus,
     },
     output: {
       versionId: version.id,
@@ -104,68 +98,11 @@ async function versionRecord(
   };
 }
 
-/** Serializes imports per run, including concurrent first-time declarations. */
-async function lockOfflineRecord(
-  modelId: string,
-  runId: string,
-  inputs: TrainingInputs | undefined,
-  at: Date,
-  db: Executor,
-) {
-  if (inputs) {
-    const { recipe, dataset } = inputs;
-    // Only link to a local dataset if the snapshot belongs to this model; otherwise keep external declaration verbatim.
-    const [snapshot] = dataset.snapshotId
-      ? await db
-          .select({ id: datasetSnapshots.id })
-          .from(datasetSnapshots)
-          .where(
-            and(
-              eq(datasetSnapshots.id, dataset.snapshotId),
-              eq(datasetSnapshots.modelId, modelId),
-            ),
-          )
-      : [];
-    await db
-      .insert(trainingRecords)
-      .values({
-        id: runId,
-        modelId,
-        createdAt: at,
-        externalDataset: dataset,
-        datasetSnapshotId: snapshot?.id,
-        recipe,
-      })
-      .onConflictDoNothing();
-  }
-  const [record] = await db
-    .select()
-    .from(trainingRecords)
-    .where(eq(trainingRecords.id, runId))
-    .for("update");
-  if (!record)
-    throw new TrainingArtifactInvalidError(
-      "A new record requires a recipe and dataset",
-    );
-  if (
-    record.modelId !== modelId ||
-    !record.externalDataset ||
-    (inputs &&
-      (canonicalJson(record.externalDataset) !==
-        canonicalJson(inputs.dataset) ||
-        canonicalJson(record.recipe) !== canonicalJson(inputs.recipe)))
-  )
-    throw new TrainingRunConflictError(
-      "Run already exists with different training inputs",
-    );
-  return record;
-}
-
 export async function importTrainingRecord(
   { model, target, epochs }: RecordImport,
   db: Executor,
 ) {
-  await requireModel(model, db);
+  await lockCorpus(model, db);
   const { runId, inputs, output } =
     target.kind === "version"
       ? await versionRecord(model, target, db)
@@ -183,7 +120,7 @@ export async function importTrainingRecord(
   if (output)
     await db
       .update(modelVersions)
-      .set({ trainingRecordId: runId, selectedEpoch: output.selectedEpoch })
+      .set({ selectedEpoch: output.selectedEpoch })
       .where(eq(modelVersions.id, output.versionId));
   return { runId };
 }

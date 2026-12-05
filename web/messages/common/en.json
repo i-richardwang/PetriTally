@@ -10,7 +10,6 @@
   "column_actions": "Actions",
   "counts_label": "Counts",
   "create_action": "Create",
-  "dataset_label": "Dataset",
   "delete_action": "Delete",
   "document_title": "{page} · {app}",
   "dropzone_label": "Drop photos here or choose from a folder",
@@ -31,15 +30,18 @@
   "dropzone_select": "Select photos",
   "email_label": "Email",
   "error_conflict": "The current state does not allow this action. Refresh the page and try again.",
-  "error_dataset_model": "The images and dataset must use the same model.",
+  "error_experiment_archived_pin": "Reopen the experiment before removing its version pin.",
   "error_experiment_has_records": "This experiment has records that prevent this change.",
+  "error_experiment_model_locked": "An experiment’s model is fixed once its first observation is recorded.",
+  "error_experiment_retired_pin": "Choose an active model version to pin this experiment.",
   "error_image_already_used": "Already in this experiment: {images}.",
   "error_image_already_used_item": "{file} ({unit}, {day})",
   "error_invalid_request": "The submitted data was rejected. Check it and try again.",
   "error_model_id_taken": "That identifier is already taken.",
   "error_model_in_use": "Only a model nothing records against can be deleted.",
   "error_not_found": "This record no longer exists. Refresh the page and try again.",
-  "error_observation_model_has_counts": "Withdraw this observation’s manual counts before changing its model. Changing the counted classes within the same model is still allowed.",
+  "error_sample_model": "The photos belong to a different model.",
+  "error_tag_conflict": "A tag with this name already exists.",
   "error_training_artifact": "The training artifact does not match the run requirements.",
   "error_training_conflict": "Training cannot start or change in the current state. Check the reviewed images and active runs.",
   "error_user_rejected": "This change would affect your own access or leave no usable administrator.",
@@ -49,13 +51,26 @@
   "explant_type_label": "Explant type",
   "failed_label": "Failed",
   "image_copy_id": "Copy image ID",
+  "image_dimensions_label": "Dimensions",
+  "image_dimensions_value": [
+    {
+      "declarations": [
+        "input width",
+        "input height",
+        "local formattedWidth = width: number",
+        "local formattedHeight = height: number"
+      ],
+      "match": {
+        "width=*": "{formattedWidth} × {formattedHeight}"
+      }
+    }
+  ],
   "image_label": "Image",
   "inoculated_label": "Inoculated",
   "integrations_label": "Integrations",
   "item_actions": "Actions for {name}",
   "item_delete_title": "Delete {name}?",
   "item_deleted": "{name} deleted",
-  "metric_best_map50": "Best mAP50",
   "metric_best_map50_95": "Best mAP50-95",
   "metric_map50": "mAP50",
   "metric_map50_95": "mAP50-95",
@@ -92,10 +107,6 @@
       }
     }
   ],
-  "quality_dish_detection_failed": "Petri dish not detected",
-  "quality_exposure_clipping": "Exposure clipped",
-  "quality_low_focus": "Low focus",
-  "quality_unknown_warning": "Image quality needs a check",
   "relative_time_days": [
     {
       "declarations": ["input count", "local formattedCount = count: number"],

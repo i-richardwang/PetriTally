@@ -9,7 +9,9 @@ import cv2
 import numpy as np
 
 # Kept byte-identical to the workbench dish recipe.
-RECIPE = json.loads(files("seedbuddy.photos").joinpath("dish-recipe.json").read_text())
+RECIPE = json.loads(
+    files("seedbuddy.photos").joinpath("dish-recipe.json").read_text(encoding="utf-8")
+)
 
 
 @dataclass(frozen=True)

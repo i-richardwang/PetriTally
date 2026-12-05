@@ -2,8 +2,6 @@ import { and, desc, eq } from "drizzle-orm";
 
 import { database, type Executor, inSnapshot } from "../infra/db/client";
 import {
-  datasetSnapshots,
-  datasets,
   modelVersions,
   trainingJobs,
   trainingRecords,
@@ -19,19 +17,9 @@ export function readTrainingHistory(
       .select({
         record: trainingRecords,
         job: trainingJobs,
-        dataset: {
-          id: datasets.id,
-          name: datasets.name,
-          modelId: datasets.modelId,
-        },
       })
       .from(trainingRecords)
       .leftJoin(trainingJobs, eq(trainingJobs.id, trainingRecords.id))
-      .leftJoin(
-        datasetSnapshots,
-        eq(datasetSnapshots.id, trainingRecords.datasetSnapshotId),
-      )
-      .leftJoin(datasets, eq(datasets.id, datasetSnapshots.datasetId))
       .where(
         and(
           eq(trainingRecords.id, runId),
@@ -51,7 +39,6 @@ export function readTrainingHistory(
       .orderBy(desc(modelVersions.createdAt), modelVersions.id);
     return {
       ...toTrainingRecord(row.record, row.job),
-      dataset: row.dataset,
       epochs: await listTrainingEpochs(runId, row.job?.attempt ?? null, db),
       outputs,
     };

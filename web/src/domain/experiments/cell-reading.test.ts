@@ -221,19 +221,6 @@ describe("how a unit's count changed between two days", () => {
     ).toBeNull();
   });
 
-  test("nothing when the days read with different models", () => {
-    expect(
-      countChange(
-        { observation: day0, image: before, manual: null },
-        {
-          observation: observation(2, ["germinated"], "shoot-detector"),
-          image: after,
-          manual: null,
-        },
-      ),
-    ).toBeNull();
-  });
-
   test("nothing while either day has no reading", () => {
     expect(
       countChange(

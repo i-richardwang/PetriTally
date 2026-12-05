@@ -37,8 +37,8 @@ export const annotationRunRequestSchema = z.strictObject({
 export type StartAnnotationRun = z.infer<typeof annotationRunRequestSchema>;
 export const annotationProgressSchema = z
   .strictObject({
-    completed: z.number().int().nonnegative(),
-    total: z.number().int().positive(),
+    completed: z.int().nonnegative(),
+    total: z.int().positive(),
   })
   .refine((v) => v.completed <= v.total, "Completed exceeds total");
 export type AnnotationProgress = z.infer<typeof annotationProgressSchema>;
@@ -46,10 +46,10 @@ export type AnnotationProgress = z.infer<typeof annotationProgressSchema>;
 const uncertainIdsSchema = z.array(z.string().min(1));
 
 export const annotationDefinitionSchema = z.strictObject({
-  baseRevisionId: z.uuid().nullable().default(null),
+  baseRevisionId: z.uuid().nullable(),
   image: imageFrameSchema,
   input: z.array(annotationInstanceSchema).nullable(),
-  inputUncertainIds: uncertainIdsSchema.optional(),
+  inputUncertainIds: uncertainIdsSchema,
   scope: annotationScopeSchema,
   config: annotationConfigSchema,
   coverage: imageCoverageSchema.nullable(),

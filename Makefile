@@ -1,4 +1,4 @@
-.PHONY: check check-python check-web check-desktop check-image check-reference check-postgres check-s3
+.PHONY: check check-python check-web check-desktop check-image check-postgres check-s3
 
 check: check-python check-web check-desktop
 
@@ -30,13 +30,9 @@ check-desktop:
 check-image:
 	docker build --file Dockerfile.web --tag seedbuddy-web:check .
 
-check-reference:
-	@test -n "$(REFERENCE_IMAGE_DIR)" || (echo "Set REFERENCE_IMAGE_DIR to the reference image directory" >&2; exit 2)
-	SEEDBUDDY_REFERENCE_IMAGE_DIR="$(REFERENCE_IMAGE_DIR)" uv run pytest --override-ini addopts='' -m reference tests/test_regression.py
-
 check-postgres:
 	@test -n "$(SEEDBUDDY_TEST_DATABASE_URL)" || (echo "Set SEEDBUDDY_TEST_DATABASE_URL" >&2; exit 2)
-	cd web && bun test src/server/annotations/changesets.test.ts src/server/infra/db/schema.test.ts src/server/models/registry.test.ts src/server/images/analysis-maintenance.test.ts src/server/photos/batches.test.ts
+	cd web && bun test src/server/corpus/samples.test.ts src/server/annotations/changesets.test.ts src/server/infra/db/schema.test.ts src/server/models/registry.test.ts src/server/images/analysis-maintenance.test.ts src/server/photos/inbox.test.ts test/domain-convergence-migration.test.ts
 
 check-s3:
 	@test -n "$(SEEDBUDDY_TEST_S3_ENDPOINT)" || (echo "Set SEEDBUDDY_TEST_S3_ENDPOINT" >&2; exit 2)

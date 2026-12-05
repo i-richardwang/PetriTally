@@ -1,16 +1,16 @@
-# Records, models and datasets
+# Records, models and sample corpora
 
 See [Readings](readings.md) for count precedence, baselines, exclusions, and summaries.
 
 ## Terms
 
-- **Reading**: Count for a `(unit, observation)` cell from manual entry, review, AI proposal, or detection.
+- **Reading**: Count for a `(unit, observation)` cell from manual entry, confirmed annotation, or effective-version detection.
 - **Worker**: Enrolled compute machine—**shared** (admin-enrolled, available to all) or **personal** (account-enrolled, cascade-deleted with the account).
-- **API key scopes**: `Dataset transfer`, `Experiment records`, `Image annotation`.
+- **API key scopes**: `Models & training`, `Experiment records`, `Image annotation`.
 
 ## Experimental design
 
-- **Experiment**: Case-insensitively unique name, protocol metadata, inoculation date, and `countsUnclear` flag.
+- **Experiment**: Case-insensitively unique name, protocol metadata, inoculation date, a `countsUnclear` flag, and one recognition model shared by all observations.
 - **Treatment & unit**: At least one treatment and one unit per treatment; unit codes are unique per experiment. Renaming or moving a unit preserves its ID and history.
 - **Observation & photo**: At most one observation per experiment per day (never before inoculation) and at most one canonical photo per `(unit, observation)`. Source filename is traceability metadata only; replacing/unmatching keeps the canonical image and annotations.
 - **Lifetime invariants**:
@@ -18,21 +18,31 @@ See [Readings](readings.md) for count precedence, baselines, exclusions, and sum
   - Inoculation and observation date edits must preserve event lifetimes.
   - Terminal culture events (`discarded`, `harvested`, `missing`) occur at most once per unit with no subsequent records.
   - Custom rate baselines do not block observation deletion; deleting the named observation resets affected units to the first observation.
-  - Manual counts lock an observation's model until withdrawn (`countedClasses` may still change within that model).
+  - The first observation fixes the experiment’s model. An empty experiment can change models, clearing any previous version pin. Each observation keeps its own counted classes.
 
-## Photo batches
+## Photo inbox
 
-Owner-private staging batches (inaccessible even to admins; cascade-deleted with the account). Assigning a photo to an experiment removes it from all waiting batches across owners and auto-deletes any batch emptied by placement (manually emptying keeps the batch).
+Each account has a private inbox keyed by image digest. Placing a photo in an observation or model corpus releases that account’s copy. Deleting an account clears its inbox.
 
 ## Models and versions
 
-- Model IDs are unique; classes (≤6) are fixed at creation (only built-in releases append classes via migration). Versions, observations, reviews, datasets, and runs block model deletion.
+- Model IDs are unique; classes (≤6) are fixed at creation (only built-in releases append classes via migration). Versions, experiments, reviews, samples, and runs block model deletion.
 - Built-in `seed-detector` defaults to `area: "dish"` and `countedClasses: ["ungerminated", "germinated", "dead"]`; new models default to `area: "image"` and all classes.
-- **Freezing rule**: Settings changes apply only to future artifacts—existing observations, AI runs, training snapshots, and trained versions (`inference.mode`) keep their frozen settings. Missing dish detection falls back to full-image coverage (logged).
-- **Version selection**: Training publishes candidates without auto-selecting them; comparison scores held-out validation images read by both versions. Switching versions queues detections and reuses existing ones when switching back; reviews and proposals remain intact.
+- **Freezing rule**: Settings changes apply only to future artifacts—existing observations, AI runs, training snapshots, and trained versions (`inference.area`) keep their frozen settings. Missing dish detection falls back to full-image coverage (logged).
+- **Version selection**: Training publishes candidates without auto-selecting them; comparison scores held-out validation images read by both versions. Switching versions queues detections and reuses existing ones when switching back; experiments with a pin retain their selected version. Archiving captures the current default if available and preserves existing pins. An experiment archived without a version stays versionless when a default is later activated. Reopening retains any existing pin. Clear the pin on an active experiment to follow the default.
 
-## Dataset transfer
+## Model samples and validation
 
-- **Import rules**: Target model must declare the manifest's classes in the same order (trailing extra classes allowed). Requires all referenced images, a unique filename-safe dataset name, and no existing canonical annotations for those `(image, model)` pairs. Import adds `unclear` marks without clearing existing ones and ignores detections.
-- **Limits**: Max 10,000 images, 16 MiB manifest JSON, 64 MiB per canonical image; ZIP archives match the `seedctl` data-root layout (`blobs/<xx>/<sha256>` + `datasets/<name>.json`).
-- Only completely reviewed images enter training snapshots and YOLO exports; removing an image from a dataset preserves its review and frozen snapshots.
+A model’s corpus contains one sample per canonical image digest. The sample stores its filename, addition time and train or validation split. Uploads and photographs from linked experiments share this corpus. Unconfirmed samples queue detection when the model has a current version. Tags group samples within a model. Tag names are case-insensitively unique within their model. A tag may have the same name as its model ID. Renaming or deleting a tag preserves its samples.
+
+Training freezes the confirmed annotations in the whole corpus or the union of selected tags. New samples receive a stable split when added to the corpus. A snapshot requires at least one confirmed training image and one confirmed validation image in the selected scope. Once a model has trained on an image in a snapshot or a declared offline corpus, that image stays in the training split even after removal and reimport. Each run retains its scope label even when another tag selection produces the same snapshot.
+
+The live benchmark starts with confirmed validation samples. It excludes every image identified as training input for either compared version, using managed snapshots, imported training digest lists and imported snapshot IDs that resolve to a local snapshot of the same model. An explicit empty training list establishes known membership. An import with neither a list nor a matching snapshot has unknown overlap. Accuracy uses the remaining images read by both versions.
+
+## Corpus transfer
+
+The corpus manifest is the interchange format for a whole model corpus or one tag. The manifest identifies its model in `model.id`. Its required `tag` field holds either `null` for the full corpus or a tag name on that model. Import requires compatible classes in the same order, all referenced blobs and compatible canonical annotations. Repeated imports preserve filenames, splits and existing reviews. Import adds unclear marks and ignores detections. A tagged manifest attaches all its images to the specified tag. A full-corpus import preserves tag memberships.
+
+A transfer supports up to 10,000 images, 16 MiB of manifest JSON and 64 MiB per canonical image. A ZIP starts with `corpora/<model>/corpus.json` for a full corpus or `corpora/<model>/tags/<stem>.json` for a subset. Canonical image blobs follow under `blobs/<xx>/<sha256>`. The local data root uses the same paths.
+
+Both tools lowercase tag names for manifest filenames. They percent-encode the UTF-8 stem, leaving ASCII letters, digits and `-_.!~*'()` unchanged. For a Windows device name such as `CON` or `NUL.txt`, they also percent-encode the first letter. If the encoded name plus `.json` exceeds 200 ASCII bytes, keep the first 160 encoded characters, discard any incomplete trailing percent escape, then append a hyphen and the first 16 lowercase hex digits of the SHA-256 of the UTF-8 stem. Download names apply the same encoding to `<model>` or `<model>-<tag>` using the original spelling, followed by `.zip`. The manifest carries the original tag name.

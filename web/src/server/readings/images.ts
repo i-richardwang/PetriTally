@@ -14,6 +14,7 @@ import type { AnnotationProgress } from "../../domain/annotation-runs/schema";
 import type { DetectionResult } from "../../domain/detection/schema";
 import { ImageNotFoundError } from "../../domain/images/errors";
 import type { Tally } from "../../domain/models/classes";
+import { scanProposal } from "../annotations/public";
 import { currentVersion } from "../inference/public";
 import { type Executor, snapshot } from "../infra/db/client";
 import {
@@ -119,11 +120,15 @@ export async function readAnnotationReading(ref: AnnotationRef) {
 export async function readReadings(
   ref: AnnotationRef,
   db: Executor,
+  versionId?: string | null,
 ): Promise<ImageReadings | null> {
   const readings = imageReadings({ imageId: images.id, modelId: ref.modelId });
   const detection = imageDetection({
     imageId: images.id,
-    version: currentVersion(ref.modelId),
+    version:
+      versionId === undefined
+        ? currentVersion(ref.modelId)
+        : sql`${versionId}::text`,
   });
   const [row] = await detection
     .join(
@@ -159,7 +164,11 @@ export async function readReadings(
     ...row,
     pendingAi,
     pendingScan: scan
-      ? { changesetId: scan.changesetId, initial: !row.annotation }
+      ? {
+          changesetId: scan.changesetId,
+          initial: !row.annotation,
+          instances: await scanProposal(ref, scan, db),
+        }
       : null,
   };
 }
@@ -168,7 +177,8 @@ export async function readReview(
   ref: AnnotationRef,
   filename: string,
   db: Executor,
+  versionId?: string | null,
 ): Promise<Review | null> {
-  const readings = await readReadings(ref, db);
+  const readings = await readReadings(ref, db, versionId);
   return readings && { ...readings, filename };
 }

@@ -16,20 +16,10 @@ export function makeResult(
     schemaVersion: 1,
     image,
     producer: {
-      modelVersionId: "test.traditional-v1",
+      modelVersionId: "test.yolo-v1",
       artifactDigest: "a".repeat(64),
       runtime: {
-        adapter: "traditional",
         fingerprint: "b".repeat(64),
-      },
-    },
-    quality: { status: "ok", warnings: [] },
-    diagnostics: {
-      dish: { centerX: 2000, centerY: 1500, radius: dishRadius },
-      metrics: {
-        confidence_threshold: 0.5,
-        clipped_fraction: 0,
-        focus_score: 1,
       },
     },
     instances: detections.flatMap((detection) => {

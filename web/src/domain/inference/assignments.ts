@@ -8,7 +8,6 @@ import { type ModelVersion, modelArtifactSchema } from "../models/schema";
 import { timestampSchema } from "../time";
 
 export const inferenceModelManifestSchema = z.strictObject({
-  schemaVersion: z.literal(1),
   modelVersionId: resourceIdSchema,
   classes: classListSchema,
   artifact: modelArtifactSchema,
@@ -36,7 +35,6 @@ export function inferenceModelManifest(
   version: Pick<ModelVersion, "id" | "classes" | "artifact">,
 ): InferenceModelManifest {
   return inferenceModelManifestSchema.parse({
-    schemaVersion: 1,
     modelVersionId: version.id,
     classes: version.classes,
     artifact: version.artifact,

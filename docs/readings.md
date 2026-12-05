@@ -5,24 +5,24 @@ Rules for per-unit counts, exclusions, germination rates, treatment summaries, a
 ## Classes and observations
 
 - Built-in `seed-detector` classifies each visible seed into one of four states: `germinated` (radicle/shoot broke coat; stays germinated), `empty` (no embryo), `dead` (dead embryo), `ungerminated` (intact). Seeds occluded by grown seedlings are left unboxed.
-- A model version may detect a prefix subset of its model's classes (e.g., `traditional-v1` detects only `ungerminated`); unfound classes read as `0` and are flagged as `unfound` / `detectionUnfound` on detection-sourced readings.
-- Observations select a model and `countedClasses` (≥1 class). Changing `countedClasses` recounts existing stored tallies without re-running inference. Typical germination design: Day 0 counts `["ungerminated", "germinated", "dead"]` (excluding `empty`); later days count `["germinated"]`.
+- A model version may detect an ordered subset of its model's classes; unfound classes read as `0` and are flagged as `unfound` / `detectionUnfound` on detection-sourced readings.
+- Experiments select the recognition model. Each observation selects `countedClasses` (≥1 class) from that model. Changing `countedClasses` recounts existing stored tallies without re-running inference. Typical germination design: Day 0 counts `["ungerminated", "germinated", "dead"]` (excluding `empty`); later days count `["germinated"]`.
 
 ## Precedence
 
 Each `(unit, observation)` cell holds at most one photo and one manual tally:
 1. **Manual tally** (highest precedence when complete): must supply every class in `countedClasses`. Unlike photo tallies (omitted = `0`), an omitted manual class is unanswered—if `countedClasses` later expands beyond the manual tally, the cell falls back to its photo or becomes empty.
 2. **Confirmed canonical annotation** (`review`), including a confirmed image with zero boxes.
-3. **Current-version model detection** (`detection`).
+3. **Detection from the pinned experiment version or, for a following experiment, the model default** (`detection`).
 
-Draft annotations and pending AI suggestions are visible in the workbench. Only confirmed annotations enter training snapshots. Experiment counts follow the precedence above.
+An archived experiment without a version pin has no detection source. Draft annotations and pending AI suggestions remain available for review in the workbench. Confirming a draft makes it eligible for experiment counts and, for a model sample, future training snapshots.
 
 ## Baselines and rates
 
 - **Baseline**: Denominator for a unit's rates—defaults to the unit's count on the experiment's first observation.
 - **Custom baseline**: A user may assign a later observation as a unit's baseline (evaluated over the **first observation's** `countedClasses`; never inferred automatically). Deleting that observation reverts the unit to the first observation.
-- **Nullability**: A baseline is missing (`gap`: `unread` | `unclear` | `event` | `model`) if that observation has no valid count over those classes, is excluded, or uses another model.
-- **Rate**: `cellCount / baselineCount` on included observations using the first observation's model (`null` on the first observation itself, excluded days, other models, or zero/missing baseline).
+- **Nullability**: A baseline is missing (`gap`: `unread` | `unclear` | `event`) if that observation has no valid count over those classes or is excluded.
+- **Rate**: `cellCount / baselineCount` on included observations (`null` on the first observation itself, excluded days, or zero/missing baseline).
 
 ## Exclusions
 

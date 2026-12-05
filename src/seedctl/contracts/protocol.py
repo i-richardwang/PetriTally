@@ -13,3 +13,12 @@ _PROTOCOL = json.loads(
 
 WORKER_PROTOCOL: int = _PROTOCOL["revision"]
 WORKER_PROTOCOL_HEADER: str = _PROTOCOL["header"]
+
+WORKER_SESSION_HEADER: str = _PROTOCOL["sessionHeader"]
+WORKER_ATTEMPT_HEADER: str = _PROTOCOL["attemptHeader"]
+
+HOST_PROTOCOL: int = json.loads(
+    files("seedctl.contracts")
+    .joinpath("host-protocol.json")
+    .read_text(encoding="utf-8")
+)["hostProtocol"]

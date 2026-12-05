@@ -12,13 +12,15 @@ import { Tooltip } from "../../ui/kit/Tooltip";
 import { formatList } from "../../ui/lists";
 import { classLabel } from "../../ui/model-names";
 import { formatCount } from "../../ui/numbers";
-import { datasetImageStateLabel } from "../datasets/labels";
+import { sampleStateLabel } from "../corpus/labels";
 import { exclusionNote } from "./labels";
 
 export function UnitDayCount({
+  modelId,
   cell,
   link = (content) => content,
 }: {
+  modelId: string;
   cell: Pick<SheetCell, "reading" | "exclusion" | "image" | "manual">;
   link?: (content: ReactElement) => ReactElement;
 }) {
@@ -42,7 +44,9 @@ export function UnitDayCount({
     if (reading.unfound.length > 0) {
       notes.push(
         m.experiment_cell_unfound({
-          classes: formatList(reading.unfound.map(classLabel)),
+          classes: formatList(
+            reading.unfound.map((name) => classLabel(name, modelId)),
+          ),
         }),
       );
     }
@@ -103,7 +107,7 @@ export function UnitDayCount({
   }
   const waiting =
     image.state === "unread"
-      ? datasetImageStateLabel("unread")
+      ? sampleStateLabel("unread")
       : m.experiment_cell_waiting();
   return explain(
     [...notes, waiting],

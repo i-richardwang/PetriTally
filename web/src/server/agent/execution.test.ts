@@ -56,6 +56,7 @@ describe("agent execution", () => {
     const result = await executeAgentOperation(
       "create-experiment",
       {
+        model: "seed-detector",
         name: "",
       },
       account,
@@ -81,29 +82,21 @@ describe("agent execution", () => {
     const created = await executeAgentOperation(
       "create-experiment",
       {
-        name: `Orphan ${crypto.randomUUID()}`,
+        name: "Unknown binding",
+        model: "nobody",
         inoculatedOn: "2026-08-01",
-        treatments: [{ name: "T1", replicates: 1 }],
+        treatments: [{ name: "A", replicates: 1 }],
       },
       account,
     );
-    if (!created.ok) throw new Error(created.message);
-    const observe = await executeAgentOperation(
-      "create-observation",
-      {
-        experiment: (created.output as { id: string }).id,
-        observedOn: "2026-08-01",
-        modelId: "nobody",
-      },
-      account,
-    );
-    expect(failure(observe).code).toBe("not_found");
-    expect(failure(observe).message).toContain("Unknown model");
+    expect(failure(created).code).toBe("not_found");
+    expect(failure(created).message).toContain("Unknown model");
   });
 
   test("defects are logged and sanitized, wherever they arose", async () => {
     const registry = registryOf(
       command({
+        scopes: ["models"],
         transaction: "operation",
         name: "breaks",
         description: "Throws a non-domain error",
@@ -113,6 +106,7 @@ describe("agent execution", () => {
         handler: () => Promise.reject(new TypeError("internal detail")),
       }),
       command({
+        scopes: ["models"],
         transaction: "operation",
         name: "lies",
         description: "Returns a value its output contract forbids",
@@ -145,6 +139,7 @@ describe("agent execution", () => {
     const id = `rolled-back-${crypto.randomUUID()}`;
     const registry = registryOf(
       command({
+        scopes: ["models"],
         transaction: "operation",
         name: "writes-then-fails",
         description: "Writes a row and then rejects the request",
@@ -155,7 +150,6 @@ describe("agent execution", () => {
           await db!.insert(models).values({
             id,
             name: id,
-            task: "detect",
             classes: ["seed"],
             countedClasses: ["seed"],
             area: "image",
@@ -181,6 +175,7 @@ describe("agent execution", () => {
     const id = `invalid-output-${crypto.randomUUID()}`;
     const registry = registryOf(
       command({
+        scopes: ["models"],
         transaction: "operation",
         name: "invalid-output",
         description: "Writes a row but violates the output contract",
@@ -191,7 +186,6 @@ describe("agent execution", () => {
           await db!.insert(models).values({
             id,
             name: id,
-            task: "detect",
             classes: ["seed"],
             countedClasses: ["seed"],
             area: "image",
@@ -221,6 +215,7 @@ describe("agent execution", () => {
   test("a repeated command is refused by the record it would duplicate", async () => {
     const input = {
       name: `Twice ${crypto.randomUUID()}`,
+      model: "seed-detector",
       inoculatedOn: "2026-09-01",
       treatments: [{ name: "T1", replicates: 1 }],
     };
@@ -287,8 +282,16 @@ test("queries and service-owned commands receive the acting account and no opera
   const input = z.strictObject({});
   const output = z.null();
   const registry = registryOf(
-    query({ name: "read", description: "Read", input, output, handler }),
+    query({
+      scopes: ["models"],
+      name: "read",
+      description: "Read",
+      input,
+      output,
+      handler,
+    }),
     command({
+      scopes: ["models"],
       name: "stage",
       description: "Stage",
       transaction: "service",

@@ -1,5 +1,5 @@
 import { Menu } from "@base-ui/react/menu";
-import type { LucideIcon } from "lucide-react";
+import { Check, type LucideIcon } from "lucide-react";
 import type { Key, ReactElement } from "react";
 
 import { cn } from "./cn";
@@ -18,15 +18,25 @@ interface MenuItemType {
   type?: "item";
 }
 
+interface MenuCheckboxType {
+  type: "checkbox";
+  key: Key;
+  label: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (checked: boolean) => void;
+}
+
 interface MenuDividerType {
   type: "divider";
 }
 
-export type DropdownItem = MenuItemType | MenuDividerType;
+export type DropdownItem = MenuItemType | MenuDividerType | MenuCheckboxType;
 
 function renderItems(items: DropdownItem[]) {
   const reserveIconSpace = items.some(
-    (item) => item.type !== "divider" && item.icon,
+    (item) =>
+      item.type === "checkbox" || (item.type !== "divider" && item.icon),
   );
   return items.map((item, index) => {
     if (item.type === "divider") {
@@ -34,6 +44,26 @@ function renderItems(items: DropdownItem[]) {
         <Menu.Separator className="ui-dropdown-menu-separator" key={index} />
       );
     }
+    if (item.type === "checkbox")
+      return (
+        <Menu.CheckboxItem
+          className="ui-dropdown-menu-item"
+          key={item.key}
+          checked={item.checked}
+          disabled={item.disabled}
+          onCheckedChange={item.onChange}
+          closeOnClick={false}
+        >
+          <span className="ui-dropdown-menu-item-content">
+            <span className="ui-dropdown-menu-icon">
+              <Menu.CheckboxItemIndicator>
+                <Icon icon={Check} />
+              </Menu.CheckboxItemIndicator>
+            </span>
+            {item.label}
+          </span>
+        </Menu.CheckboxItem>
+      );
     const className = cn(
       "ui-dropdown-menu-item",
       item.danger && "ui-dropdown-menu-danger",

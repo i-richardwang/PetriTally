@@ -1,7 +1,8 @@
 export { prepareDatabase } from "./bootstrap";
+export { lockOfflineRecord } from "./offline-record";
 export {
+  artifactDigest,
   collectUnreferencedModelWeights,
-  modelBundleVersionId,
   openModelWeights,
   prepareModelUpload,
   registerUploadedModel,
@@ -13,8 +14,9 @@ export {
   deleteModel,
   listModels,
   listModelVersions,
-  readCurrentVersionId,
+  lockCorpus,
   readModelVersion,
+  registerModelVersion,
   requireModel,
   setCurrentVersion,
   setModelSettings,

@@ -1,21 +1,16 @@
 import { Link } from "@tanstack/react-router";
-import { LoaderCircle } from "lucide-react";
-import type { ReactNode } from "react";
+import { LoaderCircle, Network } from "lucide-react";
 
 import { isReading } from "../../domain/models/comparison";
 import type {
   VersionComparison,
   VersionOverview,
 } from "../../domain/models/read-model";
-import {
-  type ModelVersion,
-  validationMetric,
-} from "../../domain/models/schema";
 import { m } from "../../paraglide/messages";
 import { Absent } from "../../ui/Absent";
 import { useRouteRefresh } from "../../ui/hooks/useRouteRefresh";
 import { IdentifierName } from "../../ui/IdentifierName";
-import { CopyButton } from "../../ui/kit/CopyButton";
+import { Empty } from "../../ui/kit/Empty";
 import { Flexbox } from "../../ui/kit/Flex";
 import { Status } from "../../ui/kit/Status";
 import {
@@ -28,107 +23,83 @@ import {
 } from "../../ui/kit/Table";
 import { Text } from "../../ui/kit/Text";
 import { TextLink } from "../../ui/kit/TextLink";
-import { Metric } from "../../ui/Metric";
 import { Timestamp } from "../../ui/Timestamp";
 import { formatError, movement, totalError } from "./comparison";
 import { movementTone, versionSourceLabel } from "./labels";
 
-export function VersionsTable({
-  versions,
-  empty,
-}: {
-  versions: VersionOverview[];
-  empty: ReactNode;
-}) {
-  useRouteRefresh(10_000);
+export function VersionsTable({ versions }: { versions: VersionOverview[] }) {
+  useRouteRefresh(
+    10_000,
+    versions.some(
+      (item) => item.comparison !== null && isReading(item.comparison),
+    ),
+  );
   return (
     <Table
       aria-label={m.model_versions()}
       narrow="cards"
-      empty={versions.length === 0 ? empty : undefined}
+      empty={
+        versions.length === 0 ? (
+          <Empty icon={Network} title={m.versions_empty()} />
+        ) : undefined
+      }
     >
       <TableHeader>
         <tr>
           <TableHead>{m.version_label()}</TableHead>
-          <TableHead>{m.status_label()}</TableHead>
-          <TableHead>{m.version_column_source()}</TableHead>
-          <TableHead>{m.version_column_published()}</TableHead>
-          <TableHead className="w-28" numeric>
-            {m.version_column_trained_on()}
-          </TableHead>
-          <TableHead className="w-28" numeric>
-            {m.metric_map50()}
-          </TableHead>
-          <TableHead className="w-28" numeric>
-            {m.metric_map50_95()}
-          </TableHead>
+          <TableHead>{m.version_source_label()}</TableHead>
           <TableHead>{m.version_column_comparison()}</TableHead>
-          <TableHead className="w-12">
-            <span className="sr-only">{m.column_actions()}</span>
-          </TableHead>
+          <TableHead>{m.version_column_published()}</TableHead>
         </tr>
       </TableHeader>
       <TableBody>
-        {versions.map(({ version, training, current, comparison }) => (
-          <TableRow key={version.id} clickable={!current}>
+        {versions.map(({ version, current, comparison }) => (
+          <TableRow key={version.id}>
             <TableCell cellSlot="title">
-              <IdentifierName
-                id={version.id}
-                render={
-                  current ? undefined : (
-                    <TextLink
-                      render={
-                        <Link
-                          to="/models/$model"
-                          params={{ model: version.modelId }}
-                          search={{ version: version.id }}
-                          resetScroll={false}
-                        />
-                      }
+              <Flexbox horizontal align="center" gap={8}>
+                <IdentifierName id={version.id} />
+                <VersionStatus current={current} comparison={comparison} />
+              </Flexbox>
+            </TableCell>
+            <TableCell cellLabel={m.version_source_label()}>
+              {version.source.kind === "training_run" ? (
+                <TextLink
+                  render={
+                    <Link
+                      to="/models/$model/runs/$runId"
+                      params={{
+                        model: version.modelId,
+                        runId: version.source.trainingRunId,
+                      }}
                     />
-                  )
-                }
-              />
-            </TableCell>
-            <TableCell
-              cellLabel={m.status_label()}
-              className="whitespace-nowrap"
-            >
-              <VersionStatus current={current} comparison={comparison} />
-            </TableCell>
-            <TableCell
-              cellLabel={m.version_column_source()}
-              className="whitespace-nowrap"
-            >
-              <VersionSource version={version} training={training} />
-            </TableCell>
-            <TableCell
-              cellLabel={m.version_column_published()}
-              className="whitespace-nowrap"
-            >
-              <Timestamp value={version.createdAt} />
-            </TableCell>
-            <TableCell cellLabel={m.version_column_trained_on()} numeric>
-              {training?.images != null ? (
-                m.versions_image_count({ count: training.images })
+                  }
+                >
+                  {versionSourceLabel(version.source)}
+                </TextLink>
               ) : (
-                <Absent />
+                versionSourceLabel(version.source)
               )}
             </TableCell>
-            <TableCell cellLabel={m.metric_map50()} numeric>
-              <Metric value={validationMetric(version.artifact, "map50")} />
+            <TableCell cellLabel={m.version_column_comparison()}>
+              <Flexbox horizontal align="center" gap={8}>
+                <CountError comparison={comparison} />
+                {!current && version.artifact && (
+                  <TextLink
+                    render={
+                      <Link
+                        to="/models/$model"
+                        params={{ model: version.modelId }}
+                        search={{ tab: "versions", version: version.id }}
+                      />
+                    }
+                  >
+                    {m.versions_compare()}
+                  </TextLink>
+                )}
+              </Flexbox>
             </TableCell>
-            <TableCell cellLabel={m.metric_map50_95()} numeric>
-              <Metric value={validationMetric(version.artifact, "map50To95")} />
-            </TableCell>
-            <TableCell
-              cellLabel={m.version_column_comparison()}
-              className="whitespace-nowrap"
-            >
-              {current ? null : <CountError comparison={comparison} />}
-            </TableCell>
-            <TableCell cellSlot="actions" className="text-end">
-              <CopyButton content={version.id} title={m.version_copy_id()} />
+            <TableCell cellLabel={m.version_column_published()}>
+              <Timestamp value={version.createdAt} />
             </TableCell>
           </TableRow>
         ))}
@@ -136,7 +107,6 @@ export function VersionsTable({
     </Table>
   );
 }
-
 function VersionStatus({
   current,
   comparison,
@@ -153,30 +123,6 @@ function VersionStatus({
         total: comparison.heldOut,
       })}
     </Status>
-  );
-}
-
-function VersionSource({
-  version,
-  training,
-}: {
-  version: ModelVersion;
-  training: VersionOverview["training"];
-}) {
-  const label = versionSourceLabel(version.source);
-  if (!training) return label;
-  return (
-    <TextLink
-      render={
-        <Link
-          to="/models/$model/runs/$runId"
-          params={{ model: version.modelId, runId: training.runId }}
-          search={{ version: version.id }}
-        />
-      }
-    >
-      {label}
-    </TextLink>
   );
 }
 

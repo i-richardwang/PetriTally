@@ -10,7 +10,9 @@ import { useConfirmDestructive } from "../../ui/confirmDestructive";
 import { useAsyncAction } from "../../ui/hooks/useAsyncAction";
 import { useRouteRefresh } from "../../ui/hooks/useRouteRefresh";
 
-export function useTrainingRunControl(detail: ManagedTrainingDetail) {
+export function useTrainingRunControl(
+  detail: Pick<ManagedTrainingDetail, "run" | "blockedByRunId">,
+) {
   const confirmDestructive = useConfirmDestructive();
   const { run } = detail;
   // Poll while blocked so the view updates when the blocking run finishes.
@@ -47,10 +49,10 @@ export type TrainingRunControl = ReturnType<typeof useTrainingRunControl>;
 
 // Sends `run.attempt` for optimistic concurrency; stale control actions are rejected server-side.
 export function controlRun(
-  { dataset, run }: Pick<ManagedTrainingDetail, "dataset" | "run">,
+  { run }: Pick<ManagedTrainingDetail, "run">,
   control: TrainingControl,
 ) {
   return updateTrainingRun({
-    data: { dataset: dataset.id, runId: run.id, attempt: run.attempt, control },
+    data: { model: run.modelId, runId: run.id, attempt: run.attempt, control },
   });
 }

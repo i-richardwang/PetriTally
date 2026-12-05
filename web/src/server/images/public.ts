@@ -1,4 +1,4 @@
-export { type DishCoverageResolution, resolveDishCoverage } from "./analysis";
+export { resolveDishCoverage } from "./analysis";
 export { refreshImageAnalysis } from "./analysis-maintenance";
 export { collectImages } from "./collection";
 export { assertDocumentImage } from "./documents";
@@ -15,8 +15,6 @@ export {
 export { storeCanonicalImage, storeImage } from "./store";
 export {
   clearImageUnclear,
-  insertUnclearImages,
-  markedUnclear,
+  markImagesUnclear,
   markImageUnclear,
-  readUnclearImages,
 } from "./unclear";

@@ -1,7 +1,5 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
-import path from "node:path";
+import { createInterface } from "node:readline";
 
 import { run } from "./commands";
 
@@ -11,7 +9,6 @@ export interface WorkerStatus {
   detail?: string;
 }
 
-const STATUS_POLL_MS = 2_000;
 // Exceeds Python's cooperative shutdown deadline so it can finish execution cleanup.
 const STOP_GRACE_MS = 40_000;
 
@@ -25,17 +22,21 @@ export function workerNameFor(hostname: string, suffix: string): string {
   return `${base || "computer"}-${suffix}`;
 }
 
-function isWorkerStatus(
-  value: unknown,
-): value is WorkerStatus & { pid: number; hostRun: string } {
+function isWorkerStatus(value: unknown): value is WorkerStatus {
   if (typeof value !== "object" || value === null) return false;
-  const { state, detail, pid, hostRun } = value as Record<string, unknown>;
+  const { state, detail } = value as Record<string, unknown>;
   return (
-    typeof pid === "number" &&
-    Number.isSafeInteger(pid) &&
-    pid > 0 &&
-    typeof hostRun === "string" &&
     typeof state === "string" &&
+    [
+      "starting",
+      "running",
+      "training",
+      "stopped",
+      "failed",
+      "unenrolled",
+      "suspended",
+      "incompatible",
+    ].includes(state) &&
     (detail === undefined || typeof detail === "string")
   );
 }
@@ -82,44 +83,18 @@ export class HostedWorker {
     );
   }
 
-  // Match SEEDBUDDY_HOST_RUN (and PID on Unix) to ignore stale status.json files.
-  async #status(
-    workerName: string,
-    hostRun: string,
-    pid: number | undefined,
-  ): Promise<WorkerStatus | null> {
-    if (pid === undefined) return null;
-    const file = path.join(this.#home, "profiles", workerName, "status.json");
-    try {
-      const status: unknown = JSON.parse(await readFile(file, "utf8"));
-      if (
-        !isWorkerStatus(status) ||
-        // On Windows, seedctl.exe wraps Python, which writes its own PID; rely on SEEDBUDDY_HOST_RUN.
-        (process.platform !== "win32" && status.pid !== pid) ||
-        status.hostRun !== hostRun
-      )
-        return null;
-      return status.detail === undefined
-        ? { state: status.state }
-        : { state: status.state, detail: status.detail };
-    } catch {
-      return null;
-    }
-  }
-
   start(
     workerName: string,
     onStatus: (status: WorkerStatus) => void,
     onExit: (status: WorkerStatus | null) => void,
   ): void {
     if (this.#running !== null) throw new Error("A Worker is still running");
-    const hostRun = randomUUID();
     const child = spawn(
       this.#seedctl(),
-      ["worker", "run", workerName, "--hosted"],
+      ["worker", "run", "--hosted", workerName],
       {
-        env: { ...this.#env, SEEDBUDDY_HOST_RUN: hostRun },
-        stdio: ["pipe", "ignore", "pipe"],
+        env: this.#env,
+        stdio: ["pipe", "pipe", "pipe"],
         windowsHide: true,
       },
     );
@@ -129,7 +104,7 @@ export class HostedWorker {
     });
     child.stdin?.on("error", () => {});
     let failure: Error | null = null;
-    let over = false;
+
     const exited = new Promise<number | null>((resolve) => {
       child.once("exit", resolve);
       child.once("error", (error) => {
@@ -138,37 +113,42 @@ export class HostedWorker {
       });
     });
 
-    let reported = "";
-    const watch = setInterval(() => {
-      void this.#status(workerName, hostRun, child.pid).then((status) => {
-        const key = JSON.stringify(status);
-        if (status === null || key === reported || over) return;
-        reported = key;
-        onStatus(status);
-      });
-    }, STATUS_POLL_MS);
+    let status: WorkerStatus | null = null;
+    const lines = createInterface({ input: child.stdout, crlfDelay: Infinity });
+    lines.on("line", (line) => {
+      let event: unknown;
+      try {
+        event = JSON.parse(line);
+      } catch {
+        return;
+      }
+      if (!isWorkerStatus(event)) return;
+      status = event;
+      onStatus(event);
+    });
     const running = {
       child,
       ended: exited.then(async (code) => {
-        over = true;
-        clearInterval(watch);
-        // Bound stderr draining after exit so a descendant holding the pipe
-        // open cannot block completion.
-        await new Promise<void>((resolve) => {
-          const stream = child.stderr;
-          if (!stream || stream.destroyed) return resolve();
-          const timer = setTimeout(() => {
-            stream.destroy();
-            resolve();
-          }, 100);
-          stream.once("close", () => {
-            clearTimeout(timer);
-            resolve();
-          });
-        });
+        // Consume final events and diagnostics, even when exit precedes pipe EOF.
+        await Promise.all(
+          [child.stdout, child.stderr].map(
+            (stream) =>
+              new Promise<void>((resolve) => {
+                if (stream.destroyed || stream.readableEnded) return resolve();
+                const timer = setTimeout(() => {
+                  stream.destroy();
+                  resolve();
+                }, 100);
+                stream.once("close", () => {
+                  clearTimeout(timer);
+                  resolve();
+                });
+              }),
+          ),
+        );
+        lines.close();
         if (code !== 0)
           failure ??= new Error(stderr.trim() || `Worker exited with ${code}`);
-        const status = await this.#status(workerName, hostRun, child.pid);
         onExit(
           status && !["running", "training", "starting"].includes(status.state)
             ? status

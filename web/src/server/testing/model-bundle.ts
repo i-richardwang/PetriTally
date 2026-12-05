@@ -1,5 +1,5 @@
+import type { ModelArea } from "../../domain/models/area";
 import type { ModelBundle } from "../../domain/models/bundle";
-import type { InferenceMode } from "../../domain/models/inference";
 import type { TrainingRecipe } from "../../domain/training/schema";
 import { contentDigest } from "../infra/digest";
 
@@ -17,7 +17,7 @@ export function trainingBundle(
   },
   classes: string[],
   snapshotId: string,
-  mode: InferenceMode = "whole_image",
+  area: ModelArea = "image",
 ): ModelBundle {
   const { confidence, imageSize, maxDetections, endToEnd } =
     publication.inference;
@@ -26,8 +26,7 @@ export function trainingBundle(
     classes,
     weights: { digest: contentDigest(weights), bytes: weights.byteLength },
     inference: {
-      mode,
-      iou: 0.7,
+      area,
       confidence,
       imageSize,
       maxDetections,
@@ -36,15 +35,19 @@ export function trainingBundle(
     training: publication.training,
     validation: publication.validation,
     provenance: {
-      dataset: { fingerprint: null, snapshotId, description: "Test snapshot" },
+      corpus: { fingerprint: null, snapshotId, description: "Test snapshot" },
       selectedEpoch: null,
       codeRevision: null,
       effectiveParameters: publication.training.parameters,
-      evaluation: {
-        description: "Snapshot validation split",
-        calibration: "Best F1",
-        metrics: publication.validation,
-      },
     },
+  };
+}
+
+export function completionFrom(bundle: ModelBundle) {
+  return {
+    weights: bundle.weights,
+    inference: bundle.inference,
+    validation: bundle.validation,
+    selectedEpoch: bundle.provenance.selectedEpoch,
   };
 }

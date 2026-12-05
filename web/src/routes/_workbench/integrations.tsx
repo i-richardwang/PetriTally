@@ -1,9 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { KeyRound, Plug, Plus } from "lucide-react";
 
-import { MCP_SERVERS } from "../../domain/auth/integrations";
 import { ApiKeysGroup } from "../../features/integrations/ApiKeysGroup";
-import { mcpServerLabel } from "../../features/integrations/labels";
 import { McpClientsGroup } from "../../features/integrations/McpClientsGroup";
 import { getIntegrations } from "../../functions/integrations";
 import { m } from "../../paraglide/messages";
@@ -33,7 +31,7 @@ export const Route = createFileRoute("/_workbench/integrations")({
       <SettingsGroupSkeleton>
         <TableSkeleton rows={2} />
       </SettingsGroupSkeleton>
-      <SettingsGroupSkeleton rows={MCP_SERVERS.length} />
+      <SettingsGroupSkeleton rows={1} />
       <SettingsGroupSkeleton>
         <TableSkeleton rows={2} />
       </SettingsGroupSkeleton>
@@ -43,7 +41,7 @@ export const Route = createFileRoute("/_workbench/integrations")({
 });
 
 function IntegrationsPage() {
-  const { apiKeys, mcpClients, mcpUrls } = Route.useLoaderData();
+  const { apiKeys, mcpClients, mcpUrl } = Route.useLoaderData();
 
   return (
     <SettingsPage title={m.integrations_label()}>
@@ -63,17 +61,11 @@ function IntegrationsPage() {
         )}
       />
       <SettingsGroup id={MCP_SERVERS_ID} title={m.integrations_mcp_servers()}>
-        {MCP_SERVERS.map((server) => (
-          <SettingsValueRow
-            key={server}
-            label={mcpServerLabel(server)}
-            action={<CopyButton content={mcpUrls[server]} />}
-          >
-            <Text as="code" size="xs" title={mcpUrls[server]}>
-              {mcpUrls[server]}
-            </Text>
-          </SettingsValueRow>
-        ))}
+        <SettingsValueRow label="MCP" action={<CopyButton content={mcpUrl} />}>
+          <Text as="code" size="xs" title={mcpUrl}>
+            {mcpUrl}
+          </Text>
+        </SettingsValueRow>
       </SettingsGroup>
       <McpClientsGroup
         mcpClients={mcpClients}

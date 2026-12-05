@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import { and, eq, isNull, lt } from "drizzle-orm";
+import { eq, lt } from "drizzle-orm";
 
 import type { ModelBundle } from "../../domain/models/bundle";
 import { classesAmong } from "../../domain/models/classes";
@@ -14,7 +14,12 @@ import {
   modelVersionSchema,
 } from "../../domain/models/schema";
 import { canonicalJson } from "../../lib/json/canonical";
-import { openBlob, putImmutableBlob, removeBlob } from "../infra/blobs/store";
+import {
+  openBlob,
+  putImmutableBlob,
+  readBlob,
+  removeBlob,
+} from "../infra/blobs/store";
 import {
   database,
   type Executor,
@@ -23,13 +28,14 @@ import {
 } from "../infra/db/client";
 import { modelUploads, modelVersions } from "../infra/db/schema";
 import { contentDigest, documentDigest } from "../infra/digest";
+import { lockOfflineRecord } from "./offline-record";
 import {
   readModelVersion,
   registerModelVersion,
   requireModel,
 } from "./registry";
 
-export function modelBundleVersionId(
+function modelBundleVersionId(
   modelId: string,
   bundle: ModelBundle,
   source: ModelVersion["source"],
@@ -43,24 +49,15 @@ function bundleDigest(bundle: ModelBundle): string {
   return documentDigest(bundle);
 }
 
-// Hash weights and numeric inference params; inference mode is stored on the artifact, not hashed.
-function artifactDigest(weights: Uint8Array, bundle: ModelBundle): string {
+export function artifactDigest(
+  weights: Uint8Array,
+  inference: ModelBundle["inference"],
+): string {
   return createHash("sha256")
     .update(weights)
     .update("\0")
-    .update(canonicalJson(executableSettings(bundle)))
+    .update(canonicalJson(inference))
     .digest("hex");
-}
-function executableSettings(bundle: ModelBundle) {
-  const { confidence, imageSize, tileSize, maxDetections, endToEnd } =
-    bundle.inference;
-  return {
-    confidence,
-    imageSize,
-    maxDetections,
-    endToEnd,
-    ...(tileSize !== undefined && { tileSize }),
-  };
 }
 
 export async function prepareModelUpload(modelId: string, bundle: ModelBundle) {
@@ -116,7 +113,7 @@ export async function uploadModelWeights(
     await putImmutableBlob(row.weightsKey, weights);
     await db
       .update(modelUploads)
-      .set({ artifactDigest: artifactDigest(weights, row.bundle) })
+      .set({ artifactDigest: artifactDigest(weights, row.bundle.inference) })
       .where(eq(modelUploads.id, uploadId));
   });
 }
@@ -135,29 +132,54 @@ async function requireUpload(id: string, at: Date, db: Executor) {
   return row;
 }
 
-/** Must be called inside the caller's transaction so registration commits atomically with run completion. */
+/** Register the uploaded weights and their offline training record in the same transaction. */
 export async function registerUploadedModel(
   uploadId: string,
-  source: Extract<ModelVersion["source"], { kind: "training_run" }> | null,
+  runId: string | undefined,
   at: Date,
   db: Executor,
 ): Promise<ModelVersion> {
   const row = await requireUpload(uploadId, at, db);
-  const origin: ModelVersion["source"] = source ?? {
+  if (row.versionId) {
+    const registered = await readModelVersion(row.versionId, db);
+    if (registered) return registered;
+  }
+  const origin: ModelVersion["source"] = {
     kind: "import",
     bundleDigest: bundleDigest(row.bundle),
     provenance: row.bundle.provenance,
   };
   const id = modelBundleVersionId(row.modelId, row.bundle, origin);
   const existing = await readModelVersion(id, db);
-  if (existing) return existing;
-  if (!row.artifactDigest)
-    throw new ModelPublicationInvalidError(
-      "Upload weights before registering the version",
-    );
+  if (existing) {
+    await db
+      .update(modelUploads)
+      .set({ versionId: id })
+      .where(eq(modelUploads.id, uploadId));
+    return existing;
+  }
+  let digest = row.artifactDigest;
+  if (!digest) {
+    const weights = await readBlob(row.weightsKey);
+    if (
+      !weights ||
+      weights.byteLength !== row.bundle.weights.bytes ||
+      contentDigest(weights) !== row.bundle.weights.digest
+    )
+      throw new ModelPublicationInvalidError(
+        "Upload weights before registering the version",
+      );
+    digest = artifactDigest(weights, row.bundle.inference);
+  }
+  const record = await lockOfflineRecord(
+    row.modelId,
+    runId ?? `train-${contentDigest(id)}`,
+    { recipe: row.bundle.training, corpus: row.bundle.provenance.corpus },
+    at,
+    db,
+  );
   const version = await registerModelVersion(
     modelVersionSchema.parse({
-      schemaVersion: 1,
       id,
       modelId: row.modelId,
       classes: row.bundle.classes,
@@ -165,18 +187,16 @@ export async function registerUploadedModel(
       source: origin,
       artifact: {
         kind: "ultralytics",
-        digest: row.artifactDigest,
+        digest,
         weights: row.bundle.weights,
-        inference: {
-          ...executableSettings(row.bundle),
-          mode: row.bundle.inference.mode,
-        },
+        inference: row.bundle.inference,
         validation: row.bundle.validation,
         training: row.bundle.training,
       },
     }),
     db,
     {
+      trainingRecordId: record.id,
       weightsKey: row.weightsKey,
       selectedEpoch: row.bundle.provenance.selectedEpoch,
     },
@@ -196,7 +216,7 @@ export async function openModelWeights(versionId: string) {
     .where(eq(modelVersions.id, versionId));
   if (!row)
     throw new ModelVersionNotFoundError(`Unknown model version: ${versionId}`);
-  if (!row.weightsKey || row.artifact.kind !== "ultralytics")
+  if (!row.weightsKey || !row.artifact)
     throw new ModelPublicationInvalidError(
       "Version has no downloadable weights",
     );
@@ -213,7 +233,7 @@ export async function collectUnreferencedModelWeights(): Promise<string[]> {
   const expired = await db
     .select({ id: modelUploads.id })
     .from(modelUploads)
-    .where(and(isNull(modelUploads.versionId), lt(modelUploads.expiresAt, at)));
+    .where(lt(modelUploads.expiresAt, at));
   const removed: string[] = [];
   for (const { id } of expired)
     await transaction(async (db) => {
@@ -223,10 +243,17 @@ export async function collectUnreferencedModelWeights(): Promise<string[]> {
         .from(modelUploads)
         .where(eq(modelUploads.id, id))
         .for("update");
-      if (!row || row.versionId || row.expiresAt > at) return;
-      await removeBlob(row.weightsKey);
+      if (!row || row.expiresAt > at) return;
+      const [root] = await db
+        .select({ id: modelVersions.id })
+        .from(modelVersions)
+        .where(eq(modelVersions.weightsKey, row.weightsKey))
+        .limit(1);
+      if (!root) {
+        await removeBlob(row.weightsKey);
+        removed.push(row.weightsKey);
+      }
       await db.delete(modelUploads).where(eq(modelUploads.id, id));
-      removed.push(row.weightsKey);
     });
   return removed;
 }

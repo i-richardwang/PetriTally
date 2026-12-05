@@ -42,7 +42,7 @@ test("registry migration preserves existing weights, version identity and curren
       [
         model.id,
         model.name,
-        model.task,
+        "object_detection",
         JSON.stringify(model.classes),
         JSON.stringify(model.annotation),
       ],

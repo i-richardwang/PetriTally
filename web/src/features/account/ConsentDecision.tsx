@@ -13,7 +13,7 @@ import { Flexbox } from "../../ui/kit/Flex";
 import { PageSkeleton } from "../../ui/kit/PageSkeleton";
 import { Skeleton } from "../../ui/kit/Skeleton";
 import { Text } from "../../ui/kit/Text";
-import { mcpServerLabel } from "../integrations/labels";
+import { apiScopeLabel } from "../integrations/labels";
 import { authClient, continuation } from "./client";
 
 const connection = (
@@ -82,15 +82,15 @@ export function ConsentDecision({
         <ConsentDecisions choice={pending ? choice : null} onDecide={decide} />
       }
     >
-      {client.servers.length > 0 ? (
+      {client.scopes.length > 0 ? (
         <Flexbox gap={8}>
           <Text as="span" size="lg" type="secondary">
             {m.consent_servers()}
           </Text>
           <Flexbox gap={4}>
-            {client.servers.map((server) => (
+            {client.scopes.map((server) => (
               <Block key={server} padding={16} variant="filled">
-                {mcpServerLabel(server)}
+                {apiScopeLabel(server)}
               </Block>
             ))}
           </Flexbox>

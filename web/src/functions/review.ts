@@ -5,72 +5,71 @@ import {
   annotationInstanceSchema,
   annotationRefSchema,
 } from "../domain/annotation/schema";
+import { sampleFiltersSchema } from "../domain/corpus/filters";
+import { resourceIdSchema } from "../domain/identifiers/schema";
 import {
-  annotationImageName,
-  listAnnotationRevisions,
-  pendingImageDigests,
+  confirmImageScan,
   restoreAnnotationRevision,
   storeAnnotation,
 } from "../server/annotations/public";
-import { readUnclearImages } from "../server/images/public";
-import { snapshot } from "../server/infra/db/client";
-import { requireModel } from "../server/models/public";
-import { readReview } from "../server/readings/public";
+import {
+  annotationHistory,
+  annotationImage,
+  annotationRevision,
+} from "../server/queries/public";
 import { requireAccount } from "./access";
-export const updateAnnotation = createServerFn({ method: "POST" })
+export const saveAnnotation = createServerFn({ method: "POST" })
   .validator(
     z.strictObject({
       ref: annotationRefSchema,
       instances: z.array(annotationInstanceSchema),
-      complete: z.literal(true).optional(),
-      base: z.array(annotationInstanceSchema).nullable(),
-      revisionId: z.uuid().nullable(),
-      settleScanId: z.uuid().optional(),
+      expectedRevisionId: z.uuid().nullable(),
+      decision: z.discriminatedUnion("kind", [
+        z.strictObject({
+          kind: z.literal("save"),
+          complete: z.boolean(),
+          settleScanId: z.uuid().optional(),
+        }),
+        z.strictObject({
+          kind: z.literal("confirmScan"),
+          changesetId: z.uuid(),
+          opIds: z.array(z.uuid()),
+        }),
+      ]),
     }),
   )
   .handler(async ({ data }) => {
+    const actor = (await requireAccount()).id;
+    if (data.decision.kind === "confirmScan") {
+      const result = await confirmImageScan(data.ref, actor, {
+        ...data.decision,
+        instances: data.instances,
+        expectedRevisionId: data.expectedRevisionId,
+      });
+      return { status: "saved" as const, ...result };
+    }
     return storeAnnotation(
       data.ref,
       data.instances,
-      data.base,
-      (await requireAccount()).id,
-      data.complete,
-      {
-        revisionId: data.revisionId,
-        settleScanId: data.settleScanId,
-      },
+      data.expectedRevisionId,
+      actor,
+      data.decision.complete,
+      data.decision.settleScanId,
     );
   });
 
 export const getAnnotationImage = createServerFn({ method: "GET" })
-  .validator(annotationRefSchema.extend({ queue: z.boolean().optional() }))
-  .handler(async ({ data: { queue, ...ref } }) => {
+  .validator(
+    annotationRefSchema.extend({
+      version: resourceIdSchema.optional().catch(undefined),
+      queue: z.literal("pending").optional(),
+      task: z.uuid().optional(),
+      ...sampleFiltersSchema.shape,
+    }),
+  )
+  .handler(async ({ data }) => {
     await requireAccount();
-    return snapshot(async (db) => {
-      const pending = queue ? await pendingImageDigests(ref.modelId, db) : [];
-      const before = pending.filter((item) => item < ref.digest);
-      const after = pending.filter((item) => item > ref.digest);
-      const own = pending.includes(ref.digest);
-      const filename = await annotationImageName(ref.modelId, ref.digest, db);
-      const review = await readReview(ref, filename, db);
-      if (!review) return null;
-      return {
-        review,
-        model: await requireModel(ref.modelId, db),
-        unclear: (await readUnclearImages([ref.digest], db)).has(ref.digest),
-        queue: queue
-          ? {
-              previous: before.at(-1),
-              next: after[0],
-              nextPending: after[0] ?? before[0],
-              position: {
-                index: before.length + 1,
-                total: pending.length + (own ? 0 : 1),
-              },
-            }
-          : null,
-      };
-    });
+    return annotationImage(data);
   });
 
 const revisionRequest = annotationRefSchema.extend({ revisionId: z.uuid() });
@@ -79,7 +78,14 @@ export const getAnnotationHistory = createServerFn({ method: "GET" })
   .validator(annotationRefSchema)
   .handler(async ({ data }) => {
     await requireAccount();
-    return snapshot((db) => listAnnotationRevisions(data, db));
+    return annotationHistory(data);
+  });
+
+export const getAnnotationRevision = createServerFn({ method: "GET" })
+  .validator(revisionRequest)
+  .handler(async ({ data }) => {
+    await requireAccount();
+    return annotationRevision(data, data.revisionId);
   });
 
 export const restoreAnnotation = createServerFn({ method: "POST" })

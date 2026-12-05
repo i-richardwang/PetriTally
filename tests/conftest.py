@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from seedctl.datasets.manifest import (
+from seedctl.corpus.manifest import (
     MANIFEST_SCHEMA_VERSION,
     blob_path,
     manifest_path,
@@ -54,9 +54,9 @@ def detection_document(
         "schemaVersion": 1,
         "image": {"digest": digest, "width": width, "height": height},
         "producer": {
-            "modelVersionId": "set.traditional-v1",
+            "modelVersionId": "set.yolo-v1",
             "artifactDigest": "a" * 64,
-            "runtime": {"adapter": "traditional", "fingerprint": "b" * 64},
+            "runtime": {"fingerprint": "b" * 64},
         },
         "instances": [
             {
@@ -66,7 +66,6 @@ def detection_document(
                 "score": 0.9,
             }
         ],
-        "quality": {"status": "ok", "warnings": []},
     }
 
 
@@ -76,7 +75,7 @@ def manifest_entry(
     width: int = 100,
     height: int = 80,
     size: int = 1,
-    split: str | None = None,
+    split: str = "train",
     detection: dict[str, Any] | None = None,
     annotation: dict[str, Any] | None = None,
     unclear: bool = False,
@@ -96,15 +95,15 @@ def manifest_entry(
 
 
 def manifest_document(
-    dataset: str,
+    model_id: str,
     images: list[dict[str, Any]],
     *,
-    model_id: str = "seed-detector",
+    tag: str | None = None,
     classes: list[str] | None = None,
 ) -> dict[str, Any]:
     return {
         "schemaVersion": MANIFEST_SCHEMA_VERSION,
-        "dataset": dataset,
+        "tag": tag,
         "model": {
             "id": model_id,
             "classes": classes if classes is not None else list(SEED_CLASSES),
@@ -116,20 +115,20 @@ def manifest_document(
 
 def write_manifest(
     data_root: Path,
-    dataset: str,
+    model_id: str,
     images: list[dict[str, Any]],
     *,
-    model_id: str = "seed-detector",
+    tag: str | None = None,
     classes: list[str] | None = None,
 ) -> Path:
-    path = manifest_path(data_root, dataset)
+    path = manifest_path(data_root, model_id, tag)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         json.dumps(
             manifest_document(
-                dataset,
+                model_id,
                 images,
-                model_id=model_id,
+                tag=tag,
                 classes=classes,
             )
         ),
@@ -188,8 +187,7 @@ def model_bundle(weights: Path, recipe):
         "classes": ["seed"],
         "weights": weights_descriptor(weights),
         "inference": {
-            "mode": "whole_image",
-            "iou": 0.7,
+            "area": "image",
             "confidence": 0.26,
             "imageSize": 1536,
             "maxDetections": 500,
@@ -204,7 +202,7 @@ def model_bundle(weights: Path, recipe):
             "fitness": 0.3,
         },
         "provenance": {
-            "dataset": {
+            "corpus": {
                 "fingerprint": None,
                 "snapshotId": None,
                 "description": "Independent experiment",
@@ -212,11 +210,6 @@ def model_bundle(weights: Path, recipe):
             "selectedEpoch": 30,
             "codeRevision": None,
             "effectiveParameters": {"nbs": 8},
-            "evaluation": {
-                "description": "15 comparison images",
-                "calibration": "8 calibration images",
-                "metrics": {"countMae": 17.5},
-            },
         },
     }
 
@@ -225,7 +218,13 @@ def decode_annotation(value, context="annotation"):
     from seedctl.contracts.annotation import AnnotationDocument
     from seedctl.contracts.validation import validate_wire_contract
 
-    validate_wire_contract("annotation", value, context)
+    validate_wire_contract(
+        "corpus-manifest",
+        manifest_document(
+            "test", [manifest_entry(value["image"]["digest"], annotation=value)]
+        ),
+        context,
+    )
     return AnnotationDocument.decode(value, context)
 
 
@@ -241,5 +240,12 @@ def decode_model_manifest(value, context="model manifest"):
     from seedctl.contracts.validation import validate_wire_contract
     from seedctl.worker.model_store import ModelManifest
 
-    validate_wire_contract("inference-model-manifest", value, context)
+    assignment = json.loads(
+        (
+            Path(__file__).parent / "fixtures/contracts/inference-assignment-yolo.json"
+        ).read_text()
+    )
+    validate_wire_contract(
+        "inference-assignment", {**assignment, "manifest": value}, context
+    )
     return ModelManifest.decode(value, context)

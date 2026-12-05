@@ -11,6 +11,7 @@ import { count } from "drizzle-orm";
 
 import {
   API_KEY_PREFIX,
+  API_SCOPES,
   MAX_API_KEY_DAYS,
 } from "../../domain/auth/integrations";
 import { MIN_PASSWORD_LENGTH } from "../../domain/auth/schema";
@@ -62,12 +63,8 @@ function build(db: Executor) {
       mcp({
         loginPage: "/login",
         consentPage: "/consent",
-        // Separate audiences isolate experiment and annotation MCP grants.
-        resource: deployment.mcpResources.experiments,
-        resources: [deployment.mcpResources.annotation],
-        clientRegistrationDefaultResources: [
-          deployment.mcpResources.annotation,
-        ],
+        resource: deployment.mcpResource,
+        scopes: ["openid", "profile", "email", "offline_access", ...API_SCOPES],
         allowDynamicClientRegistration: true,
         allowUnauthenticatedClientRegistration: true,
       }),

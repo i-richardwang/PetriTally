@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto";
 import { expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 
-import { instancesFromDetection } from "../../domain/annotation/detection";
 import {
   ObservationConflictError,
   UnitConflictError,
@@ -13,26 +12,34 @@ import {
   ClassInvalidError,
   ModelNotFoundError,
 } from "../../domain/models/errors";
-import { storeAnnotation } from "../annotations/documents";
 import { database } from "../infra/db/client";
 import { experimentObservations } from "../infra/db/schema";
-import { createModel, readModel, setModelSettings } from "../models/registry";
-import { experimentObservationImageDetail } from "../queries/experiment-observation-image-detail";
+import {
+  createModel,
+  readModel,
+  setCurrentVersion,
+  setModelSettings,
+} from "../models/registry";
 import { experimentRecordsDetail } from "../queries/experiment-records-detail";
 import { listExperimentOverviews } from "../queries/list-experiment-overviews";
 import {
   assignImages,
   createExperiment,
   INOCULATED,
-  reading,
   unitsOf,
 } from "../testing/experiments";
-import { countedImageResult, imageDigest } from "../testing/images";
-import { seedDetectionResult } from "../testing/inference";
-import { baselineVersion, trainedVersion } from "../testing/models";
-import { ultralyticsWorker as worker } from "../testing/workers";
+import {
+  registerTrainedVersion,
+  seedVersion,
+  trainedVersion,
+} from "../testing/models";
 import { recordCultureEvents } from "./culture-events";
 import { deleteExperiment } from "./design";
+import {
+  archiveExperiment,
+  setExperimentVersionPin,
+  unarchiveExperiment,
+} from "./lifecycle";
 import { recordManualReadings } from "./manual-readings";
 import {
   createObservation,
@@ -40,49 +47,14 @@ import {
   updateObservation,
 } from "./observations";
 
-test("an observation reads for a model the registry holds", async () => {
-  const version = await trainedVersion("exp-reading");
-  const experiment = await createExperiment({
-    name: "CellReading",
-    inoculatedOn: INOCULATED,
-  });
+test("experiment creation checks the model exists", async () => {
   await expect(
-    createObservation({
-      experiment: experiment.id,
-      observedOn: "2026-08-08",
-      note: "",
+    createExperiment({
+      name: "Unknown model",
       modelId: "nobody",
+      inoculatedOn: INOCULATED,
     }),
   ).rejects.toThrow(ModelNotFoundError);
-  const observation = await createObservation({
-    experiment: experiment.id,
-    observedOn: "2026-08-08",
-    note: "",
-    ...reading(version),
-  });
-  expect(observation.modelId).toBe(version.modelId);
-
-  const traditional = await baselineVersion();
-  const reread = await updateObservation({
-    experiment: experiment.id,
-    observation: observation.id,
-    observedOn: observation.observedOn,
-    note: observation.note,
-    modelId: traditional.modelId,
-    countedClasses: (await readModel(traditional.modelId, await database()))!
-      .classes,
-  });
-  expect(reread.modelId).toBe(traditional.modelId);
-
-  const unknownModel = (async () => {
-    await (
-      await database()
-    )
-      .update(experimentObservations)
-      .set({ modelId: "nobody" })
-      .where(eq(experimentObservations.id, observation.id));
-  })();
-  await expect(unknownModel).rejects.toThrow();
 });
 
 test("an observation counts the classes its model counts by default, and keeps them when the default changes", async () => {
@@ -96,6 +68,7 @@ test("an observation counts the classes its model counts by default, and keeps t
     countedClasses: ["seed", "germinated"],
   });
   const experiment = await createExperiment({
+    modelId: model.id,
     name: "Counted by default",
     inoculatedOn: INOCULATED,
   });
@@ -104,7 +77,6 @@ test("an observation counts the classes its model counts by default, and keeps t
       experiment: experiment.id,
       observedOn,
       note: "",
-      modelId: model.id,
     });
   const sown = await day("2026-08-01");
   expect(sown.countedClasses).toEqual(["seed", "germinated"]);
@@ -126,6 +98,7 @@ test("an observation counts the classes its model counts by default, and keeps t
 test("an observation counts the classes it names, in its model's order", async () => {
   const version = await trainedVersion("exp-counted");
   const experiment = await createExperiment({
+    modelId: version.modelId,
     name: "Counted",
     inoculatedOn: INOCULATED,
   });
@@ -133,7 +106,6 @@ test("an observation counts the classes it names, in its model's order", async (
     experiment: experiment.id,
     observedOn: "2026-08-01",
     note: "",
-    ...reading(version),
   });
   expect(sown.countedClasses).toEqual([...SEED_DETECTOR.classes]);
 
@@ -142,7 +114,6 @@ test("an observation counts the classes it names, in its model's order", async (
       experiment: experiment.id,
       observedOn: "2026-08-08",
       note: "",
-      ...reading(version),
       countedClasses: ["germinated", "shoot"],
     }),
   ).rejects.toThrow(ClassInvalidError);
@@ -150,7 +121,6 @@ test("an observation counts the classes it names, in its model's order", async (
     experiment: experiment.id,
     observedOn: "2026-08-08",
     note: "",
-    ...reading(version),
     countedClasses: ["germinated"],
   });
   expect(germinated.countedClasses).toEqual(["germinated"]);
@@ -160,7 +130,6 @@ test("an observation counts the classes it names, in its model's order", async (
     observation: sown.id,
     observedOn: sown.observedOn,
     note: sown.note,
-    ...reading(version),
     countedClasses: ["germinated", "ungerminated"],
   });
   expect(reordered.countedClasses).toEqual(["ungerminated", "germinated"]);
@@ -176,85 +145,42 @@ test("an observation counts the classes it names, in its model's order", async (
   await expect(empty).rejects.toThrow();
 });
 
-test("observations of one experiment read with different models", async () => {
-  const callus = await trainedVersion("exp-stage-callus", ["callus"]);
-  const seeds = await trainedVersion("exp-stage-seeds");
+test("archiving pins the default atomically and unarchiving retains it", async () => {
+  const first = await trainedVersion("archive-model");
+  const next = await registerTrainedVersion(first.modelId, "next");
   const experiment = await createExperiment({
-    name: "Stages",
+    modelId: first.modelId,
+    name: "Archive lifecycle",
     inoculatedOn: INOCULATED,
   });
-  const units = await unitsOf(experiment.id);
-  const day7 = await createObservation({
-    experiment: experiment.id,
-    observedOn: "2026-08-08",
-    note: "",
-    ...reading(callus),
+  const ref = { experiment: experiment.id };
+  const archived = await archiveExperiment(ref);
+  expect(archived.pinnedVersionId).toBe(first.id);
+  await expect(
+    setExperimentVersionPin({ ...ref, versionId: null }),
+  ).rejects.toMatchObject({ code: "experiment_archived_pin" });
+  await setCurrentVersion({ model: first.modelId, version: next.id });
+  expect(await archiveExperiment(ref)).toEqual(archived);
+  expect(await unarchiveExperiment(ref)).toMatchObject({
+    archivedAt: null,
+    pinnedVersionId: first.id,
   });
-  const day14 = await createObservation({
-    experiment: experiment.id,
-    observedOn: "2026-08-15",
-    note: "",
-    ...reading(seeds),
-  });
-  await assignImages(experiment.id, day7.id, units, { "A-1": "stage-d7" });
-  await assignImages(experiment.id, day14.id, units, { "A-1": "stage-d14" });
-  const digest = await imageDigest("stage-d14");
-  const records = (await experimentRecordsDetail(experiment.id))!;
+  await expect(
+    setExperimentVersionPin({
+      ...ref,
+      versionId: (await seedVersion()).id,
+    }),
+  ).rejects.toThrow();
   expect(
-    records.observations.map((item) => [item.observedOn, item.modelId]),
-  ).toEqual([
-    ["2026-08-08", callus.modelId],
-    ["2026-08-15", seeds.modelId],
-  ]);
-  const ref = {
-    experiment: experiment.id,
-    observationImage: records.images.find((image) => image.digest === digest)!
-      .id,
-  };
-  const cell = async () =>
-    (await experimentRecordsDetail(experiment.id))!.images.find(
-      (image) => image.digest === digest,
-    )!;
-  const reread = async (modelId: string) =>
-    updateObservation({
-      experiment: experiment.id,
-      observation: day14.id,
-      observedOn: day14.observedOn,
-      note: day14.note,
-      modelId,
-      countedClasses: (await readModel(modelId, await database()))!.classes,
-    });
-
-  const found = countedImageResult(seeds, digest, 2);
-  await seedDetectionResult({ versionId: seeds.id, digest }, found, worker);
-  await storeAnnotation(
-    { digest, modelId: seeds.modelId },
-    instancesFromDetection(found),
-    null,
-  );
-  expect((await cell()).state).toBe("analyzed");
-  const before = (await experimentObservationImageDetail(ref))!;
-  expect(before.model.id).toBe(seeds.modelId);
-  expect(before.review.detection?.instances).toHaveLength(2);
-  expect(before.review.annotation).not.toBeNull();
-
-  await reread(callus.modelId);
-  expect((await cell()).state).toBe("pending");
-  const switched = (await experimentObservationImageDetail(ref))!;
-  expect(switched.model.id).toBe(callus.modelId);
-  expect(switched.review.detection).toBeNull();
-  expect(switched.review.annotation).toBeNull();
-
-  await reread(seeds.modelId);
-  expect((await cell()).state).toBe("analyzed");
-  const restored = (await experimentObservationImageDetail(ref))!;
-  expect(restored.review.detection).toEqual(before.review.detection);
-  expect(restored.review.annotation).toEqual(before.review.annotation);
+    (await setExperimentVersionPin({ ...ref, versionId: null }))
+      .pinnedVersionId,
+  ).toBeNull();
 });
 
 test("an observation can be scheduled before any image exists", async () => {
   const version = await trainedVersion("exp-planned-observation");
   const experiment = await createExperiment({
+    modelId: version.modelId,
     name: "Planned observation",
     inoculatedOn: INOCULATED,
   });
@@ -263,7 +189,6 @@ test("an observation can be scheduled before any image exists", async () => {
       experiment: experiment.id,
       observedOn: "2026-08-08",
       note: "",
-      ...reading(version),
     }),
   ).resolves.toMatchObject({ observedOn: "2026-08-08" });
   await expect(
@@ -271,7 +196,6 @@ test("an observation can be scheduled before any image exists", async () => {
       experiment: experiment.id,
       observedOn: "2026-08-15",
       note: "",
-      ...reading(version),
     }),
   ).resolves.toMatchObject({ observedOn: "2026-08-15" });
 
@@ -282,6 +206,7 @@ test("an observation can be scheduled before any image exists", async () => {
 test("observations are dated once and ordered by the day they happened", async () => {
   const version = await trainedVersion("exp-observations");
   const experiment = await createExperiment({
+    modelId: version.modelId,
     name: "Series",
     inoculatedOn: INOCULATED,
     treatments: [
@@ -295,7 +220,6 @@ test("observations are dated once and ordered by the day they happened", async (
     experiment: experiment.id,
     observedOn: "2026-08-08",
     note: "First look",
-    ...reading(version),
   });
   expect([day7.ordinal, day7.observedOn, day7.note]).toEqual([
     1,
@@ -307,20 +231,17 @@ test("observations are dated once and ordered by the day they happened", async (
     experiment: experiment.id,
     observedOn: "2026-08-22",
     note: "",
-    ...reading(version),
   });
   const day14 = await createObservation({
     experiment: experiment.id,
     observedOn: "2026-08-15",
     note: "",
-    ...reading(version),
   });
   await expect(
     createObservation({
       experiment: experiment.id,
       observedOn: "2026-08-15",
       note: "",
-      ...reading(version),
     }),
   ).rejects.toThrow(ObservationConflictError);
 
@@ -358,6 +279,7 @@ test("observations are dated once and ordered by the day they happened", async (
 test("observations cannot precede inoculation at either boundary", async () => {
   const version = await trainedVersion("exp-dates");
   const experiment = await createExperiment({
+    modelId: version.modelId,
     name: "Dates",
     inoculatedOn: INOCULATED,
   });
@@ -366,7 +288,6 @@ test("observations cannot precede inoculation at either boundary", async () => {
       experiment: experiment.id,
       observedOn: "2026-07-31",
       note: "",
-      ...reading(version),
     }),
   ).rejects.toThrow(ObservationConflictError);
   await expect(
@@ -376,7 +297,6 @@ test("observations cannot precede inoculation at either boundary", async () => {
         id: randomUUID(),
         inoculatedOn: INOCULATED,
         observedOn: "2026-07-31",
-        ...reading(version),
         countedClasses: [...SEED_DETECTOR.classes],
         note: "",
         createdAt: new Date(),
@@ -388,6 +308,7 @@ test("observations cannot precede inoculation at either boundary", async () => {
 test("observation dates can be corrected and empty days removed", async () => {
   const version = await trainedVersion("exp-date-edits");
   const experiment = await createExperiment({
+    modelId: version.modelId,
     name: "Observation date edits",
     inoculatedOn: INOCULATED,
     treatments: [{ name: "A", replicates: 2 }],
@@ -397,13 +318,11 @@ test("observation dates can be corrected and empty days removed", async () => {
     experiment: experiment.id,
     observedOn: "2026-08-08",
     note: "",
-    ...reading(version),
   });
   const day14 = await createObservation({
     experiment: experiment.id,
     observedOn: "2026-08-15",
     note: "",
-    ...reading(version),
   });
   await assignImages(experiment.id, day7.id, units, {
     "A-1": "date-edit-1",
@@ -415,7 +334,6 @@ test("observation dates can be corrected and empty days removed", async () => {
       observation: day14.id,
       observedOn: "2026-08-08",
       note: "",
-      ...reading(version),
       countedClasses: day14.countedClasses,
     }),
   ).rejects.toThrow(ObservationConflictError);
@@ -424,7 +342,6 @@ test("observation dates can be corrected and empty days removed", async () => {
     observation: day14.id,
     observedOn: "2026-08-29",
     note: "Final count",
-    ...reading(version),
     countedClasses: day14.countedClasses,
   });
   expect([redatedEmpty.observedOn, redatedEmpty.note]).toEqual([
@@ -436,7 +353,6 @@ test("observation dates can be corrected and empty days removed", async () => {
     observation: day7.id,
     observedOn: "2026-08-09",
     note: "Images checked",
-    ...reading(version),
     countedClasses: day7.countedClasses,
   });
   expect([redatedRecorded.observedOn, redatedRecorded.note]).toEqual([
@@ -459,6 +375,7 @@ test("observation dates can be corrected and empty days removed", async () => {
 test("correcting dates cannot move records beyond a unit's removal", async () => {
   const version = await trainedVersion("date-lifetime");
   const experiment = await createExperiment({
+    modelId: version.modelId,
     name: "Date lifetime",
     inoculatedOn: INOCULATED,
   });
@@ -468,14 +385,12 @@ test("correcting dates cannot move records beyond a unit's removal", async () =>
     experiment: experiment.id,
     observedOn: "2026-08-08",
     note: "",
-    ...reading(version),
     countedClasses: ["ungerminated", "germinated"],
   });
   const removed = await createObservation({
     experiment: experiment.id,
     observedOn: "2026-08-15",
     note: "",
-    ...reading(version),
   });
   await recordManualReadings({
     experiment: experiment.id,
@@ -498,7 +413,6 @@ test("correcting dates cannot move records beyond a unit's removal", async () =>
         observation: observation.id,
         observedOn,
         note: "",
-        ...reading(version),
         countedClasses: observation.countedClasses,
       }),
     ).rejects.toThrow(UnitConflictError);
@@ -513,7 +427,6 @@ test("correcting dates cannot move records beyond a unit's removal", async () =>
     observation: counted.id,
     observedOn: "2026-08-09",
     note: "",
-    ...reading(version),
     countedClasses: counted.countedClasses,
   });
   expect(corrected.observedOn).toBe("2026-08-09");

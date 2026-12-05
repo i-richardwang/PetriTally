@@ -3,9 +3,9 @@ import { asc, inArray } from "drizzle-orm";
 import { atImageObservation } from "../experiments/public";
 import type { Executor } from "../infra/db/client";
 import {
-  datasetImages,
   experimentObservationImages,
   experimentObservations,
+  modelSamples,
 } from "../infra/db/schema";
 
 export async function imageFilenames(
@@ -13,7 +13,7 @@ export async function imageFilenames(
   db: Executor,
 ): Promise<Map<string, string>> {
   if (digests.length === 0) return new Map();
-  const [experimentRows, datasetRows] = await Promise.all([
+  const [experimentRows, sampleRows] = await Promise.all([
     db
       .select({
         imageId: experimentObservationImages.imageId,
@@ -30,15 +30,15 @@ export async function imageFilenames(
       ),
     db
       .select({
-        imageId: datasetImages.imageId,
-        filename: datasetImages.filename,
+        imageId: modelSamples.imageId,
+        filename: modelSamples.filename,
       })
-      .from(datasetImages)
-      .where(inArray(datasetImages.imageId, digests))
-      .orderBy(asc(datasetImages.addedAt), asc(datasetImages.datasetId)),
+      .from(modelSamples)
+      .where(inArray(modelSamples.imageId, digests))
+      .orderBy(asc(modelSamples.addedAt), asc(modelSamples.modelId)),
   ]);
   const names = new Map<string, string>();
-  for (const row of [...experimentRows, ...datasetRows]) {
+  for (const row of [...experimentRows, ...sampleRows]) {
     if (!names.has(row.imageId)) names.set(row.imageId, row.filename);
   }
   return names;

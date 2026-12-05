@@ -1,5 +1,3 @@
-import path from "node:path";
-
 import { run } from "./commands";
 import { resource } from "./resources";
 import { IncompatibleRuntime, type WorkerPackage } from "./workbench";
@@ -85,28 +83,18 @@ export async function resolveRuntimePackage(
   return { manifest: shipped, id: `${shipped.id}-${windows.backend}`, windows };
 }
 
-function windowsHelper(
-  folder: string,
-  args: string[],
-  signal: AbortSignal,
-  env = process.env,
-) {
-  const python = path.join(folder, "tools", "seedctl", "Scripts", "python.exe");
-  return run(python, [resource("windows-runtime.py"), ...args], {
-    env,
-    signal,
-  });
-}
-
 export async function verifyTrainingDevice(
-  folder: string,
+  seedctl: string,
   target: WindowsTarget | undefined,
   signal: AbortSignal,
 ): Promise<WindowsTrainingDevice | null> {
   if (!target) return null;
   if (target.backend === "cpu")
     return { id: "cpu", name: "CPU", limitation: target.limitation };
-  const { stdout } = await windowsHelper(folder, ["verify-cuda"], signal);
+  const { stdout } = await run(seedctl, ["worker", "probe-device"], {
+    signal,
+    env: process.env,
+  });
   const answer = JSON.parse(stdout);
   if (typeof answer?.error === "string") throw new GpuUnavailable(answer.error);
   if (
@@ -120,14 +108,17 @@ export async function verifyTrainingDevice(
 }
 
 export async function bindTrainingDevice(
-  folder: string,
+  seedctl: string,
   home: string,
   name: string,
   device: WindowsTrainingDevice,
   signal: AbortSignal,
 ): Promise<void> {
-  await windowsHelper(folder, ["bind", name, device.id], signal, {
-    ...process.env,
-    SEEDBUDDY_HOME: home,
+  await run(seedctl, ["worker", "set-device", name, device.id], {
+    signal,
+    env: {
+      ...process.env,
+      SEEDBUDDY_HOME: home,
+    },
   });
 }

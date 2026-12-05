@@ -11,12 +11,7 @@ import {
 import { database } from "../infra/db/client";
 import { experimentCultureEvents } from "../infra/db/schema";
 import { experimentRecordsDetail } from "../queries/experiment-records-detail";
-import {
-  createExperiment,
-  INOCULATED,
-  reading,
-  unitsOf,
-} from "../testing/experiments";
+import { createExperiment, INOCULATED, unitsOf } from "../testing/experiments";
 import { storeTexts } from "../testing/images";
 import { trainedVersion } from "../testing/models";
 import { deleteCultureEvent, recordCultureEvents } from "./culture-events";
@@ -26,6 +21,7 @@ import { createObservation } from "./observations";
 test("at most one terminal event", async () => {
   const version = await trainedVersion("exp-terminal-events");
   const experiment = await createExperiment({
+    modelId: version.modelId,
     name: "Terminal events",
     inoculatedOn: INOCULATED,
     treatments: [{ name: "A", replicates: 1 }],
@@ -35,7 +31,6 @@ test("at most one terminal event", async () => {
     experiment: experiment.id,
     observedOn: "2026-08-08",
     note: "",
-    ...reading(version),
   });
 
   const results = await Promise.allSettled([
@@ -78,6 +73,7 @@ test("at most one terminal event", async () => {
 test("culture events take effect until they are removed", async () => {
   const version = await trainedVersion("exp-missing");
   const experiment = await createExperiment({
+    modelId: version.modelId,
     name: "Contamination",
     inoculatedOn: INOCULATED,
     treatments: [{ name: "A", replicates: 2 }],
@@ -87,7 +83,6 @@ test("culture events take effect until they are removed", async () => {
     experiment: experiment.id,
     observedOn: "2026-08-08",
     note: "",
-    ...reading(version),
   });
 
   const [contamination] = (
@@ -115,7 +110,6 @@ test("culture events take effect until they are removed", async () => {
     experiment: experiment.id,
     observedOn: "2026-08-15",
     note: "",
-    ...reading(version),
   });
   const [terminal] = (
     await recordCultureEvents({
@@ -195,6 +189,7 @@ test("culture events take effect until they are removed", async () => {
 test("the same culture event can be recorded on several units", async () => {
   const version = await trainedVersion("exp-bulk-events");
   const experiment = await createExperiment({
+    modelId: version.modelId,
     name: "Bulk events",
     inoculatedOn: INOCULATED,
     treatments: [{ name: "A", replicates: 3 }],
@@ -204,7 +199,6 @@ test("the same culture event can be recorded on several units", async () => {
     experiment: experiment.id,
     observedOn: "2026-08-08",
     note: "",
-    ...reading(version),
   });
 
   const { recorded } = await recordCultureEvents({
@@ -236,6 +230,7 @@ test("the same culture event can be recorded on several units", async () => {
 test("an event for a treatment's units passes over those that cannot take it", async () => {
   const version = await trainedVersion("exp-selected-events");
   const experiment = await createExperiment({
+    modelId: version.modelId,
     name: "Selected events",
     inoculatedOn: INOCULATED,
     treatments: [
@@ -249,13 +244,11 @@ test("an event for a treatment's units passes over those that cannot take it", a
     experiment: experiment.id,
     observedOn: "2026-08-08",
     note: "",
-    ...reading(version),
   });
   const day14 = await createObservation({
     experiment: experiment.id,
     observedOn: "2026-08-15",
     note: "",
-    ...reading(version),
   });
   await recordCultureEvents({
     experiment: experiment.id,

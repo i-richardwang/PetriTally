@@ -17,6 +17,7 @@ import { layerLabel } from "./labels";
 import type { LayerKey } from "./layers";
 
 export function EditTools({
+  modelId,
   classes,
   tally,
   boxClass,
@@ -27,6 +28,7 @@ export function EditTools({
   canDelete,
   onDelete,
 }: {
+  modelId: string;
   classes: string[];
   tally: Tally;
   boxClass: string;
@@ -48,7 +50,7 @@ export function EditTools({
             options={classes.map((name) => ({
               value: name,
               label: m.annotation_named_count({
-                name: classLabel(name),
+                name: classLabel(name, modelId),
                 count: classCount(tally, name),
               }),
               mark: <ColorSwatch color={classColor(classes, name).hex} />,

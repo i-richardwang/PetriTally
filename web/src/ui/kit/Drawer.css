@@ -162,3 +162,14 @@
   padding-block: 12px;
   padding-inline: 16px;
 }
+
+.ui-drawer-backdrop-preview {
+  background: transparent;
+}
+
+.ui-drawer-preview {
+  @variant max-mobile {
+    inset-block-start: auto;
+    block-size: 45dvh;
+  }
+}

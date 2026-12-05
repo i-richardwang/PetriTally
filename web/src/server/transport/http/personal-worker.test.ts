@@ -73,7 +73,10 @@ test("a name another worker holds is taken", async () => {
     );
     expect(refused.status).toBe(409);
     expect(await refused.json()).toEqual({
-      error: `A worker named ${workerId} is already enrolled`,
+      error: {
+        code: "conflict",
+        message: `A worker named ${workerId} is already enrolled`,
+      },
     });
   }
 });

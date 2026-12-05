@@ -1,13 +1,5 @@
 import { createHash } from "node:crypto";
-import {
-  chmod,
-  copyFile,
-  mkdir,
-  mkdtemp,
-  rename,
-  rm,
-  writeFile,
-} from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 const version = "0.11.28";
@@ -69,5 +61,4 @@ if (windows) {
       : ["zig", "cc", "-target", "x86_64-windows-gnu"];
   await Bun.$`${compiler} -Os -Wall -Wextra -Werror scripts/command-job.c -o resources/command-job.exe`;
   await Bun.$`${compiler} -Os -Wall -Wextra -Werror scripts/windows-gpu.c -lsetupapi -o resources/windows-gpu.exe`;
-  await copyFile("scripts/windows-runtime.py", "resources/windows-runtime.py");
 }

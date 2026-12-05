@@ -5,7 +5,7 @@ import {
   epochReport,
   recipe,
   trainer,
-  trainingDataset,
+  trainingModel,
 } from "../testing/training";
 import {
   claimTrainingRun,
@@ -18,39 +18,36 @@ import { listTrainingRunOverviews } from "./list-training-run-overviews";
 
 const account = (await signInAs("member")).user.id;
 
-test("training overviews list the dataset's runs and bound the requested page", async () => {
-  const dataset = await trainingDataset("overview-runs");
+test("training overviews list the model’s runs", async () => {
+  const modelId = await trainingModel("overview-runs");
   const owner = await trainer("listing-trainer");
   const first = await createTrainingRun(
-    dataset.id,
-    recipe,
-    owner.workerId,
+    modelId,
+    { recipe, targetWorkerId: owner.workerId },
     account,
   );
   expect((await claimTrainingRun(owner))?.id).toBe(first.id);
   await failTrainingRun(first.id, "stopped", owner);
   const next = await createTrainingRun(
-    dataset.id,
-    recipe,
-    owner.workerId,
+    modelId,
+    { recipe, targetWorkerId: owner.workerId },
     account,
   );
   expect((await claimTrainingRun(owner))?.id).toBe(next.id);
   await failTrainingRun(next.id, "stopped", owner);
   expect(
-    (await listTrainingRunOverviews({ datasetId: dataset.id }))
+    (await listTrainingRunOverviews({ modelId }))
       .map(({ run }) => run.id)
       .sort(),
-  ).toEqual([first.id, next.id].sort());
+  ).toEqual([first.id, next.id, `${modelId}.training-v1.run`].sort());
 });
 
-test("training overviews count epochs and select metrics only from the current attempt", async () => {
-  const dataset = await trainingDataset("overview-epochs");
+test("training overviews count epochs only from the current attempt", async () => {
+  const modelId = await trainingModel("overview-epochs");
   const owner = await trainer("listing-epoch-trainer");
   const run = await createTrainingRun(
-    dataset.id,
-    recipe,
-    owner.workerId,
+    modelId,
+    { recipe, targetWorkerId: owner.workerId },
     account,
   );
   const start = new Date();
@@ -64,13 +61,14 @@ test("training overviews count epochs and select metrics only from the current a
   await enterTrainingPhase(run.id, "training", nextOwner, expired);
   await recordTrainingEpoch(run.id, epochReport(1), nextOwner, expired);
   expect(
-    await listTrainingRunOverviews({ datasetId: dataset.id }),
+    (await listTrainingRunOverviews({ modelId })).filter(
+      (row) => row.run.id === run.id,
+    ),
   ).toMatchObject([
     {
-      dataset: { id: dataset.id, name: "overview-epochs" },
+      scopeLabel: "",
       run: { id: run.id },
       completed: 1,
-      best: { map50: 0.3, map50To95: 0.1 },
     },
   ]);
   await failTrainingRun(run.id, "stopped", nextOwner);

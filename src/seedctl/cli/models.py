@@ -35,7 +35,7 @@ def _verify_runtime(document: dict[str, Any], weights: Path) -> None:
 
 
 def _pack(args: argparse.Namespace) -> int:
-    document = json.loads(Path(args.metadata).read_text())
+    document = json.loads(Path(args.metadata).read_text(encoding="utf-8"))
     weights = Path(args.weights)
     document["weights"] = weights_descriptor(weights)
     validate_bundle(document, weights)
@@ -50,7 +50,7 @@ def _history(
 ) -> dict[str, Any] | None:
     history: dict[str, Any] = {}
     if directory is not None and (source := directory / "history.json").is_file():
-        history = json.loads(source.read_text())
+        history = json.loads(source.read_text(encoding="utf-8"))
         if not isinstance(history, dict):
             raise ValueError(f"{source}: expected a training history object")
     if epochs:
@@ -109,7 +109,7 @@ def add_model_commands(commands: Any) -> None:
         "--run-id", help="Associate this version with an existing or named offline run"
     )
     upload.add_argument("--model", required=True)
-    connection_options(upload, "experiments")
+    connection_options(upload)
     upload.set_defaults(handler=_import_bundle)
     for name, operation in [
         ("list", "list-model-versions"),
@@ -119,7 +119,7 @@ def add_model_commands(commands: Any) -> None:
         parser.add_argument("--model", required=True)
         if name == "use":
             parser.add_argument("--version", required=True)
-        connection_options(parser, "experiments")
+        connection_options(parser)
         parser.set_defaults(handler=_remote_model, operation=operation)
 
 

@@ -1,6 +1,8 @@
 import { z } from "zod";
 
+import { MAX_CORPUS_IMAGES } from "../corpus/limits";
 import { resourceIdSchema, sha256Schema } from "../identifiers/schema";
+import { imageDigestSchema } from "../images/schema";
 import { timestampSchema } from "../time";
 import { trainingEpochReportSchema, trainingRecipeSchema } from "./schema";
 
@@ -32,19 +34,21 @@ export const observedEpochSchema = atLeastProperties(
 );
 export type ObservedEpoch = z.infer<typeof observedEpochSchema>;
 
-export const externalDatasetSchema = z.strictObject({
+export const externalCorpusSchema = z.strictObject({
+  trainDigests: z.array(imageDigestSchema).max(MAX_CORPUS_IMAGES).optional(),
   fingerprint: sha256Schema.nullable(),
   snapshotId: resourceIdSchema.nullable(),
   description: z.string().min(1).max(4000),
 });
-export type ExternalDataset = z.infer<typeof externalDatasetSchema>;
+export type ExternalCorpus = z.infer<typeof externalCorpusSchema>;
 
 export const offlineRunSchema = z.strictObject({
+  kind: z.literal("offline"),
   id: resourceIdSchema,
   modelId: resourceIdSchema,
   createdAt: timestampSchema,
   recipe: trainingRecipeSchema,
-  externalDataset: externalDatasetSchema,
+  externalCorpus: externalCorpusSchema,
 });
 export type OfflineRun = z.infer<typeof offlineRunSchema>;
 
@@ -57,7 +61,7 @@ export type TrainingHistoryBatch = z.infer<typeof historyBatchSchema>;
 
 const trainingInputsSchema = z.strictObject({
   recipe: trainingRecipeSchema,
-  dataset: externalDatasetSchema,
+  corpus: externalCorpusSchema,
 });
 export type TrainingInputs = z.infer<typeof trainingInputsSchema>;
 

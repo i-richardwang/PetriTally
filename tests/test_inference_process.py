@@ -43,7 +43,7 @@ def process(tmp_path: Path, monkeypatch, target, processes) -> InferenceProcess:
     session = WorkerSession(
         "test",
         "2026-10-27T00:00:00Z",
-        (RuntimeDescriptor("traditional", "b" * 64),),
+        RuntimeDescriptor("b" * 64),
     )
     monkeypatch.setattr("seedctl.worker.inference_process._execute", target)
     return InferenceProcess(settings, session, processes)

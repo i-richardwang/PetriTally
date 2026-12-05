@@ -11,7 +11,6 @@ from seedctl.contracts.coverage import (
     decode_coverage,
     validate_framing,
 )
-from seedctl.contracts.inference import InferenceMode, inference_mode_for_area
 from seedctl.contracts.validation import validate_wire_contract
 from seedctl.training.recipe import TrainingRecipe
 
@@ -36,7 +35,7 @@ class TrainingCheckpoint:
 @dataclass(frozen=True)
 class TrainingClaim:
     run_id: str
-    dataset_snapshot_id: str
+    snapshot_id: str
     attempt: int
     recipe: TrainingRecipe
     worker_id: str
@@ -55,7 +54,7 @@ class TrainingClaim:
             raise ValueError(f"{context}.state.status must be running")
         return cls(
             run_id=value["id"],
-            dataset_snapshot_id=value["datasetSnapshotId"],
+            snapshot_id=value["snapshotId"],
             attempt=value["attempt"],
             recipe=TrainingRecipe.decode(value["recipe"], f"{context}.recipe"),
             worker_id=state["workerId"],
@@ -73,7 +72,7 @@ class SnapshotImage:
     digest: str
     width: int
     height: int
-    split: str
+    split: Literal["train", "val"]
     coverage: ImageCoverage | None
     annotation: AnnotationDocument
 
@@ -83,10 +82,6 @@ class TrainingSnapshot:
     classes: tuple[str, ...]
     area: ModelArea
     images: tuple[SnapshotImage, ...]
-
-    @property
-    def mode(self) -> InferenceMode:
-        return inference_mode_for_area(self.area)
 
     @classmethod
     def from_document(cls, value: Any, context: str = "snapshot") -> TrainingSnapshot:

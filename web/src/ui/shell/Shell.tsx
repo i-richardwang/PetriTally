@@ -35,16 +35,29 @@ import {
   type BreadcrumbItem,
   type BreadcrumbLinkProps,
 } from "../kit/Breadcrumb";
+import { Button } from "../kit/Button";
+import { StatusDot } from "../kit/Status";
 import { ColorSchemeMenu } from "../preferences";
 import { useCrumbs } from "./crumbs";
 
 const HOME = "/experiments";
 
-function places(): AppNavItem[] {
+interface ShellStatus {
+  onlineWorkers: number;
+  activeTrainingRuns: number;
+  pendingAiImages: number;
+  unplacedPhotos: number;
+}
+
+function places(status: ShellStatus): AppNavItem[] {
   return [
     { href: HOME, icon: FlaskConical, label: m.experiments_label() },
-    { href: "/photos", icon: Camera, label: m.photos_label() },
-    { href: "/models", icon: Network, label: m.models_label() },
+    {
+      href: "/models",
+      count: status.pendingAiImages,
+      icon: Network,
+      label: m.models_label(),
+    },
   ];
 }
 
@@ -132,6 +145,7 @@ export function ShellTrail({ status }: { status?: ReactNode }) {
 
 export function Shell({
   children,
+  status,
   account,
   experiments,
   user,
@@ -141,6 +155,7 @@ export function Shell({
   onInspectorCollapsedChange,
 }: {
   children: ReactNode;
+  status: ShellStatus;
   account: ReactNode;
   experiments: { id: string; name: string }[];
   user: WorkbenchUser;
@@ -150,6 +165,23 @@ export function Shell({
   onInspectorCollapsedChange: (collapsed: boolean) => void;
 }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const compute =
+    status.onlineWorkers > 0
+      ? status.activeTrainingRuns > 0
+        ? m.compute_status({
+            online: status.onlineWorkers,
+            training: status.activeTrainingRuns,
+          })
+        : m.compute_online({ online: status.onlineWorkers })
+      : status.activeTrainingRuns > 0
+        ? m.compute_offline_training({ training: status.activeTrainingRuns })
+        : m.compute_offline();
+  const computeTone =
+    status.onlineWorkers > 0
+      ? status.activeTrainingRuns > 0
+        ? "info"
+        : "success"
+      : "neutral";
   const settings = settingsPlaces(user);
   const inSettings = settings.some((item) =>
     matchesNavPath(pathname, item.href),
@@ -191,13 +223,40 @@ export function Shell({
           }
           navigation={
             <AppNav
-              items={inSettings ? settings : places()}
+              items={inSettings ? settings : places(status)}
+              secondary={
+                inSettings
+                  ? []
+                  : [
+                      {
+                        href: "/photos",
+                        icon: Camera,
+                        label: m.photo_inbox(),
+                        count: status.unplacedPhotos,
+                      },
+                    ]
+              }
               groups={inSettings ? [] : [experimentGroup(experiments)]}
               pathname={pathname}
               renderLink={routerLink}
             />
           }
-          footer={<ColorSchemeMenu size="middle" />}
+          footer={
+            <>
+              <Button
+                type="text"
+                size="small"
+                title={compute}
+                aria-label={compute}
+                className="min-w-0"
+                render={<Link to="/workers" />}
+              >
+                <StatusDot tone={computeTone} label={compute} />
+                {collapsed ? null : <span className="truncate">{compute}</span>}
+              </Button>
+              <ColorSchemeMenu size="middle" />
+            </>
+          }
           breadcrumb={<div ref={setTrailSlot} className="contents" />}
           tools={
             <>

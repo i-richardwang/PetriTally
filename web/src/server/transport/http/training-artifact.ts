@@ -1,9 +1,11 @@
 import { z } from "zod";
 
 import { sha256Schema } from "../../../domain/identifiers/schema";
-import { modelBundleSchema } from "../../../domain/models/bundle";
 import { MAX_MODEL_MANIFEST_BYTES } from "../../../domain/models/transfer";
-import { artifactPartSize } from "../../../domain/training/artifact";
+import {
+  artifactPartSize,
+  trainingArtifactCompletionSchema,
+} from "../../../domain/training/artifact";
 import {
   completeTrainingRun,
   saveTrainingArtifactPart,
@@ -15,7 +17,6 @@ import {
   parseWorkerValue,
   WorkerRequestError,
   workerErrorResponse,
-  workerFailure,
 } from "./worker";
 
 export async function serveTrainingArtifactPart(
@@ -39,7 +40,7 @@ export async function serveTrainingArtifactPart(
     );
     const size = artifactPartSize(upload, part);
     if (!size) throw new WorkerRequestError("Part is outside the artifact");
-    const bytes = await exactLengthBody(request, size, workerFailure);
+    const bytes = await exactLengthBody(request, size);
     if (bytes instanceof Response) return bytes;
     if (bytes.byteLength !== size)
       throw new WorkerRequestError("Artifact part length does not match");
@@ -60,11 +61,7 @@ export async function serveTrainingArtifact(
   workerId: string,
 ): Promise<Response> {
   try {
-    const bytes = await exactLengthBody(
-      request,
-      MAX_MODEL_MANIFEST_BYTES,
-      workerFailure,
-    );
+    const bytes = await exactLengthBody(request, MAX_MODEL_MANIFEST_BYTES);
     if (bytes instanceof Response) return bytes;
     const owner = parseAttemptOwner(request, workerId);
     let value: unknown;
@@ -73,8 +70,12 @@ export async function serveTrainingArtifact(
     } catch {
       throw new WorkerRequestError("Request body must be valid JSON");
     }
-    const bundle = parseWorkerValue(value, modelBundleSchema, "Request body");
-    return Response.json(await completeTrainingRun(runId, bundle, owner));
+    const completion = parseWorkerValue(
+      value,
+      trainingArtifactCompletionSchema,
+      "Request body",
+    );
+    return Response.json(await completeTrainingRun(runId, completion, owner));
   } catch (error) {
     return workerErrorResponse(error, "Training artifact publication failed");
   }

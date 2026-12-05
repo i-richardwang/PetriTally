@@ -23,7 +23,7 @@ const FORM_ID = "observation";
 export function RecordObservationDialog(props: {
   experiment: string;
   inoculatedOn: CalendarDay;
-  models: readonly Model[];
+  model: Model;
   observations: readonly ExperimentObservation[];
   placing: PhotoPlacing;
   open: boolean;
@@ -41,7 +41,7 @@ export function RecordObservationDialog(props: {
 function RecordObservationSession({
   experiment,
   inoculatedOn,
-  models,
+  model,
   observations,
   placing,
   open,
@@ -54,8 +54,7 @@ function RecordObservationSession({
   const previous = observations.at(-1);
   const [value, setValue] = useState<ObservationValue>(() => ({
     observedOn: today(),
-    modelId: previous?.modelId ?? models[0]!.id,
-    countedClasses: previous?.countedClasses ?? models[0]!.countedClasses,
+    countedClasses: previous?.countedClasses ?? model.countedClasses,
     note: "",
   }));
   const photos = useObservationPhotos({
@@ -105,7 +104,7 @@ function RecordObservationSession({
           onChange={setValue}
           inoculatedOn={inoculatedOn}
           taken={observations.map((observation) => observation.observedOn)}
-          models={models}
+          model={model}
           disabled={action.busy}
         />
         <ObservationPhotosField photos={photos} disabled={action.busy} />

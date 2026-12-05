@@ -6,39 +6,35 @@ import { database } from "../infra/db/client";
 import { modelUploads, trainingJobs } from "../infra/db/schema";
 import { contentDigest } from "../infra/digest";
 import { signInAs } from "../testing/auth";
-import { trainingBundle } from "../testing/model-bundle";
+import { completionFrom, trainingBundle } from "../testing/model-bundle";
 import {
   publication,
   recipe,
   trainer,
-  trainingDataset,
+  trainingModel,
 } from "../testing/training";
 import { saveTrainingArtifactPart } from "./artifacts";
 import { controlTrainingRun } from "./control";
 import { completeTrainingRun } from "./publication";
 import { claimTrainingRun, createTrainingRun } from "./runs";
-import { readDatasetSnapshot } from "./snapshots";
+import { readTrainingSnapshot } from "./snapshots";
 
 const account = (await signInAs("member")).user.id;
 
 async function preparedPublication(name: string) {
-  const dataset = await trainingDataset(name);
+  const modelId = await trainingModel(name);
   const owner = await trainer(`${name}-worker`);
   const run = await createTrainingRun(
-    dataset.id,
-    recipe,
-    owner.workerId,
+    modelId,
+    { recipe, targetWorkerId: owner.workerId },
     account,
   );
   expect((await claimTrainingRun(owner))?.id).toBe(run.id);
   const db = await database();
-  const snapshot = (await readDatasetSnapshot(run.datasetSnapshotId, db))!;
+  const snapshot = (await readTrainingSnapshot(run.snapshotId, db))!;
   const weights = new TextEncoder().encode(name);
-  const bundle = trainingBundle(
-    weights,
-    publication,
-    snapshot.classes,
-    snapshot.id,
+  const bundle = completionFrom(
+    trainingBundle(weights, publication, snapshot.classes, snapshot.id),
   );
   await saveTrainingArtifactPart(
     run.id,
@@ -55,9 +51,9 @@ async function preparedPublication(name: string) {
       .select()
       .from(modelUploads)
       .where(eq(modelUploads.modelId, run.modelId)),
-    blobs: (await listBlobs("model-artifacts/")).sort(),
+    blobs: (await listBlobs("model-weights/")).sort(),
   });
-  return { dataset, owner, run, bundle, db, storage };
+  return { modelId, owner, run, bundle, db, storage };
 }
 
 test.each([
@@ -69,7 +65,7 @@ test.each([
 ] as const)(
   "%s publication is refused before creating uploads or writing weights",
   async (reason) => {
-    const { dataset, owner, run, bundle, db, storage } =
+    const { modelId, owner, run, bundle, db, storage } =
       await preparedPublication(`publication-${reason}`);
     let sender = owner;
     if (
@@ -78,7 +74,7 @@ test.each([
       reason === "superseded"
     ) {
       await controlTrainingRun(
-        dataset.id,
+        modelId,
         run.id,
         1,
         {
@@ -88,7 +84,7 @@ test.each([
       );
       if (reason === "superseded") {
         await controlTrainingRun(
-          dataset.id,
+          modelId,
           run.id,
           1,
           {
@@ -115,7 +111,7 @@ test.each([
     expect(await storage()).toEqual(before);
     if (reason !== "cancelled") {
       await controlTrainingRun(
-        dataset.id,
+        modelId,
         run.id,
         reason === "superseded" ? 2 : 1,
         { action: "cancel" },
@@ -130,6 +126,8 @@ test("completed publication retries and conflicts leave upload storage unchanged
     await preparedPublication("publication-retry");
   const completed = await completeTrainingRun(run.id, bundle, owner);
   const before = await storage();
+  expect(before.uploads).toHaveLength(0);
+  expect(before.blobs).toContain(`model-weights/${bundle.weights.digest}`);
   expect(await completeTrainingRun(run.id, bundle, owner)).toEqual(completed);
   expect(await storage()).toEqual(before);
   await expect(
@@ -148,39 +146,16 @@ test("completed publication retries and conflicts leave upload storage unchanged
   expect(await storage()).toEqual(before);
 });
 
-test("a bundle must find the classes its snapshot froze", async () => {
-  const { dataset, owner, run, bundle } = await preparedPublication(
-    "publication-classes",
-  );
-  const fewer = { ...bundle, classes: bundle.classes.slice(0, 1) };
-  await expect(completeTrainingRun(run.id, fewer, owner)).rejects.toThrow(
-    /classes the snapshot froze/,
-  );
-  await controlTrainingRun(
-    dataset.id,
-    run.id,
-    1,
-    { action: "cancel" },
-    account,
-  );
-});
-
 test("a bundle must read in the mode its snapshot was framed for", async () => {
-  const { dataset, owner, run, bundle } =
+  const { modelId, owner, run, bundle } =
     await preparedPublication("publication-mode");
-  expect(bundle.inference.mode).toBe("whole_image");
+  expect(bundle.inference.area).toBe("image");
   const framed = {
     ...bundle,
-    inference: { ...bundle.inference, mode: "dish" as const },
+    inference: { ...bundle.inference, area: "dish" as const },
   };
   await expect(completeTrainingRun(run.id, framed, owner)).rejects.toThrow(
-    /dish mode; the snapshot was framed for whole_image/,
+    /area differs/,
   );
-  await controlTrainingRun(
-    dataset.id,
-    run.id,
-    1,
-    { action: "cancel" },
-    account,
-  );
+  await controlTrainingRun(modelId, run.id, 1, { action: "cancel" }, account);
 });

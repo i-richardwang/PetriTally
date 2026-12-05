@@ -1,4 +1,3 @@
-import csv
 import json
 from pathlib import Path
 
@@ -12,11 +11,11 @@ from conftest import (
 )
 
 from seedctl.cli import main
-from seedctl.datasets.manifest import blob_path
+from seedctl.corpus.manifest import manifest_path
 from seedctl.io.image_io import CANONICAL_EXTENSION
 
 
-def _pulled_dataset(data_root: Path, count: int = 1) -> list[str]:
+def _pulled_corpus(data_root: Path, count: int = 1) -> list[str]:
     digests = [
         write_blob(data_root, encoded_image(variant=variant))
         for variant in range(count)
@@ -25,112 +24,8 @@ def _pulled_dataset(data_root: Path, count: int = 1) -> list[str]:
     return digests
 
 
-def test_recognize_reads_the_images_of_a_pulled_dataset(tmp_path: Path) -> None:
-    data_root = tmp_path / "data"
-    digest = _pulled_dataset(data_root)[0]
-    output = tmp_path / "run"
-
-    exit_code = main(
-        [
-            "recognize",
-            "--dataset",
-            "seeds",
-            "--data-root",
-            str(data_root),
-            "--output",
-            str(output),
-        ]
-    )
-
-    assert exit_code == 0
-    with (output / "counts.csv").open(newline="", encoding="utf-8") as handle:
-        rows = list(csv.DictReader(handle))
-    assert rows == [{"image": str(blob_path(data_root, digest)), "count": "0"}]
-    result = json.loads((output / f"{digest}.json").read_text(encoding="utf-8"))
-    assert result["image"]["digest"] == digest
-    assert (output / f"{digest}_overlay.jpg").is_file()
-
-
-def test_recognize_refuses_a_blob_that_fails_its_digest(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    data_root = tmp_path / "data"
-    digest = _pulled_dataset(data_root)[0]
-    blob_path(data_root, digest).write_bytes(b"corrupted")
-    output = tmp_path / "run"
-
-    exit_code = main(
-        [
-            "recognize",
-            "--dataset",
-            "seeds",
-            "--data-root",
-            str(data_root),
-            "--output",
-            str(output),
-        ]
-    )
-
-    assert exit_code == 2
-    assert digest in capsys.readouterr().err
-    assert not output.exists()
-
-
-def test_traditional_recognition_requires_the_traditional_class(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    data_root = tmp_path / "data"
-    digest = write_blob(data_root, encoded_image())
-    write_manifest(
-        data_root,
-        "germination",
-        [manifest_entry(digest)],
-        model_id="germination-detector",
-        classes=["germinated"],
-    )
-
-    exit_code = main(
-        [
-            "recognize",
-            "--dataset",
-            "germination",
-            "--data-root",
-            str(data_root),
-            "--output",
-            str(tmp_path / "run"),
-        ]
-    )
-
-    assert exit_code == 2
-    assert "declares ungerminated" in capsys.readouterr().err
-
-
-def test_recognize_requires_a_new_output_directory(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    data_root = tmp_path / "data"
-    _pulled_dataset(data_root)
-    output = tmp_path / "run"
-    output.mkdir()
-
-    exit_code = main(
-        [
-            "recognize",
-            "--dataset",
-            "seeds",
-            "--data-root",
-            str(data_root),
-            "--output",
-            str(output),
-        ]
-    )
-
-    assert exit_code == 2
-    assert "already exists" in capsys.readouterr().err
-
-
 @pytest.mark.parametrize("command", ["pull", "push"])
-def test_dataset_transfer_requires_server_and_token(
+def test_corpus_transfer_requires_server_and_token(
     command: str,
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
@@ -141,9 +36,9 @@ def test_dataset_transfer_requires_server_and_token(
 
     exit_code = main(
         [
-            "dataset",
+            "corpus",
             command,
-            "--dataset",
+            "--model",
             "seeds",
             "--data-root",
             str(tmp_path / "data"),
@@ -156,7 +51,7 @@ def test_dataset_transfer_requires_server_and_token(
     assert "SEEDBUDDY_API_KEY" in error
 
 
-def test_export_yolo_reads_the_pulled_dataset_manifest(
+def test_export_yolo_reads_the_pulled_corpus_manifest(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     data_root = tmp_path / "data"
@@ -164,16 +59,20 @@ def test_export_yolo_reads_the_pulled_dataset_manifest(
     for variant in range(2):
         digest = write_blob(data_root, encoded_image(variant=variant))
         images.append(
-            manifest_entry(digest, annotation=annotation_document(digest, []))
+            manifest_entry(
+                digest,
+                split=("train" if variant == 0 else "val"),
+                annotation=annotation_document(digest, []),
+            )
         )
     write_manifest(data_root, "seeds", images)
     output = tmp_path / "yolo"
 
     exit_code = main(
         [
-            "dataset",
+            "corpus",
             "export-yolo",
-            "--dataset",
+            "--model",
             "seeds",
             "--data-root",
             str(data_root),
@@ -190,3 +89,26 @@ def test_export_yolo_reads_the_pulled_dataset_manifest(
     assert exported == sorted(
         f"{image['digest']}{CANONICAL_EXTENSION}" for image in images
     )
+
+
+@pytest.mark.parametrize("command", ["export-yolo", "local"])
+@pytest.mark.parametrize(("model", "tag"), [("other", "Spring"), ("seeds", "Fall")])
+def test_local_commands_reject_misfiled_manifest(
+    command, model, tag, tmp_path, recipe, capsys
+):
+    source = write_manifest(tmp_path, model, [], tag=tag)
+    target = manifest_path(tmp_path, "seeds", "Spring")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(source.read_bytes())
+    output = tmp_path / "output"
+    if command == "local":
+        spec = tmp_path / "spec.json"
+        spec.write_text(
+            json.dumps({"model": "seeds", "tag": "spring", "recipe": recipe})
+        )
+        args = ["training", "local", "--spec", str(spec)]
+    else:
+        args = ["corpus", "export-yolo", "--model", "seeds", "--tag", "spring"]
+    assert main([*args, "--data-root", str(tmp_path), "--output", str(output)]) == 2
+    assert "Manifest describes another" in capsys.readouterr().err
+    assert not output.exists()

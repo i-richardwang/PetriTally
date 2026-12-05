@@ -2,14 +2,14 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
 import { TRAINING_PHASES } from "../domain/training/schema";
-import { attemptClaimSchema } from "../domain/workers/schema";
 import { enterTrainingPhase } from "../server/training/public";
 import {
-  parseWorkerSessionJson,
+  parseAttemptOwner,
+  parseWorkerJson,
   workerErrorResponse,
 } from "../server/transport/http/worker";
 
-const bodySchema = attemptClaimSchema.extend({
+const bodySchema = z.strictObject({
   phase: z.enum(TRAINING_PHASES),
 });
 
@@ -18,11 +18,8 @@ export const Route = createFileRoute("/api/worker/training/runs/$runId/phase")({
     handlers: {
       POST: async ({ params, request, context }) => {
         try {
-          const { phase, ...owner } = await parseWorkerSessionJson(
-            request,
-            bodySchema,
-            context.workerId,
-          );
+          const owner = parseAttemptOwner(request, context.workerId);
+          const { phase } = await parseWorkerJson(request, bodySchema);
           return Response.json(
             await enterTrainingPhase(params.runId, phase, owner),
           );

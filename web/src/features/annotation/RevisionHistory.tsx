@@ -1,10 +1,14 @@
 import { History, RotateCcw, Sparkles, Upload, User } from "lucide-react";
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
-import type { AnnotationRef } from "../../domain/annotation/schema";
+import type {
+  AnnotationInstance,
+  AnnotationRef,
+} from "../../domain/annotation/schema";
 import { businessFailureSchema } from "../../domain/errors";
 import {
   getAnnotationHistory,
+  getAnnotationRevision,
   restoreAnnotation,
 } from "../../functions/review";
 import { m } from "../../paraglide/messages";
@@ -27,7 +31,6 @@ import { Timestamp } from "../../ui/Timestamp";
 const SOURCE = {
   human: { label: m.annotation_history_human, icon: User },
   import: { label: m.annotation_history_import, icon: Upload },
-  legacy: { label: m.annotation_history_legacy, icon: History },
   revert: { label: m.annotation_history_revert, icon: RotateCcw },
 };
 
@@ -35,12 +38,18 @@ export function RevisionHistory({
   reference,
   head,
   dirty,
+  previewId,
+  onPreview,
   onClose,
   onRestore,
 }: {
   reference: AnnotationRef;
   head: string | null;
   dirty: boolean;
+  previewId: string | null;
+  onPreview: (
+    preview: { id: string; instances: AnnotationInstance[] } | null,
+  ) => void;
   onClose: () => void;
   onRestore: () => void;
 }) {
@@ -49,7 +58,29 @@ export function RevisionHistory({
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
   const action = useAsyncAction();
+  const previewAction = useAsyncAction();
   const confirm = useConfirmDestructive();
+  const request = useRef(0);
+  useEffect(
+    () => () => {
+      request.current++;
+    },
+    [],
+  );
+  const select = async (id: string) => {
+    const token = ++request.current;
+    if (id === previewId) {
+      onPreview(null);
+      return;
+    }
+    const result = await previewAction.run(
+      () => getAnnotationRevision({ data: { ...reference, revisionId: id } }),
+      m.annotation_history_load_failed(),
+      { invalidate: false },
+    );
+    if (token === request.current && result.ok && result.value)
+      onPreview({ id, instances: result.value.instances });
+  };
   const load = useEffectEvent(async () => {
     const result = await action.run(
       () => getAnnotationHistory({ data: reference }),
@@ -64,7 +95,13 @@ export function RevisionHistory({
   }, [attempt]);
 
   return (
-    <Drawer open width={420} title={m.annotation_history()} onClose={onClose}>
+    <Drawer
+      open
+      previewing={previewId !== null}
+      width={420}
+      title={m.annotation_history()}
+      onClose={onClose}
+    >
       <Flexbox gap={12}>
         {dirty ? (
           <Alert type="warning" title={m.ai_save_edits_first()} />
@@ -101,6 +138,7 @@ export function RevisionHistory({
           <ol className="flex flex-col gap-2">
             {rows.map((row) => {
               const current = row.id === head;
+              const previewing = row.id === previewId;
               const fromAi = row.source === "human" && !!row.changesetId;
               const meta = fromAi
                 ? { label: m.annotation_history_ai, icon: Sparkles }
@@ -108,10 +146,14 @@ export function RevisionHistory({
               return (
                 <li key={row.id}>
                   <Block
-                    variant={current ? "outlined" : "filled"}
+                    variant={current || previewing ? "outlined" : "filled"}
                     padding={12}
                     gap={8}
-                    className={current ? "border-primary-border" : undefined}
+                    className={
+                      current || previewing
+                        ? "border-primary-border"
+                        : undefined
+                    }
                   >
                     <Flexbox
                       horizontal
@@ -144,10 +186,13 @@ export function RevisionHistory({
                         <Timestamp value={row.createdAt} />
                       </Text>
                     </Flexbox>
-                    <Text size="sm" type="secondary">
-                      {row.actorName}
-                      {row.changesetTitle ? ` · ${row.changesetTitle}` : ""}
-                    </Text>
+                    {(row.actorName || row.changesetTitle) && (
+                      <Text size="sm" type="secondary">
+                        {[row.actorName, row.changesetTitle]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </Text>
+                    )}
                     <Text size="sm">
                       {m.annotation_history_delta({
                         added: row.addedCount,
@@ -157,11 +202,22 @@ export function RevisionHistory({
                       })}
                     </Text>
                     {!current ? (
-                      <div>
+                      <Flexbox horizontal align="center" gap={8} wrap="wrap">
+                        <Button
+                          size="small"
+                          type={previewing ? "primary" : "default"}
+                          aria-pressed={previewing}
+                          disabled={previewAction.busy}
+                          onClick={() => void select(row.id)}
+                        >
+                          {previewing
+                            ? m.history_preview_exit()
+                            : m.history_preview()}
+                        </Button>
                         <Button
                           size="small"
                           icon={RotateCcw}
-                          disabled={dirty}
+                          disabled={dirty || previewAction.busy}
                           onClick={() =>
                             confirm({
                               title: m.annotation_history_restore(),
@@ -200,7 +256,7 @@ export function RevisionHistory({
                         >
                           {m.annotation_history_restore()}
                         </Button>
-                      </div>
+                      </Flexbox>
                     ) : null}
                   </Block>
                 </li>

@@ -70,14 +70,11 @@ export function optionLabel(
       ? m.unit_baseline_first({ day: observationLabel(observation) })
       : observationLabel(observation);
   const baseline = days?.get(observation.id);
-  const detail =
-    observation.modelId !== first.modelId
-      ? baselineGapLabel("model")
-      : baseline?.gap
-        ? baselineGapLabel(baseline.gap)
-        : baseline?.count != null
-          ? formatCount(baseline.count)
-          : null;
+  const detail = baseline?.gap
+    ? baselineGapLabel(baseline.gap)
+    : baseline?.count != null
+      ? formatCount(baseline.count)
+      : null;
   return detail === null ? day : m.unit_baseline_option({ day, detail });
 }
 
@@ -150,7 +147,6 @@ function BaselineForm({
           options={observations.map((item) => ({
             label: optionLabel(item, earliest, days),
             value: item.id,
-            disabled: item.modelId !== earliest.modelId,
           }))}
           value={observation}
           onChange={setObservation}

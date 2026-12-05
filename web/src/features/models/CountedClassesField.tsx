@@ -14,7 +14,7 @@ export function CountedClassesField({
   label: string;
   desc: string;
   disabled: boolean;
-  model: Pick<Model, "classes">;
+  model: Pick<Model, "classes" | "id">;
   value: string[];
   onChange: (countedClasses: string[]) => void;
 }) {
@@ -26,7 +26,13 @@ export function CountedClassesField({
         value={value}
         options={model.classes.map((name) => ({
           value: name,
-          label: <ClassLabel classes={model.classes} name={name} />,
+          label: (
+            <ClassLabel
+              modelId={model.id}
+              classes={model.classes}
+              name={name}
+            />
+          ),
           disabled: value.length === 1 && value[0] === name,
         }))}
         onChange={(next) =>

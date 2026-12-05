@@ -9,12 +9,7 @@ import {
 } from "../../domain/workers/schema";
 import { attemptIsActive } from "../inference/public";
 import { type Executor, operationTime, snapshot } from "../infra/db/client";
-import {
-  datasetSnapshots,
-  datasets,
-  inferenceAttempts,
-  trainingJobs,
-} from "../infra/db/schema";
+import { inferenceAttempts, models, trainingJobs } from "../infra/db/schema";
 import {
   leaseIsHeld,
   listEnrolledWorkers,
@@ -61,14 +56,12 @@ async function trainingActivity(
       workerId: trainingJobs.workerId,
       runId: trainingJobs.id,
       modelId: trainingJobs.modelId,
-      datasetName: datasets.name,
+      scopeLabel: trainingJobs.scopeLabel,
+      modelName: models.name,
     })
     .from(trainingJobs)
-    .innerJoin(
-      datasetSnapshots,
-      eq(datasetSnapshots.id, trainingJobs.datasetSnapshotId),
-    )
-    .innerJoin(datasets, eq(datasets.id, datasetSnapshots.datasetId))
+    .innerJoin(models, eq(models.id, trainingJobs.modelId))
+
     .where(leaseIsHeld(trainingJobs, at));
   return new Map(
     rows.flatMap((row) =>
@@ -81,7 +74,8 @@ async function trainingActivity(
                 subject: {
                   runId: row.runId,
                   modelId: row.modelId,
-                  datasetName: row.datasetName,
+                  scopeLabel: row.scopeLabel,
+                  modelName: row.modelName,
                 },
               },
             ] as const,

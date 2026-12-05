@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import type {
+  ExperimentRecords,
   ObservationImageCell,
   Unit,
 } from "../../domain/experiments/read-model";
@@ -13,7 +14,6 @@ import type { Model } from "../../domain/models/schema";
 import { DEFAULT_MODEL_ANNOTATION } from "../../domain/models/schema";
 import type { WorkbookCell } from "../../lib/spreadsheet/workbook";
 import {
-  type ExperimentWorkbookSource,
   experimentWorkbook,
   experimentWorkbookFilename,
   recordsSheet,
@@ -23,23 +23,10 @@ import {
 const HEADING_ROWS = 2;
 
 const SEEDS: Model = {
-  schemaVersion: 1,
   id: "seed-detector",
   name: "Seed germination",
-  task: "object_detection",
   classes: ["ungerminated", "germinated"],
   countedClasses: ["ungerminated", "germinated"],
-  area: "image",
-  annotation: DEFAULT_MODEL_ANNOTATION,
-};
-
-const ROOTS: Model = {
-  schemaVersion: 1,
-  id: "rooting",
-  name: "Rooting",
-  task: "object_detection",
-  classes: ["rooted"],
-  countedClasses: ["rooted"],
   area: "image",
   annotation: DEFAULT_MODEL_ANNOTATION,
 };
@@ -47,6 +34,9 @@ const ROOTS: Model = {
 const EXPERIMENT: Experiment = {
   id: "experiment",
   name: "Germination trial",
+  modelId: "seed-detector",
+  pinnedVersionId: null,
+  archivedAt: null,
   plantMaterial: "Chrysanthemum 'Jinba'",
   explantType: "",
   baseMedium: "MS",
@@ -61,7 +51,6 @@ const SOWN: ExperimentObservation = {
   ordinal: 1,
   observedOn: "2026-09-01",
   note: "",
-  modelId: SEEDS.id,
   countedClasses: SEEDS.classes,
   hasRecords: true,
 };
@@ -71,8 +60,7 @@ const ROOTED: ExperimentObservation = {
   ordinal: 2,
   observedOn: "2026-09-15",
   note: "",
-  modelId: ROOTS.id,
-  countedClasses: ROOTS.classes,
+  countedClasses: ["germinated"],
   hasRecords: true,
 };
 
@@ -81,7 +69,6 @@ const GERMINATED: ExperimentObservation = {
   ordinal: 2,
   observedOn: "2026-09-08",
   note: "",
-  modelId: SEEDS.id,
   countedClasses: ["germinated"],
   hasRecords: true,
 };
@@ -129,9 +116,7 @@ function image(
   };
 }
 
-function source(
-  overrides: Partial<ExperimentWorkbookSource> = {},
-): ExperimentWorkbookSource {
+function source(overrides: Partial<ExperimentRecords> = {}): ExperimentRecords {
   return {
     experiment: EXPERIMENT,
     treatments: [TREATMENT],
@@ -140,20 +125,22 @@ function source(
     images: [
       image("A1", SOWN.id, { ungerminated: 20 }),
       image("A2", SOWN.id, { ungerminated: 20 }),
-      image("A1", ROOTED.id, { rooted: 15 }),
-      image("A2", ROOTED.id, { rooted: 10 }),
+      image("A1", ROOTED.id, { germinated: 15 }),
+      image("A2", ROOTED.id, { germinated: 10 }),
     ],
     manualReadings: [],
-    models: [SEEDS, ROOTS],
+    model: SEEDS,
+    defaultVersionId: null,
+    effectiveVersionId: null,
     ...overrides,
   };
 }
 
-function trial(overrides: Partial<ExperimentWorkbookSource> = {}) {
+function trial(overrides: Partial<ExperimentRecords> = {}) {
   return recordsSheet(source(overrides), "2026-09-20");
 }
 
-function summary(overrides: Partial<ExperimentWorkbookSource> = {}) {
+function summary(overrides: Partial<ExperimentRecords> = {}) {
   return summarySheet(source(overrides), "2026-09-20");
 }
 
@@ -177,6 +164,18 @@ describe("the experiment workbook", () => {
     expect(describes(trial())).toEqual([
       [{ kind: "text", text: "Germination trial", strong: true }],
       [
+        { kind: "text", text: "Recognition model", strong: true },
+        { kind: "text", text: "Seed germination" },
+      ],
+      [
+        { kind: "text", text: "Counted by default", strong: true },
+        { kind: "text", text: "Ungerminated and Germinated" },
+      ],
+      [
+        { kind: "text", text: "Version", strong: true },
+        { kind: "text", text: "No active version" },
+      ],
+      [
         { kind: "text", text: "Plant material", strong: true },
         { kind: "text", text: "Chrysanthemum 'Jinba'" },
       ],
@@ -196,15 +195,24 @@ describe("the experiment workbook", () => {
     ]);
   });
 
-  test("heads every day with its date, and names its model underneath", () => {
+  test("preserves the full effective version identifier in the exported provenance", () => {
+    const effectiveVersionId = `version-${"ab".repeat(32)}`;
+    const sheet = trial({ effectiveVersionId });
+    expect(describes(sheet).flat()).toContainEqual({
+      kind: "text",
+      text: effectiveVersionId,
+    });
+  });
+
+  test("heads every day with its date, and lists only class overrides underneath", () => {
     const [dates, models] = heading(trial());
     expect(dates?.slice(4)).toEqual([
       { kind: "date", date: new Date(Date.UTC(2026, 8, 1)), strong: true },
       { kind: "date", date: new Date(Date.UTC(2026, 8, 15)), strong: true },
     ]);
     expect(models?.slice(4)).toEqual([
-      { kind: "text", text: "Seed germination" },
-      { kind: "text", text: "Rooting" },
+      { kind: "blank" },
+      { kind: "text", text: "Germinated" },
     ]);
   });
 
@@ -218,8 +226,8 @@ describe("the experiment workbook", () => {
     });
     const [, questions] = heading(workbook);
     expect(questions?.slice(4)).toEqual([
-      { kind: "text", text: "Seed germination" },
-      { kind: "text", text: "Seed germination · Germinated" },
+      { kind: "blank" },
+      { kind: "text", text: "Germinated" },
     ]);
     const [first] = readings(workbook);
     expect(first?.slice(4)).toEqual([
@@ -249,7 +257,7 @@ describe("the experiment workbook", () => {
 
   test("a unit without a baseline leaves that cell blank", () => {
     const [first] = readings(
-      trial({ images: [image("A1", ROOTED.id, { rooted: 15 })] }),
+      trial({ images: [image("A1", ROOTED.id, { germinated: 15 })] }),
     );
     expect(first?.[3]).toEqual({ kind: "blank" });
   });
@@ -269,8 +277,8 @@ describe("the experiment workbook", () => {
     const images = [
       image("A1", SOWN.id, { ungerminated: 20 }),
       image("A2", SOWN.id, { ungerminated: 20 }),
-      image("A1", ROOTED.id, { rooted: 15 }, true),
-      image("A2", ROOTED.id, { rooted: 10 }),
+      image("A1", ROOTED.id, { germinated: 15 }, true),
+      image("A2", ROOTED.id, { germinated: 10 }),
     ];
     const [first, second] = readings(trial({ images }));
     expect(first?.slice(4)).toEqual([
@@ -296,7 +304,7 @@ describe("the experiment workbook", () => {
         units: [unit("A1", CONTAMINATED), unit("A2")],
         images: [
           image("A1", SOWN.id, { ungerminated: 20 }, true),
-          image("A1", ROOTED.id, { rooted: 15 }),
+          image("A1", ROOTED.id, { germinated: 15 }),
         ],
       }),
     );
@@ -312,7 +320,7 @@ describe("the experiment workbook", () => {
         units: [unit("A1", CONTAMINATED), unit("A2")],
         images: [
           image("A1", SOWN.id, { ungerminated: 20 }),
-          image("A1", ROOTED.id, { rooted: 15 }, true),
+          image("A1", ROOTED.id, { germinated: 15 }, true),
         ],
       }),
     );
@@ -324,7 +332,7 @@ describe("the experiment workbook", () => {
 
   test("a day with no photograph is only that day without a number", () => {
     const [first] = readings(
-      trial({ images: [image("A1", ROOTED.id, { rooted: 15 })] }),
+      trial({ images: [image("A1", ROOTED.id, { germinated: 15 })] }),
     );
     expect(first?.slice(4)).toEqual([
       { kind: "blank" },
@@ -335,7 +343,7 @@ describe("the experiment workbook", () => {
   test("a count entered by hand is a count like any other", () => {
     const [first, second] = readings(
       trial({
-        images: [image("A1", ROOTED.id, { rooted: 15 })],
+        images: [image("A1", ROOTED.id, { germinated: 15 })],
         manualReadings: [
           {
             unit: "A1",
@@ -346,7 +354,7 @@ describe("the experiment workbook", () => {
           {
             unit: "A2",
             observation: ROOTED.id,
-            tally: { rooted: 9 },
+            tally: { germinated: 9 },
             recordedAt: "2026-09-15T00:00:00.000Z",
           },
         ],
@@ -390,7 +398,7 @@ describe("what the file is called", () => {
 
 describe("the summary sheet", () => {
   const SUMMARY_HEADING_ROWS = 3;
-  const germinating = (overrides: Partial<ExperimentWorkbookSource> = {}) =>
+  const germinating = (overrides: Partial<ExperimentRecords> = {}) =>
     summary({
       ...overrides,
       observations: [SOWN, GERMINATED],
@@ -408,6 +416,15 @@ describe("the summary sheet", () => {
       "Germination trial",
       "Summary",
     ]);
+  });
+
+  test("preserves the full effective version identifier in the exported provenance", () => {
+    const effectiveVersionId = `version-${"ab".repeat(32)}`;
+    const sheet = trial({ effectiveVersionId });
+    expect(describes(sheet).flat()).toContainEqual({
+      kind: "text",
+      text: effectiveVersionId,
+    });
   });
 
   test("heads every day with its date over its measure over n, mean, SD and SE", () => {
@@ -473,26 +490,6 @@ describe("the summary sheet", () => {
     expect(se?.kind === "ratio" && se.ratio).toBeCloseTo(0.125, 4);
   });
 
-  test("a day read for another model is summarised by its counts", () => {
-    const sheet = summary();
-    const [, measures] = sheet.rows.slice(
-      sheet.stickyRows - SUMMARY_HEADING_ROWS,
-    );
-    expect(measures?.[6]).toEqual({
-      kind: "text",
-      text: "Count",
-      strong: true,
-      columns: 4,
-    });
-    const [row] = sheet.rows.slice(sheet.stickyRows);
-    expect(row?.slice(6)).toEqual([
-      { kind: "count", count: 2 },
-      { kind: "decimal", value: 12.5, digits: 1 },
-      { kind: "decimal", value: Math.sqrt(12.5), digits: 1 },
-      { kind: "decimal", value: Math.sqrt(12.5) / Math.sqrt(2), digits: 1 },
-    ]);
-  });
-
   test("a single unit has a mean and no spread, and a unit out of the analysis is not counted", () => {
     const sheet = summary({
       units: [unit("A1"), unit("A2", CONTAMINATED)],
@@ -500,7 +497,7 @@ describe("the summary sheet", () => {
     const [row] = sheet.rows.slice(sheet.stickyRows);
     expect(row?.slice(6)).toEqual([
       { kind: "count", count: 1 },
-      { kind: "decimal", value: 15, digits: 1 },
+      { kind: "ratio", ratio: 0.75 },
       { kind: "blank" },
       { kind: "blank" },
     ]);

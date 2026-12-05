@@ -25,12 +25,12 @@ try {
       open
       onClose={() => {}}
       set={{
-        dataset: "test",
+        model: "test",
+        tags: [],
         trainingPresets: TRAINING_PRESETS,
         defaultTrainingPresetId: DEFAULT_TRAINING_PRESET_ID,
         training: {
           active: null,
-          reviewedSinceLastRun: 10,
           workers: [],
         },
       }}
@@ -145,13 +145,37 @@ try {
   assert.deepEqual(submissions, [
     {
       data: {
-        dataset: "test",
+        model: "test",
+        tags: [],
         presetId: "yolo26s-whole-2048-v1",
         overrides: { nbs: 65, lr0: 0.00001 },
         targetWorkerId: null,
       },
     },
   ]);
+  await render(
+    <TrainDialog
+      key="personal"
+      open
+      onClose={() => {}}
+      set={{
+        model: "personal-test",
+        tags: [],
+        trainingPresets: TRAINING_PRESETS,
+        defaultTrainingPresetId: DEFAULT_TRAINING_PRESET_ID,
+        training: {
+          active: null,
+          workers: [{ workerId: "desktop", personal: true, online: true }],
+        },
+      }}
+    />,
+  );
+  assert.equal(
+    body.textContent?.includes(m.training_worker_unavailable()),
+    false,
+  );
+  assert.ok(body.textContent?.includes(m.training_worker_personal_hint()));
+  assert.ok(field(m.worker_label()).textContent?.includes("desktop"));
   console.log("training presets behave");
 } finally {
   await unmount();
