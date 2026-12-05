@@ -72,7 +72,7 @@ try {
     configFile,
     settings.replace(configuredDevice, 'device = "cuda:99"'),
   );
-  await bindTrainingDevice(runtime.directory, workerHome, name, device, signal);
+  await bindTrainingDevice(runtime.seedctl, workerHome, name, device, signal);
   assert.equal(await readFile(configFile, "utf8"), settings);
 
   const exit = Promise.withResolvers<WorkerStatus | null>();

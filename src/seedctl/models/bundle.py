@@ -42,7 +42,7 @@ def validate_bundle(document: Any, weights: Path) -> dict[str, Any]:
 
 def read_bundle(directory: Path) -> tuple[dict[str, Any], Path]:
     weights = directory / "weights.pt"
-    document = json.loads((directory / "bundle.json").read_text())
+    document = json.loads((directory / "bundle.json").read_text(encoding="utf-8"))
     return validate_bundle(document, weights), weights
 
 
@@ -57,15 +57,17 @@ def write_bundle(
         if history is not None:
             validate_wire_contract("training-history", history, "training history")
             (temporary / "history.json").write_text(
-                json.dumps(history, allow_nan=False) + "\n"
+                json.dumps(history, allow_nan=False) + "\n", encoding="utf-8"
             )
         shutil.copyfile(weights, temporary / "weights.pt")
-        (temporary / "bundle.json").write_text(json.dumps(document, indent=2) + "\n")
+        (temporary / "bundle.json").write_text(
+            json.dumps(document, indent=2) + "\n", encoding="utf-8"
+        )
     return output
 
 
 def training_completion(result: TrainingPublication, area: ModelArea) -> dict[str, Any]:
-    publication = json.loads(result.summary.read_text())
+    publication = json.loads(result.summary.read_text(encoding="utf-8"))
     inference = dict(publication["inference"])
     if inference.pop("ready") is not True:
         raise ValueError("Training produced no usable validation signal")
@@ -91,7 +93,7 @@ def training_bundle(
         "weights": completion["weights"],
         "inference": completion["inference"],
         "validation": completion["validation"],
-        "training": json.loads(result.summary.read_text())["training"],
+        "training": json.loads(result.summary.read_text(encoding="utf-8"))["training"],
         "provenance": {
             **provenance,
             **result.context,

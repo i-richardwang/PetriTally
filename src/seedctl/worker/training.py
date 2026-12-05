@@ -112,7 +112,7 @@ class TrainingClient:
     def publish_artifact(self, claim: TrainingClaim, directory: Path) -> None:
         document = outbound(
             "training-artifact-completion",
-            json.loads((directory / "completion.json").read_text()),
+            json.loads((directory / "completion.json").read_text(encoding="utf-8")),
         )
         weights = directory / "weights.pt"
         if weights_descriptor(weights) != document["weights"]:
@@ -253,12 +253,14 @@ def _train_artifact(
     )
     if cancelled():
         raise YoloTrainingInterruptedError("training interrupted")
-    exported = json.loads((root / "dataset" / "manifest.json").read_text())
+    exported = json.loads(
+        (root / "dataset" / "manifest.json").read_text(encoding="utf-8")
+    )
     completion = training_completion(result, exported["area"])
     destination = root / "artifact"
     with atomic_directory(destination) as work:
         shutil.copyfile(result.best_weights, work / "weights.pt")
-        (work / "completion.json").write_text(json.dumps(completion))
+        (work / "completion.json").write_text(json.dumps(completion), encoding="utf-8")
     return destination
 
 

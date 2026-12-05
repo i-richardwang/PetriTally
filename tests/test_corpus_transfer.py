@@ -158,7 +158,7 @@ def test_pull_materializes_blobs_and_the_manifest(tmp_path: Path) -> None:
     assert blob_path(root, DIGEST_A).read_bytes() == IMAGE_A
     assert blob_path(root, DIGEST_B).read_bytes() == IMAGE_B
     manifest = root / "corpora" / "seeds" / "corpus.json"
-    assert json.loads(manifest.read_text()) == _manifest()
+    assert json.loads(manifest.read_text(encoding="utf-8")) == _manifest()
     assert requests == [
         "/api/transfer/models/seeds",
         f"/api/images/{DIGEST_A}",
@@ -277,25 +277,25 @@ def test_pull_rejects_unknown_schema_versions(tmp_path: Path) -> None:
 def test_failed_pull_leaves_the_previous_manifest_untouched(tmp_path: Path) -> None:
     manifest = tmp_path / "corpora" / "seeds" / "corpus.json"
     manifest.parent.mkdir(parents=True)
-    manifest.write_text("previous")
+    manifest.write_text("previous", encoding="utf-8")
     handle, _ = _server(blobs={DIGEST_A: IMAGE_A, DIGEST_B: b"tampered"})
 
     with pytest.raises(ValueError, match="digest verification"):
         _pull(tmp_path, handle)
 
-    assert manifest.read_text() == "previous"
+    assert manifest.read_text(encoding="utf-8") == "previous"
     assert [child.name for child in manifest.parent.iterdir()] == ["corpus.json"]
 
 
 def test_pull_replaces_the_previous_manifest(tmp_path: Path) -> None:
     manifest = tmp_path / "corpora" / "seeds" / "corpus.json"
     manifest.parent.mkdir(parents=True)
-    manifest.write_text("previous")
+    manifest.write_text("previous", encoding="utf-8")
     handle, _ = _server()
 
     _pull(tmp_path, handle)
 
-    assert json.loads(manifest.read_text()) == _manifest()
+    assert json.loads(manifest.read_text(encoding="utf-8")) == _manifest()
     assert [child.name for child in manifest.parent.iterdir()] == ["corpus.json"]
 
 
@@ -307,7 +307,7 @@ def _data_root(root: Path, document: dict[str, Any] | None = None) -> None:
     document = _manifest() if document is None else document
     manifest = manifest_path(root, document["model"]["id"], document["tag"])
     manifest.parent.mkdir(parents=True, exist_ok=True)
-    manifest.write_text(json.dumps(document))
+    manifest.write_text(json.dumps(document), encoding="utf-8")
 
 
 def _receiver(*, model: str = "seeds"):
@@ -387,7 +387,7 @@ def test_model_and_tag_scopes_roundtrip_independently(tmp_path: Path) -> None:
         )
         assert (report.model, report.tag) == (model, tag)
         path = manifest_path(tmp_path, model, tag)
-        assert json.loads(path.read_text()) == document
+        assert json.loads(path.read_text(encoding="utf-8")) == document
         assert push_corpus(
             *args,
             model,
@@ -408,7 +408,7 @@ def test_transfer_rejects_a_mismatched_manifest_scope(tmp_path: Path, model, tag
     path = manifest_path(tmp_path, "seeds")
     assert not path.exists()
     path.parent.mkdir(parents=True)
-    path.write_text(json.dumps(document))
+    path.write_text(json.dumps(document), encoding="utf-8")
     handle, requests = _receiver()
     with pytest.raises(CorpusTransferError, match="another"):
         _push(tmp_path, handle)

@@ -30,7 +30,9 @@ def prepare_local_training(claim: TrainingClaim, root: Path) -> None:
             )
         source = attempt_directory(root.parent, claim.run_id, checkpoint.attempt)
         try:
-            saved = json.loads((source / LOCAL_TRAINING_IDENTITY).read_text())
+            saved = json.loads(
+                (source / LOCAL_TRAINING_IDENTITY).read_text(encoding="utf-8")
+            )
             if saved != identity:
                 raise ValueError(
                     "Local checkpoint identity differs from this training run"
@@ -43,7 +45,7 @@ def prepare_local_training(claim: TrainingClaim, root: Path) -> None:
                 journal = [
                     json.loads(line)
                     for line in (source / "run" / EPOCH_JOURNAL)
-                    .read_text()
+                    .read_text(encoding="utf-8")
                     .splitlines()
                 ]
                 if not journal or journal[-1]["epoch"] < checkpoint.epoch:

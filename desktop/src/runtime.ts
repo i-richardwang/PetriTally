@@ -31,10 +31,10 @@ export class Runtime {
   }
 
   get seedctl(): string {
-    return path.join(this.directory, "bin", entryPoint);
+    return path.join(this.#directory, "bin", entryPoint);
   }
 
-  get directory(): string {
+  get #directory(): string {
     if (this.#active === null) throw new Error("No Worker runtime is active");
     return path.join(this.#root, "releases", this.#active);
   }

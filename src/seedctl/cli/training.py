@@ -20,7 +20,7 @@ from seedctl.training.recipe import TrainingRecipe
 
 
 def _run(args: argparse.Namespace) -> int:
-    spec = json.loads(Path(args.spec).read_text())
+    spec = json.loads(Path(args.spec).read_text(encoding="utf-8"))
     required = {"model", "recipe"}
     allowed = required | ({"tag"} if args.training_command == "local" else {"tagIds"})
     if not isinstance(spec, dict) or not required <= spec.keys() <= allowed:
@@ -56,13 +56,16 @@ def _run(args: argparse.Namespace) -> int:
             raise ValueError(
                 "Training output exists; use --resume to continue its fixed inputs"
             )
-        if not input_path.is_file() or input_path.read_text() != identity_text:
+        if (
+            not input_path.is_file()
+            or input_path.read_text(encoding="utf-8") != identity_text
+        ):
             raise ValueError("Resume inputs differ from the saved recipe or corpus")
     else:
         if args.resume:
             raise ValueError("Cannot resume a missing training directory")
         output.mkdir(parents=True)
-        input_path.write_text(identity_text)
+        input_path.write_text(identity_text, encoding="utf-8")
     dataset = prepare_yolo_dataset(
         manifest.annotated,
         manifest.classes,
@@ -70,7 +73,9 @@ def _run(args: argparse.Namespace) -> int:
         output / "dataset",
         area=manifest.area,
     )
-    exported = json.loads(dataset.with_name("manifest.json").read_text())
+    exported = json.loads(
+        dataset.with_name("manifest.json").read_text(encoding="utf-8")
+    )
     fingerprint = hashlib.sha256(
         json.dumps(
             {"input": identity, "export": exported},
@@ -90,7 +95,10 @@ def _run(args: argparse.Namespace) -> int:
     record_path = output / "record.json"
     record = {"recipe": spec["recipe"], "corpus": provenance["corpus"]}
     if record_path.exists():
-        saved = outbound("training-record-spec", json.loads(record_path.read_text()))
+        saved = outbound(
+            "training-record-spec",
+            json.loads(record_path.read_text(encoding="utf-8")),
+        )
         run_id = saved["runId"]
         if saved != {"runId": run_id, **record}:
             raise ValueError("Training record differs from the frozen inputs")
@@ -137,7 +145,7 @@ def _import_history(args: argparse.Namespace) -> int:
             raise ValueError("--selected-epoch requires --version")
         target = {"kind": "record", "runId": args.run_id}
         if args.spec:
-            spec = json.loads(args.spec.read_text())
+            spec = json.loads(args.spec.read_text(encoding="utf-8"))
             if not isinstance(spec, dict):
                 raise ValueError("Training spec must be an object")
             if args.run_id and spec.get("runId", args.run_id) != args.run_id:

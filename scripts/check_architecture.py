@@ -155,7 +155,7 @@ def main() -> int:
         module = ".".join(parts[:-1] if parts[-1] == "__init__" else parts)
         if file.name == "__init__.py":
             packages.add(module)
-        sources[module] = file.read_text()
+        sources[module] = file.read_text(encoding="utf-8")
     errors = check_architecture(sources, packages)
     if errors:
         print("\n".join(errors))

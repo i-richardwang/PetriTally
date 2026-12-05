@@ -53,7 +53,7 @@ def main() -> None:
         "requirements": requirements,
     }
     temporary = output / ".runtime.json"
-    temporary.write_text(json.dumps(description, indent=2) + "\n")
+    temporary.write_text(json.dumps(description, indent=2) + "\n", encoding="utf-8")
     temporary.replace(output / "runtime.json")
 
 
