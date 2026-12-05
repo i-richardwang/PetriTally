@@ -11,49 +11,39 @@ import {
   tagSelectionSchema,
 } from "../domain/corpus/schema";
 import { modelRefSchema } from "../domain/models/schema";
-import {
-  addModelSamples,
-  createModelTag,
-  deleteModelTag,
-  importCorpus,
-  listModelTags,
-  removeModelSamples,
-  renameModelTag,
-  setSampleSplit,
-  tagModelSamples,
-} from "../server/corpus/public";
+import * as corpus from "../server/corpus/public";
 import { requireAccount } from "./access";
 export const getModelTags = createServerFn({ method: "GET" })
   .validator(modelRefSchema)
-  .handler(({ data }) => listModelTags(data.model));
+  .handler(({ data }) => corpus.listModelTags(data.model));
 export const importCorpusManifest = createServerFn({ method: "POST" })
   .validator(corpusManifestSchema)
   .handler(async ({ data }) =>
-    importCorpus(data, false, (await requireAccount()).id),
+    corpus.importCorpus(data, false, (await requireAccount()).id),
   );
-export const addModelSamplesAction = createServerFn({ method: "POST" })
+export const addModelSamples = createServerFn({ method: "POST" })
   .validator(addSamplesSchema)
   .handler(async ({ data }) =>
-    addModelSamples(data, undefined, (await requireAccount()).id),
+    corpus.addModelSamples(data, undefined, (await requireAccount()).id),
   );
-export const removeModelSamplesAction = createServerFn({ method: "POST" })
+export const removeModelSamples = createServerFn({ method: "POST" })
   .validator(sampleSelectionSchema)
-  .handler(({ data }) => removeModelSamples(data));
-export const setSampleSplitAction = createServerFn({ method: "POST" })
+  .handler(({ data }) => corpus.removeModelSamples(data));
+export const setSampleSplit = createServerFn({ method: "POST" })
   .validator(splitSchema)
-  .handler(({ data }) => setSampleSplit(data));
-export const createModelTagAction = createServerFn({ method: "POST" })
+  .handler(({ data }) => corpus.setSampleSplit(data));
+export const createModelTag = createServerFn({ method: "POST" })
   .validator(createTagSchema)
-  .handler(({ data }) => createModelTag(data));
-export const renameModelTagAction = createServerFn({ method: "POST" })
+  .handler(({ data }) => corpus.createModelTag(data));
+export const renameModelTag = createServerFn({ method: "POST" })
   .validator(renameTagSchema)
-  .handler(({ data }) => renameModelTag(data));
-export const deleteModelTagAction = createServerFn({ method: "POST" })
+  .handler(({ data }) => corpus.renameModelTag(data));
+export const deleteModelTag = createServerFn({ method: "POST" })
   .validator(tagRefSchema)
-  .handler(({ data }) => deleteModelTag(data));
-export const attachTagAction = createServerFn({ method: "POST" })
+  .handler(({ data }) => corpus.deleteModelTag(data));
+export const attachTag = createServerFn({ method: "POST" })
   .validator(tagSelectionSchema)
-  .handler(({ data }) => tagModelSamples(data, true));
-export const detachTagAction = createServerFn({ method: "POST" })
+  .handler(({ data }) => corpus.tagModelSamples(data, true));
+export const detachTag = createServerFn({ method: "POST" })
   .validator(tagSelectionSchema)
-  .handler(({ data }) => tagModelSamples(data, false));
+  .handler(({ data }) => corpus.tagModelSamples(data, false));

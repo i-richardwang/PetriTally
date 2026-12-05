@@ -12,6 +12,7 @@ import { tagNameSchema } from "../../../domain/corpus/schema";
 import { resourceIdSchema } from "../../../domain/identifiers/schema";
 import { ModelNotFoundError } from "../../../domain/models/errors";
 import { importCorpus, readCorpusManifest } from "../../corpus/public";
+import { httpFailure } from "./failure";
 import { exactLengthBody, uploadFailure } from "./upload-body";
 
 async function manifestBody(request: Request): Promise<unknown | Response> {
@@ -29,12 +30,12 @@ export async function serveCorpusManifest(
   tag: string | null = null,
 ): Promise<Response> {
   if (!resourceIdSchema.safeParse(model).success)
-    return new Response("Not found", { status: 404 });
+    return httpFailure("Not found", 404);
   const scope = tagNameSchema.nullable().safeParse(tag);
   if (!scope.success) return uploadFailure("Invalid tag name", 400);
   try {
     const manifest = await readCorpusManifest(model, scope.data ?? undefined);
-    if (!manifest) return new Response("Not found", { status: 404 });
+    if (!manifest) return httpFailure("Not found", 404);
     return new Response(encodeCorpusManifest(manifest), {
       headers: { "content-type": "application/json" },
     });
@@ -52,7 +53,7 @@ export async function serveCorpusImport(
   actor?: string,
 ): Promise<Response> {
   if (!resourceIdSchema.safeParse(model).success)
-    return new Response("Not found", { status: 404 });
+    return httpFailure("Not found", 404);
   const body = await manifestBody(request);
   if (body instanceof Response) return body;
   const parsed = corpusManifestSchema.safeParse(body);

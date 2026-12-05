@@ -12,7 +12,7 @@ const manifest = {
   id: "ab12",
   filename: "seedctl-1.0.0-py3-none-any.whl",
   digest: "wheel",
-  hostProtocol: 1,
+  hostProtocol: 2,
   python: "3.13.14",
   requirements: "pillow==12.3.0\n",
 };
@@ -23,7 +23,7 @@ const { signal } = new AbortController();
 async function recordingUv(
   directory: string,
   code: number,
-  hostProtocol = 1,
+  hostProtocol = 2,
 ): Promise<string> {
   const uv = path.join(directory, "uv");
   await writeFile(
@@ -36,15 +36,14 @@ test -f requirements.txt
 mkdir -p "$UV_TOOL_BIN_DIR" "$UV_TOOL_DIR/seedctl/Scripts"
 cat > "$UV_TOOL_BIN_DIR/seedctl" <<'SCRIPT'
 #!/bin/sh
-echo '{"hostProtocol":${hostProtocol}}'
-echo 'runtime diagnostic' >&2
+if [ "$2" = probe-device ]; then
+  echo "$2" >> "${directory}/verification"
+  cat "${directory}/device.json"
+else
+  echo '{"hostProtocol":${hostProtocol}}'
+fi
 SCRIPT
-cat > "$UV_TOOL_DIR/seedctl/Scripts/python.exe" <<'SCRIPT'
-#!/bin/sh
-echo "$2" >> "${directory}/verification"
-cat "${directory}/device.json"
-SCRIPT
-chmod +x "$UV_TOOL_BIN_DIR/seedctl" "$UV_TOOL_DIR/seedctl/Scripts/python.exe"
+chmod +x "$UV_TOOL_BIN_DIR/seedctl"
 echo "no such package" >&2
 exit ${code}
 `,
@@ -87,7 +86,7 @@ test.each([
   { code: 2, hostProtocol: 1, error: "no such package" },
   {
     code: 0,
-    hostProtocol: 2,
+    hostProtocol: 1,
     error: "does not implement the declared host protocol",
   },
 ])(
@@ -164,6 +163,6 @@ test("a launch verifies its device once and an installed runtime skips the downl
     expect(await runtime.prepare(target, content, signal)).toEqual(device);
   }
   expect(await readFile(path.join(directory, "verification"), "utf8")).toBe(
-    "verify-cuda\nverify-cuda\n",
+    "probe-device\nprobe-device\n",
   );
 });

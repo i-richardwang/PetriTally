@@ -183,6 +183,13 @@
       "when": 1796454069710,
       "tag": "0025_unified_yolo_training_and_provenance",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796457362495,
+      "tag": "0026_scoped_api_and_mcp_unification",
+      "breakpoints": true
     }
   ]
 }

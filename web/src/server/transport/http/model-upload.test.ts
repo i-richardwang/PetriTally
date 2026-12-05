@@ -8,7 +8,7 @@ import { readCurrentVersionId } from "../../models/registry";
 import { apiKeyHeaders, signInAs } from "../../testing/auth";
 import { modernRequest, rpcMessage } from "../../testing/mcp";
 import { trainingBundle } from "../../testing/model-bundle";
-import { serveExperimentsMcp } from "../mcp/experiments";
+import { serveMcp } from "../mcp/server";
 import { serveAgentOperationCall } from "./agent";
 import { serveModelWeightsUpload } from "./model-upload";
 
@@ -21,7 +21,7 @@ test("HTTP uploads and MCP registration share a candidate without creating train
   const { user } = await signInAs("member");
   const key = await issueApiKey(user.id, {
     name: "Model delivery",
-    scopes: ["experiments"],
+    scopes: ["models"],
     expiresInDays: null,
   });
   const headers = apiKeyHeaders(key.secret);
@@ -77,9 +77,9 @@ test("HTTP uploads and MCP registration share a candidate without creating train
     }),
   );
   expect(uploaded.status).toBe(200);
-  const response = await serveExperimentsMcp(
+  const response = await serveMcp(
     modernRequest(
-      `${process.env.BETTER_AUTH_URL}/api/experiments/mcp`,
+      `${process.env.BETTER_AUTH_URL}/api/mcp`,
       "tools/call",
       {
         name: "register-model-upload",
@@ -117,7 +117,7 @@ test("model upload admission and missing uploads use the agent error document", 
   const { user } = await signInAs("member");
   const key = await issueApiKey(user.id, {
     name: "Upload failures",
-    scopes: ["experiments"],
+    scopes: ["models"],
     expiresInDays: null,
   });
   const headers = apiKeyHeaders(key.secret);

@@ -1,11 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { z } from "zod";
 
 import { inferenceTargetSchema } from "../domain/inference/assignments";
 import { inferenceFailureSchema } from "../domain/inference/tasks";
-import { attemptClaimSchema } from "../domain/workers/schema";
 import { failInferenceTask } from "../server/inference/public";
 import {
-  parseWorkerSessionJson,
+  parseAttemptOwner,
+  parseWorkerJson,
   parseWorkerValue,
   workerErrorResponse,
 } from "../server/transport/http/worker";
@@ -22,12 +23,12 @@ export const Route = createFileRoute(
             inferenceTargetSchema,
             "Inference target",
           );
-          const { failure, ...owner } = await parseWorkerSessionJson(
+          const owner = parseAttemptOwner(request, context.workerId);
+          const { failure } = await parseWorkerJson(
             request,
-            attemptClaimSchema.extend({
+            z.strictObject({
               failure: inferenceFailureSchema,
             }),
-            context.workerId,
           );
           await failInferenceTask(target, failure, owner);
           return Response.json({});

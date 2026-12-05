@@ -27,7 +27,7 @@ describe("agent HTTP surface", () => {
       operations: { name: string }[];
     };
     expect(described.call).toContain("/api/agent/");
-    expect(described.upload).toContain("/api/agent/images");
+    expect(described.upload).toContain("/api/images");
     expect(described.operations.map(({ name }) => name)).toEqual([
       ...agentOperations.keys(),
     ]);
@@ -52,6 +52,23 @@ describe("agent HTTP surface", () => {
       new Request("http://workbench/api/agent/operations", { headers }),
     );
     expect(described.status).toBe(200);
+    const catalog = await described.json();
+    expect(
+      catalog.operations.every((op: { scopes: string[] }) =>
+        op.scopes.includes("experiments"),
+      ),
+    ).toBe(true);
+    expect(
+      (
+        await serveAgentOperationCall(
+          "list-models",
+          new Request("http://workbench/api/agent/list-models", {
+            method: "POST",
+            headers,
+          }),
+        )
+      ).status,
+    ).toBe(401);
 
     const called = await serveAgentOperationCall(
       "list-experiments",

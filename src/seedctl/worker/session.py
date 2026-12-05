@@ -11,8 +11,10 @@ from uuid import uuid4
 import httpx
 
 from seedctl.contracts.identifiers import WORKER_DEVICE
+from seedctl.contracts.protocol import WORKER_ATTEMPT_HEADER, WORKER_SESSION_HEADER
 from seedctl.detectors.contract import RuntimeDescriptor
 from seedctl.detectors.ultralytics.detector import ultralytics_runtime_descriptor
+from seedctl.io.http import error_message, require_success
 from seedctl.worker.connection import (
     WorkerConnection,
     WorkerHttpClient,
@@ -63,13 +65,8 @@ class WorkerSession:
             ultralytics_runtime_descriptor(),
         )
 
-    @property
-    def identity(self) -> dict[str, str]:
-        return {"sessionId": self.session_id}
-
     def heartbeat(self) -> dict[str, object]:
         return {
-            **self.identity,
             "startedAt": self.started_at,
             "runtime": self.runtime.to_dict(),
         }
@@ -88,10 +85,10 @@ class WorkerClient(WorkerHttpClient):
             connection,
             transport=transport,
         )
+        self._client.headers[WORKER_SESSION_HEADER] = session.session_id
 
-    @property
-    def identity(self) -> dict[str, str]:
-        return self.session.identity
+    def lease_headers(self, attempt: int) -> dict[str, str]:
+        return {WORKER_ATTEMPT_HEADER: str(attempt)}
 
     def heartbeat(self, *, deadline: float | None = None) -> None:
         response = self.request(
@@ -105,8 +102,8 @@ class WorkerClient(WorkerHttpClient):
     @staticmethod
     def require_current_session(response: httpx.Response) -> None:
         if response.status_code == 409:
-            raise LeaseLostError(response.text)
-        response.raise_for_status()
+            raise LeaseLostError(error_message(response))
+        require_success(response)
 
 
 @contextmanager

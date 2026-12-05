@@ -15,7 +15,11 @@ describe("parseHttpJson", () => {
   test("rejects malformed success and structured server failures", () => {
     expect(() => parseHttpJson('{"value":"3"}', 200, responseSchema)).toThrow();
     expect(() =>
-      parseHttpJson('{"error":"observation rejected"}', 422, responseSchema),
+      parseHttpJson(
+        '{"error":{"code":"invalid_request","message":"observation rejected"}}',
+        422,
+        responseSchema,
+      ),
     ).toThrow("observation rejected");
   });
 });

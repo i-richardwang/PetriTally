@@ -164,7 +164,7 @@ describe("agent operations", () => {
       await executeAgentOperation(
         "create-experiment",
         {
-          modelId: version.modelId,
+          model: version.modelId,
           name: "Agent entry",
           inoculatedOn: "2026-08-01",
           treatments: [{ name: "T1", replicates: 2 }],
@@ -224,7 +224,7 @@ describe("agent operations", () => {
       await executeAgentOperation(
         "create-experiment",
         {
-          modelId: version.modelId,
+          model: version.modelId,
           name: "Culture events",
           inoculatedOn: "2026-08-01",
           treatments: [{ name: "T1", replicates: 3 }],
@@ -352,7 +352,7 @@ describe("agent operations", () => {
       await executeAgentOperation(
         "create-experiment",
         {
-          modelId: version.modelId,
+          model: version.modelId,
           name: "Counted at the bench",
           inoculatedOn: "2026-08-01",
           treatments: [{ name: "T1", replicates: 2 }],
@@ -492,7 +492,7 @@ describe("agent operations", () => {
       await executeAgentOperation(
         "create-experiment",
         {
-          modelId: "seed-detector",
+          model: "seed-detector",
           name: "Moved units",
           inoculatedOn: "2026-08-01",
           treatments: [
@@ -528,7 +528,7 @@ describe("agent operations", () => {
       await executeAgentOperation(
         "create-experiment",
         {
-          modelId: "seed-detector",
+          model: "seed-detector",
           name: "Paged sheet",
           inoculatedOn: "2026-08-01",
           treatments: [
@@ -600,7 +600,7 @@ describe("agent operations", () => {
       await executeAgentOperation(
         "create-experiment",
         {
-          modelId: version.modelId,
+          model: version.modelId,
           name: "Agent unclear",
           inoculatedOn: "2026-08-01",
           treatments: [{ name: "T1", replicates: 2 }],
@@ -736,30 +736,30 @@ describe("agent operations", () => {
         ),
       );
     const tag = (await invoke("create-model-tag", {
-      name: "Seedlings",
+      tagName: "Seedlings",
     })) as ModelTag;
     expect(
-      await invoke("add-model-samples", { images, tags: [tag.id] }),
+      await invoke("add-model-samples", { images, tagIds: [tag.id] }),
     ).toEqual({ added: 3, existing: 0 });
     expect(await invoke("add-model-samples", { images })).toEqual({
       added: 0,
       existing: 3,
     });
-    const samples = (await invoke("list-model-samples", { tag: tag.id })) as {
+    const samples = (await invoke("list-model-samples", { tagId: tag.id })) as {
       digest: string;
       confirmed: boolean;
     }[];
     expect(samples.filter((s) => s.confirmed)).toHaveLength(1);
     const digests = samples.map((s) => s.digest);
     await invoke("set-sample-split", { digest: digests[0], split: "val" });
-    await invoke("untag-model-samples", { tag: tag.id, digests });
-    expect(await invoke("list-model-samples", { tag: tag.id })).toEqual([]);
-    await invoke("tag-model-samples", { tag: tag.id, digests });
-    await invoke("rename-model-tag", { tag: tag.id, name: "Winter" });
+    await invoke("untag-model-samples", { tagId: tag.id, digests });
+    expect(await invoke("list-model-samples", { tagId: tag.id })).toEqual([]);
+    await invoke("tag-model-samples", { tagId: tag.id, digests });
+    await invoke("rename-model-tag", { tagId: tag.id, tagName: "Winter" });
     expect(await invoke("list-model-tags", {})).toEqual([
       { id: tag.id, name: "Winter" },
     ]);
-    await invoke("delete-model-tag", { tag: tag.id });
+    await invoke("delete-model-tag", { tagId: tag.id });
     expect(await invoke("list-model-samples", {})).toHaveLength(3);
     expect(await invoke("remove-model-samples", { digests })).toEqual({
       removed: 3,

@@ -1,14 +1,14 @@
 # AI annotation
 
-`/api/annotation/mcp` is a dedicated MCP server for visual box annotation, isolated from `/api/experiments/mcp` ([Agent API](agent-api.md)). SeedBuddy supplies queued images, regional crops, validation, and changeset review; the connected vision agent supplies box predictions.
+The `annotation` scope on [the MCP endpoint](agent-api.md) enables visual box annotation. SeedBuddy supplies queued images, regional crops, validation, and changeset review; the connected vision agent supplies box predictions.
 
 ## Authorization
 
-Authenticate via OAuth 2.1 (audience `<BETTER_AUTH_URL>/api/annotation/mcp`, metadata at `/.well-known/oauth-protected-resource/api/annotation/mcp`) or an `Image annotation` API key. Strictly isolated from `/api/experiments/mcp`.
+Authenticate via OAuth 2.1 (audience `<BETTER_AUTH_URL>/api/mcp`, metadata at `/.well-known/oauth-protected-resource/api/mcp`) or an `Image annotation` API key. Request the `annotation` scope.
 
 ```bash
-claude mcp add --transport http seedbuddy-annotation 'https://<workbench>/api/annotation/mcp'
-codex mcp add seedbuddy-annotation --url 'https://<workbench>/api/annotation/mcp'
+claude mcp add --transport http seedbuddy-annotation 'https://<workbench>/api/mcp'
+codex mcp add seedbuddy-annotation --url 'https://<workbench>/api/mcp'
 ```
 
 ## Workflows
@@ -22,7 +22,7 @@ The image workbench has three annotation layers.
 [Experiment readings](readings.md#precedence) use manual tallies, confirmed annotations, and current-version detections in that order. New training snapshots include confirmed annotations.
 
 1. **Tiled sweep** (initial full-area coverage or explicit redraws): `annotation-start` → loop `annotation-next` / `annotation-context` / `annotation-view` / `annotation-preview` / `annotation-submit`.
-   - At most one active run per `(digest, modelId)`; settings and coverage freeze at run start. Accepted regions persist durably across conversations; completing the final region submits a changeset anchored to the starting revision.
+   - At most one active run per `(digest, model)`; settings and coverage freeze at run start. Accepted regions persist durably across conversations; completing the final region submits a changeset anchored to the starting revision.
    - Coordinates in `annotation-preview` are `[ymin, xmin, ymax, xmax]` normalized `0–1000` relative to `CLEAN`.
 2. **Local calibration** (targeted fixes): `annotation-inspect` + `changeset-create` / `changeset-append` / `changeset-submit`.
    - Uses native-resolution crops and original-image pixel coordinates `{ x, y, width, height }`.

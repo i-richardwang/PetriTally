@@ -96,16 +96,22 @@ export async function revokeApiKey(user: string, id: string): Promise<void> {
 
 export async function apiKeyPrincipal(
   request: Request,
-  scope: ApiScope,
+  ...required: ApiScope[]
 ): Promise<Principal | null> {
   const secret = bearerToken(request);
   if (!secret) return null;
   const verdict = await (
     await auth()
   ).api.verifyApiKey({
-    body: { key: secret, permissions: scopePermissions([scope]) },
+    body: { key: secret },
   });
   if (!verdict.valid || !verdict.key) return null;
+  const scopes = permissionScopes(parsePermissions(verdict.key.permissions));
+  if (
+    !scopes.length ||
+    (required.length && !required.some((scope) => scopes.includes(scope)))
+  )
+    return null;
   const [owner] = await (
     await database()
   )
@@ -113,6 +119,6 @@ export async function apiKeyPrincipal(
     .from(users)
     .where(eq(users.id, verdict.key.referenceId));
   return owner && !owner.banned
-    ? { user: owner.id, client: verdict.key.id }
+    ? { user: owner.id, client: verdict.key.id, scopes }
     : null;
 }

@@ -1,5 +1,6 @@
 export { pendingImageStats } from "../infra/db/pending-annotations";
 export { revertChangeset, submitChangeset } from "./adoption";
+export { adoptClearSuggestions } from "./bulk-review";
 export {
   annotationImageName,
   changesetDetail,
@@ -18,7 +19,6 @@ export {
   storeAnnotation,
 } from "./documents";
 export {
-  adoptClearImageSuggestions,
   confirmImageScan,
   decideImageSuggestions,
   rejectImageScan,

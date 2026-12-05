@@ -36,6 +36,7 @@ const historyFields = {
 };
 export const trainingOperations = [
   query({
+    scopes: ["models"],
     name: "list-training-workers",
     description:
       "List shared Workers and the caller's personal Workers with online status.",
@@ -50,21 +51,23 @@ export const trainingOperations = [
     handler: (_input, user) => listTrainingWorkerOverviews(user),
   }),
   command({
+    scopes: ["models"],
     transaction: "service",
     name: "start-training-run",
     description:
       "Freeze confirmed corpus samples in the optional tag scope and queue a training run on any shared Worker or an eligible `targetWorkerId` from `list-training-workers`. Returns immediately with the run ID.",
     destructive: false,
     input: modelRefSchema.extend({
-      tags: z.array(z.uuid()).optional(),
+      tagIds: z.array(z.uuid()).optional(),
       recipe: trainingRecipeSchema,
       targetWorkerId: resourceIdSchema.nullable(),
     }),
     output: trainingRunSchema,
-    handler: ({ model, tags, recipe, targetWorkerId }, user) =>
-      createTrainingRun(model, { tagIds: tags, recipe, targetWorkerId }, user),
+    handler: ({ model, tagIds, recipe, targetWorkerId }, user) =>
+      createTrainingRun(model, { tagIds, recipe, targetWorkerId }, user),
   }),
   command({
+    scopes: ["models"],
     transaction: "operation",
     name: "import-training-record",
     description:
@@ -75,6 +78,7 @@ export const trainingOperations = [
     handler: (input, db) => importTrainingRecord(input, db),
   }),
   query({
+    scopes: ["models"],
     name: "get-training-run",
     description:
       "Read training state, current execution identity and epoch metrics",
@@ -94,6 +98,7 @@ export const trainingOperations = [
     },
   }),
   query({
+    scopes: ["models"],
     name: "list-training-runs",
     description: "List up to 100 recent training runs for a model",
     input: modelRefSchema,
@@ -103,6 +108,7 @@ export const trainingOperations = [
     handler: ({ model }) => listModelTrainingRuns(model),
   }),
   command({
+    scopes: ["models"],
     transaction: "service",
     name: "control-training-run",
     description:

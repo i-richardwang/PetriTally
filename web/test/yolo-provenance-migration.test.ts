@@ -13,7 +13,7 @@ async function verifyUpgrade(url: string, populated: boolean) {
   const connection = await connect(url);
   const db = connection.db;
   const run = async (text: string) => db.execute(sql.raw(text));
-  const migration = journal.entries.at(-1)!;
+  const migration = journal.entries[25]!;
   const image = "a".repeat(64),
     future = "b".repeat(64),
     digest = "d".repeat(64);
@@ -39,7 +39,7 @@ async function verifyUpgrade(url: string, populated: boolean) {
   };
   const recipe = YOLO26N_WHOLE_RECIPE;
   try {
-    for (const { tag } of journal.entries.slice(0, -1))
+    for (const { tag } of journal.entries.slice(0, migration.idx))
       for (const statement of (
         await Bun.file(`drizzle/${tag}.sql`).text()
       ).split("--> statement-breakpoint"))

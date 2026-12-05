@@ -1,4 +1,4 @@
-import type { McpServerName } from "../../domain/auth/integrations";
+import type { ApiScope } from "../../domain/auth/integrations";
 import {
   type UserAccount,
   type UserRole,
@@ -73,12 +73,12 @@ export async function authorizeMcpClient(
   session: Headers,
   {
     name = "Test MCP client",
-    server = "experiments",
+    scope = "experiments",
     clientId: registered,
     dpop,
   }: {
     name?: string;
-    server?: McpServerName;
+    scope?: ApiScope;
     clientId?: string;
     dpop?: DpopKey;
   } = {},
@@ -94,9 +94,10 @@ export async function authorizeMcpClient(
       await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)),
     ),
   );
-  const resource = deploymentEndpoint().mcpResources[server];
+  const resource = deploymentEndpoint().mcpResource;
   const authorize = await fetch(
     `${base}/oauth2/authorize?${new URLSearchParams({
+      scope: `${scope} offline_access`,
       response_type: "code",
       client_id: clientId,
       redirect_uri: redirectUri,
@@ -192,7 +193,7 @@ export async function agentHeaders(): Promise<Headers> {
     (
       await issueApiKey(user.id, {
         name: "Agent test",
-        scopes: ["experiments"],
+        scopes: ["experiments", "models"],
         expiresInDays: null,
       })
     ).secret,

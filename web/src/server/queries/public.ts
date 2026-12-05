@@ -15,6 +15,12 @@ export { modelDetail } from "./model-detail";
 export { modelOptions } from "./model-options";
 export { pendingAnnotationsDetail } from "./pending-annotations-detail";
 export { photoSlotsDetail } from "./photo-slots-detail";
+export {
+  annotationHistory,
+  annotationRevision,
+  changesetForReview,
+  changesetList,
+} from "./review";
 export { listModelTrainingRuns, readTrainingHistory } from "./training-history";
 export { trainingRecordDetail } from "./training-record-detail";
 export { unitRowOverview } from "./unit-row-overview";

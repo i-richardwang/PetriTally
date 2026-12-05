@@ -114,10 +114,9 @@ def test_worker_claims_only_one_task_and_fences_its_result():
         assert runner.run_once(threading.Event())
         assert len(server.assignments) == 1
         assert [r.method for r in server.calls] == ["POST", "PUT"]
-        assert dict(server.calls[-1].url.params) == {
-            "sessionId": "test-session",
-            "attempt": "3",
-        }
+        assert not server.calls[-1].url.params
+        assert server.calls[-1].headers["SeedBuddy-Worker-Session"] == "test-session"
+        assert server.calls[-1].headers["SeedBuddy-Attempt"] == "3"
         assert process.closed == 0
         assert runner.run_once(threading.Event())
         assert len(server.assignments) == 0
@@ -140,8 +139,6 @@ def test_execution_errors_are_attempt_failures_not_detection_results():
         request = server.calls[-1]
         assert request.url.path.endswith("/fail")
         assert json.loads(request.read()) == {
-            "sessionId": "test-session",
-            "attempt": 3,
             "failure": {"code": "execution", "message": "GPU error"},
         }
         assert process.closed == 1

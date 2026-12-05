@@ -19,7 +19,7 @@ test("a workbench ships the one seedctl wheel its package folder holds", async (
   const description = {
     filename,
     digest: contentDigest(content),
-    hostProtocol: 1,
+    hostProtocol: 2,
     python: "3.13.14",
     requirements: "pillow==12.3.0\n",
   };

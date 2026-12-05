@@ -1,7 +1,7 @@
 import type { JWTPayload } from "better-auth";
 import { and, eq, gt } from "drizzle-orm";
 
-import type { Principal } from "../../domain/auth/integrations";
+import { API_SCOPES, type Principal } from "../../domain/auth/integrations";
 import { database, operationTime } from "../infra/db/client";
 import {
   oauthClients,
@@ -58,5 +58,9 @@ export async function mcpClientPrincipal(
         gt(sessions.expiresAt, await operationTime(db)),
       ),
     );
-  return session ? { user: userId, client: clientId } : null;
+  const granted = stringClaim(claims, "scope")?.split(" ") ?? [];
+  const scopes = API_SCOPES.filter((scope) => granted.includes(scope));
+  return session && scopes.length
+    ? { user: userId, client: clientId, scopes }
+    : null;
 }

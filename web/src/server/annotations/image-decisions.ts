@@ -364,6 +364,7 @@ export async function adoptClearImageSuggestions(
     await lockImage(ref.digest, db);
     let current = await canonical(ref, db);
     let pending = await pendingImageOps(ref, db);
+    let accepted = 0;
     const [scan] = await pendingImageScans(ref, db);
     const { classes } = await requireModel(ref.modelId, db);
     const clear = (row: PendingOp) =>
@@ -404,12 +405,13 @@ export async function adoptClearImageSuggestions(
             actor,
             db,
           );
+          accepted += rows.length || 1;
           current = await canonical(ref, db);
           pending = await pendingImageOps(ref, db);
         }
       }
     }
-    await applyPatches(
+    accepted += await applyPatches(
       ref,
       current,
       pending,
@@ -419,6 +421,11 @@ export async function adoptClearImageSuggestions(
       "protected",
     );
     await refreshImagePendingConflicts(ref, db);
-    return pendingOutcome(ref, db);
+    const outcome = await pendingOutcome(ref, db);
+    return {
+      ...outcome,
+      accepted,
+      skipped: outcome.remaining || Number(outcome.hasPendingScan),
+    };
   });
 }

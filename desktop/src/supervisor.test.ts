@@ -14,7 +14,7 @@ const manifest: WorkerPackage = {
   id: "new",
   filename: "seedctl.whl",
   digest: "wheel",
-  hostProtocol: 1,
+  hostProtocol: 2,
   python: "3.13.14",
   requirements: "pillow==12.3.0\n",
 };

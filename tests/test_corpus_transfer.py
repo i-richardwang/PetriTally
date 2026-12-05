@@ -129,7 +129,7 @@ def _server(
         assert request.headers["Authorization"] == "Bearer secret"
         if request.url.path == f"/api/transfer/models/{document['model']['id']}":
             return httpx.Response(200, json=document)
-        digest = request.url.path.removeprefix("/api/transfer/images/")
+        digest = request.url.path.removeprefix("/api/images/")
         if digest in served:
             return httpx.Response(200, content=served[digest])
         return httpx.Response(404)
@@ -161,8 +161,8 @@ def test_pull_materializes_blobs_and_the_manifest(tmp_path: Path) -> None:
     assert json.loads(manifest.read_text()) == _manifest()
     assert requests == [
         "/api/transfer/models/seeds",
-        f"/api/transfer/images/{DIGEST_A}",
-        f"/api/transfer/images/{DIGEST_B}",
+        f"/api/images/{DIGEST_A}",
+        f"/api/images/{DIGEST_B}",
     ]
     assert sorted(child.name for child in root.iterdir()) == ["blobs", "corpora"]
     annotated = load_corpus_manifest(manifest).annotated
@@ -181,7 +181,7 @@ def test_pull_keeps_blobs_that_verify(tmp_path: Path) -> None:
 
     assert requests == [
         "/api/transfer/models/seeds",
-        f"/api/transfer/images/{DIGEST_B}",
+        f"/api/images/{DIGEST_B}",
     ]
     assert blob_path(tmp_path, DIGEST_B).read_bytes() == IMAGE_B
 
@@ -196,8 +196,8 @@ def test_pull_replaces_a_cached_blob_that_fails_verification(tmp_path: Path) -> 
 
     assert requests == [
         "/api/transfer/models/seeds",
-        f"/api/transfer/images/{DIGEST_A}",
-        f"/api/transfer/images/{DIGEST_B}",
+        f"/api/images/{DIGEST_A}",
+        f"/api/images/{DIGEST_B}",
     ]
     assert corrupted.read_bytes() == IMAGE_A
     assert [child.name for child in corrupted.parent.iterdir()] == [DIGEST_A]
@@ -322,7 +322,7 @@ def _receiver(*, model: str = "seeds"):
             return httpx.Response(201, json={"modelId": model, "tagId": None})
         assert request.method == "PUT"
         assert request.headers["Content-Type"] == "image/avif"
-        digest = request.url.path.removeprefix("/api/transfer/images/")
+        digest = request.url.path.removeprefix("/api/images/")
         assert hashlib.sha256(request.content).hexdigest() == digest
         return httpx.Response(200, json={"digest": digest})
 
@@ -360,7 +360,7 @@ def test_model_and_tag_scopes_roundtrip_independently(tmp_path: Path) -> None:
 
     def handle(request: httpx.Request, store: dict) -> httpx.Response:
         model = request.url.path.removeprefix("/api/transfer/models/")
-        tag = request.url.params.get("tag")
+        tag = request.url.params.get("tagName")
         if request.method == "GET":
             for (owner, name), document in store.items():
                 if model == owner and (
@@ -422,8 +422,8 @@ def test_push_sends_every_blob_and_then_the_manifest(tmp_path: Path) -> None:
     assert _push(tmp_path, handle) == PushReport("seeds", None, 2)
 
     assert [(method, path) for method, path, _ in received] == [
-        ("PUT", f"/api/transfer/images/{DIGEST_A}"),
-        ("PUT", f"/api/transfer/images/{DIGEST_B}"),
+        ("PUT", f"/api/images/{DIGEST_A}"),
+        ("PUT", f"/api/images/{DIGEST_B}"),
         ("PUT", "/api/transfer/models/seeds"),
     ]
     assert received[0][2] == IMAGE_A
@@ -467,7 +467,7 @@ def test_transfer_normalizes_and_validates_tag_names(tmp_path: Path) -> None:
     seen_queries: list[str | None] = []
 
     def handle(request: httpx.Request) -> httpx.Response:
-        seen_queries.append(request.url.params.get("tag"))
+        seen_queries.append(request.url.params.get("tagName"))
         return httpx.Response(200, json=document)
 
     report = pull_corpus(

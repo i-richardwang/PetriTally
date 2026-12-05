@@ -1,11 +1,8 @@
 import { WorkerNameTakenError } from "../../../domain/workers/errors";
 import { workerRefSchema } from "../../../domain/workers/schema";
 import { reenrollPersonalWorker } from "../../workers/public";
+import { httpFailure as refusal } from "./failure";
 import { readSession } from "./session";
-
-function refusal(message: string, status: number): Response {
-  return Response.json({ error: message }, { status });
-}
 
 export async function handlePersonalWorkerEnrollment(
   request: Request,

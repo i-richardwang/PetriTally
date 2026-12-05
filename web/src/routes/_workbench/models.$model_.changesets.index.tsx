@@ -80,7 +80,9 @@ function BatchesPage() {
         : m.ai_accept_clear_description(),
       confirmLabel: m.ai_accept_clear(),
       failure: m.ai_decision_failed(),
-      onConfirm: () => acceptClearSuggestions({ data: { modelId: model.id } }),
+      onConfirm: async () => {
+        await acceptClearSuggestions({ data: { modelId: model.id } });
+      },
     });
   return (
     <Page

@@ -8,7 +8,7 @@ Visual classification and boxing rules live solely in each model's stored annota
 
 ## Route the task
 
-Check each target image with `annotation-find` (never ask for a digest or model ID) and `annotation-read` before dispatching work.
+Check each target image with `find-images` (never ask for a digest or model ID) and `annotation-read` before dispatching work.
 
 1. **Initial full-area annotation (unannotated or incomplete coverage)**:
    - Continue any authorized in-progress run before starting new images.

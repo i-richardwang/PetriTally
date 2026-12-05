@@ -8,13 +8,14 @@ import {
 import { resourceIdSchema } from "../domain/identifiers/schema";
 import {
   confirmImageScan,
-  listAnnotationRevisions,
   restoreAnnotationRevision,
-  revisionAt,
   storeAnnotation,
 } from "../server/annotations/public";
-import { snapshot } from "../server/infra/db/client";
-import { annotationImage } from "../server/queries/public";
+import {
+  annotationHistory,
+  annotationImage,
+  annotationRevision,
+} from "../server/queries/public";
 import { requireAccount } from "./access";
 export const saveAnnotation = createServerFn({ method: "POST" })
   .validator(
@@ -75,14 +76,14 @@ export const getAnnotationHistory = createServerFn({ method: "GET" })
   .validator(annotationRefSchema)
   .handler(async ({ data }) => {
     await requireAccount();
-    return snapshot((db) => listAnnotationRevisions(data, db));
+    return annotationHistory(data);
   });
 
 export const getAnnotationRevision = createServerFn({ method: "GET" })
   .validator(revisionRequest)
   .handler(async ({ data }) => {
     await requireAccount();
-    return snapshot((db) => revisionAt(data, data.revisionId, db));
+    return annotationRevision(data, data.revisionId);
   });
 
 export const restoreAnnotation = createServerFn({ method: "POST" })

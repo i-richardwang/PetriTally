@@ -5,38 +5,26 @@ import { annotationRefSchema } from "../domain/annotation/schema";
 import { resourceIdSchema } from "../domain/identifiers/schema";
 import { classNameSchema } from "../domain/models/classes";
 import {
-  adoptClearImageSuggestions,
-  changesetSummaries,
-  changesetTask,
+  adoptClearSuggestions,
   decideImageSuggestions,
-  pendingImageQueue,
   rejectImageScan,
   revertChangeset as revertBatch,
 } from "../server/annotations/public";
-import { snapshot } from "../server/infra/db/client";
-import { requireModel } from "../server/models/public";
+import { changesetForReview, changesetList } from "../server/queries/public";
 import { requireAccount } from "./access";
 
 export const getChangesetList = createServerFn({ method: "GET" })
   .validator(z.strictObject({ modelId: resourceIdSchema }))
   .handler(async ({ data }) => {
     await requireAccount();
-    return snapshot(async (db) => ({
-      model: await requireModel(data.modelId, db),
-      batches: await changesetSummaries(data.modelId, db),
-      images: await pendingImageQueue(data.modelId, db),
-    }));
+    return changesetList(data.modelId);
   });
 
 export const getChangeset = createServerFn({ method: "GET" })
   .validator(z.strictObject({ modelId: resourceIdSchema, id: z.uuid() }))
   .handler(async ({ data }) => {
     await requireAccount();
-    return snapshot(async (db) => {
-      const model = await requireModel(data.modelId, db);
-      const task = await changesetTask(data.modelId, data.id, db);
-      return task ? { model, ...task } : null;
-    });
+    return changesetForReview(data.modelId, data.id);
   });
 
 export const revertChangeset = createServerFn({ method: "POST" })
@@ -88,10 +76,5 @@ export const acceptClearSuggestions = createServerFn({ method: "POST" })
   .validator(z.strictObject({ modelId: resourceIdSchema }))
   .handler(async ({ data }) => {
     const actor = (await requireAccount()).id;
-    const queue = await snapshot((db) => pendingImageQueue(data.modelId, db));
-    for (const image of queue)
-      await adoptClearImageSuggestions(
-        { modelId: data.modelId, digest: image.digest },
-        actor,
-      );
+    return adoptClearSuggestions(data.modelId, actor);
   });

@@ -23,7 +23,7 @@ function request(model: string, classes: string[], tag: string | null = null) {
   });
 }
 
-test("transfer retains string refusals and 409 for invalid imports, with 404 for an unknown model", async () => {
+test("transfer returns structured refusals and 409 for invalid imports, with 404 for an unknown model", async () => {
   const model = await createModel({
     id: "transfer-refusal-model",
     name: "Transfer refusal model",
@@ -35,7 +35,10 @@ test("transfer retains string refusals and 409 for invalid imports, with 404 for
   );
   expect(conflict.status).toBe(409);
   expect(await conflict.json()).toEqual({
-    error: expect.stringContaining("has classes"),
+    error: {
+      code: "conflict",
+      message: expect.stringContaining("has classes"),
+    },
   });
   const missing = await serveCorpusImport(
     "unknown-transfer-model",
@@ -43,7 +46,10 @@ test("transfer retains string refusals and 409 for invalid imports, with 404 for
   );
   expect(missing.status).toBe(404);
   expect(await missing.json()).toEqual({
-    error: "Unknown model: unknown-transfer-model",
+    error: {
+      code: "not_found",
+      message: "Unknown model: unknown-transfer-model",
+    },
   });
 });
 
@@ -87,7 +93,9 @@ test("transfer validates the URL scope before import", async () => {
   ).toBe(404);
   const invalidTag = await serveCorpusManifest("valid-model", "   ");
   expect(invalidTag.status).toBe(400);
-  expect(await invalidTag.json()).toEqual({ error: expect.any(String) });
+  expect(await invalidTag.json()).toEqual({
+    error: { code: "invalid_request", message: expect.any(String) },
+  });
   expect(
     (await serveCorpusImport("valid-model", request("other", ["seed"]))).status,
   ).toBe(400);
@@ -107,7 +115,9 @@ test("both export endpoints refuse an oversized model corpus before streaming", 
   const transfer = await serveCorpusManifest(model);
   expect(transfer.status).toBe(422);
   const message = `Corpus manifest exceeds ${MAX_CORPUS_IMAGES} images`;
-  expect(await transfer.json()).toEqual({ error: message });
+  expect(await transfer.json()).toEqual({
+    error: { code: "invalid_request", message },
+  });
   const handlers = ArchiveRoute.options.server?.handlers as {
     GET: (context: {
       params: { model: string };

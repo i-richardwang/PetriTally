@@ -3,9 +3,9 @@ import { useState } from "react";
 
 import type { ModelTag } from "../../domain/corpus/schema";
 import {
-  createModelTagAction,
-  deleteModelTagAction,
-  renameModelTagAction,
+  createModelTag,
+  deleteModelTag,
+  renameModelTag,
 } from "../../functions/corpus";
 import { m } from "../../paraglide/messages";
 import { useAsyncAction } from "../../ui/hooks/useAsyncAction";
@@ -37,7 +37,7 @@ export function ManageTagsDialog({
     const trimmed = creating.trim();
     if (!trimmed) return;
     void run(
-      () => createModelTagAction({ data: { model, name: trimmed } }),
+      () => createModelTag({ data: { model, name: trimmed } }),
       m.corpus_update_failed(),
       {
         onSuccess: () => setCreating(""),
@@ -49,7 +49,7 @@ export function ManageTagsDialog({
     const trimmed = editingName.trim();
     if (!trimmed) return;
     void run(
-      () => renameModelTagAction({ data: { model, tag, name: trimmed } }),
+      () => renameModelTag({ data: { model, tag, name: trimmed } }),
       m.corpus_update_failed(),
       {
         onSuccess: () => {
@@ -62,7 +62,7 @@ export function ManageTagsDialog({
 
   const remove = (tag: string) => {
     void run(
-      () => deleteModelTagAction({ data: { model, tag } }),
+      () => deleteModelTag({ data: { model, tag } }),
       m.corpus_update_failed(),
       {
         onSuccess: () => {

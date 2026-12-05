@@ -38,11 +38,11 @@
   "api_key_revoked": "{name} revoked",
   "api_key_scope_annotation": "Image annotation",
   "api_key_scope_experiments": "Experiment records",
-  "api_key_scope_transfer": "Corpus transfer",
+  "api_key_scope_models": "Models & training",
   "api_key_start": "{start}…",
   "integrations_api_keys": "API keys",
   "integrations_mcp_clients": "MCP clients",
-  "integrations_mcp_servers": "MCP servers",
+  "integrations_mcp_servers": "MCP server",
   "integrations_new_key": "New key",
   "mcp_client_count": [
     {
@@ -67,7 +67,5 @@
   "mcp_empty": "No MCP clients yet",
   "mcp_empty_description": "Clients appear here once you add a server address and approve them.",
   "mcp_empty_show_servers": "Show server addresses",
-  "mcp_not_disconnected": "Client not disconnected",
-  "mcp_server_annotation": "Annotation MCP",
-  "mcp_server_experiments": "Experiments MCP"
+  "mcp_not_disconnected": "Client not disconnected"
 }

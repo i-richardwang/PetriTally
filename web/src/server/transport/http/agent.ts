@@ -1,9 +1,11 @@
 import {
   type AgentFailureCode,
+  agentOperations,
   describeAgentOperations,
   executeAgentOperation,
 } from "../../agent/public";
 import { apiKeyPrincipal } from "../../auth/public";
+import { httpFailure } from "./failure";
 
 type HttpFailureCode = AgentFailureCode | "unauthorized";
 
@@ -18,26 +20,15 @@ const statusByFailure: Record<HttpFailureCode, 400 | 401 | 404 | 409 | 500> = {
 export function agentFailureResponse(
   code: HttpFailureCode,
   message: string,
-  status: number = statusByFailure[code],
 ): Response {
-  return Response.json({ error: { code, message } }, { status });
-}
-
-async function agentKeyAccount(request: Request): Promise<string | null> {
-  return (await apiKeyPrincipal(request, "experiments"))?.user ?? null;
+  return httpFailure(message, statusByFailure[code]);
 }
 
 function agentKeyRefusal(): Response {
   return agentFailureResponse(
     "unauthorized",
-    "An API key with the experiments scope is required",
+    "An active API key with an authorized scope is required",
   );
-}
-
-export async function refuseWithoutAgentKey(
-  request: Request,
-): Promise<Response | null> {
-  return (await agentKeyAccount(request)) === null ? agentKeyRefusal() : null;
 }
 
 async function handleAgentOperationCall(
@@ -67,21 +58,20 @@ export async function serveAgentOperationCall(
   operation: string,
   request: Request,
 ): Promise<Response> {
-  const user = await agentKeyAccount(request);
-  return user === null
-    ? agentKeyRefusal()
-    : handleAgentOperationCall(operation, request, user);
-}
-
-function handleAgentInterface(): Response {
-  return Response.json({
-    call: "POST /api/agent/<name> with the operation's JSON input",
-    upload:
-      "POST image bytes to /api/agent/images to obtain the digest create-observation and assign-images-to-observation expect",
-    operations: describeAgentOperations(),
-  });
+  const op = agentOperations.get(operation);
+  const key = await apiKeyPrincipal(request, ...(op?.scopes ?? []));
+  return key
+    ? handleAgentOperationCall(operation, request, key.user)
+    : agentKeyRefusal();
 }
 
 export async function serveAgentInterface(request: Request): Promise<Response> {
-  return (await refuseWithoutAgentKey(request)) ?? handleAgentInterface();
+  const key = await apiKeyPrincipal(request);
+  if (!key) return agentKeyRefusal();
+  return Response.json({
+    call: "POST /api/agent/<name> with the operation's JSON input",
+    upload:
+      "POST image bytes to /api/images to obtain the digest create-observation and assign-images-to-observation expect",
+    operations: describeAgentOperations(key.scopes),
+  });
 }

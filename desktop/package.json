@@ -24,7 +24,8 @@
     "electron": "45.3.2",
     "electron-builder": "26.18.0",
     "prettier": "^3.9.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "ajv": "^8.20.0"
   },
   "build": {
     "appId": "app.seedbuddy.desktop",
@@ -62,10 +63,6 @@
         {
           "from": "resources/windows-gpu.exe",
           "to": "windows-gpu.exe"
-        },
-        {
-          "from": "resources/windows-runtime.py",
-          "to": "windows-runtime.py"
         }
       ]
     },

@@ -15,7 +15,7 @@ Checks GitHub releases (`desktop-v*`) on launch and daily.
 - **Origin & trust**: Window is locked to the configured workbench origin (external links open in the system browser; file drops blocked; clipboard-write only). Connecting trusts that workbench's shipped `seedctl` wheel—use HTTPS outside localhost/trusted LANs.
 - **Personal Worker binding**: Auto-enrolls via `POST /api/personal-workers` on sign-in and stays bound to the enrolling account even if another user signs in later. Closing the window keeps serving in the tray; active training prevents idle sleep.
 - **Runtime updates**: Fetches `/worker-package.json`, verifies host protocol and wheel SHA-256, installs via bundled `uv`, and polls every 15 min (draining active work before switching).
-- **Process ownership & quit**: Uses host protocol 1 (`drain\n` / `stop\n` / EOF) and validates `SEEDBUDDY_HOST_RUN` (plus PID on macOS) on every `status.json` update. Cancellation terminates child trees via POSIX process groups or Windows Job Objects. `quit.ts` defers exit until cleanup and settings writes settle; if stop exceeds 40 s, ownership is retained rather than force-killing the profile lock holder. Runtime verification parses stdout JSON only.
+- **Process ownership & quit**: Uses host protocol 2 with stdin control and a stdout JSONL stream for live status. Cancellation terminates child trees via POSIX process groups or Windows Job Objects. `quit.ts` defers exit until cleanup and settings writes settle; if stop exceeds 40 s, ownership is retained rather than force-killing the profile lock holder. Runtime verification parses stdout JSON only.
 - **App data**: `settings.json`, `runtime/`, `worker/` (profile mode `0600` on macOS, `worker.log`), and `failure.log`.
 
 ## Development

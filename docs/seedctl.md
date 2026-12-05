@@ -33,12 +33,14 @@ seedctl worker list | status | doctor | logs --follow | start | restart | stop <
 
 - `--no-service` skips `launchd` setup (for external supervisors). Tokens save to `~/.seedbuddy/profiles/<profile>/config.toml` (`0600`); LaunchAgent plists contain no credentials.
 - **Protocol & refusals**: Workers make outbound requests only with `SeedBuddy-Worker-Protocol`. `426` (`incompatible`), `401` (`unenrolled`), and `403` (`suspended`) stop the Worker without retrying. Upgrade order: stop Workers → deploy workbench → reinstall wheel → restart Workers.
-- **Hosted mode & cleanup**: `seedctl worker run <profile>` enforces a single-process profile lock. `--hosted` reads host protocol 1 on stdin (`drain\n` finishes admitted work; `stop\n` or EOF interrupts) and stamps every `status.json` write with PID and `SEEDBUDDY_HOST_RUN`. Child executions run in POSIX process groups or Windows kill-on-close Job Objects; failed tree cleanup retains the profile lock and retries rather than admitting new work. A 30 s shutdown watchdog forces exit after closing execution trees.
+- **Hosted mode & cleanup**: `seedctl worker run <profile>` enforces a single-process profile lock. `seedctl worker run --hosted <profile>` uses host protocol 2. It streams one JSON status event per line on stdout and sends diagnostics to stderr. Send `drain\n` on stdin to finish admitted work or close stdin to interrupt. Standalone service runs write `status.json` for CLI status. Child executions run in POSIX process groups or Windows kill-on-close Job Objects; failed tree cleanup retains the profile lock and retries rather than admitting new work. A 30 s shutdown watchdog forces exit after closing execution trees.
 - **Cache & checkpoints**: Canonical images cache by digest (LRU past 20 GiB, pinning active tasks; training exports hard-link when on the same filesystem). Training runs bind to their claiming Worker and keep local checkpoints (`weights/last.pt`, `best.pt`, `epochs.jsonl`) until final weight upload (≤8 MiB parts, 512 MiB max). Undelivered attempt bundles stay on disk for retry or `models import`.
+
+Use `seedctl worker probe-device` to verify a CUDA or MPS training device and `seedctl worker set-device <profile> <device>` to update a profile. A `models` API key covers corpus transfers, model uploads, and remote training.
 
 ## Corpus transfer
 
-Requires a `Corpus transfer` API key (`SEEDBUDDY_SERVER_URL`, `SEEDBUDDY_API_KEY`; see [Corpus transfer](domain.md#corpus-transfer)):
+Requires a `Models & training` API key (`SEEDBUDDY_SERVER_URL`, `SEEDBUDDY_API_KEY`; see [Corpus transfer](domain.md#corpus-transfer)):
 
 ```bash
 seedctl corpus pull --model seed-detector --tag fixtures --data-root data
@@ -66,7 +68,7 @@ Frames scale their longer edge to `imgsz` and slice into `tile × tile` windows 
 
 ### CLI commands
 
-Managed training takes a model ID in `model`, optional tag IDs in `tags`, and a complete `recipe`. Workers receive the frozen snapshot through protocol revision 4. For local training, supply the model ID in `model`, an optional tag name in `tag`, and the same `recipe`. Offline bundles declare training digests in `provenance.corpus.trainDigests`. Managed runs retain snapshot membership. Resuming a local run preserves its original corpus declaration and run ID.
+Managed training takes a model ID in `model`, optional tag IDs in `tagIds`, and a complete `recipe`. Workers receive the frozen snapshot through protocol revision 4. For local training, supply the model ID in `model`, an optional tag name in `tag`, and the same `recipe`. Offline bundles declare training digests in `provenance.corpus.trainDigests`. Managed runs retain snapshot membership. Resuming a local run preserves its original corpus declaration and run ID.
 
 ```bash
 # Local training & resume (input.json must match canonical spec + manifest)

@@ -69,7 +69,11 @@ export class Runtime {
     const active = await this.installed();
     signal.throwIfAborted();
     if (active === shipped.id)
-      return verifyTrainingDevice(folder, shipped.windows, signal);
+      return verifyTrainingDevice(
+        path.join(folder, "bin", entryPoint),
+        shipped.windows,
+        signal,
+      );
     const content = await download();
     signal.throwIfAborted();
     await rm(folder, { recursive: true, force: true });
@@ -115,7 +119,11 @@ export class Runtime {
       throw new Error(
         "The installed Worker does not implement the declared host protocol",
       );
-    const device = await verifyTrainingDevice(folder, shipped.windows, signal);
+    const device = await verifyTrainingDevice(
+      path.join(folder, "bin", entryPoint),
+      shipped.windows,
+      signal,
+    );
     signal.throwIfAborted();
     await writeFile(`${this.#record}.next`, `${shipped.id}\n`);
     await rename(`${this.#record}.next`, this.#record);

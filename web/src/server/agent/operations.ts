@@ -20,22 +20,27 @@ export const agentOperations: ReadonlyMap<string, AgentOperation> = new Map(
   operations.map((operation) => [operation.name, operation]),
 );
 
-export function describeAgentOperations(): {
+export function describeAgentOperations(scopes?: readonly string[]): {
   name: string;
   description: string;
   kind: AgentOperation["kind"];
+  scopes: readonly string[];
   destructive: boolean;
   input: unknown;
   output: unknown;
 }[] {
-  return [...agentOperations.values()].map(
-    ({ name, description, kind, destructive, input, output }) => ({
+  return [...agentOperations.values()]
+    .filter(
+      (operation) =>
+        !scopes || operation.scopes.some((scope) => scopes.includes(scope)),
+    )
+    .map(({ scopes, name, description, kind, destructive, input, output }) => ({
+      scopes,
       name,
       description,
       kind,
       destructive,
       input: z.toJSONSchema(input, { io: "input" }),
       output: z.toJSONSchema(output, { io: "output" }),
-    }),
-  );
+    }));
 }

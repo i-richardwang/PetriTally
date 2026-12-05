@@ -1,10 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { snapshotForRun } from "../server/training/public";
+import { verifyTrainingSnapshotImage } from "../server/training/public";
 import { imageResponse } from "../server/transport/http/image-files";
 import {
   parseAttemptOwner,
   workerErrorResponse,
+  workerFailure,
 } from "../server/transport/http/worker";
 
 export const Route = createFileRoute(
@@ -15,9 +16,14 @@ export const Route = createFileRoute(
       GET: async ({ params, request, context }) => {
         try {
           const owner = parseAttemptOwner(request, context.workerId);
-          const snapshot = await snapshotForRun(params.runId, owner);
-          if (!snapshot.images.some((image) => image.digest === params.digest))
-            return new Response("Not found", { status: 404 });
+          if (
+            !(await verifyTrainingSnapshotImage(
+              params.runId,
+              params.digest,
+              owner,
+            ))
+          )
+            return workerFailure("Not found", 404);
           return imageResponse(params.digest);
         } catch (error) {
           return workerErrorResponse(error, "Training image request failed");

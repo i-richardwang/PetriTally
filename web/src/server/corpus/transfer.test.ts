@@ -78,7 +78,7 @@ describe("canonical images entering by digest", () => {
     const put = (target: string, body: Uint8Array) =>
       handleCanonicalImageUpload(
         target,
-        new Request(`http://workbench/api/transfer/images/${target}`, {
+        new Request(`http://workbench/api/images/${target}`, {
           method: "PUT",
           body: Buffer.from(body),
           headers: { "content-length": String(body.byteLength) },

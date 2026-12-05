@@ -12,6 +12,7 @@ import {
   executeAgentOperation,
 } from "../../agent/public";
 import { admittedAccount, guardMcpRequest, serveAuthorized } from "./access";
+import { registerAnnotationTools } from "./annotation";
 import { mcpErrorContent } from "./errors";
 
 function toolAnnotations(operation: AgentOperation): ToolAnnotations {
@@ -22,11 +23,23 @@ function toolAnnotations(operation: AgentOperation): ToolAnnotations {
 
 function buildServer({ authInfo }: McpRequestContext): McpServer {
   const user = admittedAccount(authInfo);
-  const server = new McpServer({
-    name: "seedbuddy-experiments",
-    version: packageJson.version,
-  });
+  const scopes = authInfo?.scopes ?? [];
+  const annotation = scopes.includes("annotation");
+  const server = new McpServer(
+    {
+      name: "seedbuddy",
+      version: packageJson.version,
+    },
+    annotation
+      ? {
+          instructions:
+            "Use the built-in MCP prompts calibrate-annotations (for targeted fixes via annotation-inspect and changeset-*) and annotate-initial (for full-area initial annotation via tiled annotation-start). Model classes and instructions returned by annotation-context and annotation-inspect are the sole authority for visual criteria. Coordinates differ by workflow: annotation-inspect and changeset-append use original image pixels { x, y, width, height }, whereas tiled annotation-preview uses 0-1000 [ymin, xmin, ymax, xmax] relative to CLEAN. Locate named images with find-images rather than asking for digests or model IDs, and inspect receipts with changeset-read after submitting or completing a sweep.",
+        }
+      : {},
+  );
+  if (annotation) registerAnnotationTools(server, user);
   for (const operation of agentOperations.values()) {
+    if (!operation.scopes.some((scope) => scopes.includes(scope))) continue;
     server.registerTool(
       operation.name,
       {
@@ -50,13 +63,10 @@ function buildServer({ authInfo }: McpRequestContext): McpServer {
   return server;
 }
 
-const experimentsMcpHandler = createMcpHandler(buildServer, {
+const mcpHandler = createMcpHandler(buildServer, {
   legacy: "stateless",
 });
 
-export async function serveExperimentsMcp(request: Request): Promise<Response> {
-  return (
-    guardMcpRequest(request) ??
-    serveAuthorized("experiments", request, experimentsMcpHandler)
-  );
+export async function serveMcp(request: Request): Promise<Response> {
+  return guardMcpRequest(request) ?? serveAuthorized(request, mcpHandler);
 }

@@ -35,7 +35,7 @@ Enforced by `web/scripts/architecture.ts` (`bun run architecture:check`):
 
 ## Worker control planes
 
-- **Identity & sessions**: Workers authenticate via bearer token (stored hashed; Worker ID is never read from payloads). `workers.owner_id` is `null` for shared Workers and set for personal Workers. Each running process gets a fresh session ID in `worker_sessions`, immediately fencing prior incarnations without waiting for lease expiry.
+- **Identity & sessions**: Workers authenticate via bearer token (stored hashed; Worker ID is never read from payloads). `workers.owner_id` is `null` for shared Workers and set for personal Workers. Protocol 4 carries the session in `SeedBuddy-Worker-Session` and the leased attempt in `SeedBuddy-Attempt`. Each running process gets a fresh session ID in `worker_sessions`, immediately fencing prior incarnations without waiting for lease expiry.
 - **Inference**: Separates durable tasks (`inference_tasks`), attempts (`inference_attempts`), and immutable results (`inference_outcomes`, including zero-box outcomes).
   - **Lock order**: `worker_sessions` → `inference_tasks` → detection/outcome storage. Claims refuse allocation if training holds the Worker.
   - **Reclamation & idempotency**: Expiry sweeps use `FOR UPDATE SKIP LOCKED`, re-read after locking, and commit before slot allocation. Identical result re-submissions replay the receipt; terminal failures are never fabricated as zero-box detections.
@@ -66,8 +66,8 @@ Enforced by `web/scripts/architecture.ts` (`bun run architecture:check`):
 
 Four isolated principal types authenticate at the transport adapter layer:
 1. **Browser sessions** (Better Auth) — UI and `POST /api/personal-workers` (JSON-only CSRF gate).
-2. **Personal API keys** (`vf_…`) — scoped (`Experiment records`, `Image annotation`, `Corpus transfer`).
-3. **MCP OAuth 2.1 tokens** (Bearer/DPoP) — audience-bound per MCP server.
+2. **Personal API keys** (`vf_…`) — scoped (`Experiment records`, `Image annotation`, `Models & training`).
+3. **MCP OAuth 2.1 tokens** (Bearer/DPoP) — bound to the `/api/mcp` audience. Each request receives only the tools authorized by its scopes.
 4. **Worker tokens** — checked after verifying `SeedBuddy-Worker-Protocol` (`426` on mismatch, `401` unknown, `403` suspended owner).
 
 Unauthenticated endpoints are limited to auth/OAuth metadata, `/healthz`, `/worker-package.json`, and `/worker-package/<file>`.

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import ast
 import hashlib
 import json
 import subprocess
@@ -43,16 +42,9 @@ def main() -> None:
     )
     # Read the contract from the built artifact, not the builder's installed package.
     with zipfile.ZipFile(wheel) as archive:
-        runtime = ast.parse(archive.read("seedctl/worker/runtime.py"))
-    protocol = next(
-        ast.literal_eval(node.value)
-        for node in runtime.body
-        if isinstance(node, ast.Assign)
-        and any(
-            isinstance(name, ast.Name) and name.id == "HOST_PROTOCOL"
-            for name in node.targets
-        )
-    )
+        protocol = json.loads(archive.read("seedctl/contracts/host-protocol.json"))[
+            "hostProtocol"
+        ]
     description = {
         "filename": wheel.name,
         "digest": hashlib.sha256(wheel.read_bytes()).hexdigest(),

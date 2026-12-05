@@ -1,10 +1,8 @@
-import type { McpServerName } from "../../domain/auth/integrations";
-
 interface DeploymentEndpoint {
   origin: string;
   hostname: string;
   /** Canonical MCP resource URLs that access tokens are bound to. */
-  mcpResources: Record<McpServerName, string>;
+  mcpResource: string;
 }
 
 function isLoopback(hostname: string): boolean {
@@ -41,9 +39,6 @@ export function deploymentEndpoint(): DeploymentEndpoint {
   return {
     origin: url.origin,
     hostname: url.hostname,
-    mcpResources: {
-      experiments: `${url.origin}/api/experiments/mcp`,
-      annotation: `${url.origin}/api/annotation/mcp`,
-    },
+    mcpResource: `${url.origin}/api/mcp`,
   };
 }

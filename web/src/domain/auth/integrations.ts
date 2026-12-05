@@ -2,16 +2,14 @@ import { z } from "zod";
 
 import { timestampSchema } from "../time";
 
-export const MCP_SERVERS = ["experiments", "annotation"] as const;
-export type McpServerName = (typeof MCP_SERVERS)[number];
-
-export const API_SCOPES = [...MCP_SERVERS, "transfer"] as const;
+export const API_SCOPES = ["experiments", "models", "annotation"] as const;
 export type ApiScope = (typeof API_SCOPES)[number];
 const apiScopeSchema = z.enum(API_SCOPES);
 
 export interface Principal {
   user: string;
   client: string;
+  scopes: ApiScope[];
 }
 
 export const API_KEY_PREFIX = "vf_";
@@ -65,7 +63,7 @@ export const mcpClientSchema = z.strictObject({
   id: z.string(),
   clientId: z.string(),
   name: z.string(),
-  servers: z.array(z.enum(MCP_SERVERS)),
+  scopes: z.array(apiScopeSchema),
   grantedAt: timestampSchema,
   lastGrantedAt: timestampSchema,
 });

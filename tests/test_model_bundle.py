@@ -108,9 +108,9 @@ def test_cli_routes_remote_training_and_version_selection_to_shared_operations(
         {"model": "seed", "recipe": recipe, "targetWorkerId": "local-gpu"},
     )
     tags = ["0a77fb5e-578b-4d64-b160-f9a729557b3d"]
-    spec.write_text(json.dumps({"model": "seed", "tags": tags, "recipe": recipe}))
+    spec.write_text(json.dumps({"model": "seed", "tagIds": tags, "recipe": recipe}))
     assert main(["training", "start", "--spec", str(spec)]) == 0
-    assert operations[-1][1]["tags"] == tags
+    assert operations[-1][1]["tagIds"] == tags
     assert main(["training", "workers"]) == 0
     assert operations[-1] == ("list-training-workers", {})
     assert main(["models", "use", "--model", "seed", "--version", "version-123"]) == 0

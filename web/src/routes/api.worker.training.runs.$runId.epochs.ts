@@ -1,14 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { trainingEpochReportSchema } from "../domain/training/schema";
-import { attemptClaimSchema } from "../domain/workers/schema";
 import { recordTrainingEpoch } from "../server/training/public";
 import {
-  parseWorkerSessionJson,
+  parseAttemptOwner,
+  parseWorkerJson,
   workerErrorResponse,
 } from "../server/transport/http/worker";
-
-const bodySchema = attemptClaimSchema.extend(trainingEpochReportSchema.shape);
 
 export const Route = createFileRoute("/api/worker/training/runs/$runId/epochs")(
   {
@@ -16,18 +14,13 @@ export const Route = createFileRoute("/api/worker/training/runs/$runId/epochs")(
       handlers: {
         POST: async ({ params, request, context }) => {
           try {
-            const { workerId, sessionId, attempt, ...report } =
-              await parseWorkerSessionJson(
-                request,
-                bodySchema,
-                context.workerId,
-              );
+            const owner = parseAttemptOwner(request, context.workerId);
+            const report = await parseWorkerJson(
+              request,
+              trainingEpochReportSchema,
+            );
             return Response.json(
-              await recordTrainingEpoch(params.runId, report, {
-                workerId,
-                sessionId,
-                attempt,
-              }),
+              await recordTrainingEpoch(params.runId, report, owner),
             );
           } catch (error) {
             return workerErrorResponse(error, "Training epoch report failed");

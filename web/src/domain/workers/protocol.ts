@@ -2,3 +2,6 @@
 export const WORKER_PROTOCOL = 4;
 
 export const WORKER_PROTOCOL_HEADER = "SeedBuddy-Worker-Protocol";
+
+export const WORKER_SESSION_HEADER = "SeedBuddy-Worker-Session";
+export const WORKER_ATTEMPT_HEADER = "SeedBuddy-Attempt";

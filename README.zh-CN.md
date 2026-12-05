@@ -57,7 +57,7 @@ flowchart LR
 - **工作台**：TypeScript、React 19、[TanStack Start](https://tanstack.com/start)、[Bun](https://bun.sh)；PostgreSQL + Drizzle ORM；S3 兼容对象存储；[Better Auth](https://better-auth.com)。
 - **目标检测**：[Ultralytics](https://docs.ultralytics.com) YOLO26。OpenCV 定位培养皿以裁剪训练和推理视野。新工作台预置种子萌发类别和标注说明，选择训练或导入的模型版本后即可检测。
 - **计算节点**：[`seedctl`](docs/seedctl.md) 支持在 CPU、CUDA 或 Apple Silicon 上运行推理与训练。
-- **Agent 接口**：统一的 [HTTP 与 MCP 操作集](docs/agent-api.md) 负责实验与模型管理；独立的 [AI 标注 MCP 服务](docs/ai-annotation.md) 负责视觉标注，结果需人工确认生效。
+- **Agent 接口**：统一的 [HTTP 与 MCP 操作集](docs/agent-api.md) 负责实验与模型管理，并通过同一入口 `/api/mcp` 提供[图像标注](docs/ai-annotation.md)。工具按授权范围开放，标注结果需人工确认。
 
 ## 仓库结构
 

@@ -7,6 +7,7 @@ import { command, query } from "./definition";
 
 export const inferenceOperations = [
   query({
+    scopes: ["models"],
     name: "get-inference-task",
     description:
       "Read an image/version task and its complete execution history",
@@ -15,6 +16,7 @@ export const inferenceOperations = [
     handler: readInferenceTask,
   }),
   command({
+    scopes: ["models"],
     transaction: "service",
     name: "retry-inference-task",
     description:

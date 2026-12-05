@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import type { AddSamples, ModelTag } from "../../domain/corpus/schema";
-import { addModelSamplesAction } from "../../functions/corpus";
+import { addModelSamples } from "../../functions/corpus";
 import { m } from "../../paraglide/messages";
 import { FormDialog } from "../../ui/FormDialog";
 import { useAsyncAction } from "../../ui/hooks/useAsyncAction";
@@ -65,7 +65,7 @@ export function AddSamplesDialog({
           event.preventDefault();
           void action.run(
             () =>
-              addModelSamplesAction({
+              addModelSamples({
                 data: {
                   model,
                   images: source,

@@ -1,7 +1,7 @@
 import { Trash2 } from "lucide-react";
 
 import type { Model } from "../../domain/models/schema";
-import { removeModelSamplesAction } from "../../functions/corpus";
+import { removeModelSamples } from "../../functions/corpus";
 import { m } from "../../paraglide/messages";
 import { useConfirmDestructive } from "../../ui/confirmDestructive";
 import { ActionIcon } from "../../ui/kit/ActionIcon";
@@ -20,7 +20,7 @@ export function useRemoveSample(model: Model) {
       failure: m.corpus_image_not_removed(),
       invalidate: onRemoved ? false : undefined,
       onConfirm: async () => {
-        await removeModelSamplesAction({
+        await removeModelSamples({
           data: { model: model.id, digests: [image.digest] },
         });
       },

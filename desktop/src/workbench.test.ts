@@ -15,7 +15,7 @@ import {
 const SERVER = "https://seedbuddy.example.org";
 const RUNTIME = {
   id: "cd".repeat(32),
-  hostProtocol: 1,
+  hostProtocol: 2,
   python: "3.13.14",
   requirements: "pillow==12.3.0\n",
 };
@@ -94,7 +94,7 @@ test.each([
   },
 );
 
-test.each([undefined, 0, 2])(
+test.each([undefined, 0, 1])(
   "a missing or unsupported host contract fails before download",
   async (hostProtocol) => {
     const { fetch } = workbench(() =>

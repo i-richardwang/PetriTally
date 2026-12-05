@@ -22,14 +22,14 @@ from seedctl.training.recipe import TrainingRecipe
 def _run(args: argparse.Namespace) -> int:
     spec = json.loads(Path(args.spec).read_text())
     required = {"model", "recipe"}
-    allowed = required | ({"tag"} if args.training_command == "local" else {"tags"})
+    allowed = required | ({"tag"} if args.training_command == "local" else {"tagIds"})
     if not isinstance(spec, dict) or not required <= spec.keys() <= allowed:
         raise ValueError(f"Training spec requires {', '.join(sorted(required))}")
     if "tag" in spec and not isinstance(spec["tag"], str):
         raise ValueError("Local training tag must be a tag name")
-    if "tags" in spec and not (
-        isinstance(spec["tags"], list)
-        and all(isinstance(tag, str) for tag in spec["tags"])
+    if "tagIds" in spec and not (
+        isinstance(spec["tagIds"], list)
+        and all(isinstance(tag, str) for tag in spec["tagIds"])
     ):
         raise ValueError("Training tags must be a list of tag IDs")
     if args.training_command != "local":

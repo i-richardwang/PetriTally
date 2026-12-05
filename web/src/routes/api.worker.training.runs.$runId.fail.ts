@@ -1,14 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
-import { attemptClaimSchema } from "../domain/workers/schema";
 import { failTrainingRun } from "../server/training/public";
 import {
-  parseWorkerSessionJson,
+  parseAttemptOwner,
+  parseWorkerJson,
   workerErrorResponse,
 } from "../server/transport/http/worker";
 
-const bodySchema = attemptClaimSchema.extend({
+const bodySchema = z.strictObject({
   error: z.string().min(1).max(2000),
 });
 
@@ -17,11 +17,8 @@ export const Route = createFileRoute("/api/worker/training/runs/$runId/fail")({
     handlers: {
       POST: async ({ params, request, context }) => {
         try {
-          const { error, ...owner } = await parseWorkerSessionJson(
-            request,
-            bodySchema,
-            context.workerId,
-          );
+          const owner = parseAttemptOwner(request, context.workerId);
+          const { error } = await parseWorkerJson(request, bodySchema);
           return Response.json(
             await failTrainingRun(params.runId, error, owner),
           );

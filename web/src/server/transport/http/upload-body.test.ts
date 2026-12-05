@@ -24,7 +24,7 @@ test("upload admission requires a positive safe declared length before reading",
     expect(response).toBeInstanceOf(Response);
     expect((response as Response).status).toBe(411);
     expect(await (response as Response).json()).toEqual({
-      error: "Content-Length is required",
+      error: { code: "invalid_request", message: "Content-Length is required" },
     });
   }
   const tooLarge = (await exactLengthBody(
@@ -32,7 +32,9 @@ test("upload admission requires a positive safe declared length before reading",
     2 * 1024 * 1024,
   )) as Response;
   expect(tooLarge.status).toBe(413);
-  expect(await tooLarge.json()).toEqual({ error: "Body exceeds 2 MiB" });
+  expect(await tooLarge.json()).toEqual({
+    error: { code: "invalid_request", message: "Body exceeds 2 MiB" },
+  });
 });
 
 test("upload admission reads exact bodies and refuses missing or short bodies", async () => {
@@ -54,10 +56,10 @@ test("overlong image and weight bodies are refused with 413", async () => {
   expect(weights.status).toBe(413);
   expect(image.status).toBe(413);
   expect(await weights.json()).toEqual({
-    error: "Body exceeds Content-Length",
+    error: { code: "invalid_request", message: "Body exceeds Content-Length" },
   });
   expect(await image.json()).toEqual({
-    error: "Body exceeds Content-Length",
+    error: { code: "invalid_request", message: "Body exceeds Content-Length" },
   });
 });
 

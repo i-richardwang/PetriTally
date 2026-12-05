@@ -5,7 +5,11 @@ export {
   revokeApiKey,
 } from "./api-keys";
 export { bearerToken } from "./bearer";
-export { disconnectMcpClient, listMcpClients } from "./mcp-clients";
+export {
+  disconnectMcpClient,
+  listMcpClients,
+  oauthClientInfo,
+} from "./mcp-clients";
 export { mcpClientPrincipal } from "./programmatic-access";
 export { auth } from "./service";
 export {

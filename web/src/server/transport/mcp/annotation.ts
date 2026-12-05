@@ -1,12 +1,6 @@
-import {
-  createMcpHandler,
-  type McpRequestContext,
-  McpServer,
-  type ToolAnnotations,
-} from "@modelcontextprotocol/server";
+import type { McpServer, ToolAnnotations } from "@modelcontextprotocol/server";
 import { z } from "zod";
 
-import packageJson from "../../../../package.json";
 import {
   inspectionTargetSchema,
   semanticOpSchema,
@@ -40,11 +34,18 @@ import {
   submitChangeset,
 } from "../../annotations/public";
 import { snapshot } from "../../infra/db/client";
-import { findImages, pendingAnnotationsDetail } from "../../queries/public";
+import { pendingAnnotationsDetail } from "../../queries/public";
 import { readAnnotationReading } from "../../readings/public";
-import { admittedAccount, guardMcpRequest, serveAuthorized } from "./access";
 import { registerAnnotationPrompts } from "./annotation-prompts";
 import { mcpErrorContent } from "./errors";
+
+const toolRefSchema = annotationRefSchema
+  .omit({ modelId: true })
+  .extend({ model: resourceIdSchema });
+const domainRef = ({ model, digest }: z.infer<typeof toolRefSchema>) => ({
+  modelId: model,
+  digest,
+});
 
 const textContent = (value: unknown) => ({
   type: "text" as const,
@@ -61,7 +62,8 @@ const content = (panels: AnnotationPanel[]) =>
       : textContent(panel.value),
   );
 
-function registerAnnotationTools(server: McpServer, actor: string) {
+export function registerAnnotationTools(server: McpServer, actor: string) {
+  registerAnnotationPrompts(server);
   function register<S extends z.ZodObject>(
     name: string,
     description: string,
@@ -100,10 +102,10 @@ function registerAnnotationTools(server: McpServer, actor: string) {
   register(
     "annotation-inspect",
     "Inspect a local ROI, points or canonical box IDs with native-resolution CLEAN and numbered CANONICAL overlays, current revisionId and model instructions. All returned crop/box coordinates and subsequent changeset-append operations use original image pixels { x, y, width, height }.",
-    inspectionTargetSchema.safeExtend({ ref: annotationRefSchema }),
+    inspectionTargetSchema.safeExtend({ ref: toolRefSchema }),
     { readOnlyHint: true },
     async ({ ref, ...target }) => ({
-      content: content(await inspectAnnotationRegion(ref, target)),
+      content: content(await inspectAnnotationRegion(domainRef(ref), target)),
     }),
   );
   const identifier = z.strictObject({ id: z.uuid() });
@@ -111,12 +113,12 @@ function registerAnnotationTools(server: McpServer, actor: string) {
     "changeset-create",
     "Open an independent multi-image calibration batch.",
     z.strictObject({
-      modelId: resourceIdSchema,
+      model: resourceIdSchema,
       title: z.string().trim().min(1).max(160),
     }),
     { readOnlyHint: false },
     async (a) => ({
-      content: [textContent(await createChangeset(a.modelId, a.title, actor))],
+      content: [textContent(await createChangeset(a.model, a.title, actor))],
     }),
   );
   register(
@@ -139,9 +141,9 @@ function registerAnnotationTools(server: McpServer, actor: string) {
   register(
     "changeset-list",
     "List independent batches for a model.",
-    z.strictObject({ modelId: resourceIdSchema }),
+    z.strictObject({ model: resourceIdSchema }),
     { readOnlyHint: true },
-    async (a) => ({ content: [textContent(await listChangesets(a.modelId))] }),
+    async (a) => ({ content: [textContent(await listChangesets(a.model))] }),
   );
   register(
     "changeset-read",
@@ -168,65 +170,62 @@ function registerAnnotationTools(server: McpServer, actor: string) {
   );
   register(
     "annotation-pending",
-    "List up to 100 corpus/observation images awaiting AI annotation (active runs first to resume via annotation-next, then incomplete canonical coverage on models with instructions). Filter optionally by modelId.",
-    z.strictObject({ modelId: resourceIdSchema.optional() }),
+    "List up to 100 corpus/observation images awaiting AI annotation (active runs first to resume via annotation-next, then incomplete canonical coverage on models with instructions). Filter optionally by model.",
+    z.strictObject({ model: resourceIdSchema.optional() }),
     { readOnlyHint: true },
-    async (args) => ({
-      content: [textContent(await pendingAnnotationsDetail(args.modelId))],
-    }),
-  );
-  register(
-    "annotation-find",
-    "Resolve a filename (with or without extension) or workbench page URL to `{digest, modelId}` refs and their experiment/corpus locations. Ask the user to disambiguate when multiple images match.",
-    z.strictObject({
-      image: z.string().min(1),
-      model: resourceIdSchema.optional(),
-      tag: z.uuid().optional(),
-    }),
-    { readOnlyHint: true },
-    async (args) => ({
-      content: [
-        textContent({
-          images: await findImages(args.image, args.model, args.tag),
-        }),
-      ],
-    }),
+    async (args) => {
+      const queue = await pendingAnnotationsDetail(args.model);
+      return {
+        content: [
+          textContent({
+            ...queue,
+            images: queue.images.map((image) => ({
+              ...image,
+              ref: { model: image.ref.modelId, digest: image.ref.digest },
+            })),
+          }),
+        ],
+      };
+    },
   );
   register(
     "annotation-read",
-    "Read current annotation layers for `(digest, modelId)`: canonical annotation (`revisionId`, `complete`), current model detection, per-image pending AI changes and active run progress. Only confirmed annotations and detection contribute photographic experiment readings.",
-    z.strictObject({ ref: annotationRefSchema }),
+    "Read current annotation layers for `(digest, model)`: canonical annotation (`revisionId`, `complete`), current model detection, per-image pending AI changes and active run progress. Only confirmed annotations and detection contribute photographic experiment readings.",
+    z.strictObject({ ref: toolRefSchema }),
     { readOnlyHint: true },
     async (args) => ({
-      content: [textContent(await readAnnotationReading(args.ref))],
+      content: [textContent(await readAnnotationReading(domainRef(args.ref)))],
     }),
   );
   register(
     "annotation-start",
-    "Start a tiled annotation run for `(digest, modelId)`. Optional `input` seeds boxes (explicit list or source: `review`, `pending`, `detection`); optional `scope` (source-pixel boxes, requires `input`) redraws only intersecting regions. Fails if a run is already active (resume with `annotation-next`); completing the run submits pending AI suggestions for in-place human review.",
-    annotationRunRequestSchema,
+    "Start a tiled annotation run for `(digest, model)`. Optional `input` seeds boxes (explicit list or source: `review`, `pending`, `detection`); optional `scope` (source-pixel boxes, requires `input`) redraws only intersecting regions. Fails if a run is already active (resume with `annotation-next`); completing the run submits pending AI suggestions for in-place human review.",
+    annotationRunRequestSchema.extend({ ref: toolRefSchema }),
     { readOnlyHint: false },
     async (args) => {
-      const run = await createAnnotationRun(args);
+      const run = await createAnnotationRun({
+        ...args,
+        ref: domainRef(args.ref),
+      });
       return { content: [textContent({ progress: run.progress })] };
     },
   );
   register(
     "annotation-next",
     "Return the next pending region `taskId` and progress for an active run. Returns the same region until accepted via `annotation-submit`.",
-    z.strictObject({ ref: annotationRefSchema }),
+    z.strictObject({ ref: toolRefSchema }),
     { readOnlyHint: true },
     async (args) => ({
-      content: [textContent(await nextAnnotationTask(args.ref))],
+      content: [textContent(await nextAnnotationTask(domainRef(args.ref)))],
     }),
   );
   register(
     "annotation-cancel",
     "Cancel an active annotation run and discard its accepted regions.",
-    z.strictObject({ ref: annotationRefSchema }),
+    z.strictObject({ ref: toolRefSchema }),
     { readOnlyHint: false, destructiveHint: true },
     async (args) => {
-      await cancelAnnotationRun(args.ref);
+      await cancelAnnotationRun(domainRef(args.ref));
       return { content: [textContent({ cancelled: true })] };
     },
   );
@@ -274,29 +273,5 @@ function registerAnnotationTools(server: McpServer, actor: string) {
         textContent(await submitProposal(args.taskId, args.proposalId, actor)),
       ],
     }),
-  );
-}
-
-function buildServer({ authInfo }: McpRequestContext): McpServer {
-  const server = new McpServer(
-    { name: "seedbuddy-annotation", version: packageJson.version },
-    {
-      instructions:
-        "Use the built-in MCP prompts calibrate-annotations (for targeted fixes via annotation-inspect and changeset-*) and annotate-initial (for full-area initial annotation via tiled annotation-start). Model classes and instructions returned by annotation-context and annotation-inspect are the sole authority for visual criteria. Coordinates differ by workflow: annotation-inspect and changeset-append use original image pixels { x, y, width, height }, whereas tiled annotation-preview uses 0-1000 [ymin, xmin, ymax, xmax] relative to CLEAN. Locate named images with annotation-find rather than asking for digests or model IDs, and inspect receipts with changeset-read after submitting or completing a sweep.",
-    },
-  );
-  registerAnnotationTools(server, admittedAccount(authInfo));
-  registerAnnotationPrompts(server);
-  return server;
-}
-
-const annotationMcpHandler = createMcpHandler(buildServer, {
-  legacy: "stateless",
-});
-
-export async function serveAnnotationMcp(request: Request): Promise<Response> {
-  return (
-    guardMcpRequest(request) ??
-    serveAuthorized("annotation", request, annotationMcpHandler)
   );
 }

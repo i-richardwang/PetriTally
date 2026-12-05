@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 
 import type { ModelArea } from "../../domain/models/area";
 import type { Model } from "../../domain/models/schema";
@@ -148,4 +148,29 @@ async function requireSnapshot(
   if (!snapshot)
     throw new Error(`Missing trainingSnapshots row: ${snapshotId}`);
   return snapshot;
+}
+
+export async function verifyTrainingSnapshotImage(
+  runId: string,
+  digest: string,
+  owner: AttemptOwner,
+): Promise<boolean> {
+  return snapshot(async (db) => {
+    const run = await requireOwnedRunningRun(
+      await requireTrainingRun(runId, db),
+      owner,
+      db,
+    );
+    const [member] = await db
+      .select({ digest: trainingSnapshotImages.imageId })
+      .from(trainingSnapshotImages)
+      .where(
+        and(
+          eq(trainingSnapshotImages.snapshotId, run.snapshotId),
+          eq(trainingSnapshotImages.imageId, digest),
+        ),
+      )
+      .limit(1);
+    return !!member;
+  });
 }

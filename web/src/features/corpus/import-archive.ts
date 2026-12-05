@@ -115,7 +115,7 @@ export async function importCorpusArchive(
         m.corpus_archive_image_size({ digest: kind.digest }),
       );
     }
-    const response = await fetch(`/api/transfer/images/${kind.digest}`, {
+    const response = await fetch(`/api/images/${kind.digest}`, {
       method: "PUT",
       headers: { "content-type": "image/avif" },
       body: entry.bytes,

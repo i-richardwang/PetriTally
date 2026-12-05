@@ -1,10 +1,9 @@
-import { getRequestHeaders } from "@tanstack/react-start/server";
+import { getGlobalStartContext } from "@tanstack/react-start";
 
 import { isAdmin } from "../domain/auth/schema";
-import { readSession } from "../server/transport/http/session";
 
 export async function requireAccount() {
-  const user = await readSession(getRequestHeaders());
+  const user = getGlobalStartContext()?.user;
   if (!user) throw new Response("Unauthorized", { status: 401 });
   return user;
 }

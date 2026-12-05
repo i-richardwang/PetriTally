@@ -1,7 +1,7 @@
-import type { ApiKey, McpClient, McpServerName } from "./integrations";
+import type { ApiKey, McpClient } from "./integrations";
 
 export interface IntegrationsDetail {
   apiKeys: ApiKey[];
   mcpClients: McpClient[];
-  mcpUrls: Record<McpServerName, string>;
+  mcpUrl: string;
 }

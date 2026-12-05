@@ -6,7 +6,7 @@ See [Readings](readings.md) for count precedence, baselines, exclusions, and sum
 
 - **Reading**: Count for a `(unit, observation)` cell from manual entry, confirmed annotation, or effective-version detection.
 - **Worker**: Enrolled compute machine—**shared** (admin-enrolled, available to all) or **personal** (account-enrolled, cascade-deleted with the account).
-- **API key scopes**: `Corpus transfer`, `Experiment records`, `Image annotation`.
+- **API key scopes**: `Models & training`, `Experiment records`, `Image annotation`.
 
 ## Experimental design
 

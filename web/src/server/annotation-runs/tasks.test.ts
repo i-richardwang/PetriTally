@@ -10,8 +10,8 @@ import {
 } from "../../domain/annotation-runs/errors";
 import { collectRegions } from "../../domain/annotation-runs/results";
 import { storeAnnotation } from "../annotations/documents";
+import { adoptClearImageSuggestions } from "../annotations/image-decisions";
 import {
-  adoptClearImageSuggestions,
   changesetDetail,
   changesetSummaries,
   confirmImageScan,

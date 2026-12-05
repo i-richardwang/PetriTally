@@ -2,8 +2,6 @@ import { MAX_IMAGE_BYTES } from "../../../domain/images/canonical";
 import { ImageSourceInvalidError } from "../../../domain/images/errors";
 import { imageDigestSchema } from "../../../domain/images/schema";
 import { storeCanonicalImage, storeImage } from "../../images/public";
-import { refuseWithoutAgentKey } from "./agent";
-import { agentUploadFailure, agentUploadRefusal } from "./agent-upload";
 import { exactLengthBody, uploadFailure } from "./upload-body";
 
 async function storing(
@@ -27,7 +25,7 @@ export async function handleImageUpload(request: Request): Promise<Response> {
       if (error instanceof ImageSourceInvalidError)
         return uploadFailure(error.message, 400);
       console.error("Store image failed", error);
-      return new Response("Could not store image", { status: 500 });
+      return uploadFailure("Could not store image", 500);
     },
   );
 }
@@ -48,22 +46,5 @@ export async function handleCanonicalImageUpload(
       console.error("Store image failed", error);
       return uploadFailure("Could not store image", 500);
     },
-  );
-}
-
-export async function serveAgentImageUpload(
-  request: Request,
-): Promise<Response> {
-  const refusal = await refuseWithoutAgentKey(request);
-  if (refusal) return refusal;
-  const body = await exactLengthBody(
-    request,
-    MAX_IMAGE_BYTES,
-    agentUploadRefusal,
-  );
-  if (body instanceof Response) return body;
-  return storing(
-    () => storeImage(body),
-    (error) => agentUploadFailure(error, "Store image"),
   );
 }

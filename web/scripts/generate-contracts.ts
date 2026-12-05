@@ -21,14 +21,21 @@ import {
   trainingSnapshotSchema,
 } from "../src/domain/training/schema";
 import {
+  HOST_PROTOCOL,
+  workerPackageSchema,
+} from "../src/domain/workers/package";
+import {
+  WORKER_ATTEMPT_HEADER,
   WORKER_PROTOCOL,
   WORKER_PROTOCOL_HEADER,
+  WORKER_SESSION_HEADER,
 } from "../src/domain/workers/protocol";
 
 const OUTPUT = path.resolve(import.meta.dir, "../../src/seedctl/contracts");
 const CHECK = process.argv.includes("--check");
 
 const contracts: ReadonlyArray<[string, ZodType]> = [
+  ["worker-package", workerPackageSchema],
   ["training-artifact-completion", trainingArtifactCompletionSchema],
   ["model-bundle", modelBundleSchema],
   ["dish-recipe", dishRecipeSchema],
@@ -45,6 +52,7 @@ const contracts: ReadonlyArray<[string, ZodType]> = [
 ];
 
 const documents: ReadonlyArray<[string, unknown]> = [
+  ["host-protocol.json", { hostProtocol: HOST_PROTOCOL }],
   ...contracts.map(([name, schema]): [string, unknown] => [
     `${name}.schema.json`,
     {
@@ -54,7 +62,12 @@ const documents: ReadonlyArray<[string, unknown]> = [
   ]),
   [
     "worker-protocol.json",
-    { revision: WORKER_PROTOCOL, header: WORKER_PROTOCOL_HEADER },
+    {
+      revision: WORKER_PROTOCOL,
+      header: WORKER_PROTOCOL_HEADER,
+      sessionHeader: WORKER_SESSION_HEADER,
+      attemptHeader: WORKER_ATTEMPT_HEADER,
+    },
   ],
 ];
 

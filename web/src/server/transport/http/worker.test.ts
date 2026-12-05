@@ -21,8 +21,10 @@ import {
 import { trainingRunSchema } from "../../../domain/training/schema";
 import { WorkerSessionConflictError } from "../../../domain/workers/errors";
 import {
+  WORKER_ATTEMPT_HEADER,
   WORKER_PROTOCOL,
   WORKER_PROTOCOL_HEADER,
+  WORKER_SESSION_HEADER,
 } from "../../../domain/workers/protocol";
 import { Route as InferenceStoreRoute } from "../../../routes/api.images";
 import {
@@ -93,7 +95,9 @@ test("worker HTTP errors hide unexpected server failures", async () => {
       "Training operation failed",
     );
     expect(response.status).toBe(500);
-    expect(await response.text()).toBe("Training operation failed");
+    expect(await response.json()).toEqual({
+      error: { code: "internal_error", message: "Training operation failed" },
+    });
     expect(logged).toHaveBeenCalledTimes(1);
   } finally {
     logged.mockRestore();
@@ -110,7 +114,10 @@ test("inference HTTP routes carry an image from upload to detection", async () =
   )({
     request: new Request("http://localhost/api/images", {
       method: "POST",
-      headers: { "content-length": String(upload.byteLength) },
+      headers: {
+        ...Object.fromEntries((await signInAs("member")).headers),
+        "content-length": String(upload.byteLength),
+      },
       body: upload,
     }),
   } as never);
@@ -151,9 +158,8 @@ test("inference HTTP routes carry an image from upload to detection", async () =
   )({
     request: workerRequest("http://localhost/api/worker/heartbeat", {
       method: "POST",
-      headers: { authorization },
+      headers: { authorization, [WORKER_SESSION_HEADER]: "api-session" },
       body: JSON.stringify({
-        sessionId: "api-session",
         startedAt: "2026-01-01T00:00:00Z",
         runtime: runtime,
       }),
@@ -173,8 +179,7 @@ test("inference HTTP routes carry an image from upload to detection", async () =
     )({
       request: workerRequest("http://localhost/api/worker/inference/claim", {
         method: "POST",
-        headers: { authorization },
-        body: JSON.stringify({ sessionId: "api-session" }),
+        headers: { authorization, [WORKER_SESSION_HEADER]: "api-session" },
       }),
     } as never);
   let assignment: ReturnType<typeof inferenceAssignmentSchema.parse> | null =
@@ -231,11 +236,11 @@ test("inference HTTP routes carry an image from upload to detection", async () =
       `http://localhost/api/worker/inference/claims/${version.id}/${digest}/lease`,
       {
         method: "POST",
-        headers: { authorization },
-        body: JSON.stringify({
-          sessionId: "api-session",
-          attempt: assignment.attempt,
-        }),
+        headers: {
+          authorization,
+          [WORKER_SESSION_HEADER]: "api-session",
+          [WORKER_ATTEMPT_HEADER]: String(assignment.attempt),
+        },
       },
     ),
   } as never);
@@ -295,10 +300,14 @@ test("inference HTTP routes carry an image from upload to detection", async () =
     )({
       params: target,
       request: workerRequest(
-        `http://localhost/api/worker/inference/results/${version.id}/${digest}?sessionId=${sessionId}&attempt=${assignment!.attempt}`,
+        `http://localhost/api/worker/inference/results/${version.id}/${digest}`,
         {
           method: "PUT",
-          headers: { authorization },
+          headers: {
+            authorization,
+            [WORKER_SESSION_HEADER]: sessionId,
+            [WORKER_ATTEMPT_HEADER]: String(assignment!.attempt),
+          },
           body: JSON.stringify(body),
         },
       ),
@@ -310,8 +319,16 @@ test("inference HTTP routes carry an image from upload to detection", async () =
     )({
       params,
       request: workerRequest(
-        `http://localhost/api/worker/inference/results/${params.versionId}/${params.digest}?sessionId=api-session&attempt=${assignment!.attempt}`,
-        { method: "PUT", headers: { authorization }, body },
+        `http://localhost/api/worker/inference/results/${params.versionId}/${params.digest}`,
+        {
+          method: "PUT",
+          headers: {
+            authorization,
+            [WORKER_SESSION_HEADER]: "api-session",
+            [WORKER_ATTEMPT_HEADER]: String(assignment!.attempt),
+          },
+          body,
+        },
       ),
     } as never);
   expect((await rawPut(target, "not json")).status).toBe(400);
@@ -443,25 +460,27 @@ test("a request stating another protocol revision is refused before its token is
 });
 
 test("storing an image rejects an absent or excessive body before reading it", async () => {
+  const { headers } = await signInAs("member");
   const post = (request: Request) =>
     routeHandler(InferenceStoreRoute, "POST")({ request } as never);
 
   const absent = await post(
-    new Request("http://localhost/api/images", { method: "POST" }),
+    new Request("http://localhost/api/images", { method: "POST", headers }),
   );
   expect(absent.status).toBe(411);
 
   const excessive = await post(
     new Request("http://localhost/api/images", {
       method: "POST",
-      headers: { "content-length": String(64 * 1024 * 1024 + 1) },
+      headers: {
+        ...Object.fromEntries(headers),
+        "content-length": String(64 * 1024 * 1024 + 1),
+      },
       body: new Uint8Array([1]),
     }),
   );
   expect(excessive.status).toBe(413);
 });
-
-const SESSION = { sessionId: "api-trainer-session" };
 
 test("the shared training claim fixture is the Web training contract", async () => {
   const fixture = await Bun.file(
@@ -500,15 +519,19 @@ test.each([...TRAINING_PRESETS])(
     const { token } = await enrollWorker(`api-trainer-${preset.id}`, null);
     const authorization = `Bearer ${token}`;
 
+    const headers = {
+      authorization,
+      [WORKER_SESSION_HEADER]: "api-trainer-session",
+    };
+    const leaseHeaders = { ...headers, [WORKER_ATTEMPT_HEADER]: "1" };
     const heartbeat = await workerRoute(
       TrainingHeartbeatRoute,
       "POST",
     )({
       request: workerRequest("http://localhost/api/worker/heartbeat", {
         method: "POST",
-        headers: { authorization },
+        headers,
         body: JSON.stringify({
-          ...SESSION,
           startedAt: "2026-08-27T00:00:00.000Z",
           runtime: ULTRALYTICS_RUNTIME,
         }),
@@ -522,8 +545,7 @@ test.each([...TRAINING_PRESETS])(
     )({
       request: workerRequest("http://localhost/api/worker/training/claim", {
         method: "POST",
-        headers: { authorization },
-        body: JSON.stringify(SESSION),
+        headers,
       }),
     } as never);
     const job = await claim.json();
@@ -537,8 +559,8 @@ test.each([...TRAINING_PRESETS])(
     )({
       params: { runId: created.id },
       request: workerRequest(
-        `http://localhost/api/worker/training/runs/${created.id}/snapshot?${new URLSearchParams({ ...SESSION, attempt: "1" })}`,
-        { headers: { authorization } },
+        `http://localhost/api/worker/training/runs/${created.id}/snapshot`,
+        { headers: leaseHeaders },
       ),
     } as never);
     const snapshotImages = (await snapshot.json()).images;
@@ -551,8 +573,8 @@ test.each([...TRAINING_PRESETS])(
     )({
       params: { runId: created.id, digest },
       request: workerRequest(
-        `http://localhost/api/worker/training/runs/${created.id}/images/${digest}?${new URLSearchParams({ ...SESSION, attempt: "1" })}`,
-        { headers: { authorization } },
+        `http://localhost/api/worker/training/runs/${created.id}/images/${digest}`,
+        { headers: leaseHeaders },
       ),
     } as never);
     expect(image.status).toBe(200);
@@ -567,8 +589,8 @@ test.each([...TRAINING_PRESETS])(
       params: { runId: created.id },
       request: workerRequest("http://localhost/phase", {
         method: "POST",
-        headers: { authorization },
-        body: JSON.stringify({ ...SESSION, attempt: 1, phase: "training" }),
+        headers: leaseHeaders,
+        body: JSON.stringify({ phase: "training" }),
       }),
     } as never);
     expect(trainingPhase.status).toBe(200);
@@ -580,10 +602,8 @@ test.each([...TRAINING_PRESETS])(
       params: { runId: created.id },
       request: workerRequest("http://localhost/epochs", {
         method: "POST",
-        headers: { authorization },
+        headers: leaseHeaders,
         body: JSON.stringify({
-          ...SESSION,
-          attempt: 1,
           epoch: 1,
           train: { box: 1.2, classification: 2.4, regression: 1.1 },
           val: { box: 1.3, classification: 2.5, regression: 1.2 },
@@ -610,8 +630,7 @@ test.each([...TRAINING_PRESETS])(
       params: { runId: created.id },
       request: workerRequest("http://localhost/lease", {
         method: "POST",
-        headers: { authorization },
-        body: JSON.stringify({ ...SESSION, attempt: 1 }),
+        headers: leaseHeaders,
       }),
     } as never);
     expect(lease.status).toBe(200);
@@ -624,8 +643,8 @@ test.each([...TRAINING_PRESETS])(
       params: { runId: created.id },
       request: workerRequest("http://localhost/phase", {
         method: "POST",
-        headers: { authorization },
-        body: JSON.stringify({ ...SESSION, attempt: 1, phase: "validating" }),
+        headers: leaseHeaders,
+        body: JSON.stringify({ phase: "validating" }),
       }),
     } as never);
     expect(validationPhase.status).toBe(200);
@@ -668,10 +687,7 @@ test.each([...TRAINING_PRESETS])(
         frozen!.area,
       ),
     );
-    const artifactQuery = new URLSearchParams({ ...SESSION, attempt: "1" });
     const partQuery = new URLSearchParams({
-      ...SESSION,
-      attempt: "1",
       bytes: String(bundle.weights.bytes),
       digest: bundle.weights.digest,
       part: "0",
@@ -684,7 +700,7 @@ test.each([...TRAINING_PRESETS])(
       request: workerRequest(`http://localhost/artifact-parts?${partQuery}`, {
         method: "PUT",
         headers: {
-          authorization,
+          ...leaseHeaders,
           "content-length": String(bundle.weights.bytes),
           "x-artifact-part-sha256": bundle.weights.digest,
         },
@@ -697,10 +713,10 @@ test.each([...TRAINING_PRESETS])(
       "POST",
     )({
       params: { runId: created.id },
-      request: workerRequest(`http://localhost/artifact?${artifactQuery}`, {
+      request: workerRequest(`http://localhost/artifact`, {
         method: "POST",
         headers: {
-          authorization,
+          ...leaseHeaders,
           "content-length": String(
             new TextEncoder().encode(JSON.stringify(bundle)).byteLength,
           ),
@@ -721,10 +737,10 @@ test.each([...TRAINING_PRESETS])(
       "POST",
     )({
       params: { runId: created.id },
-      request: workerRequest(`http://localhost/artifact?${artifactQuery}`, {
+      request: workerRequest(`http://localhost/artifact`, {
         method: "POST",
         headers: {
-          authorization,
+          ...leaseHeaders,
           "content-length": String(
             new TextEncoder().encode(JSON.stringify(bundle)).byteLength,
           ),
@@ -742,7 +758,7 @@ test.each([...TRAINING_PRESETS])(
     )({
       params: { versionId },
       request: workerRequest("http://localhost/weights", {
-        headers: { authorization },
+        headers: leaseHeaders,
       }),
     });
     expect(await weights.text()).toBe("weights");
@@ -759,9 +775,12 @@ test("training HTTP routes distinguish invalid requests from lease conflicts", a
     params: { runId: "train-invalid" },
     request: workerRequest("http://localhost/phase", {
       method: "POST",
-      headers: { authorization },
+      headers: {
+        authorization,
+        [WORKER_SESSION_HEADER]: "trainer-session",
+        [WORKER_ATTEMPT_HEADER]: "1",
+      },
       body: JSON.stringify({
-        sessionId: "trainer-session",
         phase: "complete",
       }),
     }),
@@ -775,8 +794,11 @@ test("training HTTP routes distinguish invalid requests from lease conflicts", a
     params: { runId: "train-missing" },
     request: workerRequest("http://localhost/lease", {
       method: "POST",
-      headers: { authorization },
-      body: JSON.stringify({ sessionId: "trainer-session", attempt: 1 }),
+      headers: {
+        authorization,
+        [WORKER_SESSION_HEADER]: "trainer-session",
+        [WORKER_ATTEMPT_HEADER]: "1",
+      },
     }),
   } as never);
   expect(conflict.status).toBe(404);

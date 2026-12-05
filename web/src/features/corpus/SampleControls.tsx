@@ -2,11 +2,7 @@ import { Lock } from "lucide-react";
 
 import type { SampleOverview } from "../../domain/corpus/read-model";
 import type { ModelTag } from "../../domain/corpus/schema";
-import {
-  attachTagAction,
-  detachTagAction,
-  setSampleSplitAction,
-} from "../../functions/corpus";
+import { attachTag, detachTag, setSampleSplit } from "../../functions/corpus";
 import { m } from "../../paraglide/messages";
 import { useAsyncAction } from "../../ui/hooks/useAsyncAction";
 import { Flexbox } from "../../ui/kit/Flex";
@@ -51,7 +47,7 @@ export function SplitControl({
         if (split === "train" || split === "val")
           void run(
             () =>
-              setSampleSplitAction({
+              setSampleSplit({
                 data: { model, digest: sample.digest, split },
               }),
             m.corpus_update_failed(),
@@ -95,7 +91,7 @@ export function SampleTags({
         onChange={(tag) =>
           void run(
             () =>
-              (sample.tags.includes(tag) ? detachTagAction : attachTagAction)({
+              (sample.tags.includes(tag) ? detachTag : attachTag)({
                 data: { model, tag, digests: [sample.digest] },
               }),
             m.corpus_update_failed(),

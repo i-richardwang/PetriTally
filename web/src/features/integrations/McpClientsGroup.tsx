@@ -19,7 +19,7 @@ import {
 import { Tag } from "../../ui/kit/Tag";
 import { toast } from "../../ui/kit/Toast";
 import { Timestamp } from "../../ui/Timestamp";
-import { mcpServerLabel } from "./labels";
+import { apiScopeLabel } from "./labels";
 
 export function McpClientsGroup({
   mcpClients,
@@ -71,9 +71,9 @@ function McpClientRow({ client }: { client: McpClient }) {
       <TableCell cellSlot="title">{client.name}</TableCell>
       <TableCell cellLabel={m.mcp_column_servers()}>
         <Flexbox horizontal gap={4} wrap="wrap">
-          {client.servers.map((server) => (
+          {client.scopes.map((server) => (
             <Tag key={server} size="small">
-              {mcpServerLabel(server)}
+              {apiScopeLabel(server)}
             </Tag>
           ))}
         </Flexbox>

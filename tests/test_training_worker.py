@@ -168,7 +168,7 @@ def test_training_client_uses_its_own_control_plane_contract(tmp_path: Path) -> 
     finally:
         client.worker.close()
 
-    assert json.loads(requests[0].content)["sessionId"] == "trainer-session"
+    assert requests[0].headers["SeedBuddy-Worker-Session"] == "trainer-session"
     paths = [request.url.path for request in requests]
     assert paths[:3] == [
         "/api/worker/heartbeat",
@@ -675,7 +675,7 @@ def test_training_requests_keep_the_identity_of_their_claim() -> None:
     attempts: list[int] = []
 
     def respond(request: httpx.Request) -> httpx.Response:
-        attempts.append(json.loads(request.content)["attempt"])
+        attempts.append(int(request.headers["SeedBuddy-Attempt"]))
         return httpx.Response(200, json={})
 
     worker = WorkerClient(

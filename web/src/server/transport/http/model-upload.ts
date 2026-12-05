@@ -1,25 +1,26 @@
 import { MAX_MODEL_WEIGHTS_BYTES } from "../../../domain/models/transfer";
+import { classifyAgentFailure } from "../../agent/public";
+import { apiKeyPrincipal } from "../../auth/public";
 import { uploadModelWeights } from "../../models/public";
-import { refuseWithoutAgentKey } from "./agent";
-import { agentUploadFailure, agentUploadRefusal } from "./agent-upload";
+import { agentFailureResponse } from "./agent";
 import { exactLengthBody } from "./upload-body";
 
 export async function serveModelWeightsUpload(
   uploadId: string,
   request: Request,
 ): Promise<Response> {
-  const refusal = await refuseWithoutAgentKey(request);
-  if (refusal) return refusal;
+  if (!(await apiKeyPrincipal(request, "models")))
+    return agentFailureResponse("unauthorized", "A models API key is required");
   try {
-    const bytes = await exactLengthBody(
-      request,
-      MAX_MODEL_WEIGHTS_BYTES,
-      agentUploadRefusal,
-    );
+    const bytes = await exactLengthBody(request, MAX_MODEL_WEIGHTS_BYTES);
     if (bytes instanceof Response) return bytes;
     await uploadModelWeights(uploadId, bytes);
     return Response.json({ uploadId });
   } catch (error) {
-    return agentUploadFailure(error, "Upload model weights");
+    const { code, message } = classifyAgentFailure(
+      error,
+      "Upload model weights",
+    );
+    return agentFailureResponse(code, message);
   }
 }

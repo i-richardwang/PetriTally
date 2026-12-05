@@ -18,10 +18,7 @@ describe("deployment endpoint", () => {
       expect(deploymentEndpoint()).toEqual({
         origin: "https://lab.example",
         hostname: "lab.example",
-        mcpResources: {
-          experiments: "https://lab.example/api/experiments/mcp",
-          annotation: "https://lab.example/api/annotation/mcp",
-        },
+        mcpResource: "https://lab.example/api/mcp",
       });
     });
   });

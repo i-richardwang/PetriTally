@@ -2,7 +2,7 @@ import { and, desc, eq, gt, isNull } from "drizzle-orm";
 
 import { McpClientNotFoundError } from "../../domain/auth/errors";
 import {
-  MCP_SERVERS,
+  API_SCOPES,
   type McpClient,
   mcpClientSchema,
 } from "../../domain/auth/integrations";
@@ -12,9 +12,8 @@ import {
   oauthConsents,
   oauthRefreshTokens,
 } from "../infra/db/schema";
-import { deploymentEndpoint } from "../infra/deployment";
 
-/** Combines latest consent resources with active refresh-token grants, since consent only stores the most recent approval. */
+/** Combines latest consent scopes with active refresh-token grants, since consent only stores the most recent approval. */
 export async function listMcpClients(user: string): Promise<McpClient[]> {
   const db = await database();
   const rows = await db
@@ -22,7 +21,7 @@ export async function listMcpClients(user: string): Promise<McpClient[]> {
       id: oauthConsents.id,
       clientId: oauthConsents.clientId,
       name: oauthClients.name,
-      resources: oauthConsents.resources,
+      scopes: oauthConsents.scopes,
       createdAt: oauthConsents.createdAt,
       updatedAt: oauthConsents.updatedAt,
     })
@@ -33,7 +32,7 @@ export async function listMcpClients(user: string): Promise<McpClient[]> {
   const grants = await db
     .select({
       clientId: oauthRefreshTokens.clientId,
-      resources: oauthRefreshTokens.resources,
+      scopes: oauthRefreshTokens.scopes,
     })
     .from(oauthRefreshTokens)
     .where(
@@ -43,22 +42,21 @@ export async function listMcpClients(user: string): Promise<McpClient[]> {
         gt(oauthRefreshTokens.expiresAt, await operationTime(db)),
       ),
     );
-  const { mcpResources } = deploymentEndpoint();
-  const servers = (clientId: string, consented: string[] | null) => {
-    const resources = new Set([
+  const scopes = (clientId: string, consented: string[] | null) => {
+    const granted = new Set([
       ...(consented ?? []),
       ...grants
         .filter((grant) => grant.clientId === clientId)
-        .flatMap((grant) => grant.resources ?? []),
+        .flatMap((grant) => grant.scopes ?? []),
     ]);
-    return MCP_SERVERS.filter((name) => resources.has(mcpResources[name]));
+    return API_SCOPES.filter((name) => granted.has(name));
   };
   return rows.map((row) =>
     mcpClientSchema.parse({
       id: row.id,
       clientId: row.clientId,
       name: row.name ?? row.clientId,
-      servers: servers(row.clientId, row.resources),
+      scopes: scopes(row.clientId, row.scopes),
       grantedAt: row.createdAt.toISOString(),
       lastGrantedAt: row.updatedAt.toISOString(),
     }),
@@ -89,4 +87,33 @@ export async function disconnectMcpClient(
         ),
       );
   });
+}
+
+/** Authorization resolves and stores dynamic and CIMD clients before redirecting to consent. */
+export async function oauthClientInfo(
+  clientId: string,
+  requestedScopes?: string[],
+) {
+  const [client] = await (
+    await database()
+  )
+    .select({
+      name: oauthClients.name,
+      uri: oauthClients.uri,
+      scopes: oauthClients.scopes,
+    })
+    .from(oauthClients)
+    .where(
+      and(
+        eq(oauthClients.clientId, clientId),
+        eq(oauthClients.disabled, false),
+      ),
+    );
+  if (!client) return null;
+  const requested = requestedScopes ?? client.scopes ?? API_SCOPES;
+  return {
+    name: client.name ?? clientId,
+    uri: client.uri,
+    scopes: API_SCOPES.filter((scope) => requested.includes(scope)),
+  };
 }

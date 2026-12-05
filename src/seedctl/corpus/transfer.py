@@ -23,7 +23,7 @@ from seedctl.corpus.manifest import (
     verified_blob,
 )
 from seedctl.io.files import atomic_file, verify_digest
-from seedctl.io.http import authorized_client
+from seedctl.io.http import authorized_client, error_message, require_success
 
 MAX_IMAGE_BYTES = 64 * 1024 * 1024
 
@@ -58,7 +58,7 @@ def _model_url(model: str, tag: str | None = None) -> str:
     if not RESOURCE_ID.fullmatch(model):
         raise CorpusTransferError(f"Invalid model ID: {model}")
     url = f"api/transfer/models/{model}"
-    return url if tag is None else f"{url}?tag={quote(tag, safe='')}"
+    return url if tag is None else f"{url}?tagName={quote(tag, safe='')}"
 
 
 def _clean_tag(tag: str | None) -> str | None:
@@ -80,14 +80,14 @@ def _check_scope(manifest: CorpusManifest, model: str, tag: str | None) -> None:
 
 
 def _image_url(digest: str) -> str:
-    return f"api/transfer/images/{digest}"
+    return f"api/images/{digest}"
 
 
 def _bounded_chunks(
     client: httpx.Client, url: str, limit: int, excessive: str
 ) -> Iterator[bytes]:
     with client.stream("GET", url) as response:
-        response.raise_for_status()
+        require_success(response)
         declared = response.headers.get("content-length")
         if declared is not None and declared.isdigit() and int(declared) > limit:
             raise CorpusTransferError(excessive)
@@ -193,11 +193,9 @@ def pull_corpus(
 
 
 def _refused(response: httpx.Response) -> CorpusTransferError:
-    try:
-        message = response.json()["error"]
-    except (ValueError, KeyError, TypeError):
-        message = response.text
-    return CorpusTransferError(f"Workbench refused the corpus: {message}")
+    return CorpusTransferError(
+        f"Workbench refused the corpus: {error_message(response)}"
+    )
 
 
 def push_corpus(
@@ -246,7 +244,7 @@ def push_corpus(
             )
             if response.status_code == 400:
                 raise _refused(response)
-            response.raise_for_status()
+            require_success(response)
         response = client.put(
             _model_url(model),
             content=manifest_bytes,
@@ -254,5 +252,5 @@ def push_corpus(
         )
         if response.status_code in (400, 404, 409):
             raise _refused(response)
-        response.raise_for_status()
+        require_success(response)
     return PushReport(model, manifest.tag, len(manifest.images))

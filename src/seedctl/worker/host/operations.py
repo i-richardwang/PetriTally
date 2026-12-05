@@ -3,10 +3,15 @@ from __future__ import annotations
 import json
 import logging
 import os
+import sys
 import time
 from collections import deque
+from collections.abc import Iterator
+from contextlib import contextmanager
+from typing import TextIO
 
 from seedctl.io.files import write_text_atomically
+from seedctl.io.http import require_success
 from seedctl.worker.connection import (
     WorkerConnection,
     WorkerHttpClient,
@@ -55,7 +60,7 @@ def _enrolled_worker(profile: WorkerProfile) -> str:
     )
     try:
         response = client.request("GET", "api/worker/ready")
-        response.raise_for_status()
+        require_success(response)
         return str(response.json()["workerId"])
     except WorkerRefusedError as error:
         raise RuntimeError(str(error)) from error
@@ -88,37 +93,59 @@ def doctor_profile(name: str) -> tuple[str, ...]:
     return preflight_profile(name, load_profile(name))
 
 
-def _write_status(name: str, state: str, *, detail: str | None = None) -> None:
-    path = profile_directory(name) / "status.json"
-    document: dict[str, object] = {"state": state, "pid": os.getpid()}
-    if host_run := os.environ.get("SEEDBUDDY_HOST_RUN"):
-        document["hostRun"] = host_run
-    if detail:
-        document["detail"] = detail
-    write_text_atomically(path, json.dumps(document, indent=2) + "\n")
+@contextmanager
+def _status_stream(hosted: bool) -> Iterator[TextIO | None]:
+    if not hosted:
+        yield None
+        return
+    # Redirect fd 1 as well as Python prints: native libraries and children inherit stderr.
+    sys.stdout.flush()
+    stdout = sys.stdout.fileno()
+    with os.fdopen(os.dup(stdout), "w", encoding="utf-8") as events:
+        os.dup2(sys.stderr.fileno(), stdout)
+        try:
+            yield events
+        finally:
+            sys.stdout.flush()
+            os.dup2(events.fileno(), stdout)
 
 
 def run_profile(name: str, *, hosted: bool = False) -> int:
     directory = profile_directory(name)
     directory.mkdir(parents=True, exist_ok=True)
     state, detail, code = "stopped", None, 0
+
+    def report(state: str, detail: str | None = None) -> None:
+        document = {"state": state, **({"detail": detail} if detail else {})}
+        if events is not None:
+            try:
+                print(json.dumps(document), file=events, flush=True)
+            except BrokenPipeError:
+                pass  # The supervisor closed its pipe; stdin EOF drives shutdown.
+        else:
+            write_text_atomically(
+                directory / "status.json",
+                json.dumps({**document, "pid": os.getpid()}) + "\n",
+            )
+
     with (
+        _status_stream(hosted) as events,
         profile_logging(directory / "worker.log"),
         running_profile(
             directory,
             hosted=hosted,
-            on_closed=lambda: _write_status(name, state, detail=detail),
+            on_closed=lambda: report(state, detail=detail),
         ) as control,
     ):
-        _write_status(name, "starting")
+        report("starting")
         try:
             profile = load_profile(name)
 
             def ready() -> None:
-                _write_status(name, "running")
+                report("running")
 
             def training(active: bool) -> None:
-                _write_status(name, "training" if active else "running")
+                report("training" if active else "running")
 
             run_worker(
                 profile.settings(name),
@@ -192,3 +219,31 @@ def tail_log(name: str, *, lines: int, follow: bool) -> None:
                 time.sleep(0.25)
     finally:
         handle.close()
+
+
+def probe_device() -> dict[str, str]:
+    try:
+        import torch
+    except (ImportError, OSError) as error:
+        return {"error": str(error)}
+
+    errors = []
+    try:
+        devices = [f"cuda:{index}" for index in range(torch.cuda.device_count())]
+        if torch.backends.mps.is_available():
+            devices.append("mps")
+        for device in devices:
+            try:
+                with torch.enable_grad():
+                    x = torch.ones((8, 8), device=device, requires_grad=True)
+                    (x @ x).sum().backward()
+                    if device == "mps":
+                        torch.mps.synchronize()
+                        return {"id": device, "name": "Apple Metal"}
+                    torch.cuda.synchronize(device)
+                return {"id": device, "name": torch.cuda.get_device_name(device)}
+            except RuntimeError as error:
+                errors.append(f"{device}: {error}")
+    except (RuntimeError, OSError) as error:
+        errors.append(str(error))
+    return {"error": "; ".join(errors) or "PyTorch could not use a CUDA or MPS device"}

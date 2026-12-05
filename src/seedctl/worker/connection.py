@@ -7,7 +7,7 @@ from typing import Any
 import httpx
 
 from seedctl.contracts.protocol import WORKER_PROTOCOL, WORKER_PROTOCOL_HEADER
-from seedctl.io.http import authorized_client
+from seedctl.io.http import authorized_client, error_message
 
 RETRYABLE_STATUS_CODES = frozenset({408, 429, 500, 502, 503, 504})
 
@@ -105,7 +105,7 @@ class WorkerHttpClient:
                     response.close()
                     raise WorkerNotEnrolledError
                 if response.status_code in _REFUSALS:
-                    refusal = response.text
+                    refusal = error_message(response)
                     response.close()
                     raise _REFUSALS[response.status_code](refusal)
                 if response.status_code not in RETRYABLE_STATUS_CODES or attempt == 2:

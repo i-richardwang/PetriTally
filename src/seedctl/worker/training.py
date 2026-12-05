@@ -20,6 +20,7 @@ from seedctl.detectors.ultralytics import (
 )
 from seedctl.detectors.ultralytics.checkpoints import LAST_CHECKPOINT
 from seedctl.io.files import atomic_directory
+from seedctl.io.http import require_success
 from seedctl.models.bundle import training_completion, weights_descriptor
 from seedctl.training.documents import (
     TrainingClaim,
@@ -47,16 +48,12 @@ class TrainingClient:
         if claim.session_id != self.worker.session.session_id:
             raise ValueError("Training execution belongs to another worker session")
 
-    def _identity(self, claim: TrainingClaim) -> dict[str, str | int]:
-        return {**self.worker.identity, "attempt": claim.attempt}
-
     def claim(self) -> TrainingClaim | None:
         response = self.worker.request(
             "POST",
             "api/worker/training/claim",
-            json=self.worker.identity,
         )
-        response.raise_for_status()
+        require_success(response)
         document = response.json()
         if document["run"] is None:
             return None
@@ -68,7 +65,7 @@ class TrainingClient:
         response = self.worker.request(
             "GET",
             f"api/worker/training/runs/{claim.run_id}/snapshot",
-            params=self._identity(claim),
+            headers=self.worker.lease_headers(claim.attempt),
         )
         self.worker.require_current_session(response)
         return TrainingSnapshot.from_document(response.json())
@@ -77,8 +74,8 @@ class TrainingClient:
         response = self.worker.request(
             "POST",
             f"api/worker/training/runs/{claim.run_id}/phase",
+            headers=self.worker.lease_headers(claim.attempt),
             json={
-                **self._identity(claim),
                 "phase": phase,
             },
         )
@@ -88,7 +85,7 @@ class TrainingClient:
         response = self.worker.request(
             "POST",
             f"api/worker/training/runs/{claim.run_id}/lease",
-            json=self._identity(claim),
+            headers=self.worker.lease_headers(claim.attempt),
         )
         self.worker.require_current_session(response)
 
@@ -96,8 +93,8 @@ class TrainingClient:
         response = self.worker.request(
             "POST",
             f"api/worker/training/runs/{claim.run_id}/epochs",
+            headers=self.worker.lease_headers(claim.attempt),
             json={
-                **self._identity(claim),
                 **outbound("training-epoch-report", report.to_dict()),
             },
         )
@@ -107,7 +104,7 @@ class TrainingClient:
         response = self.worker.request(
             "GET",
             f"api/worker/training/runs/{claim.run_id}/images/{digest}",
-            params=self._identity(claim),
+            headers=self.worker.lease_headers(claim.attempt),
         )
         self.worker.require_current_session(response)
         return response.content
@@ -121,7 +118,7 @@ class TrainingClient:
         if weights_descriptor(weights) != document["weights"]:
             raise ValueError("Weights differ from the training completion")
         descriptor = document["weights"]
-        identity = self._identity(claim)
+        headers = self.worker.lease_headers(claim.attempt)
         url = f"api/worker/training/runs/{claim.run_id}/artifact"
         with weights.open("rb") as stream:
             for part, chunk in enumerate(
@@ -130,26 +127,28 @@ class TrainingClient:
                 response = self.worker.request(
                     "PUT",
                     f"{url}-parts",
-                    params={**identity, **descriptor, "part": part},
+                    params={**descriptor, "part": part},
                     content=chunk,
                     headers={
+                        **headers,
                         "Content-Type": "application/octet-stream",
                         "X-Artifact-Part-SHA256": sha256(chunk).hexdigest(),
                     },
                 )
                 self.worker.require_current_session(response)
-        response = self.worker.request("POST", url, params=identity, json=document)
+        response = self.worker.request("POST", url, headers=headers, json=document)
         self.worker.require_current_session(response)
 
     def report_failure(self, claim: TrainingClaim, error: str) -> None:
         response = self.worker.request(
             "POST",
             f"api/worker/training/runs/{claim.run_id}/fail",
-            json={**self._identity(claim), "error": error[:2000]},
+            headers=self.worker.lease_headers(claim.attempt),
+            json={"error": error[:2000]},
         )
         if response.status_code == 409:
             return
-        response.raise_for_status()
+        require_success(response)
 
 
 def materialize_snapshot(

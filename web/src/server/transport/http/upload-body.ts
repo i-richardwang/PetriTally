@@ -1,6 +1,6 @@
-export function uploadFailure(message: string, status: number): Response {
-  return Response.json({ error: message }, { status });
-}
+import { httpFailure } from "./failure";
+
+export const uploadFailure = httpFailure;
 
 export async function exactLengthBody(
   request: Request,
