@@ -68,12 +68,14 @@ mock.module("../src/ui/shell/Shell", () => ({
 }));
 type Save = {
   data: {
-    base: unknown;
+    decision: {
+      kind: string;
+      complete?: boolean;
+      settleScanId?: string;
+      opIds?: string[];
+    };
     instances: unknown[];
-    complete?: true;
-    settleScanId?: string;
-    scanOpIds?: string[];
-    revisionId: string | null;
+    expectedRevisionId: string | null;
   };
 };
 const pastRevision = crypto.randomUUID();
@@ -99,7 +101,16 @@ mock.module("../src/functions/review", () => ({
   ],
   getAnnotationRevision: async () => ({ complete: true, instances: [] }),
   restoreAnnotation: async () => {},
-  updateAnnotation: (request: Save) => {
+  saveAnnotation: (request: Save) => {
+    if (request.data.decision.kind === "confirmScan") {
+      scan = request;
+      return Promise.resolve({
+        status: "saved",
+        revisionId: savedRevisionId,
+        remaining: 0,
+        hasPendingScan: false,
+      });
+    }
     saved = request;
     return new Promise((resolve) => {
       releaseSave = (status, remaining = 0) =>
@@ -118,16 +129,6 @@ mock.module("../src/functions/changesets", () => ({
     pendingIds: [],
     hasPendingScan: false,
   }),
-  confirmScan: async (request: Save) => {
-    scan = request;
-    return {
-      status: "saved" as const,
-      revisionId: savedRevisionId,
-      remaining: 0,
-      pendingIds: [],
-      hasPendingScan: false,
-    };
-  },
   updateImageSuggestions: async (request: unknown) => {
     decision = request;
     return {
@@ -308,8 +309,8 @@ assert.equal(boxes(), 1);
 await tapEmpty();
 await key({ key: "s", ctrlKey: true });
 assert.equal(button(m.save_action())?.getAttribute("aria-busy"), "true");
-assert.deepEqual(saved!.data.base, annotation.instances);
-assert.equal(saved!.data.complete, undefined);
+assert.deepEqual(saved!.data.expectedRevisionId, review.revisionId);
+assert.equal(saved!.data.decision.complete, false);
 await act(async () => releaseSave?.("conflict"));
 assert.ok(says(m.annotation_conflict()));
 assert.equal(boxes(), 2, "conflicting edits survive until reload");
@@ -443,7 +444,7 @@ await tapEmpty();
 assert.equal(boxes(), 2);
 await click(m.annotation_save_draft());
 assert.equal(
-  saved!.data.settleScanId,
+  saved!.data.decision.settleScanId,
   changesetId,
   "saving a scan as draft settles that scan",
 );
@@ -488,7 +489,7 @@ assert.equal(button(m.ai_accept_image()), undefined);
 await tapEmpty();
 await key({ key: "Enter" });
 assert.equal(scan?.data.instances.length, 3);
-assert.deepEqual(scan?.data.scanOpIds, [redrawOp.id]);
+assert.deepEqual(scan?.data.decision.opIds, [redrawOp.id]);
 
 const secondScanId = crypto.randomUUID();
 await render({
@@ -511,7 +512,7 @@ assert.equal(
   2,
   "confirmation sends the final canvas",
 );
-assert.equal(scan!.data.base, null);
+assert.equal(scan!.data.expectedRevisionId, null);
 
 const draft: Review = {
   ...review,
@@ -525,7 +526,7 @@ await render({ ...draft, pendingAi: [suggestion] }, () => {
 });
 assert.equal(boxes(), 0);
 await key({ key: "s", ctrlKey: true });
-assert.equal(saved!.data.complete, true, "Mod+S confirms a draft");
+assert.equal(saved!.data.decision.complete, true, "Mod+S confirms a draft");
 await act(async () => releaseSave?.("saved", 1));
 assert.equal(
   advances,
@@ -534,7 +535,7 @@ assert.equal(
 );
 await key({ key: "s", ctrlKey: true });
 assert.equal(
-  saved!.data.revisionId,
+  saved!.data.expectedRevisionId,
   savedRevisionId,
   "a subsequent save uses the committed revision",
 );
@@ -549,7 +550,7 @@ await render({ ...draft, revisionId: null, annotation: null });
 await click(m.annotation_load_detection());
 assert.equal(boxes(), 1);
 await key({ key: "Enter" });
-assert.equal(saved!.data.complete, true);
+assert.equal(saved!.data.decision.complete, true);
 assert.deepEqual(saved!.data.instances, [{ ...existing, id: "detected" }]);
 await act(async () => releaseSave?.("saved"));
 

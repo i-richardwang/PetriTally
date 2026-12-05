@@ -13,7 +13,8 @@ export const Route = createFileRoute("/api/transfer/models/$model")({
           params.model,
           new URL(request.url).searchParams.get("tag"),
         ),
-      PUT: ({ params, request }) => serveCorpusImport(params.model, request),
+      PUT: ({ params, request, context }) =>
+        serveCorpusImport(params.model, request, context.actorId),
     },
   },
 });

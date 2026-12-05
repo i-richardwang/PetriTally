@@ -178,3 +178,39 @@ contendedTest(
     });
   },
 );
+
+test("incremental uploads fill both splits and snapshots respect an explicit all-training selection", async () => {
+  const { id: model } = await createModel({
+    id: "incremental-splits",
+    name: "Incremental splits",
+    classes: ["seed"],
+  });
+  const digests = await storeTexts(["split-first", "split-second"]);
+  for (const digest of digests) {
+    await addModelSamples({ model, images: [{ digest, filename: digest }] });
+    await storeAnnotation(
+      { modelId: model, digest },
+      [],
+      null,
+      "reviewer",
+      true,
+    );
+  }
+  const splits = async () =>
+    Object.fromEntries(
+      (await listCorpusSamples(model)).map((sample) => [
+        sample.digest,
+        sample.split,
+      ]),
+    );
+  expect(await splits()).toEqual({
+    [digests[0]!]: "train",
+    [digests[1]!]: "val",
+  });
+  await setSampleSplit({ model, digest: digests[1]!, split: "train" });
+  await expect(freezeSamples(model)).rejects.toThrow("no validation image");
+  expect(await splits()).toEqual({
+    [digests[0]!]: "train",
+    [digests[1]!]: "train",
+  });
+});

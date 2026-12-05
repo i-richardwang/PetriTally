@@ -29,7 +29,6 @@ import {
 import type { AnnotationDocument } from "../../../domain/annotation/schema";
 import {
   ANNOTATION_RUN_STATUSES,
-  type AnnotationContent,
   type AnnotationDefinition,
 } from "../../../domain/annotation-runs/schema";
 import type { RegionProposal } from "../../../domain/annotation-runs/tasks";
@@ -395,7 +394,6 @@ export const models = pgTable(
   {
     id: text("id").primaryKey(),
     name: text("name").notNull(),
-    task: text("task").notNull(),
     classes: jsonb("classes").$type<string[]>().notNull(),
     countedClasses: jsonb("counted_classes").$type<string[]>().notNull(),
     area: text("area", { enum: MODEL_AREAS }).notNull(),
@@ -550,6 +548,7 @@ export const images = pgTable(
       withTimezone: true,
       mode: "date",
     }),
+    unclear: boolean("unclear").notNull().default(false),
     receivedAt: instant("received_at"),
   },
   (table) => [
@@ -585,12 +584,6 @@ export const images = pgTable(
   ],
 );
 
-export const unclearImages = pgTable("unclear_images", {
-  imageId: text("image_id")
-    .primaryKey()
-    .references(() => images.id, { onDelete: "cascade" }),
-});
-
 export const modelSamples = pgTable(
   "model_samples",
   {
@@ -602,16 +595,13 @@ export const modelSamples = pgTable(
       .references(() => images.id),
     filename: text("filename").notNull(),
     addedAt: instant("added_at"),
-    split: text("split", { enum: IMAGE_SPLITS }),
+    split: text("split", { enum: IMAGE_SPLITS }).notNull(),
   },
   (table) => [
     primaryKey({ columns: [table.modelId, table.imageId] }),
     index("model_samples_image_idx").on(table.imageId),
     index("model_samples_split_idx").on(table.modelId, table.split),
-    check(
-      "model_samples_split_check",
-      sql`${table.split} is null or ${table.split} in ('train', 'val')`,
-    ),
+    check("model_samples_split_check", sql`${table.split} in ('train', 'val')`),
   ],
 );
 
@@ -713,10 +703,9 @@ export const annotationChangesets = pgTable("annotation_changesets", {
   id: uuid("id").primaryKey(),
   modelId: text("model_id")
     .notNull()
-    .references(() => models.id, { onDelete: "cascade" }),
+    .references(() => models.id),
   title: text("title").notNull(),
   actor: text("actor").notNull(),
-  instructionsHash: text("instructions_hash").notNull(),
   frozen: boolean("frozen").notNull().default(false),
   createdAt: instant("created_at"),
 });
@@ -728,11 +717,10 @@ export const changesetImages = pgTable(
       .references(() => annotationChangesets.id, { onDelete: "cascade" }),
     imageId: text("image_id")
       .notNull()
-      .references(() => images.id, { onDelete: "cascade" }),
+      .references(() => images.id),
     baseRevisionId: uuid("base_revision_id").references(
       () => annotationRevisions.id,
     ),
-    fullScan: boolean("full_scan").notNull().default(false),
     scanStatus: text("scan_status", {
       enum: ["pending", "confirmed", "rejected", "reverted"],
     }),
@@ -744,7 +732,7 @@ export const changesetImages = pgTable(
     primaryKey({ columns: [t.changesetId, t.imageId] }),
     check(
       "changeset_image_scan_status",
-      sql`(not ${t.fullScan} and ${t.scanStatus} is null) or (${t.fullScan} and ${t.scanStatus} is not null and ${t.scanStatus} in ('pending','confirmed','rejected','reverted'))`,
+      sql`${t.scanStatus} in ('pending','confirmed','rejected','reverted')`,
     ),
   ],
 );
@@ -795,10 +783,9 @@ export const annotationRevisions = pgTable(
       .references(() => models.id),
     actor: text("actor").notNull(),
     source: text("source", {
-      enum: ["human", "import", "legacy", "revert"],
+      enum: ["human", "import", "revert"],
     }).notNull(),
     changesetId: uuid("changeset_id").references(() => annotationChangesets.id),
-    opId: uuid("op_id").references((): AnyPgColumn => changesetOps.id),
     beforeComplete: boolean("before_complete").notNull(),
     complete: boolean("complete").notNull(),
     ops: jsonb("ops").$type<SemanticOp[]>().notNull(),
@@ -814,10 +801,7 @@ export const annotationRevisions = pgTable(
       columns: [t.parentRevisionId, t.imageId, t.modelId],
       foreignColumns: [t.id, t.imageId, t.modelId],
     }),
-    check(
-      "revision_source",
-      sql`${t.source} in ('human','import','legacy','revert')`,
-    ),
+    check("revision_source", sql`${t.source} in ('human','import','revert')`),
   ],
 );
 export const experiments = pgTable(
@@ -1060,14 +1044,14 @@ export const experimentObservationImages = pgTable(
     foreignKey({
       columns: [table.experimentId, table.unitId],
       foreignColumns: [experimentUnits.experimentId, experimentUnits.id],
-    }).onDelete("cascade"),
+    }),
     foreignKey({
       columns: [table.experimentId, table.observationId],
       foreignColumns: [
         experimentObservations.experimentId,
         experimentObservations.id,
       ],
-    }).onDelete("cascade"),
+    }),
     unique("experiment_observation_images_cell").on(
       table.experimentId,
       table.unitId,
@@ -1101,14 +1085,14 @@ export const experimentManualReadings = pgTable(
     foreignKey({
       columns: [table.experimentId, table.unitId],
       foreignColumns: [experimentUnits.experimentId, experimentUnits.id],
-    }).onDelete("cascade"),
+    }),
     foreignKey({
       columns: [table.experimentId, table.observationId],
       foreignColumns: [
         experimentObservations.experimentId,
         experimentObservations.id,
       ],
-    }).onDelete("cascade"),
+    }),
     index("experiment_manual_readings_observation_idx").on(
       table.experimentId,
       table.observationId,
@@ -1120,39 +1104,21 @@ export const experimentManualReadings = pgTable(
   ],
 );
 
-export const photoBatches = pgTable(
-  "photo_batches",
+export const photoInbox = pgTable(
+  "photo_inbox",
   {
-    id: uuid("id").primaryKey(),
     ownerId: text("owner_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    name: text("name").notNull(),
-    createdAt: instant("created_at"),
-  },
-  (table) => [
-    index("photo_batches_owner_idx").on(table.ownerId, table.createdAt),
-    check(
-      "photo_batches_name_check",
-      sql`${table.name} = btrim(${table.name}) and length(${table.name}) between 1 and 120`,
-    ),
-  ],
-);
-
-export const photoBatchPhotos = pgTable(
-  "photo_batch_photos",
-  {
-    batchId: uuid("batch_id")
-      .notNull()
-      .references(() => photoBatches.id, { onDelete: "cascade" }),
     imageId: text("image_id")
       .notNull()
       .references(() => images.id),
     filename: text("filename").notNull(),
+    addedAt: instant("added_at"),
   },
   (table) => [
-    primaryKey({ columns: [table.batchId, table.imageId] }),
-    index("photo_batch_photos_image_idx").on(table.imageId),
+    primaryKey({ columns: [table.ownerId, table.imageId] }),
+    index("photo_inbox_image_idx").on(table.imageId),
   ],
 );
 
@@ -1363,8 +1329,6 @@ export const trainingJobs = pgTable(
     datasetSnapshotId: text("dataset_snapshot_id").notNull(),
     // Distinct tag selections can produce identical content-addressed snapshots.
     scopeLabel: text("scope_label").notNull().default(""),
-    // Retains provenance for training jobs created before trial training was removed.
-    legacyTrialConfig: jsonb("legacy_trial_config"),
     attempt: integer("attempt").notNull(),
     targetWorkerId: text("target_worker_id"),
     // User who started or last resumed the run; personal workers only accept runs from their owner.
@@ -1517,7 +1481,7 @@ export const trainingEpochs = pgTable(
 export const annotationRuns = pgTable(
   "annotation_runs",
   {
-    id: text("id").primaryKey(),
+    id: uuid("id").primaryKey(),
     imageId: text("image_id")
       .notNull()
       .references(() => images.id),
@@ -1530,12 +1494,7 @@ export const annotationRuns = pgTable(
     total: integer("total").notNull(),
     createdAt: instant("created_at"),
     updatedAt: instant("updated_at"),
-    result: jsonb("result").$type<
-      AnnotationContent & { changesetId?: string }
-    >(),
-    tally: jsonb("tally")
-      .$type<Tally>()
-      .generatedAlwaysAs(sql`document_tally(result->'document')`),
+    changesetId: uuid("changeset_id").references(() => annotationChangesets.id),
   },
   (table) => [
     index("annotation_runs_image_model_idx").on(
@@ -1554,17 +1513,13 @@ export const annotationRuns = pgTable(
       "annotation_runs_progress_check",
       sql`${table.completed} >= 0 and ${table.total} > 0 and ${table.completed} <= ${table.total}`,
     ),
-    check(
-      "annotation_runs_result_check",
-      sql`(${table.status} = 'succeeded') = (${table.result} is not null)`,
-    ),
   ],
 );
 
 export const annotationTasks = pgTable(
   "annotation_tasks",
   {
-    runId: text("run_id")
+    runId: uuid("run_id")
       .notNull()
       .references(() => annotationRuns.id, { onDelete: "cascade" }),
     taskId: text("task_id").notNull(),
@@ -1585,7 +1540,7 @@ export const annotationTasks = pgTable(
 export const annotationPreviews = pgTable(
   "annotation_previews",
   {
-    runId: text("run_id")
+    runId: uuid("run_id")
       .notNull()
       .references(() => annotationRuns.id, { onDelete: "cascade" }),
     taskId: text("task_id").notNull(),

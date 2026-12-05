@@ -4,7 +4,6 @@ export {
   listCorpusSamples,
   listReviewedRecords,
   listSampleOverviews,
-  type ReviewedRecord,
 } from "./records";
 export { addModelSamples, removeModelSamples, setSampleSplit } from "./samples";
 export {

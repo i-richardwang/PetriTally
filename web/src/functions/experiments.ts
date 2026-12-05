@@ -64,6 +64,7 @@ import {
   photoSlotsDetail,
   unitWorkbench,
 } from "../server/queries/public";
+import { requireAccount } from "./access";
 
 export const getExperiments = createServerFn({ method: "GET" }).handler(() =>
   listExperimentOverviews(),
@@ -154,7 +155,9 @@ export const removeCultureEvent = createServerFn({ method: "POST" })
 
 export const createObservation = createServerFn({ method: "POST" })
   .validator(observationRecordSchema)
-  .handler(({ data }) => recordObservation(data));
+  .handler(async ({ data }) =>
+    recordObservation(data, undefined, (await requireAccount()).id),
+  );
 
 export const updateObservation = createServerFn({ method: "POST" })
   .validator(observationUpdateSchema)
@@ -170,7 +173,9 @@ export const updateManualReadings = createServerFn({ method: "POST" })
 
 export const updateObservationImages = createServerFn({ method: "POST" })
   .validator(observationImageAssignmentSchema)
-  .handler(({ data }) => assignObservationImages(data));
+  .handler(async ({ data }) =>
+    assignObservationImages(data, undefined, (await requireAccount()).id),
+  );
 
 export const removeObservationImage = createServerFn({ method: "POST" })
   .validator(observationImageRefSchema)

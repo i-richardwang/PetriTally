@@ -166,7 +166,11 @@ def test_export_yolo_reads_the_pulled_corpus_manifest(
     for variant in range(2):
         digest = write_blob(data_root, encoded_image(variant=variant))
         images.append(
-            manifest_entry(digest, annotation=annotation_document(digest, []))
+            manifest_entry(
+                digest,
+                split=("train" if variant == 0 else "val"),
+                annotation=annotation_document(digest, []),
+            )
         )
     write_manifest(data_root, "seeds", images)
     output = tmp_path / "yolo"

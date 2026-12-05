@@ -9,7 +9,6 @@ interface DraftState {
 }
 
 export interface AnnotationDraft extends DraftState {
-  base: AnnotationInstance[] | null;
   past: DraftState[];
   future: DraftState[];
   saving: boolean;
@@ -23,11 +22,8 @@ export type DraftAction =
   | { type: "submit" }
   | { type: "failed" };
 
-export function openDraft(
-  base: AnnotationInstance[] | null,
-  start: DraftState,
-): AnnotationDraft {
-  return { ...start, base, past: [], future: [], saving: false };
+export function openDraft(start: DraftState): AnnotationDraft {
+  return { ...start, past: [], future: [], saving: false };
 }
 
 function snapshot({ instances, origin }: DraftState): DraftState {

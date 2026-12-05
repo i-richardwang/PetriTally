@@ -23,7 +23,7 @@ const corpusManifestImageSchema = z
     height: z.int().positive(),
     filename: z.string().min(1),
     bytes: z.int().positive().max(MAX_IMAGE_BYTES),
-    split: z.enum(IMAGE_SPLITS).nullable(),
+    split: z.enum(IMAGE_SPLITS),
     coverage: imageCoverageSchema.nullable(),
     detection: detectionResultSchema.nullable(),
     annotation: annotationSchema.nullable(),

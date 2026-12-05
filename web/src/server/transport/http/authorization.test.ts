@@ -53,7 +53,7 @@ describe("API credentials", () => {
         "/api/transfer/models/x",
         bearer(both.secret),
       ),
-    ).toBe(true);
+    ).toBe(user.id);
     expect(
       await apiRequestAuthorization(
         "/api/agent/list-experiments",

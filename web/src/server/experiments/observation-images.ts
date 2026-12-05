@@ -16,7 +16,7 @@ import type {
   ObservationImageRef,
   ObservationRecord,
 } from "../../domain/experiments/schema";
-import { insertUnclearImages, lockImage } from "../images/public";
+import { lockImage, markImagesUnclear } from "../images/public";
 import {
   effectiveExperimentVersion,
   retryInferenceTask,
@@ -45,6 +45,7 @@ import {
 export async function recordObservation(
   { images: photos, ...request }: ObservationRecord,
   db?: Executor,
+  owner?: string,
 ): Promise<ExperimentObservation> {
   return inTransaction(db, async (db) => {
     const observation = await createObservation(request, db);
@@ -56,6 +57,7 @@ export async function recordObservation(
         images: photos,
       },
       db,
+      owner,
     );
     return assigned.observation;
   });
@@ -64,6 +66,7 @@ export async function recordObservation(
 export async function assignObservationImages(
   value: ObservationImageAssignment,
   db?: Executor,
+  owner?: string,
 ): Promise<ObservationImageAssignmentResult> {
   const {
     experiment: experimentId,
@@ -155,9 +158,9 @@ export async function assignObservationImages(
         filename: assignment.filename,
       })),
     );
-    await releasePlacedPhotos(digests, db);
+    if (owner) await releasePlacedPhotos(owner, digests, db);
     // Unclear status is keyed by image digest, so it persists if the image is moved.
-    await insertUnclearImages(
+    await markImagesUnclear(
       assignments
         .filter((assignment) => assignment.unclear)
         .map((assignment) => assignment.digest),

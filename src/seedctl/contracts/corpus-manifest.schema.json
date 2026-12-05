@@ -81,17 +81,10 @@
             "maximum": 67108864
           },
           "split": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "train",
-                  "val"
-                ]
-              },
-              {
-                "type": "null"
-              }
+            "type": "string",
+            "enum": [
+              "train",
+              "val"
             ]
           },
           "coverage": {

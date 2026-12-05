@@ -115,7 +115,6 @@
   "corpus_tags": "Sample tags",
   "corpus_train_count": "Training split · {count}",
   "corpus_training_scope": "Training scope",
-  "corpus_unassigned": "Unassigned split",
   "corpus_update_failed": "Could not update model samples",
   "corpus_upload": "Upload sample photos",
   "corpus_validation": "Validation benchmark",

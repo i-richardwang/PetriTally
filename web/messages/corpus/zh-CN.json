@@ -113,7 +113,6 @@
   "corpus_tags": "样本标签",
   "corpus_train_count": "训练样本 · {count}",
   "corpus_training_scope": "训练范围",
-  "corpus_unassigned": "未划分",
   "corpus_update_failed": "无法更新模型样本",
   "corpus_upload": "上传照片",
   "corpus_validation": "验证基准",

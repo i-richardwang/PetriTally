@@ -43,7 +43,13 @@ def test_yolo_resolves_exported_dataset_from_its_yaml(
     entries = []
     for variant in range(2):
         digest = write_blob(data_root, encoded_image(variant=variant))
-        entries.append(manifest_entry(digest, annotation=annotation_document(digest)))
+        entries.append(
+            manifest_entry(
+                digest,
+                split=("train" if variant == 0 else "val"),
+                annotation=annotation_document(digest),
+            )
+        )
     annotated = load_corpus_manifest(
         write_manifest(data_root, "batch", entries)
     ).annotated

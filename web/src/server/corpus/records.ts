@@ -2,7 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 
 import type { SampleOverview } from "../../domain/corpus/read-model";
 import type { ModelArea } from "../../domain/models/area";
-import { markedUnclear, resolveDishCoverage } from "../images/public";
+import { resolveDishCoverage } from "../images/public";
 import { currentVersion } from "../inference/public";
 import { database, type Executor } from "../infra/db/client";
 import {
@@ -75,7 +75,7 @@ export async function listManifestRecords(
           bytes: images.bytes,
           annotation: annotations.document,
           detection: detection.detection,
-          unclear: markedUnclear(modelSamples.imageId),
+          unclear: images.unclear,
         })
         .from(modelSamples)
         .innerJoin(images, eq(images.id, modelSamples.imageId))
@@ -124,7 +124,7 @@ export async function listSampleOverviews(
             >`${detection.detection}->'quality'`,
             pendingAiCount: readings.pendingOpCount,
             hasPendingScan: readings.hasPendingScan,
-            unclear: markedUnclear(modelSamples.imageId),
+            unclear: images.unclear,
           })
           .from(modelSamples)
           .innerJoin(images, eq(images.id, modelSamples.imageId))
@@ -185,6 +185,3 @@ export async function listReviewedRecords(
     dish: resolveDishCoverage(image),
   }));
 }
-export type ReviewedRecord = Awaited<
-  ReturnType<typeof listReviewedRecords>
->[number];

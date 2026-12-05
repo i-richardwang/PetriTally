@@ -109,7 +109,7 @@ function registerAnnotationTools(server: McpServer, actor: string) {
   const identifier = z.strictObject({ id: z.uuid() });
   register(
     "changeset-create",
-    "Open an independent multi-image calibration batch pinned to the current model instructions hash.",
+    "Open an independent multi-image calibration batch.",
     z.strictObject({
       modelId: resourceIdSchema,
       title: z.string().trim().min(1).max(160),

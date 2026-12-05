@@ -9,6 +9,7 @@ import { Form } from "../../ui/kit/Form";
 import { Input } from "../../ui/kit/Input";
 import { Select } from "../../ui/kit/Select";
 import { toast } from "../../ui/kit/Toast";
+import { LoadInboxPicker } from "../photos/InboxPicker";
 import { ImageDropZone } from "../upload/ImageDropZone";
 import { usePhotosOnHand } from "../upload/usePhotosOnHand";
 
@@ -86,6 +87,9 @@ export function AddSamplesDialog({
           );
         }}
       >
+        {open && !images && !experiments && (
+          <LoadInboxPicker onHand={photos} disabled={action.busy} />
+        )}
         {!images && !experiments && (
           <ImageDropZone
             photos={photos.photos}

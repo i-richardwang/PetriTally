@@ -1,17 +1,13 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import {
-  annotationInstanceSchema,
-  annotationRefSchema,
-} from "../domain/annotation/schema";
+import { annotationRefSchema } from "../domain/annotation/schema";
 import { resourceIdSchema } from "../domain/identifiers/schema";
 import { classNameSchema } from "../domain/models/classes";
 import {
   adoptClearImageSuggestions,
   changesetSummaries,
   changesetTask,
-  confirmImageScan,
   decideImageSuggestions,
   pendingImageQueue,
   rejectImageScan,
@@ -70,26 +66,6 @@ export const updateImageSuggestions = createServerFn({ method: "POST" })
   .handler(async ({ data }) =>
     decideImageSuggestions(data.ref, (await requireAccount()).id, data),
   );
-
-export const confirmScan = createServerFn({ method: "POST" })
-  .validator(
-    z.strictObject({
-      ref: annotationRefSchema,
-      changesetId: z.uuid(),
-      scanOpIds: z.array(z.uuid()),
-      revisionId: z.uuid().nullable(),
-      base: z.array(annotationInstanceSchema).nullable(),
-      instances: z.array(annotationInstanceSchema),
-    }),
-  )
-  .handler(async ({ data }) => {
-    const outcome = await confirmImageScan(
-      data.ref,
-      (await requireAccount()).id,
-      data,
-    );
-    return { status: "saved" as const, ...outcome };
-  });
 
 export const rejectScan = createServerFn({ method: "POST" })
   .validator(

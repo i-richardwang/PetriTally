@@ -1,23 +1,11 @@
-import {
-  and,
-  count,
-  countDistinct,
-  eq,
-  gte,
-  inArray,
-  isNull,
-  notExists,
-  or,
-} from "drizzle-orm";
+import { and, count, eq, gte, inArray, isNull, or } from "drizzle-orm";
 
 import { ACTIVE_TRAINING_RUN_STATUSES } from "../../domain/training/schema";
 import { WORKER_ONLINE_SECONDS } from "../../domain/workers/presence";
 import { pendingImageCount } from "../annotations/public";
 import { operationTime, snapshot } from "../infra/db/client";
 import {
-  experimentObservationImages,
-  photoBatches,
-  photoBatchPhotos,
+  photoInbox,
   trainingJobs,
   workerSessions,
   workers,
@@ -26,7 +14,7 @@ import {
 export function workbenchStatus(user: string) {
   return snapshot(async (db) => {
     const at = await operationTime(db);
-    const [[online], activeTrainingRuns, pendingAiImages, [photos]] =
+    const [[online], activeTrainingRuns, pendingAiImages, photos] =
       await Promise.all([
         db
           .select({ n: count() })
@@ -46,35 +34,13 @@ export function workbenchStatus(user: string) {
           inArray(trainingJobs.status, [...ACTIVE_TRAINING_RUN_STATUSES]),
         ),
         pendingImageCount(undefined, db),
-        db
-          .select({ n: countDistinct(photoBatchPhotos.imageId) })
-          .from(photoBatchPhotos)
-          .innerJoin(
-            photoBatches,
-            eq(photoBatches.id, photoBatchPhotos.batchId),
-          )
-          .where(
-            and(
-              eq(photoBatches.ownerId, user),
-              notExists(
-                db
-                  .select({ id: experimentObservationImages.imageId })
-                  .from(experimentObservationImages)
-                  .where(
-                    eq(
-                      experimentObservationImages.imageId,
-                      photoBatchPhotos.imageId,
-                    ),
-                  ),
-              ),
-            ),
-          ),
+        db.$count(photoInbox, eq(photoInbox.ownerId, user)),
       ]);
     return {
       onlineWorkers: online!.n,
       activeTrainingRuns,
       pendingAiImages,
-      unplacedPhotos: photos!.n,
+      unplacedPhotos: photos,
     };
   });
 }

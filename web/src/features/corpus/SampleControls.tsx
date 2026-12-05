@@ -29,7 +29,7 @@ export function SplitControl({
       <Tooltip title={m.corpus_split_locked()}>
         <Tag size="small">
           <Icon icon={Lock} size={12} />
-          {splitLabel(sample.split ?? "train")}
+          {splitLabel(sample.split)}
         </Tag>
       </Tooltip>
     );
@@ -40,9 +40,8 @@ export function SplitControl({
       size="small"
       popupWidth="content"
       disabled={busy}
-      value={sample.split ?? ""}
+      value={sample.split}
       options={[
-        { value: "", label: m.corpus_unassigned(), disabled: true },
         ...(["train", "val"] as const).map((value) => ({
           value,
           label: splitLabel(value),

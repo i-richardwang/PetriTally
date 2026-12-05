@@ -12,7 +12,7 @@ import {
   experimentObservationImages,
   images,
   modelSamples,
-  photoBatchPhotos,
+  photoInbox,
 } from "../infra/db/schema";
 import { imageBlobKey, imagePreviewKey, imageRegionsPrefix } from "./keys";
 import { lockImage } from "./lock";
@@ -22,11 +22,11 @@ const GRACE_PERIOD_MS = 24 * 60 * 60 * 1000;
 
 function unclaimed() {
   return sql`not exists (select 1 from ${experimentObservationImages} where ${experimentObservationImages.imageId} = ${images.id})
-    and not exists (select 1 from ${photoBatchPhotos} where ${photoBatchPhotos.imageId} = ${images.id})
+    and not exists (select 1 from ${photoInbox} where ${photoInbox.imageId} = ${images.id})
     and not exists (select 1 from ${modelSamples} where ${modelSamples.imageId} = ${images.id})
     and not exists (select 1 from ${datasetSnapshotImages} where ${datasetSnapshotImages.imageId} = ${images.id})
     and not exists (select 1 from ${changesetImages} where ${changesetImages.imageId} = ${images.id})
-    and not exists (select 1 from ${annotationRuns} where ${annotationRuns.imageId} = ${images.id})
+    and not exists (select 1 from ${annotationRuns} where ${annotationRuns.imageId} = ${images.id} and ${annotationRuns.status} <> 'cancelled')
     and not exists (select 1 from ${annotationRevisions} where ${annotationRevisions.imageId} = ${images.id})
     and not exists (select 1 from ${annotations} where ${annotations.imageId} = ${images.id})`;
 }
@@ -44,11 +44,21 @@ async function forgetExpiredImages(now: Date): Promise<void> {
   for (const { id } of candidates) {
     await transaction(async (db) => {
       await lockImage(id, db);
+      const expired = and(
+        eq(images.id, id),
+        lte(images.receivedAt, cutoff),
+        unclaimed(),
+      );
+      if (!(await db.$count(images, expired))) return;
       await db
-        .delete(images)
+        .delete(annotationRuns)
         .where(
-          and(eq(images.id, id), lte(images.receivedAt, cutoff), unclaimed()),
+          and(
+            eq(annotationRuns.imageId, id),
+            eq(annotationRuns.status, "cancelled"),
+          ),
         );
+      await db.delete(images).where(expired);
     });
   }
 }

@@ -50,6 +50,20 @@
   "explant_type_label": "Explant type",
   "failed_label": "Failed",
   "image_copy_id": "Copy image ID",
+  "image_dimensions_label": "Dimensions",
+  "image_dimensions_value": [
+    {
+      "declarations": [
+        "input width",
+        "input height",
+        "local formattedWidth = width: number",
+        "local formattedHeight = height: number"
+      ],
+      "match": {
+        "width=*": "{formattedWidth} × {formattedHeight}"
+      }
+    }
+  ],
   "image_label": "Image",
   "inoculated_label": "Inoculated",
   "integrations_label": "Integrations",

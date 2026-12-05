@@ -27,7 +27,6 @@ export const SEED_DETECTOR = modelSchema.parse({
   schemaVersion: 1,
   id: SEED_DETECTOR_MODEL_ID,
   name: "Seed germination",
-  task: "object_detection",
   classes: SEED_ANNOTATION_CONFIG.classes,
   // Exclude "empty" (no embryo) from default germination counts.
   countedClasses: ["ungerminated", "germinated", "dead"],

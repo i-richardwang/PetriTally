@@ -77,7 +77,12 @@ test("sample controls follow membership while batch return and queue steps follo
   });
   expect(view).toMatchObject({
     corpus: {
-      sample: { digest, split: null, splitLocked: false, tags: [tags[0]!.id] },
+      sample: {
+        digest,
+        split: "train",
+        splitLocked: false,
+        tags: [tags[0]!.id],
+      },
       tags,
       steps: null,
     },

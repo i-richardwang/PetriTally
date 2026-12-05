@@ -7,6 +7,7 @@ import {
 } from "../domain/annotation/schema";
 import { resourceIdSchema } from "../domain/identifiers/schema";
 import {
+  confirmImageScan,
   listAnnotationRevisions,
   restoreAnnotationRevision,
   revisionAt,
@@ -15,28 +16,43 @@ import {
 import { snapshot } from "../server/infra/db/client";
 import { annotationImage } from "../server/queries/public";
 import { requireAccount } from "./access";
-export const updateAnnotation = createServerFn({ method: "POST" })
+export const saveAnnotation = createServerFn({ method: "POST" })
   .validator(
     z.strictObject({
       ref: annotationRefSchema,
       instances: z.array(annotationInstanceSchema),
-      complete: z.literal(true).optional(),
-      base: z.array(annotationInstanceSchema).nullable(),
-      revisionId: z.uuid().nullable(),
-      settleScanId: z.uuid().optional(),
+      expectedRevisionId: z.uuid().nullable(),
+      decision: z.discriminatedUnion("kind", [
+        z.strictObject({
+          kind: z.literal("save"),
+          complete: z.boolean(),
+          settleScanId: z.uuid().optional(),
+        }),
+        z.strictObject({
+          kind: z.literal("confirmScan"),
+          changesetId: z.uuid(),
+          opIds: z.array(z.uuid()),
+        }),
+      ]),
     }),
   )
   .handler(async ({ data }) => {
+    const actor = (await requireAccount()).id;
+    if (data.decision.kind === "confirmScan") {
+      const result = await confirmImageScan(data.ref, actor, {
+        ...data.decision,
+        instances: data.instances,
+        expectedRevisionId: data.expectedRevisionId,
+      });
+      return { status: "saved" as const, ...result };
+    }
     return storeAnnotation(
       data.ref,
       data.instances,
-      data.base,
-      (await requireAccount()).id,
-      data.complete,
-      {
-        revisionId: data.revisionId,
-        settleScanId: data.settleScanId,
-      },
+      data.expectedRevisionId,
+      actor,
+      data.decision.complete,
+      data.decision.settleScanId,
     );
   });
 

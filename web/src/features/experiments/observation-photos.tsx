@@ -1,5 +1,4 @@
-import { FolderInput } from "lucide-react";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 
 import { onBenchOn } from "../../domain/experiments/culture-events";
 import { pairInOrder, suggestUnit } from "../../domain/experiments/naming";
@@ -18,18 +17,17 @@ import type {
   PhotoSlotsRequest,
   UnitPhoto,
 } from "../../domain/experiments/schema";
-import type { PhotoBatchOverview } from "../../domain/photos/read-model";
+import type { InboxPhoto } from "../../domain/photos/read-model";
 import { getPhotoSlots, getPlacedPhotos } from "../../functions/experiments";
-import { getPhotoBatchDetail, getPhotoBatches } from "../../functions/photos";
+import { getInboxPhotos } from "../../functions/photos";
 import { m } from "../../paraglide/messages";
 import { formatDay } from "../../ui/Day";
 import { found } from "../../ui/found";
-import { useAsyncAction } from "../../ui/hooks/useAsyncAction";
 import { Alert } from "../../ui/kit/Alert";
 import { Button } from "../../ui/kit/Button";
-import { DropdownMenu } from "../../ui/kit/DropdownMenu";
 import { Select } from "../../ui/kit/Select";
 import { Tag } from "../../ui/kit/Tag";
+import { InboxPicker } from "../photos/InboxPicker";
 import { ImageDropZone } from "../upload/ImageDropZone";
 import {
   type PhotoOnHand,
@@ -43,26 +41,24 @@ import {
 
 export interface PhotoPlacing {
   slots: PhotoSlots;
-  batches: PhotoBatchOverview[];
+  inbox: InboxPhoto[];
 }
 
 export async function readPhotoPlacing(
   request: PhotoSlotsRequest,
 ): Promise<PhotoPlacing> {
-  const [slots, batches] = await Promise.all([
+  const [slots, inbox] = await Promise.all([
     getPhotoSlots({ data: request }),
-    getPhotoBatches(),
+    getInboxPhotos(),
   ]);
-  return { slots: found(slots), batches };
+  return { slots: found(slots), inbox };
 }
 
 type PhotoUnit = Pick<PhotoSlot, "id" | "code">;
 
 interface ObservationPhotos {
   onHand: PhotosOnHandView;
-  batches: readonly PhotoBatchOverview[];
-  addBatch: (batch: string) => void;
-  addingBatch: boolean;
+  inbox: InboxPhoto[];
   units: readonly PhotoUnit[];
   assigned: ReadonlySet<string>;
   conflicts: ReadonlyMap<number, PhotoConflict>;
@@ -79,7 +75,7 @@ interface ObservationPhotos {
 
 export function useObservationPhotos({
   experiment,
-  placing: { slots, batches },
+  placing: { slots, inbox },
   day,
 }: {
   experiment: string;
@@ -90,8 +86,6 @@ export function useObservationPhotos({
   const assigned = new Set(slots.taken);
   const placed = usePlacedPhotos(experiment);
   const onHand = usePhotosOnHand({ onStored: placed.check });
-  const adding = useAsyncAction();
-  const batchRead = useRef<Promise<unknown> | null>(null);
   const [choices, setChoices] = useState<Record<number, string | null>>({});
   const vacantUnits = units.filter((unit) => !assigned.has(unit.id));
   const stored = storedOnHand(onHand.photos);
@@ -109,25 +103,7 @@ export function useObservationPhotos({
 
   return {
     onHand,
-    batches: batches.filter((batch) => batch.photoCount > 0),
-    addBatch: (batch) => {
-      if (batchRead.current !== null) return;
-      batchRead.current = adding
-        .run(
-          async () => {
-            const detail = found(
-              await getPhotoBatchDetail({ data: { batch } }),
-            );
-            onHand.take(detail.photos);
-          },
-          m.observation_photos_batch_not_added(),
-          { invalidate: false },
-        )
-        .finally(() => {
-          batchRead.current = null;
-        });
-    },
-    addingBatch: adding.busy,
+    inbox,
     units,
     assigned,
     conflicts,
@@ -151,7 +127,6 @@ export function useObservationPhotos({
     checkFailed: answered.failed,
     recheck: answered.retry,
     pending:
-      adding.busy ||
       onHand.storing ||
       onHand.failed ||
       answered.checking ||
@@ -232,30 +207,7 @@ export function ObservationPhotosField({
   const { onHand, units, assigned, conflicts, chosen } = photos;
   return (
     <>
-      {photos.batches.length > 0 ? (
-        <div className="flex justify-end">
-          <DropdownMenu
-            align="end"
-            disabled={disabled || photos.addingBatch}
-            items={photos.batches.map((batch) => ({
-              key: batch.id,
-              label: m.observation_photos_batch_item({
-                batch: batch.name,
-                count: batch.photoCount,
-              }),
-              onClick: () => photos.addBatch(batch.id),
-            }))}
-          >
-            <Button
-              size="small"
-              icon={FolderInput}
-              loading={photos.addingBatch}
-            >
-              {m.observation_photos_from_batch()}
-            </Button>
-          </DropdownMenu>
-        </div>
-      ) : null}
+      <InboxPicker inbox={photos.inbox} onHand={onHand} disabled={disabled} />
       <ImageDropZone
         photos={onHand.photos}
         onUpload={onHand.upload}

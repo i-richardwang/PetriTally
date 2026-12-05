@@ -6,9 +6,8 @@ import {
   pendingImageDigests,
 } from "../annotations/public";
 import { corpusNavigation } from "../corpus/public";
-import { readUnclearImages } from "../images/public";
 import { snapshot } from "../infra/db/client";
-import { models, modelVersions } from "../infra/db/schema";
+import { images, models, modelVersions } from "../infra/db/schema";
 import { toModel } from "../models/public";
 import { readReview } from "../readings/public";
 
@@ -34,8 +33,13 @@ export function annotationImage({
       corpus?.sample.filename ??
       (await annotationImageName(ref.modelId, ref.digest, db));
     const [binding] = await db
-      .select({ model: models, version: modelVersions.id })
+      .select({
+        model: models,
+        unclear: images.unclear,
+        version: modelVersions.id,
+      })
       .from(models)
+      .innerJoin(images, eq(images.id, ref.digest))
       .leftJoin(
         modelVersions,
         and(
@@ -60,7 +64,7 @@ export function annotationImage({
       selectedVersionId,
       corpus,
       model: toModel(binding.model),
-      unclear: (await readUnclearImages([ref.digest], db)).has(ref.digest),
+      unclear: binding.unclear,
       queue: queue
         ? {
             previous: before.at(-1),

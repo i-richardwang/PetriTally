@@ -26,7 +26,11 @@ import {
   resolveDishCoverage,
 } from "../images/public";
 import { type Executor, operationTime, transaction } from "../infra/db/client";
-import { annotationRuns, annotationTasks } from "../infra/db/schema";
+import {
+  annotationPreviews,
+  annotationRuns,
+  annotationTasks,
+} from "../infra/db/schema";
 import { requireModel } from "../models/public";
 import { readReadings } from "../readings/public";
 
@@ -172,5 +176,8 @@ export async function cancelAnnotationRun(ref: AnnotationRef): Promise<void> {
       throw new AnnotationRunConflictError(
         "No AI annotation run is in progress for this image",
       );
+    await db
+      .delete(annotationPreviews)
+      .where(eq(annotationPreviews.runId, cancelled.id));
   });
 }

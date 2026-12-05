@@ -23,7 +23,7 @@ async function lockBatchImages(id: string, db: Executor) {
   const members = await db
     .select({
       imageId: changesetImages.imageId,
-      fullScan: changesetImages.fullScan,
+      scanStatus: changesetImages.scanStatus,
     })
     .from(changesetImages)
     .where(eq(changesetImages.changesetId, id))
@@ -44,9 +44,10 @@ export async function submitChangeset(
     if (batch.frozen) return;
     const members = await lockBatchImages(id, db);
     await db.update(batches).set({ frozen: true }).where(eq(batches.id, id));
-    for (const { imageId, fullScan } of members) {
+    for (const { imageId, scanStatus } of members) {
       const ref = { digest: imageId, modelId: batch.modelId };
-      if (fullScan) await settleFullScans(ref, actor, db, { exclude: id });
+      if (scanStatus !== null)
+        await settleFullScans(ref, actor, db, { exclude: id });
       await refreshImagePendingConflicts(ref, db);
     }
   });
@@ -192,7 +193,7 @@ export async function revertChangeset(
       const ref = { digest: member.imageId, modelId: batch.modelId };
       const applied = byImage.get(ref.digest) ?? [];
       let reverted: string[];
-      if (member.fullScan) {
+      if (member.scanStatus !== null) {
         if (!(await revertScan(ref, member, actor, db))) {
           outcome.skippedImages++;
           continue;

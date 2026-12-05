@@ -46,10 +46,10 @@ export type AnnotationProgress = z.infer<typeof annotationProgressSchema>;
 const uncertainIdsSchema = z.array(z.string().min(1));
 
 export const annotationDefinitionSchema = z.strictObject({
-  baseRevisionId: z.uuid().nullable().default(null),
+  baseRevisionId: z.uuid().nullable(),
   image: imageFrameSchema,
   input: z.array(annotationInstanceSchema).nullable(),
-  inputUncertainIds: uncertainIdsSchema.optional(),
+  inputUncertainIds: uncertainIdsSchema,
   scope: annotationScopeSchema,
   config: annotationConfigSchema,
   coverage: imageCoverageSchema.nullable(),

@@ -114,8 +114,8 @@ async function summarizeChangesets(modelId: string, db: Executor, id?: string) {
           "val_images",
         ),
       kind: sql<"initial" | "redraw" | "calibration">`case
-        when bool_and(${changesetImages.fullScan} and ${changesetImages.baseRevisionId} is null) then 'initial'
-        when bool_and(${changesetImages.fullScan}) then 'redraw'
+        when bool_and(${changesetImages.scanStatus} is not null and ${changesetImages.baseRevisionId} is null) then 'initial'
+        when bool_and(${changesetImages.scanStatus} is not null) then 'redraw'
         else 'calibration' end`.as("kind"),
       unconfirmedScans:
         sql<number>`(count(*) filter (where ${unconfirmedScan}))::int`.as(
@@ -221,6 +221,7 @@ async function changesetItems(id: string, modelId: string, db: Executor) {
   return {
     images: images.map((image) => ({
       ...image,
+      fullScan: image.scanStatus !== null,
       filename: image.filename ?? identifierLabel(image.imageId),
     })),
     ops,
@@ -276,9 +277,7 @@ export async function changesetDetail(id: string, db: Executor) {
     );
   const receipts = await db
     .select({
-      opId: sql<
-        string | null
-      >`coalesce(${changesetOps.id}, ${annotationRevisions.opId})`,
+      opId: changesetOps.id,
       actor: annotationRevisions.actor,
       source: annotationRevisions.source,
       revisionId: annotationRevisions.id,

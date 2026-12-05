@@ -4,6 +4,7 @@ import { m } from "../../paraglide/messages";
 import { DialogSession, FormDialog } from "../../ui/FormDialog";
 import { useAsyncAction } from "../../ui/hooks/useAsyncAction";
 import { Form } from "../../ui/kit/Form";
+import { LoadInboxPicker } from "../photos/InboxPicker";
 import { ImageDropZone } from "../upload/ImageDropZone";
 import { storedOnHand } from "../upload/photos-on-hand";
 import { usePhotosOnHand } from "../upload/usePhotosOnHand";
@@ -75,6 +76,11 @@ function ReplaceObservationImageSession({
           );
         }}
       >
+        <LoadInboxPicker
+          onHand={onHand}
+          disabled={action.busy || onHand.photos.length > 0}
+          multiple={false}
+        />
         <ImageDropZone
           photos={onHand.photos}
           onUpload={onHand.upload}

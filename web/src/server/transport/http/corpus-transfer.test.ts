@@ -103,7 +103,7 @@ test("both export endpoints refuse an oversized model corpus before streaming", 
   await db.execute(sql`with stored as (
     insert into images(id,width,height,bytes,received_at)
     select 'fab1'||lpad(to_hex(n),60,'0'),1,1,1,now() from generate_series(1,${MAX_CORPUS_IMAGES + 1}::int) n returning id
-  ) insert into model_samples(model_id,image_id,filename,added_at) select ${model},id,'test.avif',now() from stored`);
+  ) insert into model_samples(model_id,image_id,filename,added_at,split) select ${model},id,'test.avif',now(),'train' from stored`);
   const transfer = await serveCorpusManifest(model);
   expect(transfer.status).toBe(422);
   const message = `Corpus manifest exceeds ${MAX_CORPUS_IMAGES} images`;

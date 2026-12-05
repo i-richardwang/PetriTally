@@ -20,9 +20,9 @@ See [Readings](readings.md) for count precedence, baselines, exclusions, and sum
   - Custom rate baselines do not block observation deletion; deleting the named observation resets affected units to the first observation.
   - The first observation fixes the experiment’s model. An empty experiment can change models, clearing any previous version pin. Each observation keeps its own counted classes.
 
-## Photo batches
+## Photo inbox
 
-Owner-private staging batches (inaccessible even to admins; cascade-deleted with the account). Assigning a photo to an experiment removes it from all waiting batches across owners and auto-deletes any batch emptied by placement (manually emptying keeps the batch).
+Each account has a private inbox keyed by image digest. Placing a photo in an observation or model corpus releases that account’s copy. Deleting an account clears its inbox.
 
 ## Models and versions
 
@@ -35,7 +35,7 @@ Owner-private staging batches (inaccessible even to admins; cascade-deleted with
 
 A model’s corpus contains one sample per canonical image digest. The sample stores its filename, addition time and train or validation split. Uploads and photographs from linked experiments share this corpus. Unconfirmed samples queue detection when the model has a current version. Tags group samples within a model. Tag names are case-insensitively unique within their model. A tag may have the same name as its model ID. Renaming or deleting a tag preserves its samples.
 
-Training freezes the confirmed annotations in the whole corpus or the union of selected tags. A snapshot deterministically assigns splits to any unassigned members and requires at least one image in each split. Once a model has trained on an image in a snapshot, that image stays in the training split even after removal and reimport. Each run retains its scope label even when another tag selection produces the same snapshot.
+Training freezes the confirmed annotations in the whole corpus or the union of selected tags. New samples receive a stable split when added to the corpus. A snapshot requires at least one confirmed training image and one confirmed validation image in the selected scope. Once a model has trained on an image in a snapshot, that image stays in the training split even after removal and reimport. Each run retains its scope label even when another tag selection produces the same snapshot.
 
 The live benchmark starts with confirmed validation samples. It excludes every image identified as training input for either compared version, using managed snapshots, imported training digest lists and imported snapshot IDs that resolve to a local snapshot of the same model. An explicit empty training list establishes known membership. An import with neither a list nor a matching snapshot has unknown overlap. Accuracy uses the remaining images read by both versions.
 

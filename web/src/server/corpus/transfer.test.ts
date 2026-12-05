@@ -8,18 +8,16 @@ import {
 import { ImageSourceInvalidError } from "../../domain/images/errors";
 import { SEED_DETECTOR } from "../../domain/models/builtins";
 import { DEFAULT_MODEL_ANNOTATION } from "../../domain/models/schema";
+import { listAnnotationRevisions } from "../annotations/public";
 import { imageBlobKey } from "../images/keys";
 import { storeCanonicalImage } from "../images/store";
-import {
-  clearImageUnclear,
-  markImageUnclear,
-  readUnclearImages,
-} from "../images/unclear";
+import { clearImageUnclear, markImageUnclear } from "../images/unclear";
 import { requireBlob } from "../infra/blobs/store";
 import { database } from "../infra/db/client";
 import { modelSampleTags } from "../infra/db/schema";
 import { contentDigest } from "../infra/digest";
 import { setModelSettings } from "../models/registry";
+import { signInAs } from "../testing/auth";
 import { observeSamples, reviewedCorpus } from "../testing/corpus";
 import {
   analyzedWithDish,
@@ -151,11 +149,18 @@ describe("corpus transfer", () => {
             },
           },
           detection: null,
-          split: index === 0 ? ("val" as const) : null,
+          split: index === 0 ? ("val" as const) : ("train" as const),
         }))
         .slice(0, 1),
     };
-    const created = await importCorpus(fresh);
+    const { user } = await signInAs("member");
+    const created = await importCorpus(fresh, false, user.id);
+    expect(
+      await listAnnotationRevisions(
+        { modelId: created.modelId, digest: otherRecord.digest },
+        await database(),
+      ),
+    ).toMatchObject([{ source: "import", actorName: user.name }]);
     expect(created).toEqual({
       tagId: expect.any(String),
       modelId: seeded.version.modelId,
@@ -167,7 +172,7 @@ describe("corpus transfer", () => {
       [created.tagId!],
       manifest.model.area,
     );
-    expect(record?.split).toBeNull();
+    expect(record?.split).toBe(otherRecord.split);
     expect(record?.filename).toBe(otherRecord.filename);
     expect(record?.annotation).toEqual(fresh.images[0]!.annotation!);
     expect(
@@ -209,9 +214,13 @@ describe("corpus transfer", () => {
     await clearImageUnclear({ digest: fogged! });
     await markImageUnclear({ digest: local! });
     await importCorpus({ ...manifest, tag: "transfer-unclear-copy" });
-    expect(await readUnclearImages([fogged!, clear!, local!])).toEqual(
-      new Set([fogged!, local!]),
+    const copy = await readCorpusManifest(
+      source.version.modelId,
+      "transfer-unclear-copy",
     );
+    expect(
+      new Set(copy?.images.filter((i) => i.unclear).map((i) => i.digest)),
+    ).toEqual(new Set([fogged!, local!]));
   });
 
   test("a manifest the workbench cannot hold changes nothing", async () => {

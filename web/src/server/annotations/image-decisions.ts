@@ -28,7 +28,6 @@ import { observedBoxes, settleFullScans } from "./changesets";
 import { pendingConflict, refreshImagePendingConflicts } from "./conflicts";
 import {
   annotationDocument,
-  assertAnnotationBase,
   assertAnnotationRevision,
   settleEditedSuggestions,
 } from "./documents";
@@ -285,16 +284,15 @@ export async function confirmImageScan(
   actor: string,
   input: {
     changesetId: string;
-    scanOpIds: string[];
+    opIds: string[];
     instances: AnnotationInstance[];
-    base: AnnotationInstance[] | null;
-    revisionId: string | null;
+    expectedRevisionId: string | null;
   },
 ) {
   return transaction(async (db) => {
     await lockImage(ref.digest, db);
     const current = await canonical(ref, db);
-    assertAnnotationBase(current, input.base, input.revisionId);
+    assertAnnotationRevision(current, input.expectedRevisionId);
     const scan = (await pendingImageScans(ref, db)).find(
       ({ changesetId }) => changesetId === input.changesetId,
     );
@@ -302,9 +300,9 @@ export async function confirmImageScan(
       throw new AnnotationConflictError("The AI scan is no longer pending");
     const rows = await scanRows(ref, scan.changesetId, db);
     const pending = rows.filter(({ status }) => status === "pending");
-    const observed = new Set(input.scanOpIds);
+    const observed = new Set(input.opIds);
     if (
-      pending.length !== input.scanOpIds.length ||
+      pending.length !== input.opIds.length ||
       pending.some(({ id }) => !observed.has(id))
     )
       throw new AnnotationConflictError(

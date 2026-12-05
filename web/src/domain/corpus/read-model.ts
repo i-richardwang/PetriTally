@@ -11,7 +11,7 @@ export type SampleState = "reviewed" | "draft" | "detected" | "unread";
 
 export interface SampleOverview {
   digest: string;
-  split: ImageSplit | null;
+  split: ImageSplit;
   splitLocked: boolean;
   tags: string[];
   dish: boolean;

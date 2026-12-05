@@ -74,7 +74,7 @@ test("an archive contains each declared image exactly once", async () => {
     height: 1,
     filename: "seed.avif",
     bytes: 1,
-    split: null,
+    split: "train" as const,
     coverage: null,
     detection: null,
     annotation: null,

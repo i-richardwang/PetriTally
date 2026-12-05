@@ -49,6 +49,7 @@ export async function serveCorpusManifest(
 export async function serveCorpusImport(
   model: string,
   request: Request,
+  actor?: string,
 ): Promise<Response> {
   if (!resourceIdSchema.safeParse(model).success)
     return new Response("Not found", { status: 404 });
@@ -67,7 +68,7 @@ export async function serveCorpusImport(
     return uploadFailure("The manifest describes another model", 400);
   }
   try {
-    const receipt = await importCorpus(parsed.data, true);
+    const receipt = await importCorpus(parsed.data, true, actor);
     return Response.json(receipt, { status: 201 });
   } catch (error) {
     if (error instanceof ModelNotFoundError)

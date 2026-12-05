@@ -15,8 +15,6 @@ export {
 export { storeCanonicalImage, storeImage } from "./store";
 export {
   clearImageUnclear,
-  insertUnclearImages,
-  markedUnclear,
+  markImagesUnclear,
   markImageUnclear,
-  readUnclearImages,
 } from "./unclear";

@@ -1,18 +1,18 @@
 import { useRouter } from "@tanstack/react-router";
 
-import { createBatchPhoto } from "../../functions/photos";
+import { addPhoto } from "../../functions/photos";
 import { storePhoto } from "../upload/client";
 import { ImageDropZone } from "../upload/ImageDropZone";
 import { usePhotosOnHand } from "../upload/usePhotosOnHand";
 
-export function BatchUpload({ batch }: { batch: string }) {
+export function InboxUpload() {
   const router = useRouter();
   const onHand = usePhotosOnHand({
     store: async (file, onProgress, signal) => {
       const stored = await storePhoto(file, onProgress, signal);
       signal.throwIfAborted();
-      await createBatchPhoto({
-        data: { batch, digest: stored.digest, filename: file.name },
+      await addPhoto({
+        data: { digest: stored.digest, filename: file.name },
       });
       void router.invalidate();
       return stored;

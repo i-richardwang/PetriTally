@@ -39,7 +39,7 @@ from seedctl.image_geometry.window import PixelWindow
 from seedctl.io.image_io import CANONICAL_EXTENSION, read_image
 
 
-def _annotated(digest: str, split: str | None = None) -> AnnotatedImage:
+def _annotated(digest: str, split: str = "train") -> AnnotatedImage:
     return AnnotatedImage(
         digest=digest,
         width=100,
@@ -57,12 +57,14 @@ def _annotated(digest: str, split: str | None = None) -> AnnotatedImage:
 
 
 def _annotated_blobs(
-    data_root: Path, count: int, splits: tuple[str | None, ...] = ()
+    data_root: Path, count: int, splits: tuple[str, ...] = ()
 ) -> list[AnnotatedImage]:
     return [
         _annotated(
             write_blob(data_root, encoded_image(variant=variant)),
-            splits[variant] if variant < len(splits) else None,
+            splits[variant]
+            if variant < len(splits)
+            else ("val" if variant == 0 else "train"),
         )
         for variant in range(count)
     ]
@@ -103,10 +105,7 @@ def test_resume_migration_preserves_frozen_export_without_requiring_available_ca
     if layout != "cropped-png":
         for image in images:
             blob_path(data, image.digest).unlink()
-    unassigned = [replace(image, split=None) for image in images]
-    dataset = prepare_yolo_dataset(
-        unassigned, SEED_CLASSES, data, old, mode=mode, seed=999
-    )
+    dataset = prepare_yolo_dataset(images, SEED_CLASSES, data, old, mode=mode, seed=999)
     current = json.loads(dataset.with_name("manifest.json").read_text())
     assert current["layout_version"] == 2
     assert current["seed"] == 13
@@ -122,7 +121,7 @@ def test_resume_migration_preserves_frozen_export_without_requiring_available_ca
     assert (old / "manifest.json").read_text() == old_manifest
     (old / "manifest.json").unlink()
     assert (
-        prepare_yolo_dataset(unassigned, SEED_CLASSES, data, old, mode=mode, seed=999)
+        prepare_yolo_dataset(images, SEED_CLASSES, data, old, mode=mode, seed=999)
         == dataset
     )
 
@@ -264,7 +263,7 @@ def test_yolo_export_discards_an_invalid_dataset(tmp_path: Path) -> None:
     data_root = tmp_path / "data"
     annotated = [
         _annotated(write_blob(data_root, encoded_image())),
-        _annotated(write_blob(data_root, encoded_image(height=60))),
+        _annotated(write_blob(data_root, encoded_image(height=60)), "val"),
     ]
     output = tmp_path / "yolo"
 

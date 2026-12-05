@@ -133,7 +133,6 @@ export async function listAnnotationRevisions(
       id: annotationRevisions.id,
       sequence: annotationRevisions.sequence,
       source: annotationRevisions.source,
-      actor: annotationRevisions.actor,
       actorName: users.name,
       complete: annotationRevisions.complete,
       changesetId: annotationRevisions.changesetId,
@@ -159,7 +158,6 @@ export async function listAnnotationRevisions(
       replay(boxes, delta);
       return {
         ...item,
-        actorName: item.actorName ?? item.actor,
         createdAt: item.createdAt.toISOString(),
         addedCount: delta.after.length - updatedCount,
         updatedCount,

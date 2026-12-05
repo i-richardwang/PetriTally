@@ -1,19 +1,8 @@
-import type { PhotoBatch } from "./schema";
+import type { InboxPhotoInput } from "./schema";
 
-export interface PhotoBatchOverview extends PhotoBatch {
-  photoCount: number;
-}
-
-export interface BatchPhotoOverview {
-  digest: string;
-  filename: string;
+export interface InboxPhoto extends InboxPhotoInput {
   width: number;
   height: number;
   bytes: number;
-}
-
-export interface PhotoBatchDetail {
-  batch: PhotoBatch;
-  /** Ordered by `filename`. */
-  photos: BatchPhotoOverview[];
+  dish: boolean;
 }

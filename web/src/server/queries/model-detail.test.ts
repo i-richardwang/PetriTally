@@ -5,6 +5,7 @@ import { YOLO26N_WHOLE_RECIPE } from "../../domain/training/recipes";
 import type { TrainingWorkerOverview } from "../../domain/workers/read-model";
 import { storeAnnotation } from "../annotations/documents";
 import { setSampleSplit } from "../corpus/public";
+import { readAnnotationReading } from "../readings/public";
 import { signInAs } from "../testing/auth";
 import { observeSamples } from "../testing/corpus";
 import { imageDigest, resultFor } from "../testing/images";
@@ -69,6 +70,11 @@ test("the overview derives review progress and training readiness", async () => 
     digest: await imageDigest("ov-c"),
     split: "train",
   });
+  await setSampleSplit({
+    model: version.modelId,
+    digest: await imageDigest("ov-b"),
+    split: "val",
+  });
   const samples = () => modelDetail(version.modelId, account, at, "samples");
   const samplesTab = await samples();
   expect(samplesTab).toMatchObject({
@@ -76,7 +82,7 @@ test("the overview derives review progress and training readiness", async () => 
     records: { samples: 3 },
     confirmed: 2,
     confirmedTrain: 1,
-    validation: 0,
+    validation: 1,
     reviewedSinceLastRun: 2,
   });
   expect(overview).not.toHaveProperty("samples");
@@ -121,7 +127,11 @@ test("the overview derives review progress and training readiness", async () => 
   const a = { digest: await imageDigest("ov-a"), modelId: version.modelId };
   const annotation = await readAnnotation(a);
   if (!annotation) throw new Error("missing annotation");
-  await storeAnnotation(a, annotation.instances, annotation.instances);
+  await storeAnnotation(
+    a,
+    annotation.instances,
+    (await readAnnotationReading(a)).revisionId,
+  );
   expect((await samples())?.reviewedSinceLastRun).toBe(0);
   await storeAnnotation(
     a,
@@ -132,7 +142,7 @@ test("the overview derives review progress and training readiness", async () => 
         bbox: { x: 0, y: 0, width: 1, height: 1 },
       },
     ],
-    annotation.instances,
+    (await readAnnotationReading(a)).revisionId,
   );
   expect((await samples())?.reviewedSinceLastRun).toBe(0);
   await storeAnnotation(

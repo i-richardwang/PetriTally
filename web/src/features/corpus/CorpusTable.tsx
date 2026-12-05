@@ -67,7 +67,7 @@ export function CorpusTable({
       images.filter(
         (i) =>
           (!tag || i.tags.includes(tag)) &&
-          (split === "all" || (i.split ?? "none") === split),
+          (split === "all" || i.split === split),
       ),
       {
         text: (image) => image.filename,
@@ -121,7 +121,6 @@ export function CorpusTable({
                 { value: "all", label: m.corpus_all_splits() },
                 { value: "train", label: m.image_split_train() },
                 { value: "val", label: m.image_split_val() },
-                { value: "none", label: m.corpus_unassigned() },
               ]}
             />
             <Select

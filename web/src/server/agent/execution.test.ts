@@ -147,7 +147,6 @@ describe("agent execution", () => {
           await db!.insert(models).values({
             id,
             name: id,
-            task: "detect",
             classes: ["seed"],
             countedClasses: ["seed"],
             area: "image",
@@ -183,7 +182,6 @@ describe("agent execution", () => {
           await db!.insert(models).values({
             id,
             name: id,
-            task: "detect",
             classes: ["seed"],
             countedClasses: ["seed"],
             area: "image",

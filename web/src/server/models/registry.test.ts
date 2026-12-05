@@ -17,13 +17,22 @@ import {
   modelVersionSchema,
   sameModelVersion,
 } from "../../domain/models/schema";
+import {
+  cancelAnnotationRun,
+  createAnnotationRun,
+} from "../annotation-runs/public";
 import { createChangeset, storeAnnotation } from "../annotations/public";
 import { unassignObservationImage } from "../experiments/observation-images";
 import { deleteObservation } from "../experiments/public";
 import { collectImages } from "../images/public";
 import { database } from "../infra/db/client";
 import { connect } from "../infra/db/connection";
-import { annotations, images, modelVersions } from "../infra/db/schema";
+import {
+  annotations,
+  datasetSnapshots,
+  images,
+  modelVersions,
+} from "../infra/db/schema";
 import {
   contendedTest,
   testDatabaseUrl,
@@ -52,7 +61,6 @@ test("a version is registered once and its contents may not change", async () =>
       schemaVersion: 1,
       id: "registry-detector",
       name: "Registry detector",
-      task: "object_detection",
       classes: ["seed"],
       countedClasses: ["seed"],
       area: "image",
@@ -118,7 +126,6 @@ test("a version finds only classes its model declares, in the model's order", as
       schemaVersion: 1,
       id: "class-bound-detector",
       name: "Class-bound detector",
-      task: "object_detection",
       classes: ["seed", "germinated", "dead"],
       countedClasses: ["seed", "germinated", "dead"],
       area: "image",
@@ -153,7 +160,6 @@ test("every registered version is listed newest first", async () => {
       schemaVersion: 1,
       id: "listing-detector",
       name: "Listing detector",
-      task: "object_detection",
       classes: ["seed"],
       countedClasses: ["seed"],
       area: "image",
@@ -194,7 +200,6 @@ test("a task exists as soon as it is named, before anything can answer it", asyn
     schemaVersion: 1,
     id: "germination-detector",
     name: "Germination detector",
-    task: "object_detection",
     classes: ["germinated"],
     countedClasses: ["germinated"],
     area: "image",
@@ -313,7 +318,6 @@ contendedTest(
         schemaVersion: 1,
         id: "contended-detector",
         name: "Contended detector",
-        task: "object_detection",
         classes: ["seed"],
         countedClasses: ["seed"],
         area: "image",
@@ -387,11 +391,11 @@ test("the current version is one of the model's own, and a restart keeps the one
   }
 });
 
-test.each(["revision", "changeset"])(
+test.each(["revision", "changeset", "annotation run", "dataset snapshot"])(
   "standalone %s history holds its model",
   async (record) => {
     const model = await createModel({
-      id: `held-by-${record}`,
+      id: `held-by-${record.replaceAll(" ", "-")}`,
       name: `Held by ${record}`,
       classes: ["seed"],
     });
@@ -412,6 +416,28 @@ test.each(["revision", "changeset"])(
           .from(images)
           .where(eq(images.id, ref.digest)),
       ).toEqual([{ id: ref.digest }]);
+    } else if (record === "dataset snapshot") {
+      await db.insert(datasetSnapshots).values({
+        id: "unreferenced-snapshot",
+        modelId: model.id,
+        classes: model.classes,
+        area: model.area,
+        createdAt: new Date(),
+      });
+    } else if (record === "annotation run") {
+      const [digest] = await storeTexts(["isolated-run"]);
+      const ref = { digest: digest!, modelId: model.id };
+      await setModelSettings({
+        model: model.id,
+        countedClasses: model.classes,
+        area: "image",
+        annotation: { ...model.annotation, instructions: "Box seeds" },
+      });
+      await createAnnotationRun({ ref, input: null, scope: null });
+      await expect(deleteModel({ model: model.id })).rejects.toBeInstanceOf(
+        ModelUsageConflictError,
+      );
+      await cancelAnnotationRun(ref);
     } else {
       await createChangeset(model.id, "Draft", "agent");
     }

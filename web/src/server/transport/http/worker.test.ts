@@ -45,6 +45,7 @@ import { Route as TrainingLeaseRoute } from "../../../routes/api.worker.training
 import { Route as TrainingPhaseRoute } from "../../../routes/api.worker.training.runs.$runId.phase";
 import { Route as TrainingSnapshotRoute } from "../../../routes/api.worker.training.runs.$runId.snapshot";
 import { setUserStatus } from "../../auth/users";
+import { setSampleSplit } from "../../corpus/public";
 import { createExperiment } from "../../experiments/design";
 import { assignObservationImages } from "../../experiments/observation-images";
 import { createObservation } from "../../experiments/observations";
@@ -478,6 +479,16 @@ test.each([...TRAINING_PRESETS])(
       ["first", "second"],
     );
 
+    await setSampleSplit({
+      model: sourceVersion.modelId,
+      digest: await imageDigest("first"),
+      split: "train",
+    });
+    await setSampleSplit({
+      model: sourceVersion.modelId,
+      digest: await imageDigest("second"),
+      split: "val",
+    });
     const created = await createTrainingRun(
       sourceVersion.modelId,
       { tagIds: [tag.id], recipe, targetWorkerId: null },

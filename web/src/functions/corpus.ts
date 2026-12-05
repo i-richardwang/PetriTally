@@ -22,15 +22,20 @@ import {
   setSampleSplit,
   tagModelSamples,
 } from "../server/corpus/public";
+import { requireAccount } from "./access";
 export const getModelTags = createServerFn({ method: "GET" })
   .validator(modelRefSchema)
   .handler(({ data }) => listModelTags(data.model));
 export const importCorpusManifest = createServerFn({ method: "POST" })
   .validator(corpusManifestSchema)
-  .handler(({ data }) => importCorpus(data));
+  .handler(async ({ data }) =>
+    importCorpus(data, false, (await requireAccount()).id),
+  );
 export const addModelSamplesAction = createServerFn({ method: "POST" })
   .validator(addSamplesSchema)
-  .handler(({ data }) => addModelSamples(data));
+  .handler(async ({ data }) =>
+    addModelSamples(data, undefined, (await requireAccount()).id),
+  );
 export const removeModelSamplesAction = createServerFn({ method: "POST" })
   .validator(sampleSelectionSchema)
   .handler(({ data }) => removeModelSamples(data));

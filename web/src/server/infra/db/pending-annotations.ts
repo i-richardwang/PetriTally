@@ -36,7 +36,7 @@ export function pendingImageStats(
       and ${op.imageId} = ${member.imageId} and ${op.status} = 'pending'
     where ${matches}`;
   const hasPendingScan = sql<boolean>`exists (select 1 ${memberships}
-    where ${matches} and ${member.fullScan} and ${member.scanStatus} = 'pending')`;
+    where ${matches} and ${member.scanStatus} = 'pending')`;
   return {
     pendingOpCount: sql<number>`(select count(*)::int ${pendingOps})`,
     hasPendingScan,
@@ -52,7 +52,7 @@ export async function pendingImageOps(ref: AnnotationRef, db: Executor) {
       id: changesetOps.id,
       changesetId: batches.id,
       changesetTitle: batches.title,
-      fullScan: changesetImages.fullScan,
+      fullScan: sql<boolean>`${changesetImages.scanStatus} is not null`,
       op: changesetOps.op,
       delta: changesetOps.delta,
       conflict: changesetOps.conflict,
@@ -95,7 +95,6 @@ export async function pendingImageScans(ref: AnnotationRef, db: Executor) {
         eq(changesetImages.imageId, ref.digest),
         eq(batches.modelId, ref.modelId),
         eq(batches.frozen, true),
-        eq(changesetImages.fullScan, true),
         eq(changesetImages.scanStatus, "pending"),
       ),
     )

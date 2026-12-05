@@ -74,7 +74,7 @@ export const corpusOperations = [
         digest: imageDigestSchema,
         filename: z.string(),
         confirmed: z.boolean(),
-        split: z.enum(["train", "val"]).nullable(),
+        split: z.enum(["train", "val"]),
         splitLocked: z.boolean(),
         tags: z.array(z.uuid()),
       }),
@@ -89,7 +89,7 @@ export const corpusOperations = [
     output: z.strictObject({ added: z.int(), existing: z.int() }),
     transaction: "operation",
     destructive: false,
-    handler: (data, db) => addModelSamples(data, db),
+    handler: (data, db, user) => addModelSamples(data, db, user),
   }),
   command({
     name: "remove-model-samples",

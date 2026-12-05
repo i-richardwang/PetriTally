@@ -14,7 +14,15 @@ const dependencies: Record<string, readonly string[]> = {
   inference: ["images", "models", "workers", "infra"],
   "annotation-runs": ["annotations", "readings", "images", "models", "infra"],
   annotations: ["images", "models", "infra"],
-  corpus: ["annotations", "readings", "images", "inference", "models", "infra"],
+  corpus: [
+    "photos",
+    "annotations",
+    "readings",
+    "images",
+    "inference",
+    "models",
+    "infra",
+  ],
   readings: ["annotations", "inference", "infra"],
   experiments: [
     "readings",

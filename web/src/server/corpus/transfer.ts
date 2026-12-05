@@ -11,7 +11,7 @@ import {
 import { classesAmong } from "../../domain/models/classes";
 import { canonicalJson } from "../../lib/json/canonical";
 import { insertImportedAnnotations } from "../annotations/public";
-import { insertUnclearImages, lockImage } from "../images/public";
+import { lockImage, markImagesUnclear } from "../images/public";
 import {
   type Executor,
   operationTime,
@@ -106,6 +106,7 @@ function listed(digests: string[]): string {
 export async function importCorpus(
   manifest: CorpusManifest,
   rejectExistingTag = false,
+  actor?: string,
 ) {
   return transaction(async (db) => {
     const model = await lockCorpus(manifest.model.id, db);
@@ -206,7 +207,7 @@ export async function importCorpus(
       addedAt,
       db,
     );
-    await insertUnclearImages(
+    await markImagesUnclear(
       manifest.images
         .filter((image) => image.unclear)
         .map((image) => image.digest),
@@ -217,6 +218,7 @@ export async function importCorpus(
       reviewing.map((image) => image.annotation),
       addedAt,
       db,
+      actor,
     );
     return { modelId: model.id, tagId: tag?.id ?? null };
   });

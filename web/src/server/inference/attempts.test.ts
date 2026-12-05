@@ -7,7 +7,7 @@ import type { inferenceAssignmentSchema } from "../../domain/inference/assignmen
 import { InferenceAttemptConflictError } from "../../domain/inference/errors";
 import type { Worker } from "../../domain/workers/schema";
 import { storeAnnotation } from "../annotations/public";
-import { addModelSamples } from "../corpus/public";
+import { addModelSamples, setSampleSplit } from "../corpus/public";
 import { database } from "../infra/db/client";
 import { inferenceTasks } from "../infra/db/schema";
 import { createModel, setCurrentVersion } from "../models/registry";
@@ -453,6 +453,7 @@ test("corpus uploads queue current-version inference only for unconfirmed sample
       filename: `${digest}.jpg`,
     })),
   });
+  await setSampleSplit({ model, digest: confirmed!, split: "train" });
   await storeAnnotation(
     { modelId: model, digest: confirmed! },
     [],

@@ -28,17 +28,19 @@ function answersForItself(pathname: string): boolean {
 
 const requireSession = createMiddleware().server(
   async ({ request, pathname, handlerType, next }) => {
+    const proceed = (actorId?: string) => next({ context: { actorId } });
     if (answersForItself(pathname)) {
-      return next();
+      return proceed();
     }
     const bearerRealm = await apiRequestAuthorization(pathname, request);
     if (bearerRealm !== null) {
       return bearerRealm
-        ? next()
+        ? proceed(bearerRealm)
         : new Response("Unauthorized", { status: 401 });
     }
-    if (await readSession(request.headers)) {
-      return next();
+    const user = await readSession(request.headers);
+    if (user) {
+      return proceed(user.id);
     }
     if (handlerType === "serverFn" || pathname.startsWith("/api/")) {
       return new Response("Unauthorized", { status: 401 });

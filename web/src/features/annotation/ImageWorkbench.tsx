@@ -490,6 +490,16 @@ export function ImageSubject({
           at={checkAt < 0 ? null : checkAt}
           onStep={stepCheck}
         />
+        {scan && extraPatches.length > 0 && (
+          <WorkbenchSection>
+            <Alert
+              type="info"
+              title={m.annotation_queued_patches({
+                count: extraPatches.length,
+              })}
+            />
+          </WorkbenchSection>
+        )}
         {!scan && pending ? (
           <SuggestionReview
             review={review}

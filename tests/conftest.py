@@ -76,7 +76,7 @@ def manifest_entry(
     width: int = 100,
     height: int = 80,
     size: int = 1,
-    split: str | None = None,
+    split: str = "train",
     detection: dict[str, Any] | None = None,
     annotation: dict[str, Any] | None = None,
     unclear: bool = False,

@@ -32,7 +32,7 @@ class ManifestImage:
     height: int
     filename: str
     bytes: int
-    split: str | None
+    split: str
     coverage: ImageCoverage | None
     detection: DetectionResult | None
     annotation: AnnotationDocument | None

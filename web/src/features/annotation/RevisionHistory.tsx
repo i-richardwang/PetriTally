@@ -31,7 +31,6 @@ import { Timestamp } from "../../ui/Timestamp";
 const SOURCE = {
   human: { label: m.annotation_history_human, icon: User },
   import: { label: m.annotation_history_import, icon: Upload },
-  legacy: { label: m.annotation_history_legacy, icon: History },
   revert: { label: m.annotation_history_revert, icon: RotateCcw },
 };
 
@@ -187,10 +186,13 @@ export function RevisionHistory({
                         <Timestamp value={row.createdAt} />
                       </Text>
                     </Flexbox>
-                    <Text size="sm" type="secondary">
-                      {row.actorName}
-                      {row.changesetTitle ? ` · ${row.changesetTitle}` : ""}
-                    </Text>
+                    {(row.actorName || row.changesetTitle) && (
+                      <Text size="sm" type="secondary">
+                        {[row.actorName, row.changesetTitle]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </Text>
+                    )}
                     <Text size="sm">
                       {m.annotation_history_delta({
                         added: row.addedCount,

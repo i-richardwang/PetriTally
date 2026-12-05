@@ -55,7 +55,7 @@ describe("annotations", () => {
       instances,
     });
 
-    const emptied = await storeAnnotation(ref, [], instances);
+    const emptied = await storeAnnotation(ref, [], stored.revisionId);
     expect(emptied.revisionId).not.toBe(stored.revisionId);
     expect((await readAnnotation(ref))?.instances).toEqual([]);
   });
@@ -93,7 +93,7 @@ test("only one save can replace a shared base, including an unreviewed image", a
     AnnotationConflictError,
   );
 
-  const base = (await readAnnotation(ref))!.instances;
+  const base = (await canonical(ref, await database()))!.revisionId;
   await storeAnnotation(ref, [], base);
   await expect(storeAnnotation(ref, [box], base)).rejects.toBeInstanceOf(
     AnnotationConflictError,
@@ -101,18 +101,13 @@ test("only one save can replace a shared base, including an unreviewed image", a
   expect((await readAnnotation(ref))!.instances).toEqual([]);
 });
 
-test("a base compares content regardless of JSON object property order", async () => {
+test("a stale revision cannot replace identical content after an intervening save", async () => {
   const { ref } = await detected("draft-order", "draft-order-worker");
-  await storeAnnotation(ref, [box], null);
-  const base = [
-    {
-      bbox: { height: 5, width: 4, y: 3, x: 2 },
-      class: "ungerminated",
-      id: "kept",
-    },
-  ];
-  await storeAnnotation(ref, [], base);
-  expect((await readAnnotation(ref))!.instances).toEqual([]);
+  const first = await storeAnnotation(ref, [box], null);
+  await storeAnnotation(ref, [box], first.revisionId);
+  await expect(
+    storeAnnotation(ref, [], first.revisionId),
+  ).rejects.toBeInstanceOf(AnnotationConflictError);
 });
 
 test("reviewing an absent canonical image uses the shared image refusal", async () => {
@@ -128,11 +123,17 @@ test("reviewing an absent canonical image uses the shared image refusal", async 
 test("an edit from a partial draft preserves another reviewer's whole-image confirmation", async () => {
   const { ref } = await detected("first-save", "first-save-worker");
   const db = await database();
-  await storeAnnotation(ref, [box], null);
+  const first = await storeAnnotation(ref, [box], null);
   expect((await canonical(ref, db))?.complete).toBe(false);
-  await storeAnnotation(ref, [box], [box], "reviewer", true);
+  const confirmed = await storeAnnotation(
+    ref,
+    [box],
+    first.revisionId,
+    "reviewer",
+    true,
+  );
   const edited = [{ ...box, class: "germinated" }];
-  await storeAnnotation(ref, edited, [box]);
+  await storeAnnotation(ref, edited, confirmed.revisionId);
   expect(await canonical(ref, db)).toMatchObject({
     complete: true,
     document: { instances: edited },

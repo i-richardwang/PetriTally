@@ -178,8 +178,8 @@ function AnnotationImage() {
         menu: removeMenu,
         facts: view.corpus ? (
           <>
-            <DescriptionsItem label={m.photo_batch_column_dimensions()}>
-              {m.photo_batch_dimensions({
+            <DescriptionsItem label={m.image_dimensions_label()}>
+              {m.image_dimensions_value({
                 width: view.review.width,
                 height: view.review.height,
               })}

@@ -278,7 +278,7 @@ export const experimentOperations = [
     destructive: false,
     input: observationRecordSchema,
     output: experimentObservationSchema,
-    handler: (input, db) => recordObservation(input, db),
+    handler: (input, db, user) => recordObservation(input, db, user),
   }),
   command({
     transaction: "operation",
@@ -307,7 +307,7 @@ export const experimentOperations = [
     destructive: false,
     input: observationImageAssignmentSchema,
     output: observationImageAssignmentResultSchema,
-    handler: (input, db) => assignObservationImages(input, db),
+    handler: (input, db, user) => assignObservationImages(input, db, user),
   }),
   command({
     transaction: "operation",

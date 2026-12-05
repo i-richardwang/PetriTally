@@ -9,13 +9,13 @@ import {
   requireObservation,
   toExperiment,
 } from "../experiments/public";
-import { markedUnclear } from "../images/public";
 import { effectiveExperimentVersion } from "../inference/public";
 import { type Executor, inSnapshot } from "../infra/db/client";
 import {
   experimentObservationImages,
   experiments,
   experimentUnits,
+  images,
   inferenceTasks,
   models,
   modelVersions,
@@ -43,9 +43,10 @@ async function readObservationImage(
       taskStatus: inferenceTasks.status,
       taskError: inferenceTasks.error,
       versionId: modelVersions.id,
-      unclear: markedUnclear(experimentObservationImages.imageId),
+      unclear: images.unclear,
     })
     .from(experimentObservationImages)
+    .innerJoin(images, eq(images.id, experimentObservationImages.imageId))
     .innerJoin(
       experiments,
       eq(experiments.id, experimentObservationImages.experimentId),

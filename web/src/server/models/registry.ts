@@ -41,7 +41,6 @@ export function toModel(row: typeof models.$inferSelect): Model {
     schemaVersion: 1,
     id: row.id,
     name: row.name,
-    task: row.task,
     classes: row.classes,
     countedClasses: row.countedClasses,
     area: row.area,
@@ -144,7 +143,7 @@ export async function createModel(
 ): Promise<Model> {
   const model = modelSchema.parse({
     schemaVersion: 1,
-    task: "object_detection",
+
     ...request,
     countedClasses: chosenClasses(
       request.classes,
@@ -290,11 +289,10 @@ export async function installBuiltinModels(db: Executor): Promise<void> {
 }
 
 function modelColumns(model: Model) {
-  const { id, name, task, classes, countedClasses, area, annotation } = model;
+  const { id, name, classes, countedClasses, area, annotation } = model;
   return {
     id,
     name,
-    task,
     classes: [...classes],
     countedClasses: [...countedClasses],
     area,

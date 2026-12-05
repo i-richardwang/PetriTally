@@ -18,12 +18,12 @@ import {
   type UnitScope,
   type UnitWindow,
 } from "../experiments/public";
-import { markedUnclear } from "../images/public";
 import { effectiveExperimentVersion } from "../inference/public";
 import type { Executor } from "../infra/db/client";
 import {
   experimentObservationImages,
   experiments,
+  images,
   inferenceTasks,
   models,
   modelVersions,
@@ -145,9 +145,10 @@ export async function listImageCells(
           error: sql<
             string | null
           >`case when ${taskFailed} then ${inferenceTasks.error} else null end`,
-          unclear: markedUnclear(experimentObservationImages.imageId),
+          unclear: images.unclear,
         })
         .from(experimentObservationImages)
+        .innerJoin(images, eq(images.id, experimentObservationImages.imageId))
         .$dynamic(),
     ),
     readings,

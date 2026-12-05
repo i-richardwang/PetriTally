@@ -7,6 +7,7 @@ import { owns, prepareProposal, regions, tiles } from "./tasks";
 
 const definition: AnnotationDefinition = {
   baseRevisionId: null,
+  inputUncertainIds: [],
   input: null,
   scope: null,
   coverage: null,

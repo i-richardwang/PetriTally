@@ -50,6 +50,20 @@
   "explant_type_label": "外植体类型",
   "failed_label": "失败",
   "image_copy_id": "复制图片 ID",
+  "image_dimensions_label": "尺寸",
+  "image_dimensions_value": [
+    {
+      "declarations": [
+        "input width",
+        "input height",
+        "local formattedWidth = width: number",
+        "local formattedHeight = height: number"
+      ],
+      "match": {
+        "width=*": "{formattedWidth} × {formattedHeight}"
+      }
+    }
+  ],
   "image_label": "图片",
   "inoculated_label": "接种日期",
   "integrations_label": "集成",

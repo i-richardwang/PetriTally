@@ -22,7 +22,7 @@ test("inference migration preserves successful results and terminal errors and r
       [
         model.id,
         model.name,
-        model.task,
+        "object_detection",
         JSON.stringify(model.classes),
         JSON.stringify(model.annotation),
       ],

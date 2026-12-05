@@ -37,7 +37,6 @@ export const modelSchema = z
     schemaVersion: z.literal(1),
     id: resourceIdSchema,
     name: z.string().min(1),
-    task: z.literal("object_detection"),
     classes: classListSchema,
     /** Default subset of `classes` included in observation counts. */
     countedClasses: classListSchema,

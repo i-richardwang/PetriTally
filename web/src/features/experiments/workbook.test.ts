@@ -26,7 +26,6 @@ const SEEDS: Model = {
   schemaVersion: 1,
   id: "seed-detector",
   name: "Seed germination",
-  task: "object_detection",
   classes: ["ungerminated", "germinated"],
   countedClasses: ["ungerminated", "germinated"],
   area: "image",

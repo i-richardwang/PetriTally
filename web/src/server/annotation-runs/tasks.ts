@@ -17,7 +17,7 @@ import {
   annotationTasks,
 } from "../infra/db/schema";
 import { documentDigest } from "../infra/digest";
-import { lockAnnotationTask, readTask } from "./access";
+import { lockAnnotationTask } from "./access";
 import { inProgress } from "./runs";
 
 const conflict = (message: string): never => {
@@ -29,7 +29,7 @@ const acceptance = (
 ) => ({
   taskId,
   accepted: true,
-  ...(run.result?.changesetId ? { changesetId: run.result.changesetId } : {}),
+  ...(run.changesetId ? { changesetId: run.changesetId } : {}),
   status: run.status,
   completed: run.completed,
   total: run.total,
@@ -59,21 +59,23 @@ export async function nextAnnotationTask(ref: AnnotationRef) {
 }
 
 export async function savePreview(taskId: string, value: unknown) {
-  const { run, task } = await readTask(taskId);
-  if (task.response) return conflict("Region has already been accepted");
-  const { response, content } = prepareProposal(
-    value,
-    task.region,
-    run.definition,
-  );
-  const proposalId = documentDigest({ taskId, response });
-  await (
-    await database()
-  )
-    .insert(annotationPreviews)
-    .values({ runId: run.id, taskId, proposalId, response })
-    .onConflictDoNothing();
-  return { run, task, content, proposalId };
+  return transaction(async (db) => {
+    const { run, task } = await lockAnnotationTask(taskId, db);
+    if (task.response) return conflict("Region has already been accepted");
+    if (run.status !== "running")
+      return conflict("Annotation run is not active");
+    const { response, content } = prepareProposal(
+      value,
+      task.region,
+      run.definition,
+    );
+    const proposalId = documentDigest({ taskId, response });
+    await db
+      .insert(annotationPreviews)
+      .values({ runId: run.id, taskId, proposalId, response })
+      .onConflictDoNothing();
+    return { run, task, content, proposalId };
+  });
 }
 
 export async function submitProposal(
@@ -89,6 +91,8 @@ export async function submitProposal(
         return conflict("Region already accepted a different proposal");
       return acceptance(taskId, run);
     }
+    if (run.status !== "running")
+      return conflict("Annotation run is not active");
     const [preview] = await db
       .select()
       .from(annotationPreviews)
@@ -129,6 +133,9 @@ export async function submitProposal(
         db,
       );
       await submitChangeset(run.id, actor, db);
+      await db
+        .delete(annotationPreviews)
+        .where(eq(annotationPreviews.runId, runId));
     }
     const updated = single(
       await db
@@ -136,7 +143,7 @@ export async function submitProposal(
         .set({
           completed,
           status: succeeded ? "succeeded" : "running",
-          result: content && { ...content, changesetId: run.id },
+          changesetId: succeeded ? run.id : null,
           updatedAt: await operationTime(db),
         })
         .where(eq(annotationRuns.id, runId))

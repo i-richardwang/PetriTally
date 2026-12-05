@@ -29,6 +29,7 @@ import {
   modelSamples,
   modelSampleTagItems,
 } from "../infra/db/schema";
+import { releasePlacedPhotos } from "../photos/public";
 import { insertModelTag, lockCorpus, resolveTags } from "./tags";
 
 export function sampleOrder() {
@@ -135,7 +136,7 @@ async function resolveObservedImages(
   return images.map((image) => byRef.get(describeObservationImage(image))!);
 }
 
-type Photo = { digest: string; filename: string; split?: ImageSplit | null };
+type Photo = { digest: string; filename: string; split?: ImageSplit };
 // Callers hold the model lock and have validated the tags and locked image digests.
 export async function insertLockedSamples(
   model: string,
@@ -157,15 +158,54 @@ export async function insertLockedSamples(
       ),
     );
   const locked = new Set(trained.map((row) => row.digest));
+  // The model lock serializes allocation. Count explicit imports and previous
+  // assignments first, then fill a missing side using only new automatic members.
+  const [existing, sides] = await Promise.all([
+    db
+      .select({ digest: modelSamples.imageId, split: modelSamples.split })
+      .from(modelSamples)
+      .where(
+        and(
+          eq(modelSamples.modelId, model),
+          inArray(modelSamples.imageId, digests),
+        ),
+      ),
+    db
+      .selectDistinct({ split: modelSamples.split })
+      .from(modelSamples)
+      .where(eq(modelSamples.modelId, model)),
+  ]);
+  const splits = new Map(existing.map((row) => [row.digest, row.split]));
+  const automatic: string[] = [];
+  for (const { digest, split } of photos) {
+    if (splits.has(digest)) continue;
+    if (locked.has(digest)) splits.set(digest, "train");
+    else if (split) splits.set(digest, split);
+    else automatic.push(digest);
+  }
+  automatic.sort();
+  const assigned = new Set([
+    ...sides.map((row) => row.split),
+    ...splits.values(),
+  ]);
+  for (const digest of automatic) {
+    const bucket = Number.parseInt(digest.slice(0, 8), 16) % 5;
+    splits.set(digest, bucket === 0 ? "val" : "train");
+  }
+  const first = automatic.at(0),
+    last = automatic.at(-1);
+  if (last && !assigned.has("val")) splits.set(last, "val");
+  // A new one-image corpus starts on the training side.
+  if (first && !assigned.has("train")) splits.set(first, "train");
   const created = await db
     .insert(modelSamples)
     .values(
-      photos.map(({ digest, filename, split }) => ({
+      photos.map(({ digest, filename }) => ({
         modelId: model,
         imageId: digest,
         filename,
         addedAt,
-        split: locked.has(digest) ? "train" : (split ?? null),
+        split: splits.get(digest)!,
       })),
     )
     .onConflictDoNothing()
@@ -180,6 +220,7 @@ export async function insertLockedSamples(
 export function addModelSamples(
   { model, images: source, tags = [], newTag }: AddSamples,
   db?: Executor,
+  owner?: string,
 ) {
   return inTransaction(db, async (db) => {
     await lockCorpus(model, db);
@@ -220,7 +261,9 @@ export function addModelSamples(
     const ids = newTag
       ? [...tags, (await insertModelTag(model, newTag, at, db)).id]
       : tags;
-    return insertLockedSamples(model, unique, ids, at, db);
+    const result = await insertLockedSamples(model, unique, ids, at, db);
+    if (owner) await releasePlacedPhotos(owner, digests, db);
+    return result;
   });
 }
 export function removeModelSamples(
