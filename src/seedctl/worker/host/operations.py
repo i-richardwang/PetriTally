@@ -24,8 +24,7 @@ from seedctl.worker.host.profiles import (
 )
 from seedctl.worker.host.runtime import running_profile
 from seedctl.worker.process import process_exists
-from seedctl.worker.service import run_worker
-from seedctl.worker.session import available_runtimes
+from seedctl.worker.service import load_worker_runtime, run_worker
 
 LOGGER = logging.getLogger(__name__)
 
@@ -77,14 +76,8 @@ def preflight_profile(name: str, profile: WorkerProfile) -> tuple[str, ...]:
         f"worker: {worker}",
         f"work directory: {work}",
     ]
-    adapters = [runtime.adapter for runtime in available_runtimes()]
-    runtimes = [
-        f"ultralytics ({profile.device})"
-        if adapter == "ultralytics" and profile.device
-        else adapter
-        for adapter in adapters
-    ]
-    checks.append(f"runtimes: {', '.join(runtimes)}")
+    load_worker_runtime()
+    checks.append("runtime: ultralytics")
     _check_device(profile.device)
     if profile.device:
         checks.append(f"device: {profile.device}")

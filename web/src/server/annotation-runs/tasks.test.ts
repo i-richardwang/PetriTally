@@ -114,7 +114,7 @@ test("image-to-preview-to-submit is durable, idempotent and remains an unreviewe
     value: {
       contextId: run.id,
       classes: access.run.definition.config.classes,
-      rules: access.run.definition.config.rules,
+      instructions: access.run.definition.config.instructions,
     },
   });
   const content = await viewAnnotationTask(taskId);
@@ -290,7 +290,7 @@ test("twenty regions reuse frozen context across views and reconnects before fin
   expect(later.id).not.toBe(second.id);
   expect((await readAnnotationContext(laterTask))[0]).toMatchObject({
     kind: "description",
-    value: { contextId: later.id, rules: "Changed future rules" },
+    value: { contextId: later.id, instructions: "Changed future rules" },
   });
   await cancelAnnotationRun(ref);
 });

@@ -5,16 +5,6 @@ import { resourceIdSchema } from "../identifiers/schema";
 import { runtimeDescriptorSchema } from "../inference/schema";
 import { timestampSchema } from "../time";
 
-const runtimesSchema = z
-  .array(runtimeDescriptorSchema)
-  .min(1)
-  .refine(
-    (runtimes) =>
-      new Set(runtimes.map((runtime) => runtime.adapter)).size ===
-      runtimes.length,
-    "each adapter appears once",
-  );
-
 /** Worker identity is derived from the auth token, not from the request payload. */
 export const workerSessionSchema = z.strictObject({
   sessionId: resourceIdSchema,
@@ -28,7 +18,7 @@ export type AttemptOwner = WorkerIdentity & AttemptClaim;
 
 export const workerReportSchema = workerSessionSchema.extend({
   startedAt: timestampSchema,
-  runtimes: runtimesSchema,
+  runtime: runtimeDescriptorSchema,
 });
 
 export const workerSchema = workerReportSchema.extend({
@@ -84,8 +74,4 @@ export function removesWorker(
   owner: string | null,
 ): boolean {
   return isAdmin(user) || owner === user.id;
-}
-
-export function canTrain(worker: Pick<Worker, "runtimes">): boolean {
-  return worker.runtimes.some((runtime) => runtime.adapter === "ultralytics");
 }

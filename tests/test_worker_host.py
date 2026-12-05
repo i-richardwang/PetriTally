@@ -7,7 +7,6 @@ import sys
 import threading
 import time
 from pathlib import Path
-from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -62,28 +61,20 @@ def _serve_ready(monkeypatch, respond) -> list[httpx.Request]:
 
 
 @pytest.mark.parametrize(
-    "adapters, device, expected",
+    "device, expected",
     [
-        (
-            ("traditional", "ultralytics"),
-            "cpu",
-            ("runtimes: traditional, ultralytics (cpu)", "device: cpu"),
-        ),
-        (("traditional",), None, ("runtimes: traditional",)),
+        ("cpu", ("runtime: ultralytics", "device: cpu")),
+        (None, ("runtime: ultralytics",)),
     ],
 )
-def test_preflight_checks_the_authenticated_server_and_runtimes(
-    tmp_path, monkeypatch, adapters, device, expected
-) -> None:
+def test_preflight_checks_the_authenticated_server_and_runtime(
+    tmp_path, monkeypatch, device, expected
+):
     monkeypatch.setenv("SEEDBUDDY_HOME", str(tmp_path))
     requests = _serve_ready(
         monkeypatch, lambda _: httpx.Response(200, json={"workerId": "trainer"})
     )
-    monkeypatch.setattr(
-        worker_host,
-        "available_runtimes",
-        lambda: tuple(SimpleNamespace(adapter=adapter) for adapter in adapters),
-    )
+    monkeypatch.setattr(worker_host, "load_worker_runtime", lambda: None)
     profile = WorkerProfile(
         server_url="https://example.test",
         token="training-secret",
@@ -110,7 +101,7 @@ def test_preflight_surfaces_an_installed_but_broken_runtime(
     def broken_runtime():
         raise RuntimeError("Ultralytics is installed but cannot be imported")
 
-    monkeypatch.setattr(worker_host, "available_runtimes", broken_runtime)
+    monkeypatch.setattr(worker_host, "load_worker_runtime", broken_runtime)
     profile = WorkerProfile(
         server_url="https://example.test",
         token="inference-secret",

@@ -176,6 +176,13 @@
       "when": 1796454068710,
       "tag": "0024_schema_hygiene_and_photo_inbox",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796454069710,
+      "tag": "0025_unified_yolo_training_and_provenance",
+      "breakpoints": true
     }
   ]
 }

@@ -12,10 +12,10 @@ import { addModelSamples, setSampleSplit } from "../corpus/public";
 import { blobExists } from "../infra/blobs/store";
 import { database } from "../infra/db/client";
 import {
-  datasetSnapshotImages,
-  datasetSnapshots,
   modelUploads,
   modelVersions,
+  trainingSnapshotImages,
+  trainingSnapshots,
 } from "../infra/db/schema";
 import { contentDigest } from "../infra/digest";
 import { modelDetail, versionComparisonDetail } from "../queries/public";
@@ -40,8 +40,7 @@ function bundle(): ModelBundle {
     classes: ["seed"],
     weights: { digest: contentDigest(weights), bytes: weights.length },
     inference: {
-      mode: "whole_image",
-      iou: 0.7,
+      area: "image",
       confidence: 0.26,
       imageSize: 1536,
       maxDetections: 500,
@@ -56,7 +55,7 @@ function bundle(): ModelBundle {
       fitness: 0.4,
     },
     provenance: {
-      dataset: {
+      corpus: {
         fingerprint: null,
         snapshotId: null,
         description: "External experiment; training membership unavailable",
@@ -64,11 +63,6 @@ function bundle(): ModelBundle {
       selectedEpoch: 50,
       codeRevision: null,
       effectiveParameters: { nbs: 8 },
-      evaluation: {
-        description: "15 comparison images",
-        calibration: "8 separate calibration images",
-        metrics: { countMae: 17.5 },
-      },
     },
   };
 }
@@ -76,7 +70,7 @@ async function model(name: string) {
   return createModel({ id: name, name, classes: ["seed"] });
 }
 
-test("local artifacts register idempotently without a training run or changing the current version", async () => {
+test("local artifacts register idempotently with an offline record or changing the current version", async () => {
   const m = await model("import-independent");
   const manifest = bundle();
   await expect(
@@ -108,7 +102,10 @@ test("local artifacts register idempotently without a training run or changing t
       .from(modelVersions)
       .where(eq(modelVersions.id, v.id)),
   ).toEqual([
-    { selectedEpoch: manifest.provenance.selectedEpoch, runId: null },
+    {
+      selectedEpoch: manifest.provenance.selectedEpoch,
+      runId: expect.stringMatching(/^train-[a-f0-9]{64}$/),
+    },
   ]);
   expect(v.source.kind).toBe("import");
   expect(await readCurrentVersionId(m.id, await database())).toBeNull();
@@ -193,6 +190,12 @@ test("only expired unregistered reservations are collected; renewal and committe
   expect(await collectUnreferencedModelWeights()).not.toContain(
     row!.weightsKey,
   );
+  expect(
+    await db
+      .select()
+      .from(modelUploads)
+      .where(eq(modelUploads.id, renewed.uploadId)),
+  ).toEqual([]);
   expect((await openModelWeights(v.id)).size).toBe(weights.length);
 });
 
@@ -222,8 +225,8 @@ test("comparisons exclude either import's training digests and flag unknown over
   }
   async function imported(trainDigests?: string[], snapshotId?: string) {
     const manifest = bundle();
-    if (snapshotId) manifest.provenance.dataset.snapshotId = snapshotId;
-    if (trainDigests) manifest.provenance.dataset.trainDigests = trainDigests;
+    if (snapshotId) manifest.provenance.corpus.snapshotId = snapshotId;
+    if (trainDigests) manifest.provenance.corpus.trainDigests = trainDigests;
     const reservation = await prepareModelUpload(id, manifest);
     await uploadModelWeights(reservation.uploadId, weights);
     return importModelUpload(reservation.uploadId);
@@ -243,14 +246,14 @@ test("comparisons exclude either import's training digests and flag unknown over
   });
   const db = await database();
   const snap = "snapshot-local-comparison";
-  await db.insert(datasetSnapshots).values({
+  await db.insert(trainingSnapshots).values({
     id: snap,
     modelId: id,
     classes: ["seed"],
     area: "image",
     createdAt: new Date(),
   });
-  await db.insert(datasetSnapshotImages).values({
+  await db.insert(trainingSnapshotImages).values({
     snapshotId: snap,
     modelId: id,
     imageId: second!,

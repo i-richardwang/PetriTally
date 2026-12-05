@@ -13,7 +13,7 @@ import { contendedTest } from "../testing/contention";
 import { observeSamples, reviewedCorpus } from "../testing/corpus";
 import { FIXTURE_EDGE, resultFor, storeTexts } from "../testing/images";
 import { seedDetectionResult } from "../testing/inference";
-import { traditionalVersion } from "../testing/models";
+import { singleClassVersion } from "../testing/models";
 import {
   readAnnotation,
   readImageRecord,
@@ -68,7 +68,7 @@ test("a previously trained image stays locked across removal, reupload and tag d
   const { version, tag } = await reviewedCorpus(
     "spring",
     ["history-one", "history-two", "history-three"],
-    await traditionalVersion("lock-test", "one"),
+    await singleClassVersion("lock-test", "one"),
   );
   const model = version.modelId;
   const snap = await freezeSamples(model, [tag.id]);

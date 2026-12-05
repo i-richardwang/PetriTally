@@ -6,7 +6,6 @@ export const INFERENCE_WORKER_COOLDOWN_SECONDS = 60;
 
 /** Fixed per-attempt timeout budget (scales with input size; never extended on renewal). */
 export function inferenceBudgetSeconds(artifact: ModelArtifact): number {
-  if (artifact.kind === "traditional") return 600;
   return Math.min(
     1800,
     600 + 120 * Math.ceil((artifact.inference.imageSize / 1024) ** 2),

@@ -71,7 +71,6 @@
   "annotation_conflict": "This review changed in another page",
   "annotation_conflict_description": "Saving is blocked. Reloading discards your changes and reads the latest review.",
   "annotation_counted_classes": "Only {classes}",
-  "annotation_detection_threshold": "Threshold",
   "annotation_discard": "Don't save",
   "annotation_discard_confirm": "Discard unsaved changes?",
   "annotation_discard_description": "Changes to this image that were not confirmed are lost.",

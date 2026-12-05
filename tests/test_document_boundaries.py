@@ -45,7 +45,6 @@ def _fixture(name: str):
             "training-snapshot",
             TrainingSnapshot.from_document,
             {
-                "schemaVersion": 1,
                 "id": "snapshot-one",
                 "modelId": "model-one",
                 "createdAt": "2026-08-27T00:00:00.000Z",
@@ -101,7 +100,6 @@ def test_snapshot_semantic_errors_preserve_nested_caller_context():
     annotation = _fixture("annotation.json")
     annotation["instances"] *= 2
     document = {
-        "schemaVersion": 1,
         "id": "snapshot-one",
         "modelId": "model-one",
         "createdAt": "2026-08-27T00:00:00.000Z",

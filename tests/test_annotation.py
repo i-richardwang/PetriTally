@@ -9,7 +9,6 @@ from conftest import (
     write_manifest,
 )
 
-from seedctl.contracts.validation import validate_wire_contract
 from seedctl.corpus.manifest import load_corpus_manifest
 
 CONTRACT_FIXTURE = Path(__file__).parent / "fixtures" / "contracts" / "annotation.json"
@@ -87,10 +86,8 @@ def test_annotation_schema_rejects_unknown_fields_and_invalid_identities() -> No
     payload["unexpected"] = True
     with pytest.raises(ValueError, match="annotation.*shared contract"):
         decode_annotation(payload)
-    with pytest.raises(ValueError, match="annotation.image.digest.*shared contract"):
-        validate_wire_contract(
-            "annotation", annotation_document("images/a.jpg"), "annotation"
-        )
+    with pytest.raises(ValueError, match="annotation.*shared contract"):
+        decode_annotation(annotation_document("images/a.jpg"))
 
     payload = annotation_document(
         "1" * 64, [{"x": 95, "y": 20, "width": 8, "height": 6}]

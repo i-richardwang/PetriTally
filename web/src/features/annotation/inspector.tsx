@@ -8,17 +8,15 @@ import {
   type Tally,
 } from "../../domain/models/classes";
 import { m } from "../../paraglide/messages";
-import { QualityAlert } from "../../ui/detection-quality";
 import { IdentifierName } from "../../ui/IdentifierName";
 import { Descriptions, DescriptionsItem } from "../../ui/kit/Descriptions";
 import { ProgressMeter } from "../../ui/kit/Progress";
 import { StatisticHero } from "../../ui/kit/Statistic";
 import { Text } from "../../ui/kit/Text";
 import { countedClassesLabel } from "../../ui/model-names";
-import { formatCount, formatNumber } from "../../ui/numbers";
+import { formatCount } from "../../ui/numbers";
 import { Stepper } from "../../ui/Stepper";
 import { WorkbenchSection } from "../../ui/shell/Workbench";
-import { qualityWarningLabels } from "../corpus/labels";
 import { ClassLabel } from "./ClassLabel";
 
 export function CountsSection({
@@ -137,7 +135,6 @@ export function DetailsSection({
   facts?: ReactNode;
 }) {
   const { detection } = review;
-  const threshold = detection?.diagnostics?.metrics?.confidence_threshold;
   return (
     <WorkbenchSection title={m.details_label()}>
       <Descriptions>
@@ -150,15 +147,7 @@ export function DetailsSection({
             <IdentifierName id={detection.producer.modelVersionId} />
           </DescriptionsItem>
         ) : null}
-        {threshold === undefined ? null : (
-          <DescriptionsItem label={m.annotation_detection_threshold()}>
-            {formatNumber(threshold)}
-          </DescriptionsItem>
-        )}
       </Descriptions>
-      {detection ? (
-        <QualityAlert labels={qualityWarningLabels(detection.quality)} />
-      ) : null}
     </WorkbenchSection>
   );
 }

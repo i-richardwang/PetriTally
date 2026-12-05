@@ -19,12 +19,8 @@ from seedctl.detectors.ultralytics import (
     export_dataset_images,
 )
 from seedctl.detectors.ultralytics.checkpoints import LAST_CHECKPOINT
-from seedctl.models.bundle import (
-    read_bundle,
-    training_bundle,
-    training_provenance,
-    write_bundle,
-)
+from seedctl.io.files import atomic_directory
+from seedctl.models.bundle import training_completion, weights_descriptor
 from seedctl.training.documents import (
     TrainingClaim,
     TrainingPhase,
@@ -116,8 +112,14 @@ class TrainingClient:
         self.worker.require_current_session(response)
         return response.content
 
-    def publish_artifact(self, claim: TrainingClaim, bundle_dir: Path) -> None:
-        document, weights = read_bundle(bundle_dir)
+    def publish_artifact(self, claim: TrainingClaim, directory: Path) -> None:
+        document = outbound(
+            "training-artifact-completion",
+            json.loads((directory / "completion.json").read_text()),
+        )
+        weights = directory / "weights.pt"
+        if weights_descriptor(weights) != document["weights"]:
+            raise ValueError("Weights differ from the training completion")
         descriptor = document["weights"]
         identity = self._identity(claim)
         url = f"api/worker/training/runs/{claim.run_id}/artifact"
@@ -198,7 +200,7 @@ def materialize_snapshot(
             snapshot.classes,
             output,
             link_images=True,
-            mode=snapshot.mode,
+            area=snapshot.area,
         )
     return dataset
 
@@ -210,14 +212,14 @@ def _prune_stale_runs(runs: Path) -> None:
     for directory in runs.iterdir():
         if (
             directory.is_dir()
-            and not (directory / "bundle").is_dir()
+            and not (directory / "artifact").is_dir()
             and not (directory / "run" / LAST_CHECKPOINT).is_file()
             and directory.stat().st_mtime < horizon
         ):
             shutil.rmtree(directory, ignore_errors=True)
 
 
-def _train_bundle(
+def _train_artifact(
     client: TrainingClient,
     claim: TrainingClaim,
     root: Path,
@@ -253,23 +255,12 @@ def _train_bundle(
     if cancelled():
         raise YoloTrainingInterruptedError("training interrupted")
     exported = json.loads((root / "dataset" / "manifest.json").read_text())
-    document = training_bundle(
-        result,
-        exported["class_names"],
-        training_provenance(
-            fingerprint=None,
-            snapshot_id=claim.dataset_snapshot_id,
-            train_digests=[
-                image["digest"]
-                for image in exported["images"]
-                if image["split"] == "train"
-            ],
-            dataset_description="Reviewed training snapshot",
-            evaluation_description="Validation split of the training snapshot",
-        ),
-        mode=exported["mode"],
-    )
-    return write_bundle(result.best_weights, document, root / "bundle")
+    completion = training_completion(result, exported["area"])
+    destination = root / "artifact"
+    with atomic_directory(destination) as work:
+        shutil.copyfile(result.best_weights, work / "weights.pt")
+        (work / "completion.json").write_text(json.dumps(completion))
+    return destination
 
 
 def serve_training_claim(
@@ -294,9 +285,9 @@ def serve_training_claim(
         ) as cancelled:
             client.enter_phase(claim, "preparing")
             prepare_local_training(claim, root)
-            bundle = root / "bundle"
+            bundle = root / "artifact"
             if not bundle.is_dir():
-                bundle = _train_bundle(
+                bundle = _train_artifact(
                     client, claim, root, device, images, cancelled, processes
                 )
             if cancelled():
@@ -312,8 +303,10 @@ def serve_training_claim(
             LOGGER.exception("failed to report training run failure")
         raise
     finally:
-        if (root / "bundle").is_dir():
-            LOGGER.info("Training bundle retained for delivery at %s", root / "bundle")
+        if (root / "artifact").is_dir():
+            LOGGER.info(
+                "Training artifact retained for delivery at %s", root / "artifact"
+            )
         elif (root / "run" / LAST_CHECKPOINT).is_file():
             LOGGER.warning(
                 "Local training state retained for this worker at %s",

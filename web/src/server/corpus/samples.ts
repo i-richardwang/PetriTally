@@ -22,12 +22,13 @@ import {
   operationTime,
 } from "../infra/db/client";
 import {
-  datasetSnapshotImages,
   experimentObservationImages,
   experiments,
   images,
   modelSamples,
   modelSampleTagItems,
+  trainingRecordTrainImages,
+  trainingSnapshotImages,
 } from "../infra/db/schema";
 import { releasePlacedPhotos } from "../photos/public";
 import { insertModelTag, lockCorpus, resolveTags } from "./tags";
@@ -43,7 +44,7 @@ export function trainedWith(
   model: SQLWrapper | string,
   image: SQLWrapper | string,
 ) {
-  return sql<boolean>`exists(select 1 from ${datasetSnapshotImages} where ${datasetSnapshotImages.modelId}=${model} and ${datasetSnapshotImages.imageId}=${image} and ${datasetSnapshotImages.split}='train')`;
+  return sql<boolean>`(exists(select 1 from ${trainingRecordTrainImages} where ${trainingRecordTrainImages.modelId}=${model} and ${trainingRecordTrainImages.imageId}=${image}) or exists(select 1 from ${trainingSnapshotImages} where ${trainingSnapshotImages.modelId}=${model} and ${trainingSnapshotImages.imageId}=${image} and ${trainingSnapshotImages.split}='train'))`;
 }
 export function withTags(tagIds: string[] | undefined) {
   return tagIds?.length
@@ -148,15 +149,9 @@ export async function insertLockedSamples(
   if (!photos.length) return { added: 0, existing: 0 };
   const digests = photos.map((photo) => photo.digest);
   const trained = await db
-    .selectDistinct({ digest: datasetSnapshotImages.imageId })
-    .from(datasetSnapshotImages)
-    .where(
-      and(
-        eq(datasetSnapshotImages.modelId, model),
-        eq(datasetSnapshotImages.split, "train"),
-        inArray(datasetSnapshotImages.imageId, digests),
-      ),
-    );
+    .select({ digest: images.id })
+    .from(images)
+    .where(and(inArray(images.id, digests), trainedWith(model, images.id)));
   const locked = new Set(trained.map((row) => row.digest));
   // The model lock serializes allocation. Count explicit imports and previous
   // assignments first, then fill a missing side using only new automatic members.

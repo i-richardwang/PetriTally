@@ -232,7 +232,7 @@ function registerAnnotationTools(server: McpServer, actor: string) {
   );
   register(
     "annotation-context",
-    "Load the run's shared image overview, classes and rules. Reuse them for regions with the same contextId. Call at conversation start, when contextId changes, or after context loss.",
+    "Load the run's shared image overview, classes and instructions. Reuse them for regions with the same contextId. Call at conversation start, when contextId changes, or after context loss.",
     annotationTaskSchema,
     { readOnlyHint: true },
     async (args) => ({
@@ -241,7 +241,7 @@ function registerAnnotationTools(server: McpServer, actor: string) {
   );
   register(
     "annotation-view",
-    "View one region: CLEAN, optional INITIAL reference boxes, source geometry and contextId. Load annotation-context if its context is not already available. Follow that context's classes and rules.",
+    "View one region: CLEAN, optional INITIAL reference boxes, source geometry and contextId. Load annotation-context if its context is not already available. Follow that context's classes and instructions.",
     annotationTaskSchema,
     { readOnlyHint: true },
     async (args) => {

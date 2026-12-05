@@ -3,26 +3,22 @@ import path from "node:path";
 
 import { type ZodType, z } from "zod";
 
-import { annotationSchema } from "../src/domain/annotation/schema";
 import { corpusManifestSchema } from "../src/domain/corpus/manifest";
 import { detectionResultSchema } from "../src/domain/detection/schema";
 import { dishRecipeSchema } from "../src/domain/images/coverage";
-import {
-  inferenceAssignmentSchema,
-  inferenceModelManifestSchema,
-} from "../src/domain/inference/assignments";
+import { inferenceAssignmentSchema } from "../src/domain/inference/assignments";
 import { modelBundleSchema } from "../src/domain/models/bundle";
+import { trainingArtifactCompletionSchema } from "../src/domain/training/artifact";
 import {
   epochObservationSchema,
   historyBatchSchema,
   trainingRecordSpecSchema,
 } from "../src/domain/training/history";
-import { trainingParametersSchema } from "../src/domain/training/parameters";
 import {
-  datasetSnapshotSchema,
   trainingEpochReportSchema,
   trainingRecipeSchema,
   trainingRunSchema,
+  trainingSnapshotSchema,
 } from "../src/domain/training/schema";
 import {
   WORKER_PROTOCOL,
@@ -33,13 +29,11 @@ const OUTPUT = path.resolve(import.meta.dir, "../../src/seedctl/contracts");
 const CHECK = process.argv.includes("--check");
 
 const contracts: ReadonlyArray<[string, ZodType]> = [
+  ["training-artifact-completion", trainingArtifactCompletionSchema],
   ["model-bundle", modelBundleSchema],
   ["dish-recipe", dishRecipeSchema],
-  ["annotation", annotationSchema],
-  ["training-parameters", trainingParametersSchema],
   ["corpus-manifest", corpusManifestSchema],
   ["inference-assignment", inferenceAssignmentSchema],
-  ["inference-model-manifest", inferenceModelManifestSchema],
   ["detection-result", detectionResultSchema],
   ["training-run", trainingRunSchema],
   ["training-history", historyBatchSchema],
@@ -47,7 +41,7 @@ const contracts: ReadonlyArray<[string, ZodType]> = [
   ["epoch-observation", epochObservationSchema],
   ["training-epoch-report", trainingEpochReportSchema],
   ["training-recipe", trainingRecipeSchema],
-  ["training-snapshot", datasetSnapshotSchema],
+  ["training-snapshot", trainingSnapshotSchema],
 ];
 
 const documents: ReadonlyArray<[string, unknown]> = [

@@ -20,7 +20,7 @@ import {
   FIXTURE_EDGE,
   storeTexts,
 } from "../testing/images";
-import { registerTrainedVersion, traditionalVersion } from "../testing/models";
+import { registerTrainedVersion, singleClassVersion } from "../testing/models";
 import {
   recordTestHeartbeat,
   testHeartbeat,
@@ -58,18 +58,15 @@ function result(a: InferenceAssignment, worker: Worker): DetectionResult {
     producer: {
       modelVersionId: a.manifest.modelVersionId,
       artifactDigest: a.manifest.artifact.digest,
-      runtime: worker.runtimes.find(
-        (r) => r.adapter === a.manifest.artifact.kind,
-      )!,
+      runtime: worker.runtime,
     },
     instances: [],
-    quality: { status: "ok", warnings: [] },
   };
 }
 async function worker(name: string) {
   return recordTestHeartbeat({
     ...testHeartbeat(name),
-    runtimes: [...testHeartbeat(name).runtimes, ULTRALYTICS_RUNTIME],
+    runtime: ULTRALYTICS_RUNTIME,
   });
 }
 async function claimImage(
@@ -192,7 +189,17 @@ test("success receipt replay survives a lost response and lease expiry; a differ
   await expect(
     completeInferenceTask(
       t,
-      { ...body, quality: { status: "review_required", warnings: [] } },
+      {
+        ...body,
+        instances: [
+          {
+            id: "new",
+            class: "ungerminated",
+            score: 0.5,
+            bbox: { x: 0, y: 0, width: 1, height: 1 },
+          },
+        ],
+      },
       o,
       later(10000),
     ),
@@ -292,7 +299,7 @@ test("concurrent completion and expiry leave one coherent terminal attempt", asy
 });
 
 test("candidate evaluation materializes only validation images", async () => {
-  const baseline = await traditionalVersion(
+  const baseline = await singleClassVersion(
     "evaluation-tasks",
     "evaluation-baseline",
   );
@@ -384,7 +391,7 @@ test("renewal racing reclamation cannot both succeed and lose its lease", async 
 type InferenceAssignment = z.infer<typeof inferenceAssignmentSchema>;
 
 test("a dish version is handed the image's dish at claim; whole-image and traditional versions read it whole", async () => {
-  const baseline = await traditionalVersion("dish-claim-detector", "dish-v0");
+  const baseline = await singleClassVersion("dish-claim-detector", "dish-v0");
   const { digests } = await observeImages(
     "dish-claim",
     ["dish-claim"],
@@ -421,7 +428,7 @@ test("a dish version is handed the image's dish at claim; whole-image and tradit
   const dish = await claimVersion(framed.id);
   expect(
     dish.manifest.artifact.kind === "ultralytics" &&
-      dish.manifest.artifact.inference.mode,
+      dish.manifest.artifact.inference.area,
   ).toBe("dish");
   expect(dish.coverage).toEqual(FIXTURE_COVERAGE);
   await completeInferenceTask(

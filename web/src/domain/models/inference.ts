@@ -1,10 +1,6 @@
 import { z } from "zod";
 
-import type { ModelArea } from "./area";
-
-/** Frame mode fixed at training time, independent of later changes to the model's `area`. */
-export const inferenceModeSchema = z.enum(["whole_image", "dish"]);
-export type InferenceMode = z.infer<typeof inferenceModeSchema>;
+import { modelAreaSchema } from "./area";
 
 export const inferenceSettingsSchema = z.strictObject({
   confidence: z.number().finite().min(0).max(1),
@@ -15,9 +11,5 @@ export const inferenceSettingsSchema = z.strictObject({
   /** Per-frame detection cap (applied per tile when `tileSize` is set). */
   maxDetections: z.number().int().positive(),
   endToEnd: z.boolean(),
-  mode: inferenceModeSchema,
+  area: modelAreaSchema,
 });
-
-export function inferenceModeForArea(area: ModelArea): InferenceMode {
-  return area === "dish" ? "dish" : "whole_image";
-}

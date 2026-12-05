@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { YOLO26N_WHOLE_RECIPE } from "../../domain/training/recipes";
 import { signInAs } from "../testing/auth";
 import { reviewedCorpus } from "../testing/corpus";
-import { traditionalVersion } from "../testing/models";
+import { singleClassVersion } from "../testing/models";
 import {
   recordTestHeartbeat,
   testHeartbeat,
@@ -32,7 +32,7 @@ test("a run's detail judges whether it has stalled as of its reading", async () 
   } = await reviewedCorpus(
     "stalling",
     ["stalling-a", "stalling-b"],
-    await traditionalVersion("stalling-detector", "stalling-v1"),
+    await singleClassVersion("stalling-detector", "stalling-v1"),
   );
   const run = await createTrainingRun(
     modelId,
@@ -41,7 +41,7 @@ test("a run's detail judges whether it has stalled as of its reading", async () 
   );
   const heartbeat = {
     ...testHeartbeat("stalling-trainer"),
-    runtimes: [ULTRALYTICS_RUNTIME],
+    runtime: ULTRALYTICS_RUNTIME,
   };
   const worker = await recordTestHeartbeat(heartbeat);
   const start = new Date();
@@ -77,7 +77,7 @@ test("a paused run names the run of its model it waits for", async () => {
   } = await reviewedCorpus(
     "waiting",
     ["waiting-a", "waiting-b"],
-    await traditionalVersion("waiting-detector", "waiting-v1"),
+    await singleClassVersion("waiting-detector", "waiting-v1"),
   );
   const paused = await createTrainingRun(
     modelId,

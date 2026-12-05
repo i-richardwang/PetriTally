@@ -5,7 +5,7 @@ import shutil
 from pathlib import Path
 from typing import Any, Protocol
 
-from seedctl.contracts.inference import YOLO_IOU, InferenceMode
+from seedctl.contracts.coverage import ModelArea
 from seedctl.contracts.validation import validate_wire_contract
 from seedctl.io.files import atomic_directory, file_digest
 
@@ -64,31 +64,38 @@ def write_bundle(
     return output
 
 
+def training_completion(result: TrainingPublication, area: ModelArea) -> dict[str, Any]:
+    publication = json.loads(result.summary.read_text())
+    inference = dict(publication["inference"])
+    if inference.pop("ready") is not True:
+        raise ValueError("Training produced no usable validation signal")
+    return {
+        "weights": weights_descriptor(result.best_weights),
+        "inference": {**inference, "area": area},
+        "validation": publication["validation"],
+        "selectedEpoch": result.context.get("selectedEpoch"),
+    }
+
+
 def training_bundle(
     result: TrainingPublication,
     classes: list[str],
     provenance: dict[str, Any],
     *,
-    mode: InferenceMode,
+    area: ModelArea,
 ) -> dict[str, Any]:
-    publication = json.loads(result.summary.read_text())
-    inference = dict(publication["inference"])
-    if inference.pop("ready") is not True:
-        raise ValueError("Training produced no usable validation signal")
+    completion = training_completion(result, area)
     document = {
         "schemaVersion": BUNDLE_SCHEMA_VERSION,
         "classes": classes,
-        "weights": weights_descriptor(result.best_weights),
-        "inference": {**inference, "mode": mode, "iou": YOLO_IOU},
-        "training": publication["training"],
-        "validation": publication["validation"],
+        "weights": completion["weights"],
+        "inference": completion["inference"],
+        "validation": completion["validation"],
+        "training": json.loads(result.summary.read_text())["training"],
         "provenance": {
             **provenance,
             **result.context,
-            "evaluation": {
-                **provenance["evaluation"],
-                "metrics": publication["validation"],
-            },
+            "selectedEpoch": completion["selectedEpoch"],
         },
     }
     return validate_bundle(document, result.best_weights)
@@ -98,15 +105,14 @@ def training_provenance(
     *,
     fingerprint: str | None,
     snapshot_id: str | None,
-    dataset_description: str,
-    evaluation_description: str,
+    corpus_description: str,
     train_digests: list[str] | None = None,
 ) -> dict[str, Any]:
     return {
-        "dataset": {
+        "corpus": {
             "fingerprint": fingerprint,
             "snapshotId": snapshot_id,
-            "description": dataset_description,
+            "description": corpus_description,
             **(
                 {"trainDigests": sorted(set(train_digests))}
                 if train_digests is not None
@@ -114,8 +120,4 @@ def training_provenance(
             ),
         },
         "selectedEpoch": None,
-        "evaluation": {
-            "description": evaluation_description,
-            "calibration": "Best F1 confidence on validation split",
-        },
     }

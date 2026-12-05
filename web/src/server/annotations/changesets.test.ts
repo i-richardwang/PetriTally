@@ -19,7 +19,7 @@ import {
 } from "../infra/db/schema";
 import { readReadings } from "../readings/public";
 import { observeSamples } from "../testing/corpus";
-import { traditionalVersion } from "../testing/models";
+import { singleClassVersion } from "../testing/models";
 import { freezeSamples } from "../testing/training";
 import { revertChangeset, submitChangeset } from "./adoption";
 import {
@@ -44,7 +44,7 @@ const box = (id: string, x: number) => ({
   bbox: { x, y: 3, width: 4, height: 6 },
 });
 async function fixture(name: string) {
-  const version = await traditionalVersion(name, "v1");
+  const version = await singleClassVersion(name, "v1");
   const { modelId } = version;
   const seeded = await observeSamples(
     `${name}-tag`,

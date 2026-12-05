@@ -51,7 +51,7 @@ import type {
   ModelArtifact,
   ModelVersion,
 } from "../../../domain/models/schema";
-import type { ExternalDataset } from "../../../domain/training/history";
+import type { ExternalCorpus } from "../../../domain/training/history";
 import {
   IMAGE_SPLITS,
   TRAINING_ATTEMPT_OUTCOMES,
@@ -427,34 +427,11 @@ export const modelVersions = pgTable(
     classes: jsonb("classes").$type<string[]>().notNull(),
     createdAt: instant("created_at"),
     source: jsonb("source").$type<ModelVersion["source"]>().notNull(),
-    artifact: jsonb("artifact").$type<ModelArtifact>().notNull(),
+    artifact: jsonb("artifact").$type<ModelArtifact>(),
     trainingRecordId: text("training_record_id"),
     selectedEpoch: integer("selected_epoch"),
     weightsKey: text("weights_key"),
-    artifactDigest: text("artifact_digest")
-      .notNull()
-      .generatedAlwaysAs(sql`artifact->>'digest'`),
-    sourceKind: text("source_kind")
-      .notNull()
-      .generatedAlwaysAs(sql`source->>'kind'`),
-    sourceTrainingRunId: text("source_training_run_id")
-      .generatedAlwaysAs(sql`source->>'trainingRunId'`)
-      .references((): AnyPgColumn => trainingJobs.id),
-    sourceTrainingAttempt: integer("source_training_attempt").generatedAlwaysAs(
-      sql`(source->>'trainingAttempt')::integer`,
-    ),
-    sourceDatasetSnapshotId: text("source_dataset_snapshot_id")
-      .generatedAlwaysAs(sql`source->>'datasetSnapshotId'`)
-      .references((): AnyPgColumn => datasetSnapshots.id),
-    artifactKind: text("artifact_kind")
-      .notNull()
-      .generatedAlwaysAs(sql`artifact->>'kind'`),
-    weightsDigest: text("weights_digest").generatedAlwaysAs(
-      sql`artifact->'weights'->>'digest'`,
-    ),
-    weightsBytes: integer("weights_bytes").generatedAlwaysAs(
-      sql`(artifact->'weights'->>'bytes')::integer`,
-    ),
+    trainingAttempt: integer("training_attempt"),
   },
   (table) => [
     foreignKey({
@@ -463,36 +440,32 @@ export const modelVersions = pgTable(
       foreignColumns: [trainingRecords.id, trainingRecords.modelId],
     }).onDelete("restrict"),
     index("model_versions_record_idx").on(table.trainingRecordId),
+    index("model_versions_model_idx").on(table.modelId, table.createdAt),
+    unique("model_versions_id_model").on(table.id, table.modelId),
+    unique("model_versions_training_output").on(
+      table.id,
+      table.trainingRecordId,
+      table.trainingAttempt,
+    ),
     check(
-      "model_versions_managed_record_check",
-      sql`${table.sourceTrainingRunId} is null or ${table.trainingRecordId} is not distinct from ${table.sourceTrainingRunId}`,
+      "model_versions_delivery_check",
+      sql`(${table.artifact} is null) = (${table.weightsKey} is null) and (${table.artifact} is null) = (${table.trainingRecordId} is null)`,
+    ),
+    check(
+      "model_versions_source_check",
+      sql`case ${table.source}->>'kind'
+      when 'retired' then ${table.artifact} is null and ${table.trainingAttempt} is null
+      when 'import' then ${table.artifact} is not null and ${table.trainingAttempt} is null
+      when 'training_run' then ${table.artifact} is not null and ${table.trainingAttempt} is not null and ${table.trainingAttempt} > 0 and ${table.trainingRecordId} = ${table.source}->>'trainingRunId' and ${table.trainingAttempt} = (${table.source}->>'trainingAttempt')::int
+      else false end`,
+    ),
+    check(
+      "model_versions_artifact_check",
+      sql`${table.artifact} is null or coalesce(${table.artifact}->>'kind' = 'ultralytics' and ${table.artifact}->>'digest' ~ '^[0-9a-f]{64}$' and ${table.artifact}->'weights'->>'digest' ~ '^[0-9a-f]{64}$' and (${table.artifact}->'weights'->>'bytes')::bigint > 0, false)`,
     ),
     check(
       "model_versions_selected_epoch_check",
-      sql`${table.selectedEpoch} is null or (${table.artifactKind} = 'ultralytics' and ${table.selectedEpoch} between 1 and coalesce((${table.artifact}->'training'->'parameters'->>'epochs')::integer, 0))`,
-    ),
-    index("model_versions_model_idx").on(table.modelId, table.createdAt),
-    unique("model_versions_id_model").on(table.id, table.modelId),
-    unique("model_versions_id_digest").on(table.id, table.artifactDigest),
-    unique("model_versions_publication_identity").on(
-      table.id,
-      table.sourceTrainingRunId,
-      table.sourceTrainingAttempt,
-      table.sourceDatasetSnapshotId,
-      table.modelId,
-    ),
-    check(
-      "model_versions_digest_check",
-      sql`${table.artifactDigest} ~ '^[0-9a-f]{64}$'`,
-    ),
-    check(
-      "model_versions_source_artifact_check",
-      sql`case ${table.sourceKind}
-        when 'builtin' then ${table.artifactKind} = 'traditional' and ${table.sourceTrainingRunId} is null and ${table.sourceTrainingAttempt} is null and ${table.sourceDatasetSnapshotId} is null and ${table.weightsDigest} is null and ${table.weightsBytes} is null
-        when 'training_run' then ${table.artifactKind} = 'ultralytics' and ${table.sourceTrainingRunId} is not null and ${table.sourceTrainingAttempt} >= 1 and ${table.sourceDatasetSnapshotId} is not null and ${table.weightsDigest} ~ '^[0-9a-f]{64}$' and ${table.weightsBytes} > 0
-        when 'import' then ${table.artifactKind} = 'ultralytics' and ${table.sourceTrainingRunId} is null and ${table.sourceTrainingAttempt} is null and ${table.sourceDatasetSnapshotId} is null and ${table.weightsDigest} ~ '^[0-9a-f]{64}$' and ${table.weightsBytes} > 0
-        else false
-      end`,
+      sql`${table.selectedEpoch} is null or (${table.artifact} is not null and ${table.selectedEpoch} between 1 and coalesce((${table.artifact}->'training'->'parameters'->>'epochs')::integer,0))`,
     ),
   ],
 );
@@ -634,24 +607,19 @@ export const inferenceOutcomes = pgTable(
     imageId: text("image_id")
       .notNull()
       .references(() => images.id, { onDelete: "cascade" }),
-    modelVersionId: text("model_version_id").notNull(),
+    modelVersionId: text("model_version_id")
+      .notNull()
+      .references(() => modelVersions.id),
     document: jsonb("document").$type<DetectionResult>().notNull(),
     tally: jsonb("tally")
       .$type<Tally>()
       .notNull()
       .generatedAlwaysAs(sql`document_tally(document)`),
     recordedAt: instant("recorded_at"),
-    artifactDigest: text("artifact_digest")
-      .notNull()
-      .generatedAlwaysAs(sql`document->'producer'->>'artifactDigest'`),
   },
   (table) => [
     primaryKey({ columns: [table.imageId, table.modelVersionId] }),
     index("inference_outcomes_version_idx").on(table.modelVersionId),
-    foreignKey({
-      columns: [table.modelVersionId, table.artifactDigest],
-      foreignColumns: [modelVersions.id, modelVersions.artifactDigest],
-    }),
     check(
       "inference_outcomes_document_check",
       sql`document->'image'->>'digest' = ${table.imageId} and document->'producer'->>'modelVersionId' = ${table.modelVersionId}`,
@@ -1144,7 +1112,7 @@ export const workerSessions = pgTable(
       .references(() => workers.id, { onDelete: "cascade" }),
     sessionId: text("session_id").notNull(),
     startedAt: instant("started_at"),
-    runtimes: jsonb("runtimes").$type<RuntimeDescriptor[]>().notNull(),
+    runtime: jsonb("runtime").$type<RuntimeDescriptor>().notNull(),
     lastSeenAt: instant("last_seen_at"),
   },
   (table) => [index("worker_sessions_seen_idx").on(table.lastSeenAt)],
@@ -1238,8 +1206,8 @@ export const inferenceAttempts = pgTable(
   ],
 );
 
-export const datasetSnapshots = pgTable(
-  "dataset_snapshots",
+export const trainingSnapshots = pgTable(
+  "training_snapshots",
   {
     id: text("id").primaryKey(),
     modelId: text("model_id")
@@ -1250,17 +1218,17 @@ export const datasetSnapshots = pgTable(
     createdAt: instant("created_at"),
   },
   (table) => [
-    unique("dataset_snapshots_id_model").on(table.id, table.modelId),
-    index("dataset_snapshots_model_idx").on(table.modelId),
+    unique("training_snapshots_id_model").on(table.id, table.modelId),
+    index("training_snapshots_model_idx").on(table.modelId),
     check(
-      "dataset_snapshots_area_check",
+      "training_snapshots_area_check",
       sql`${table.area} in ('image', 'dish')`,
     ),
   ],
 );
 
-export const datasetSnapshotImages = pgTable(
-  "dataset_snapshot_images",
+export const trainingSnapshotImages = pgTable(
+  "training_snapshot_images",
   {
     snapshotId: text("snapshot_id").notNull(),
     modelId: text("model_id").notNull(),
@@ -1275,15 +1243,15 @@ export const datasetSnapshotImages = pgTable(
     primaryKey({ columns: [table.snapshotId, table.imageId] }),
     foreignKey({
       columns: [table.snapshotId, table.modelId],
-      foreignColumns: [datasetSnapshots.id, datasetSnapshots.modelId],
+      foreignColumns: [trainingSnapshots.id, trainingSnapshots.modelId],
     }).onDelete("cascade"),
-    index("dataset_snapshot_images_image_idx").on(table.imageId),
+    index("training_snapshot_images_image_idx").on(table.imageId),
     check(
-      "dataset_snapshot_images_split_check",
+      "training_snapshot_images_split_check",
       sql`${table.split} in ('train', 'val')`,
     ),
     check(
-      "dataset_snapshot_images_annotation_check",
+      "training_snapshot_images_annotation_check",
       sql`annotation->'image'->>'digest' = ${table.imageId}`,
     ),
   ],
@@ -1298,26 +1266,45 @@ export const trainingRecords = pgTable(
       .references((): AnyPgColumn => models.id),
     createdAt: instant("created_at"),
     recipe: jsonb("recipe").$type<TrainingRecipe>().notNull(),
-    datasetSnapshotId: text("dataset_snapshot_id"),
-    externalDataset: jsonb("external_dataset").$type<ExternalDataset>(),
+    snapshotId: text("snapshot_id"),
+    kind: text("kind", { enum: ["managed", "offline"] }).notNull(),
+    trainMembershipKnown: boolean("train_membership_known").notNull(),
+    externalCorpus: jsonb("external_corpus").$type<ExternalCorpus>(),
   },
   (t): PgTableExtraConfigValue[] => [
     unique("training_records_id_model").on(t.id, t.modelId),
-    unique("training_records_job_input").on(
-      t.id,
-      t.modelId,
-      t.datasetSnapshotId,
-    ),
+    unique("training_records_id_kind").on(t.id, t.kind),
     foreignKey({
       name: "training_records_snapshot_fk",
-      columns: [t.datasetSnapshotId, t.modelId],
-      foreignColumns: [datasetSnapshots.id, datasetSnapshots.modelId],
+      columns: [t.snapshotId, t.modelId],
+      foreignColumns: [trainingSnapshots.id, trainingSnapshots.modelId],
     }),
     check(
-      "training_records_dataset_check",
-      sql`${t.datasetSnapshotId} is not null or ${t.externalDataset} is not null`,
+      "training_records_kind_check",
+      sql`case ${t.kind} when 'managed' then ${t.snapshotId} is not null and ${t.externalCorpus} is null and ${t.trainMembershipKnown} when 'offline' then ${t.externalCorpus} is not null else false end`,
     ),
     index("training_records_model_idx").on(t.modelId, t.createdAt),
+  ],
+);
+
+export const trainingRecordTrainImages = pgTable(
+  "training_record_train_images",
+  {
+    recordId: text("record_id").notNull(),
+    modelId: text("model_id").notNull(),
+    imageId: text("image_id").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.recordId, t.imageId] }),
+    foreignKey({
+      name: "training_record_train_images_record_fk",
+      columns: [t.recordId, t.modelId],
+      foreignColumns: [trainingRecords.id, trainingRecords.modelId],
+    }).onDelete("cascade"),
+    index("training_record_train_images_model_image_idx").on(
+      t.modelId,
+      t.imageId,
+    ),
   ],
 );
 
@@ -1326,7 +1313,6 @@ export const trainingJobs = pgTable(
   {
     id: text("id").primaryKey(),
     modelId: text("model_id").notNull(),
-    datasetSnapshotId: text("dataset_snapshot_id").notNull(),
     // Distinct tag selections can produce identical content-addressed snapshots.
     scopeLabel: text("scope_label").notNull().default(""),
     attempt: integer("attempt").notNull(),
@@ -1355,28 +1341,16 @@ export const trainingJobs = pgTable(
   (table) => [
     foreignKey({
       name: "training_jobs_record_fk",
-      columns: [table.id, table.modelId, table.datasetSnapshotId],
-      foreignColumns: [
-        trainingRecords.id,
-        trainingRecords.modelId,
-        trainingRecords.datasetSnapshotId,
-      ],
+      columns: [table.id, table.modelId],
+      foreignColumns: [trainingRecords.id, trainingRecords.modelId],
     }),
     foreignKey({
       name: "training_jobs_published_version_fk",
-      columns: [
-        table.modelVersionId,
-        table.id,
-        table.attempt,
-        table.datasetSnapshotId,
-        table.modelId,
-      ],
+      columns: [table.modelVersionId, table.id, table.attempt],
       foreignColumns: [
         modelVersions.id,
-        modelVersions.sourceTrainingRunId,
-        modelVersions.sourceTrainingAttempt,
-        modelVersions.sourceDatasetSnapshotId,
-        modelVersions.modelId,
+        modelVersions.trainingRecordId,
+        modelVersions.trainingAttempt,
       ],
     }),
     check("training_jobs_attempt_check", sql`${table.attempt} >= 0`),
@@ -1405,8 +1379,8 @@ export const trainingAttempts = pgTable(
       .notNull()
       .references(() => trainingJobs.id),
     attempt: integer("attempt").notNull(),
-    workerId: text("worker_id").notNull(),
-    startedAt: instant("started_at"),
+    workerId: text("worker_id"),
+    startedAt: timestamp("started_at", { withTimezone: true, mode: "date" }),
     finishedAt: timestamp("finished_at", { withTimezone: true, mode: "date" }),
     outcome: text("outcome", {
       enum: TRAINING_ATTEMPT_OUTCOMES,
@@ -1417,12 +1391,13 @@ export const trainingAttempts = pgTable(
     primaryKey({ columns: [table.runId, table.attempt] }),
     uniqueIndex("training_attempts_active_idx")
       .on(table.runId)
-      .where(sql`${table.finishedAt} is null`),
+      .where(sql`${table.finishedAt} is null and ${table.outcome} is null`),
     check("training_attempts_number_check", sql`${table.attempt} >= 1`),
     check(
       "training_attempts_outcome_check",
       sql`
-      (${table.finishedAt} is null and ${table.outcome} is null and ${table.error} is null)
+      (${table.outcome} is not distinct from 'unrecorded' and ${table.workerId} is null and ${table.startedAt} is null and ${table.finishedAt} is null and ${table.error} is null)
+      or (${table.workerId} is not null and ${table.startedAt} is not null and ((${table.finishedAt} is null and ${table.outcome} is null and ${table.error} is null)
       or (${table.finishedAt} is not null and ${table.outcome} is not null and
         case ${table.outcome}
           when 'failed' then ${table.error} is not null and length(${table.error}) between 1 and 2000
@@ -1431,7 +1406,7 @@ export const trainingAttempts = pgTable(
           when 'cancelled' then ${table.error} is null
           when 'expired' then ${table.error} is null
           else false
-        end)
+        end)))
     `,
     ),
   ],
@@ -1444,6 +1419,9 @@ export const trainingEpochs = pgTable(
       .notNull()
       .references(() => trainingRecords.id),
     attempt: integer("attempt"),
+    recordKind: text("record_kind").generatedAlwaysAs(
+      sql`case when attempt is null then 'offline' else 'managed' end`,
+    ),
     epoch: integer("epoch").notNull(),
     recordedAt: instant("recorded_at"),
     trainBoxLoss: doublePrecision("train_box_loss"),
@@ -1460,6 +1438,16 @@ export const trainingEpochs = pgTable(
     learningRate: doublePrecision("learning_rate"),
   },
   (table) => [
+    foreignKey({
+      name: "training_epochs_attempt_fk",
+      columns: [table.runId, table.attempt],
+      foreignColumns: [trainingAttempts.runId, trainingAttempts.attempt],
+    }),
+    foreignKey({
+      name: "training_epochs_record_kind_fk",
+      columns: [table.runId, table.recordKind],
+      foreignColumns: [trainingRecords.id, trainingRecords.kind],
+    }),
     unique("training_epochs_stream_epoch")
       .on(table.runId, table.attempt, table.epoch)
       .nullsNotDistinct(),

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import hashlib
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -14,12 +14,10 @@ DETECTION_SCHEMA_VERSION = 1
 
 @dataclass(frozen=True)
 class RuntimeDescriptor:
-    adapter: str
     fingerprint: str
 
     def to_dict(self) -> dict[str, str]:
         return {
-            "adapter": self.adapter,
             "fingerprint": self.fingerprint,
         }
 
@@ -36,15 +34,6 @@ class DetectionProducer:
             "artifactDigest": self.artifact_digest,
             "runtime": self.runtime.to_dict(),
         }
-
-
-@dataclass(frozen=True)
-class DetectionQuality:
-    status: str
-    warnings: tuple[str, ...] = ()
-
-    def to_dict(self) -> dict[str, object]:
-        return {"status": self.status, "warnings": list(self.warnings)}
 
 
 @dataclass(frozen=True)
@@ -69,42 +58,12 @@ class DetectionInstance:
 
 
 @dataclass(frozen=True)
-class DishGeometry:
-    center_x: float
-    center_y: float
-    radius: float
-
-    def to_dict(self) -> dict[str, float]:
-        return {
-            "centerX": self.center_x,
-            "centerY": self.center_y,
-            "radius": self.radius,
-        }
-
-
-@dataclass(frozen=True)
-class DetectionDiagnostics:
-    dish: DishGeometry | None = None
-    metrics: Mapping[str, float] = field(default_factory=dict)
-
-    def to_dict(self) -> dict[str, object]:
-        document: dict[str, object] = {}
-        if self.dish is not None:
-            document["dish"] = self.dish.to_dict()
-        if self.metrics:
-            document["metrics"] = dict(self.metrics)
-        return document
-
-
-@dataclass(frozen=True)
 class DetectionResult:
     digest: str
     width: int
     height: int
     producer: DetectionProducer
     instances: tuple[DetectionInstance, ...]
-    quality: DetectionQuality
-    diagnostics: DetectionDiagnostics = field(default_factory=DetectionDiagnostics)
 
     def require_image(self, digest: str) -> None:
         if self.digest != digest:
@@ -117,24 +76,12 @@ class DetectionResult:
         instances = tuple(_instance(raw) for raw in payload["instances"])
         validate_instances(instances, image["width"], image["height"], context)
 
-        quality = payload["quality"]
-        warnings = quality["warnings"]
-
         return cls(
             digest=image["digest"],
             width=image["width"],
             height=image["height"],
             producer=producer,
             instances=instances,
-            quality=DetectionQuality(
-                status=quality["status"],
-                warnings=tuple(warnings),
-            ),
-            diagnostics=(
-                _diagnostics(payload["diagnostics"])
-                if "diagnostics" in payload
-                else DetectionDiagnostics()
-            ),
         )
 
     def to_dict(self) -> dict[str, object]:
@@ -147,11 +94,7 @@ class DetectionResult:
             },
             "producer": self.producer.to_dict(),
             "instances": [instance.to_dict() for instance in self.instances],
-            "quality": self.quality.to_dict(),
         }
-        diagnostics = self.diagnostics.to_dict()
-        if diagnostics:
-            document["diagnostics"] = diagnostics
         return document
 
 
@@ -185,7 +128,6 @@ def adapter_fingerprint(seed: bytes, paths: Mapping[str, Path]) -> str:
 
 def _runtime(descriptor: dict[str, Any]) -> RuntimeDescriptor:
     return RuntimeDescriptor(
-        adapter=descriptor["adapter"],
         fingerprint=descriptor["fingerprint"],
     )
 
@@ -196,18 +138,6 @@ def _producer(producer: dict[str, Any]) -> DetectionProducer:
         artifact_digest=producer["artifactDigest"],
         runtime=_runtime(producer["runtime"]),
     )
-
-
-def _diagnostics(diagnostics: dict[str, Any]) -> DetectionDiagnostics:
-    dish = None
-    if "dish" in diagnostics:
-        raw_dish = diagnostics["dish"]
-        dish = DishGeometry(
-            center_x=raw_dish["centerX"],
-            center_y=raw_dish["centerY"],
-            radius=raw_dish["radius"],
-        )
-    return DetectionDiagnostics(dish=dish, metrics=dict(diagnostics.get("metrics", {})))
 
 
 def _instance(instance: dict[str, Any]) -> DetectionInstance:

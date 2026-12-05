@@ -4,7 +4,7 @@ import { m } from "../../paraglide/messages";
 import type { Movement } from "./comparison";
 
 const VERSION_SOURCE_LABELS = {
-  builtin: m.version_source_builtin,
+  retired: m.version_source_retired,
   import: m.version_source_import,
   training_run: m.version_source_training,
 } as const satisfies Record<

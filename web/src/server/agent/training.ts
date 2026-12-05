@@ -25,6 +25,15 @@ import {
 } from "../training/public";
 import { command, query } from "./definition";
 
+const historyFields = {
+  epochs: z.array(observedEpochSchema),
+  outputs: z.array(
+    z.strictObject({
+      id: resourceIdSchema,
+      selectedEpoch: z.int().positive().nullable(),
+    }),
+  ),
+};
 export const trainingOperations = [
   query({
     name: "list-training-workers",
@@ -59,7 +68,7 @@ export const trainingOperations = [
     transaction: "operation",
     name: "import-training-record",
     description:
-      "Import measured epochs for an existing imported model version, or record an independent run using its ID, recipe and external dataset. Repeated metrics must agree.",
+      "Import measured epochs for an existing imported model version, or record an independent run using its ID, recipe and external corpus. Repeated metrics must agree.",
     destructive: false,
     input: recordImportSchema,
     output: z.strictObject({ runId: resourceIdSchema }),
@@ -70,35 +79,27 @@ export const trainingOperations = [
     description:
       "Read training state, current execution identity and epoch metrics",
     input: z.strictObject({ runId: resourceIdSchema }),
-    output: z.strictObject({
-      run: z.union([trainingRunSchema, offlineRunSchema]),
-      scopeLabel: z.string().nullable(),
-      epochs: z.array(observedEpochSchema),
-      outputs: z.array(
-        z.strictObject({
-          id: resourceIdSchema,
-          selectedEpoch: z.int().positive().nullable(),
-        }),
-      ),
-    }),
+    output: z.discriminatedUnion("kind", [
+      trainingRunSchema.extend({ ...historyFields, scopeLabel: z.string() }),
+      offlineRunSchema.extend(historyFields),
+    ]),
     handler: async ({ runId }) => {
       const history = await readTrainingHistory({ runId });
       if (!history)
         throw new TrainingRunNotFoundError(`Unknown training run: ${runId}`);
-      const { run, epochs, outputs } = history;
-      return {
-        run,
-        scopeLabel: history.kind === "managed" ? history.scopeLabel : null,
-        epochs,
-        outputs,
-      };
+      const { epochs, outputs } = history;
+      return history.kind === "managed"
+        ? { ...history.run, epochs, outputs, scopeLabel: history.scopeLabel }
+        : { ...history.run, epochs, outputs };
     },
   }),
   query({
     name: "list-training-runs",
     description: "List up to 100 recent training runs for a model",
     input: modelRefSchema,
-    output: z.array(z.union([trainingRunSchema, offlineRunSchema])),
+    output: z.array(
+      z.discriminatedUnion("kind", [trainingRunSchema, offlineRunSchema]),
+    ),
     handler: ({ model }) => listModelTrainingRuns(model),
   }),
   command({

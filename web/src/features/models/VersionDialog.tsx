@@ -140,7 +140,7 @@ function VersionSession({
           {version.source.kind === "import" ? (
             <Text type="secondary">
               {m.version_imported_provenance({
-                description: version.source.provenance.dataset.description,
+                description: version.source.provenance.corpus.description,
               })}
             </Text>
           ) : null}

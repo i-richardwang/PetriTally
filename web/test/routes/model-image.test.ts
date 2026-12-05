@@ -7,7 +7,7 @@ import { addModelSamples, listModelTags } from "../../src/server/corpus/public";
 import { annotationImage } from "../../src/server/queries/public";
 import { resultFor, storeTexts } from "../../src/server/testing/images";
 import { seedDetectionResult } from "../../src/server/testing/inference";
-import { traditionalVersion } from "../../src/server/testing/models";
+import { singleClassVersion } from "../../src/server/testing/models";
 import { TEST_RUNTIME } from "../../src/server/testing/workers";
 import { expectNotFound, type RouteLoader } from "./loader";
 
@@ -36,9 +36,9 @@ test("the model image page rejects a malformed digest as not found", async () =>
 });
 
 test("a comparison image selects the requested model version and ignores unknown or foreign versions", async () => {
-  const first = await traditionalVersion("image-version", "first");
-  const next = await traditionalVersion(first.modelId, "next");
-  const foreign = await traditionalVersion("foreign-preview", "first");
+  const first = await singleClassVersion("image-version", "first");
+  const next = await singleClassVersion(first.modelId, "next");
+  const foreign = await singleClassVersion("foreign-preview", "first");
   const name = "image-version-preview",
     [digest] = await storeTexts([name]);
   const ref = { modelId: first.modelId, digest: digest! };
@@ -46,7 +46,7 @@ test("a comparison image selects the requested model version and ignores unknown
     await seedDetectionResult(
       { versionId: version.id, digest: ref.digest },
       await resultFor(version, name),
-      { runtimes: [TEST_RUNTIME] },
+      { runtime: TEST_RUNTIME },
     );
   expect(await annotationImage({ ...ref, version: next.id })).toMatchObject({
     selectedVersionId: next.id,
@@ -61,7 +61,7 @@ test("a comparison image selects the requested model version and ignores unknown
 });
 
 test("sample controls follow membership while batch return and queue steps follow the link", async () => {
-  const version = await traditionalVersion("sample-review-navigation", "first");
+  const version = await singleClassVersion("sample-review-navigation", "first");
   const model = version.modelId;
   const [digest] = await storeTexts(["queue-member"]);
   await addModelSamples({

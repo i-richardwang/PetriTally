@@ -54,9 +54,9 @@ def detection_document(
         "schemaVersion": 1,
         "image": {"digest": digest, "width": width, "height": height},
         "producer": {
-            "modelVersionId": "set.traditional-v1",
+            "modelVersionId": "set.yolo-v1",
             "artifactDigest": "a" * 64,
-            "runtime": {"adapter": "traditional", "fingerprint": "b" * 64},
+            "runtime": {"fingerprint": "b" * 64},
         },
         "instances": [
             {
@@ -66,7 +66,6 @@ def detection_document(
                 "score": 0.9,
             }
         ],
-        "quality": {"status": "ok", "warnings": []},
     }
 
 
@@ -188,8 +187,7 @@ def model_bundle(weights: Path, recipe):
         "classes": ["seed"],
         "weights": weights_descriptor(weights),
         "inference": {
-            "mode": "whole_image",
-            "iou": 0.7,
+            "area": "image",
             "confidence": 0.26,
             "imageSize": 1536,
             "maxDetections": 500,
@@ -204,7 +202,7 @@ def model_bundle(weights: Path, recipe):
             "fitness": 0.3,
         },
         "provenance": {
-            "dataset": {
+            "corpus": {
                 "fingerprint": None,
                 "snapshotId": None,
                 "description": "Independent experiment",
@@ -212,11 +210,6 @@ def model_bundle(weights: Path, recipe):
             "selectedEpoch": 30,
             "codeRevision": None,
             "effectiveParameters": {"nbs": 8},
-            "evaluation": {
-                "description": "15 comparison images",
-                "calibration": "8 calibration images",
-                "metrics": {"countMae": 17.5},
-            },
         },
     }
 
@@ -225,7 +218,13 @@ def decode_annotation(value, context="annotation"):
     from seedctl.contracts.annotation import AnnotationDocument
     from seedctl.contracts.validation import validate_wire_contract
 
-    validate_wire_contract("annotation", value, context)
+    validate_wire_contract(
+        "corpus-manifest",
+        manifest_document(
+            "test", [manifest_entry(value["image"]["digest"], annotation=value)]
+        ),
+        context,
+    )
     return AnnotationDocument.decode(value, context)
 
 
@@ -241,5 +240,12 @@ def decode_model_manifest(value, context="model manifest"):
     from seedctl.contracts.validation import validate_wire_contract
     from seedctl.worker.model_store import ModelManifest
 
-    validate_wire_contract("inference-model-manifest", value, context)
+    assignment = json.loads(
+        (
+            Path(__file__).parent / "fixtures/contracts/inference-assignment-yolo.json"
+        ).read_text()
+    )
+    validate_wire_contract(
+        "inference-assignment", {**assignment, "manifest": value}, context
+    )
     return ModelManifest.decode(value, context)

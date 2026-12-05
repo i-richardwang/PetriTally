@@ -185,20 +185,12 @@
                       "runtime": {
                         "type": "object",
                         "properties": {
-                          "adapter": {
-                            "type": "string",
-                            "enum": [
-                              "traditional",
-                              "ultralytics"
-                            ]
-                          },
                           "fingerprint": {
                             "type": "string",
                             "pattern": "^[a-f0-9]{64}$"
                           }
                         },
                         "required": [
-                          "adapter",
                           "fingerprint"
                         ],
                         "additionalProperties": false
@@ -264,75 +256,13 @@
                       ],
                       "additionalProperties": false
                     }
-                  },
-                  "quality": {
-                    "type": "object",
-                    "properties": {
-                      "status": {
-                        "type": "string",
-                        "enum": [
-                          "ok",
-                          "review_required"
-                        ]
-                      },
-                      "warnings": {
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "pattern": "^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$"
-                        }
-                      }
-                    },
-                    "required": [
-                      "status",
-                      "warnings"
-                    ],
-                    "additionalProperties": false
-                  },
-                  "diagnostics": {
-                    "type": "object",
-                    "properties": {
-                      "dish": {
-                        "type": "object",
-                        "properties": {
-                          "centerX": {
-                            "type": "number"
-                          },
-                          "centerY": {
-                            "type": "number"
-                          },
-                          "radius": {
-                            "type": "number",
-                            "exclusiveMinimum": 0
-                          }
-                        },
-                        "required": [
-                          "centerX",
-                          "centerY",
-                          "radius"
-                        ],
-                        "additionalProperties": false
-                      },
-                      "metrics": {
-                        "type": "object",
-                        "propertyNames": {
-                          "type": "string",
-                          "minLength": 1
-                        },
-                        "additionalProperties": {
-                          "type": "number"
-                        }
-                      }
-                    },
-                    "additionalProperties": false
                   }
                 },
                 "required": [
                   "schemaVersion",
                   "image",
                   "producer",
-                  "instances",
-                  "quality"
+                  "instances"
                 ],
                 "additionalProperties": false
               },

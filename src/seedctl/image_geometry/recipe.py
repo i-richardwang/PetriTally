@@ -5,7 +5,7 @@ from importlib.resources import files
 from seedctl.contracts.validation import validate_wire_contract
 
 DISH_RECIPE = json.loads(
-    files("seedctl.image_geometry").joinpath("dish-recipe.json").read_text()
+    files("seedctl.contracts").joinpath("dish-recipe.json").read_text()
 )
 validate_wire_contract("dish-recipe", DISH_RECIPE, "dish recipe")
 

@@ -1,4 +1,3 @@
-import type { DetectionQuality } from "../detection/schema";
 import type { ImageSplit, TrainingRun } from "../training/schema";
 import type { TrainingWorkerOverview } from "../workers/read-model";
 export interface TrainingReadiness {
@@ -24,7 +23,6 @@ export interface SampleOverview {
   pendingAiInitial: boolean;
   reviewCount: number | null;
   draftCount: number | null;
-  quality: DetectionQuality | null;
   // Unclear images are still included in training.
   unclear: boolean;
 }

@@ -1,10 +1,7 @@
 import { expect, test } from "bun:test";
 import { PGlite } from "@electric-sql/pglite";
 
-import {
-  SEED_DETECTOR,
-  SEED_DETECTOR_BASELINE,
-} from "../src/domain/models/builtins";
+import { SEED_DETECTOR } from "../src/domain/models/builtins";
 
 test("inference migration preserves successful results and terminal errors and requeues unfinished work", async () => {
   const db = new PGlite();
@@ -16,7 +13,11 @@ test("inference migration preserves successful results and terminal errors and r
     ])
       await db.exec(await Bun.file(`drizzle/${file}`).text());
     const model = SEED_DETECTOR,
-      version = SEED_DETECTOR_BASELINE;
+      version = {
+        id: "traditional-v1",
+        source: { kind: "builtin", definition: "traditional-v1" },
+        artifact: { kind: "traditional", digest: "a".repeat(64) },
+      };
     await db.query(
       "insert into models(id,name,task,classes,annotation) values($1,$2,$3,$4,$5)",
       [

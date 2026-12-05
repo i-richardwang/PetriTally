@@ -5,7 +5,7 @@ Rules for per-unit counts, exclusions, germination rates, treatment summaries, a
 ## Classes and observations
 
 - Built-in `seed-detector` classifies each visible seed into one of four states: `germinated` (radicle/shoot broke coat; stays germinated), `empty` (no embryo), `dead` (dead embryo), `ungerminated` (intact). Seeds occluded by grown seedlings are left unboxed.
-- A model version may detect a prefix subset of its model's classes (e.g., `traditional-v1` detects only `ungerminated`); unfound classes read as `0` and are flagged as `unfound` / `detectionUnfound` on detection-sourced readings.
+- A model version may detect an ordered subset of its model's classes; unfound classes read as `0` and are flagged as `unfound` / `detectionUnfound` on detection-sourced readings.
 - Experiments select the recognition model. Each observation selects `countedClasses` (≥1 class) from that model. Changing `countedClasses` recounts existing stored tallies without re-running inference. Typical germination design: Day 0 counts `["ungerminated", "germinated", "dead"]` (excluding `empty`); later days count `["germinated"]`.
 
 ## Precedence

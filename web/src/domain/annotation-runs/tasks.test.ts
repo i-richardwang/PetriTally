@@ -18,7 +18,7 @@ const definition: AnnotationDefinition = {
     halo: 16,
     displayScale: 4,
     classes: ["ungerminated", "germinated"],
-    rules: "Box seeds",
+    instructions: "Box seeds",
   },
 };
 

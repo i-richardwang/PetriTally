@@ -16,8 +16,8 @@ import { snapshotImages } from "../testing/corpus";
 import { observeImages, observeImagesForModel } from "../testing/experiments";
 import { countedResult } from "../testing/images";
 import { seedDetectionResult } from "../testing/inference";
-import { registerTrainedVersion, traditionalVersion } from "../testing/models";
-import { TEST_RUNTIME, ULTRALYTICS_RUNTIME } from "../testing/workers";
+import { registerTrainedVersion, singleClassVersion } from "../testing/models";
+import { ULTRALYTICS_RUNTIME } from "../testing/workers";
 import { experimentPage } from "./experiment-page";
 import { listExperimentOverviews } from "./list-experiment-overviews";
 import { listModelOverviews } from "./list-model-overviews";
@@ -25,7 +25,7 @@ import { modelDetail } from "./model-detail";
 import { versionComparisonDetail } from "./version-comparison-detail";
 
 test("a candidate is scored against the reviewers' counts on the held-out images both versions have read", async () => {
-  const baseline = await traditionalVersion("compare-detector", "compare-v1");
+  const baseline = await singleClassVersion("compare-detector", "compare-v1");
   const candidate = await registerTrainedVersion(
     "compare-detector",
     "compare-v2",
@@ -47,14 +47,11 @@ test("a candidate is scored against the reviewers' counts on the held-out images
     digest: string,
     counted: Record<string, number>,
   ) => {
-    const runtime =
-      version.artifact.kind === "ultralytics"
-        ? ULTRALYTICS_RUNTIME
-        : TEST_RUNTIME;
+    const runtime = ULTRALYTICS_RUNTIME;
     await seedDetectionResult(
       { versionId: version.id, digest },
       await countedResult(version, content, counted, runtime),
-      { runtimes: [runtime] },
+      { runtime: runtime },
     );
   };
   await read(candidate, "compare-a", exactForCandidate!, {
@@ -116,7 +113,12 @@ test("a candidate is scored against the reviewers' counts on the held-out images
       current: false,
       scored: 2,
     },
-    { id: baseline.id, trainingRunId: null, current: true, scored: null },
+    {
+      id: baseline.id,
+      trainingRunId: `${baseline.id}.run`,
+      current: true,
+      scored: null,
+    },
   ]);
 
   await setCurrentVersion({ model: candidate.modelId, version: candidate.id });
@@ -135,7 +137,7 @@ test("a candidate is scored against the reviewers' counts on the held-out images
 });
 
 test("following and archived experiments resolve and report independent versions", async () => {
-  const first = await traditionalVersion("impact-model", "first");
+  const first = await singleClassVersion("impact-model", "first");
   const candidate = await registerTrainedVersion(first.modelId, "next");
   const following = await observeImages(
     "Follow impact",

@@ -8,9 +8,9 @@ import { createObservation } from "../../experiments/observations";
 import { listTreatments, listUnits } from "../../experiments/records";
 import { storeTexts } from "../../testing/images";
 import {
-  baselineVersion,
   registerTrainedVersion,
-  traditionalVersion,
+  seedVersion,
+  singleClassVersion,
   trainedVersion,
 } from "../../testing/models";
 import { ULTRALYTICS_RUNTIME } from "../../testing/workers";
@@ -45,7 +45,7 @@ import {
 
 test("the database rejects a second terminal event", async () => {
   const suffix = randomUUID();
-  const version = await baselineVersion();
+  const version = await seedVersion();
   const experiment = await createExperiment({
     modelId: version.modelId,
     name: `Terminal invariant ${suffix}`,
@@ -103,7 +103,7 @@ test("the database rejects a second terminal event", async () => {
 
 test("the database rejects a trained version without its provenance", async () => {
   const suffix = randomUUID();
-  await traditionalVersion("provenance-detector", `baseline-${suffix}`);
+  await singleClassVersion("provenance-detector", `baseline-${suffix}`);
   const valid = await registerTrainedVersion(
     "provenance-detector",
     `provenance-${suffix}`,
@@ -222,7 +222,7 @@ test("the database refuses execution failures in the detection results", async (
     image: { digest },
     producer: {
       modelVersionId: version.id,
-      artifactDigest: version.artifact.digest,
+      artifactDigest: version.artifact!.digest,
       runtime: ULTRALYTICS_RUNTIME,
     },
     error: "no unit found",

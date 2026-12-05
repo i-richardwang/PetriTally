@@ -38,9 +38,9 @@ Each experiment uses its pinned version when present. An active experiment witho
 ## Python boundaries and execution identity
 
 - Python layer dependencies and cycle freedom are enforced by `scripts/check_architecture.py` (the authoritative layer graph).
-- **Runtime fingerprint** identifies execution code: traditional detection hashes all behavior-relevant source modules (checked by import-closure test); Ultralytics hashes the framework version plus adapter/contract/validator files.
+- The Worker reports one Ultralytics runtime fingerprint derived from its framework version and execution code.
 - **Artifact digest** identifies model weights and inference configuration ([`seedctl`](seedctl.md#training-and-model-delivery)).
 
 ## Database schema
 
-Startup applies forward migrations in `web/drizzle/` via [database bootstrap](backend-architecture.md#persistence-and-startup). Applied migrations are immutable.
+Startup applies forward migrations in `web/drizzle/` via [database bootstrap](backend-architecture.md#persistence-and-startup). Applied migrations are immutable. Managed and offline deliveries reference `training_records`. Managed records link to `training_snapshots` and `training_snapshot_images`. Offline records can also declare image digests in `training_record_train_images` before those images are uploaded. Migration 0025 retains historical detection boxes and experiment pins for retired versions.

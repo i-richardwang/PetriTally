@@ -18,7 +18,7 @@ def attempt_directory(runs: Path, run_id: str, attempt: int) -> Path:
 def prepare_local_training(claim: TrainingClaim, root: Path) -> None:
     identity = {
         "runId": claim.run_id,
-        "snapshotId": claim.dataset_snapshot_id,
+        "snapshotId": claim.snapshot_id,
         "workerId": claim.worker_id,
         "recipe": claim.recipe.to_dict(),
     }
@@ -35,7 +35,7 @@ def prepare_local_training(claim: TrainingClaim, root: Path) -> None:
                 raise ValueError(
                     "Local checkpoint identity differs from this training run"
                 )
-            if not (source / "bundle").is_dir():
+            if not (source / "artifact").is_dir():
                 if not all(
                     (source / "run" / name).is_file() for name in CHECKPOINT_FILES
                 ):
@@ -51,7 +51,7 @@ def prepare_local_training(claim: TrainingClaim, root: Path) -> None:
                         "Local checkpoint is older than the reported progress"
                     )
             if source != root:
-                for name in ("run", "bundle"):
+                for name in ("run", "artifact"):
                     if (source / name).is_dir() and not (root / name).exists():
                         with atomic_directory(root / name) as staging:
                             shutil.copytree(source / name, staging, dirs_exist_ok=True)

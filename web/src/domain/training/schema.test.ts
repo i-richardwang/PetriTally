@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
 
 import {
-  datasetSnapshotSchema,
   isTrainingRunActive,
   isTrainingRunResumable,
+  trainingSnapshotSchema,
 } from "./schema";
 
 const DIGESTS = ["a".repeat(64), "b".repeat(64)];
@@ -64,7 +64,6 @@ test("snapshot dimensions describe the canonical images", () => {
     snapshotImage(DIGESTS[1]!, "val"),
   ];
   const snapshot = {
-    schemaVersion: 1 as const,
     id: "snapshot-seeds",
     modelId: "seeds",
     classes: ["seed"],
@@ -72,9 +71,9 @@ test("snapshot dimensions describe the canonical images", () => {
     createdAt: "2026-08-28T00:00:00.000Z",
     images,
   };
-  expect(datasetSnapshotSchema.parse(snapshot).images).toHaveLength(2);
+  expect(trainingSnapshotSchema.parse(snapshot).images).toHaveLength(2);
   expect(() =>
-    datasetSnapshotSchema.parse({
+    trainingSnapshotSchema.parse({
       ...snapshot,
       images: [
         {
@@ -96,8 +95,7 @@ test("snapshot annotations use only the model's classes", () => {
     snapshotImage(DIGESTS[1]!, "val"),
   ];
   expect(() =>
-    datasetSnapshotSchema.parse({
-      schemaVersion: 1,
+    trainingSnapshotSchema.parse({
       id: "snapshot-seeds",
       modelId: "seeds",
       classes: ["seed"],

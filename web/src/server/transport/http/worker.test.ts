@@ -8,7 +8,6 @@ import {
   DetectionOutcomeInvalidError,
   ProducerMismatchError,
 } from "../../../domain/inference/errors";
-import { inferenceModeForArea } from "../../../domain/models/inference";
 import { MAX_MODEL_MANIFEST_BYTES } from "../../../domain/models/transfer";
 import {
   TrainingArtifactInvalidError,
@@ -58,12 +57,12 @@ import { readReview } from "../../readings/public";
 import { signInAs } from "../../testing/auth";
 import { reviewedCorpus } from "../../testing/corpus";
 import { FIXTURE_EDGE, imageBytes, imageDigest } from "../../testing/images";
-import { trainingBundle } from "../../testing/model-bundle";
-import { baselineVersion } from "../../testing/models";
+import { completionFrom, trainingBundle } from "../../testing/model-bundle";
+import { seedVersion } from "../../testing/models";
 import { ULTRALYTICS_RUNTIME } from "../../testing/workers";
 import { collectTrainingArtifactParts } from "../../training/public";
 import { createTrainingRun } from "../../training/runs";
-import { readDatasetSnapshot } from "../../training/snapshots";
+import { readTrainingSnapshot } from "../../training/snapshots";
 import { enrollWorker } from "../../workers/public";
 import { routeHandler, workerRequest, workerRoute } from "./testing";
 import { WorkerRequestError, workerErrorResponse } from "./worker";
@@ -118,7 +117,7 @@ test("inference HTTP routes carry an image from upload to detection", async () =
   expect(stored.status).toBe(200);
   expect(await stored.json()).toMatchObject({ digest });
 
-  const version = await baselineVersion();
+  const version = await seedVersion();
   const experiment = await createExperiment({
     modelId: version.modelId,
     name: "API",
@@ -144,7 +143,6 @@ test("inference HTTP routes carry an image from upload to detection", async () =
   const { token } = await enrollWorker("api-worker", null);
   const authorization = `Bearer ${token}`;
   const runtime = {
-    adapter: "traditional" as const,
     fingerprint: "b".repeat(64),
   };
   const heartbeatResponse = await workerRoute(
@@ -157,7 +155,7 @@ test("inference HTTP routes carry an image from upload to detection", async () =
       body: JSON.stringify({
         sessionId: "api-session",
         startedAt: "2026-01-01T00:00:00Z",
-        runtimes: [runtime],
+        runtime: runtime,
       }),
     }),
   } as never);
@@ -165,7 +163,7 @@ test("inference HTTP routes carry an image from upload to detection", async () =
   expect(await heartbeatResponse.json()).toMatchObject({
     workerId: "api-worker",
     sessionId: "api-session",
-    runtimes: [runtime],
+    runtime: runtime,
   });
 
   const claim = () =>
@@ -208,7 +206,6 @@ test("inference HTTP routes carry an image from upload to detection", async () =
             runtime,
           },
           instances: [],
-          quality: { status: "ok", warnings: [] },
         },
         {
           workerId: "api-worker",
@@ -220,7 +217,6 @@ test("inference HTTP routes carry an image from upload to detection", async () =
   }
   if (!assignment) throw new Error("API test inference task was not claimed");
   expect(assignment.manifest).toEqual({
-    schemaVersion: 1,
     modelVersionId: version.id,
     classes: ["ungerminated"],
     artifact: version.artifact,
@@ -287,7 +283,7 @@ test("inference HTTP routes carry an image from upload to detection", async () =
     }),
     producer: {
       modelVersionId: version.id,
-      artifactDigest: version.artifact.digest,
+      artifactDigest: version.artifact!.digest,
       runtime,
     },
   };
@@ -359,7 +355,14 @@ test("inference HTTP routes carry an image from upload to detection", async () =
     (
       await put({
         ...result,
-        quality: { status: "review_required", warnings: [] },
+        instances: [
+          {
+            id: "new",
+            class: "ungerminated",
+            score: 0.5,
+            bbox: { x: 0, y: 0, width: 1, height: 1 },
+          },
+        ],
       })
     ).status,
   ).toBe(409);
@@ -507,7 +510,7 @@ test.each([...TRAINING_PRESETS])(
         body: JSON.stringify({
           ...SESSION,
           startedAt: "2026-08-27T00:00:00.000Z",
-          runtimes: [ULTRALYTICS_RUNTIME],
+          runtime: ULTRALYTICS_RUNTIME,
         }),
       }),
     } as never);
@@ -651,17 +654,19 @@ test.each([...TRAINING_PRESETS])(
         runtime: recipe.runtime,
       },
     };
-    const frozen = await readDatasetSnapshot(
-      created.datasetSnapshotId,
+    const frozen = await readTrainingSnapshot(
+      created.snapshotId,
       await database(),
     );
     expect(frozen!.area).toBe("dish");
-    const bundle = trainingBundle(
-      new TextEncoder().encode("weights"),
-      publication,
-      frozen!.classes,
-      frozen!.id,
-      inferenceModeForArea(frozen!.area),
+    const bundle = completionFrom(
+      trainingBundle(
+        new TextEncoder().encode("weights"),
+        publication,
+        frozen!.classes,
+        frozen!.id,
+        frozen!.area,
+      ),
     );
     const artifactQuery = new URLSearchParams({ ...SESSION, attempt: "1" });
     const partQuery = new URLSearchParams({

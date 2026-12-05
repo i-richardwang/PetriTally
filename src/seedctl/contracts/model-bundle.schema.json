@@ -62,16 +62,12 @@
         "endToEnd": {
           "type": "boolean"
         },
-        "mode": {
+        "area": {
           "type": "string",
           "enum": [
-            "whole_image",
+            "image",
             "dish"
           ]
-        },
-        "iou": {
-          "type": "number",
-          "const": 0.7
         }
       },
       "required": [
@@ -79,8 +75,7 @@
         "imageSize",
         "maxDetections",
         "endToEnd",
-        "mode",
-        "iou"
+        "area"
       ],
       "additionalProperties": false
     },
@@ -313,7 +308,7 @@
     "provenance": {
       "type": "object",
       "properties": {
-        "dataset": {
+        "corpus": {
           "type": "object",
           "properties": {
             "trainDigests": {
@@ -395,44 +390,13 @@
               "null"
             ]
           }
-        },
-        "evaluation": {
-          "type": "object",
-          "properties": {
-            "description": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 4000
-            },
-            "calibration": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 4000
-            },
-            "metrics": {
-              "type": "object",
-              "propertyNames": {
-                "type": "string"
-              },
-              "additionalProperties": {
-                "type": "number"
-              }
-            }
-          },
-          "required": [
-            "description",
-            "calibration",
-            "metrics"
-          ],
-          "additionalProperties": false
         }
       },
       "required": [
-        "dataset",
+        "corpus",
         "selectedEpoch",
         "codeRevision",
-        "effectiveParameters",
-        "evaluation"
+        "effectiveParameters"
       ],
       "additionalProperties": false
     }

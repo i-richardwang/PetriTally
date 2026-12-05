@@ -106,10 +106,6 @@
       }
     }
   ],
-  "quality_dish_detection_failed": "未检测到培养皿",
-  "quality_exposure_clipping": "曝光溢出",
-  "quality_low_focus": "对焦不足",
-  "quality_unknown_warning": "图片质量需要检查",
   "relative_time_days": [
     {
       "declarations": ["input count", "local formattedCount = count: number"],

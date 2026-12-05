@@ -1,7 +1,4 @@
-import json
-from dataclasses import replace
 from pathlib import Path
-from typing import Any
 
 import pytest
 from conftest import (
@@ -13,7 +10,6 @@ from conftest import (
     write_blob,
     write_manifest,
 )
-from PIL import Image
 
 from seedctl.contracts.annotation import (
     AnnotationInstance,
@@ -33,10 +29,9 @@ from seedctl.detectors.ultralytics import (
 )
 from seedctl.detectors.ultralytics.dataset import (
     assign_splits,
-    prepare_yolo_dataset,
 )
 from seedctl.image_geometry.window import PixelWindow
-from seedctl.io.image_io import CANONICAL_EXTENSION, read_image
+from seedctl.io.image_io import CANONICAL_EXTENSION
 
 
 def _annotated(digest: str, split: str = "train") -> AnnotatedImage:
@@ -70,69 +65,13 @@ def _annotated_blobs(
     ]
 
 
-@pytest.mark.parametrize(
-    "mode,layout",
-    [("whole_image", "null-window"), ("dish", "cropped-png"), ("dish", "canonical")],
-)
-def test_resume_migration_preserves_frozen_export_without_requiring_available_canonical_sources(
-    tmp_path, mode, layout
-):
-    data = tmp_path / "data"
-    images = _annotated_blobs(data, 4, ("val", "train", "val", "train"))
-    if mode == "dish":
-        images = [
-            replace(image, coverage=ImageCoverage(x=50, y=40, radius=30, margin=0.15))
-            for image in images
-        ]
-    output = tmp_path / "run"
-    old = output / "dataset"
-    exported = export_yolo_dataset(images, SEED_CLASSES, data, old, mode=mode, seed=13)
-    legacy: dict[str, Any] = json.loads(json.dumps(exported))
-    legacy.pop("layout_version")
-    for entry in legacy["images"]:
-        if mode == "whole_image":
-            entry["window"] = None
-        elif layout == "cropped-png":
-            # Legacy dish exports stored pre-cropped PNGs.
-            destination = Path(entry["image"]).with_suffix(".png")
-            source = old / entry["image"]
-            pixels = PixelWindow(**entry["window"]).of(read_image(source))
-            Image.fromarray(pixels[..., ::-1]).save(old / destination)
-            source.unlink()
-            entry["image"] = destination.as_posix()
-    old_manifest = json.dumps(legacy)
-    (old / "manifest.json").write_text(old_manifest)
-    if layout != "cropped-png":
-        for image in images:
-            blob_path(data, image.digest).unlink()
-    dataset = prepare_yolo_dataset(images, SEED_CLASSES, data, old, mode=mode, seed=999)
-    current = json.loads(dataset.with_name("manifest.json").read_text())
-    assert current["layout_version"] == 2
-    assert current["seed"] == 13
-    assert current["class_names"] == list(SEED_CLASSES)
-    assert [(entry["digest"], entry["split"]) for entry in current["images"]] == [
-        (entry["digest"], entry["split"]) for entry in legacy["images"]
-    ]
-    for entry in current["images"]:
-        assert PixelWindow(**entry["window"]).width == (70 if mode == "dish" else 100)
-        assert (dataset.parent / entry["label"]).read_bytes() == (
-            old / entry["label"]
-        ).read_bytes()
-    assert (old / "manifest.json").read_text() == old_manifest
-    (old / "manifest.json").unlink()
-    assert (
-        prepare_yolo_dataset(images, SEED_CLASSES, data, old, mode=mode, seed=999)
-        == dataset
-    )
-
-
 def test_yolo_export_is_deterministic_and_self_contained(tmp_path: Path) -> None:
     data_root = tmp_path / "data"
     annotated = _annotated_blobs(data_root, 2)
 
     output = tmp_path / "yolo"
     manifest = export_yolo_dataset(
-        annotated, SEED_CLASSES, data_root, output, mode="whole_image", seed=7
+        annotated, SEED_CLASSES, data_root, output, area="image", seed=7
     )
 
     entries = manifest["images"]
@@ -162,7 +101,7 @@ def test_yolo_export_is_deterministic_and_self_contained(tmp_path: Path) -> None
 
     with pytest.raises(FileExistsError, match="already exists"):
         export_yolo_dataset(
-            annotated, SEED_CLASSES, data_root, output, mode="whole_image", seed=7
+            annotated, SEED_CLASSES, data_root, output, area="image", seed=7
         )
 
 
@@ -194,7 +133,7 @@ def test_yolo_export_preserves_the_model_class_order(tmp_path: Path) -> None:
         images,
         ("seed", "germinated"),
         output,
-        mode="whole_image",
+        area="image",
         seed=7,
     )
 
@@ -217,14 +156,14 @@ def test_yolo_validation_split_is_stable_per_digest(tmp_path: Path) -> None:
     annotated = _annotated_blobs(data_root, 5)
 
     first = export_yolo_dataset(
-        annotated, SEED_CLASSES, data_root, tmp_path / "one", mode="whole_image", seed=3
+        annotated, SEED_CLASSES, data_root, tmp_path / "one", area="image", seed=3
     )
     second = export_yolo_dataset(
         annotated[::-1],
         SEED_CLASSES,
         data_root,
         tmp_path / "two",
-        mode="whole_image",
+        area="image",
         seed=3,
     )
 
@@ -268,9 +207,7 @@ def test_yolo_export_discards_an_invalid_dataset(tmp_path: Path) -> None:
     output = tmp_path / "yolo"
 
     with pytest.raises(ValueError, match="dimensions differ"):
-        export_yolo_dataset(
-            annotated, SEED_CLASSES, data_root, output, mode="whole_image"
-        )
+        export_yolo_dataset(annotated, SEED_CLASSES, data_root, output, area="image")
 
     assert not output.exists()
     assert not list(tmp_path.glob(".yolo-*"))
@@ -283,9 +220,7 @@ def test_yolo_export_refuses_a_corrupted_blob(tmp_path: Path) -> None:
     output = tmp_path / "yolo"
 
     with pytest.raises(BlobError, match="digest verification"):
-        export_yolo_dataset(
-            annotated, SEED_CLASSES, data_root, output, mode="whole_image"
-        )
+        export_yolo_dataset(annotated, SEED_CLASSES, data_root, output, area="image")
 
     assert not output.exists()
 
@@ -297,7 +232,7 @@ def test_yolo_export_refuses_a_missing_blob(tmp_path: Path) -> None:
 
     with pytest.raises(BlobError, match="missing"):
         export_yolo_dataset(
-            annotated, SEED_CLASSES, data_root, tmp_path / "yolo", mode="whole_image"
+            annotated, SEED_CLASSES, data_root, tmp_path / "yolo", area="image"
         )
 
 
@@ -315,7 +250,7 @@ def test_export_reads_recorded_splits_from_the_manifest(tmp_path: Path) -> None:
 
     annotated = load_corpus_manifest(manifest_path).annotated
     manifest = export_yolo_dataset(
-        annotated, SEED_CLASSES, data_root, tmp_path / "yolo", mode="whole_image"
+        annotated, SEED_CLASSES, data_root, tmp_path / "yolo", area="image"
     )
 
     recorded = {entry["digest"]: entry["split"] for entry in entries}
@@ -327,7 +262,7 @@ def test_yolo_export_honours_recorded_splits(tmp_path: Path) -> None:
     annotated = _annotated_blobs(data_root, 3, splits=("val", "train", "train"))
     output = tmp_path / "yolo"
     manifest = export_yolo_dataset(
-        annotated, SEED_CLASSES, data_root, output, mode="whole_image"
+        annotated, SEED_CLASSES, data_root, output, area="image"
     )
     assert {entry["digest"]: entry["split"] for entry in manifest["images"]} == {
         image.digest: image.split for image in annotated
@@ -346,9 +281,7 @@ def test_export_requires_training_and_validation_images(tmp_path, splits):
         for index, split in enumerate(splits)
     ]
     with pytest.raises(DatasetSplitError, match="both train and val"):
-        export_dataset_images(
-            images, SEED_CLASSES, tmp_path / "export", mode="whole_image"
-        )
+        export_dataset_images(images, SEED_CLASSES, tmp_path / "export", area="image")
     assert not (tmp_path / "export").exists()
 
 
@@ -387,10 +320,10 @@ def test_dish_export_frames_an_image_and_its_labels_to_the_covered_dish(
     output = tmp_path / "yolo"
 
     manifest = export_dataset_images(
-        images, SEED_CLASSES, output, link_images=True, mode="dish"
+        images, SEED_CLASSES, output, link_images=True, area="dish"
     )
 
-    assert manifest["mode"] == "dish"
+    assert manifest["area"] == "dish"
     framed, whole = sorted(
         manifest["images"], key=lambda e: e["digest"] != framed_digest
     )
@@ -411,9 +344,7 @@ def test_dish_export_frames_an_image_and_its_labels_to_the_covered_dish(
         data_root, whole_digest
     ).stat().st_ino
 
-    with pytest.raises(ValueError, match="whole_image export frames no image"):
-        export_dataset_images(
-            images, SEED_CLASSES, tmp_path / "whole", mode="whole_image"
-        )
-    with pytest.raises(ValueError, match="Unknown inference mode"):
-        export_dataset_images(images, SEED_CLASSES, tmp_path / "tiled", mode="tiled")  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="image export frames no image"):
+        export_dataset_images(images, SEED_CLASSES, tmp_path / "whole", area="image")
+    with pytest.raises(ValueError, match="Unknown inference area"):
+        export_dataset_images(images, SEED_CLASSES, tmp_path / "tiled", area="tiled")  # type: ignore[arg-type]

@@ -8,7 +8,7 @@ import { inferenceTasks } from "../infra/db/schema";
 export async function seedDetectionResult(
   target: InferenceTarget,
   result: DetectionResult,
-  worker: Pick<Worker, "runtimes">,
+  worker: Pick<Worker, "runtime">,
 ): Promise<DetectionResult> {
   return transaction(async (db) => {
     const at = await operationTime(db);

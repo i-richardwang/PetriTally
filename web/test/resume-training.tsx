@@ -21,10 +21,10 @@ const { m } = await import("../src/paraglide/messages");
 type Run = import("../src/domain/training/schema").TrainingRun;
 
 const paused: Run = {
-  schemaVersion: 1,
+  kind: "managed",
   id: "train-run",
   modelId: "model",
-  datasetSnapshotId: "snapshot",
+  snapshotId: "snapshot",
   createdAt: "2026-08-28T00:00:00.000Z",
   attempt: 2,
   targetWorkerId: "gpu-1",

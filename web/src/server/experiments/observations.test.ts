@@ -29,8 +29,8 @@ import {
   unitsOf,
 } from "../testing/experiments";
 import {
-  baselineVersion,
   registerTrainedVersion,
+  seedVersion,
   trainedVersion,
 } from "../testing/models";
 import { recordCultureEvents } from "./culture-events";
@@ -168,7 +168,7 @@ test("archiving pins the default atomically and unarchiving retains it", async (
   await expect(
     setExperimentVersionPin({
       ...ref,
-      versionId: (await baselineVersion()).id,
+      versionId: (await seedVersion()).id,
     }),
   ).rejects.toThrow();
   expect(

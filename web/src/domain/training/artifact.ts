@@ -1,7 +1,9 @@
 import { z } from "zod";
 
 import { sha256Schema } from "../identifiers/schema";
+import { bundleInferenceSchema } from "../models/bundle";
 import { MAX_MODEL_WEIGHTS_BYTES } from "../models/transfer";
+import { detectionValidationSchema } from "./schema";
 
 /** Fixed wire size, shared with seedctl.worker.training. */
 export const TRAINING_ARTIFACT_PART_BYTES = 8 * 1024 * 1024;
@@ -25,3 +27,13 @@ export function artifactPartSize(upload: ArtifactUpload, part: number) {
     upload.bytes - part * TRAINING_ARTIFACT_PART_BYTES,
   );
 }
+
+export const trainingArtifactCompletionSchema = z.strictObject({
+  weights: artifactUploadSchema,
+  inference: bundleInferenceSchema,
+  validation: detectionValidationSchema,
+  selectedEpoch: z.int().positive().nullable(),
+});
+export type TrainingArtifactCompletion = z.infer<
+  typeof trainingArtifactCompletionSchema
+>;

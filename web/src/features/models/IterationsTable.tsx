@@ -118,7 +118,7 @@ export function IterationsTable({
                     current={version.current}
                     comparison={version.comparison}
                   />
-                  {!version.current && (
+                  {!version.current && version.version.artifact && (
                     <TextLink
                       render={
                         <Link
@@ -150,7 +150,7 @@ export function IterationsTable({
                 run.kind === "managed" ? (
                   run.scopeLabel || m.corpus_all()
                 ) : (
-                  run.run.externalDataset.description
+                  run.run.externalCorpus.description
                 )
               ) : (
                 <Absent />

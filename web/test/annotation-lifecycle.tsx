@@ -176,10 +176,9 @@ const review: Review = {
     producer: {
       modelVersionId: "seed-v1",
       artifactDigest: "c".repeat(64),
-      runtime: { adapter: "traditional", fingerprint: "d".repeat(64) },
+      runtime: { fingerprint: "d".repeat(64) },
     },
     instances: [{ ...existing, id: "detected", score: 0.8 }],
-    quality: { status: "ok", warnings: [] },
   },
   pendingAi: [],
   pendingScan: null,

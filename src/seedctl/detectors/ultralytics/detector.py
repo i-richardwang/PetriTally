@@ -4,6 +4,7 @@ import hashlib
 import json
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from decimal import Decimal
 from importlib.metadata import version
 from pathlib import Path
 from typing import Any
@@ -12,16 +13,13 @@ import numpy as np
 
 from seedctl.contracts import annotation
 from seedctl.contracts.annotation import BoundingBox
-from seedctl.contracts.coverage import ImageCoverage
-from seedctl.contracts.inference import INFERENCE_MODES, YOLO_IOU, InferenceMode
+from seedctl.contracts.coverage import MODEL_AREAS, ImageCoverage, ModelArea
+from seedctl.contracts.inference import YOLO_IOU
 from seedctl.detectors import contract
 from seedctl.detectors.contract import (
-    DetectionDiagnostics,
     DetectionInstance,
     DetectionProducer,
-    DetectionQuality,
     DetectionResult,
-    DishGeometry,
     RuntimeDescriptor,
     adapter_fingerprint,
 )
@@ -39,13 +37,12 @@ class YoloInferenceSettings:
     # Per-tile limit when tiled.
     max_detections: int
     end_to_end: bool
-    # Excluded from artifact digest.
-    mode: InferenceMode
+    area: ModelArea
     tile_size: int | None = None
 
     def __post_init__(self) -> None:
-        if self.mode not in INFERENCE_MODES:
-            raise ValueError(f"Unknown inference mode: {self.mode!r}")
+        if self.area not in MODEL_AREAS:
+            raise ValueError(f"Unknown inference area: {self.area!r}")
 
     @classmethod
     def decode(cls, document: dict[str, Any], context: str) -> YoloInferenceSettings:
@@ -54,7 +51,7 @@ class YoloInferenceSettings:
             document["imageSize"],
             document["maxDetections"],
             document["endToEnd"],
-            document["mode"],
+            document["area"],
             document.get("tileSize"),
         )
 
@@ -63,8 +60,8 @@ class YoloInferenceSettings:
         return Tiling.reading(self.image_size, self.tile_size)
 
     def to_dict(self) -> dict[str, object]:
-        """Settings hashed into the artifact digest (omits mode, and omits tileSize when untiled)."""
         settings: dict[str, object] = {
+            "area": self.area,
             "confidence": self.confidence,
             "imageSize": self.image_size,
             "maxDetections": self.max_detections,
@@ -74,10 +71,28 @@ class YoloInferenceSettings:
             settings["tileSize"] = self.tile_size
         return settings
 
+    def digest_settings(self, *, legacy: bool) -> bytes:
+        """Canonical JSON matching the registry's ECMAScript number encoding."""
+        settings = self.to_dict()
+        if legacy:
+            settings.pop("area")
+        confidence = Decimal(str(self.confidence))
+        if not confidence:
+            number = "0"
+        elif confidence < Decimal("1e-6"):
+            mantissa, exponent = format(confidence, "e").split("e")
+            number = f"{mantissa}e{int(exponent)}"
+        else:
+            number = format(confidence.normalize(), "f")
+        items = (
+            f"{json.dumps(key)}:{number if key == 'confidence' else json.dumps(value)}"
+            for key, value in sorted(settings.items())
+        )
+        return ("{" + ",".join(items) + "}").encode()
+
 
 def ultralytics_runtime_descriptor() -> RuntimeDescriptor:
     return RuntimeDescriptor(
-        adapter="ultralytics",
         fingerprint=adapter_fingerprint(
             b"\0ultralytics\0" + version("ultralytics").encode(),
             {
@@ -96,6 +111,7 @@ class UltralyticsDetector:
     settings: YoloInferenceSettings
     class_names: tuple[str, ...]
     device: str | None
+    legacy_digest: bool = False
     _model: Any = field(default=None, init=False, repr=False)
     _runtime: type = field(init=False, repr=False)
     _artifact_digest: str = field(init=False, repr=False)
@@ -109,11 +125,7 @@ class UltralyticsDetector:
         with self.weights.open("rb") as stream:
             digest = hashlib.file_digest(stream, "sha256")
         digest.update(b"\0")
-        digest.update(
-            json.dumps(
-                self.settings.to_dict(), sort_keys=True, separators=(",", ":")
-            ).encode()
-        )
+        digest.update(self.settings.digest_settings(legacy=self.legacy_digest))
         self._artifact_digest = digest.hexdigest()
         self._runtime_descriptor = ultralytics_runtime_descriptor()
 
@@ -149,8 +161,8 @@ class UltralyticsDetector:
     ) -> PixelWindow:
         if coverage is None:
             return PixelWindow.whole(width, height)
-        if self.settings.mode == "whole_image":
-            raise ValueError("A whole_image version reads no dish coverage")
+        if self.settings.area == "image":
+            raise ValueError("An image version reads no dish coverage")
         return coverage_window(coverage, width, height)
 
     def _read(self, pixels: np.ndarray) -> Iterator[tuple[str, float, BoundingBox]]:
@@ -243,12 +255,4 @@ class UltralyticsDetector:
             height=height,
             producer=producer,
             instances=tuple(instances),
-            quality=DetectionQuality("ok"),
-            diagnostics=DetectionDiagnostics(
-                dish=(
-                    None
-                    if coverage is None
-                    else DishGeometry(coverage.x, coverage.y, coverage.radius)
-                )
-            ),
         )

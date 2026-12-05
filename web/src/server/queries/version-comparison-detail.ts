@@ -33,6 +33,7 @@ export async function versionComparisonDetail(
         and(
           eq(modelVersions.modelId, modelId),
           eq(modelVersions.id, versionId),
+          isNotNull(modelVersions.artifact),
         ),
       );
     if (!version || version.current === versionId) return null;

@@ -53,6 +53,11 @@ const LOOKS = {
 } as const satisfies Record<TrainingRun["state"]["status"], Look>;
 
 const OUTCOMES = {
+  unrecorded: {
+    tone: "neutral",
+    icon: Clock,
+    label: m.attempt_state_unrecorded,
+  },
   succeeded: { ...LOOKS.succeeded, label: m.run_state_succeeded },
   failed: { ...LOOKS.failed, label: m.failed_label },
   paused: { ...LOOKS.paused, label: m.run_state_paused },

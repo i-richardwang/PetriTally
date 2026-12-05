@@ -4,18 +4,18 @@ import type { ModelArea } from "../../domain/models/area";
 import type { Model } from "../../domain/models/schema";
 import { TrainingRunConflictError } from "../../domain/training/errors";
 import {
-  type DatasetSnapshot,
-  datasetSnapshotSchema,
   IMAGE_SPLITS,
   MIN_SNAPSHOT_IMAGES,
+  type TrainingSnapshot,
+  trainingSnapshotSchema,
 } from "../../domain/training/schema";
 import type { AttemptOwner } from "../../domain/workers/schema";
 import { listReviewedRecords } from "../corpus/public";
 import { type Executor, snapshot } from "../infra/db/client";
 import {
-  datasetSnapshotImages,
-  datasetSnapshots,
   images,
+  trainingSnapshotImages,
+  trainingSnapshots,
 } from "../infra/db/schema";
 import { documentDigest } from "../infra/digest";
 import { requireOwnedRunningRun, requireTrainingRun } from "./runs-access";
@@ -23,30 +23,29 @@ import { requireOwnedRunningRun, requireTrainingRun } from "./runs-access";
 async function snapshotImages(snapshotId: string, db: Executor) {
   return db
     .select({
-      digest: datasetSnapshotImages.imageId,
+      digest: trainingSnapshotImages.imageId,
       width: images.width,
       height: images.height,
-      split: datasetSnapshotImages.split,
-      coverage: datasetSnapshotImages.coverage,
-      annotation: datasetSnapshotImages.annotation,
+      split: trainingSnapshotImages.split,
+      coverage: trainingSnapshotImages.coverage,
+      annotation: trainingSnapshotImages.annotation,
     })
-    .from(datasetSnapshotImages)
-    .innerJoin(images, eq(images.id, datasetSnapshotImages.imageId))
-    .where(eq(datasetSnapshotImages.snapshotId, snapshotId))
-    .orderBy(asc(datasetSnapshotImages.imageId));
+    .from(trainingSnapshotImages)
+    .innerJoin(images, eq(images.id, trainingSnapshotImages.imageId))
+    .where(eq(trainingSnapshotImages.snapshotId, snapshotId))
+    .orderBy(asc(trainingSnapshotImages.imageId));
 }
 
-export async function readDatasetSnapshot(
+export async function readTrainingSnapshot(
   snapshotId: string,
   db: Executor,
-): Promise<DatasetSnapshot | null> {
+): Promise<TrainingSnapshot | null> {
   const [row] = await db
     .select()
-    .from(datasetSnapshots)
-    .where(eq(datasetSnapshots.id, snapshotId));
+    .from(trainingSnapshots)
+    .where(eq(trainingSnapshots.id, snapshotId));
   if (!row) return null;
-  return datasetSnapshotSchema.parse({
-    schemaVersion: 1,
+  return trainingSnapshotSchema.parse({
     id: row.id,
     modelId: row.modelId,
     classes: row.classes,
@@ -61,20 +60,23 @@ export async function readSnapshotTask(
   db: Executor,
 ): Promise<{ classes: string[]; area: ModelArea }> {
   const [row] = await db
-    .select({ classes: datasetSnapshots.classes, area: datasetSnapshots.area })
-    .from(datasetSnapshots)
-    .where(eq(datasetSnapshots.id, snapshotId));
-  if (!row) throw new Error(`Missing datasetSnapshots row: ${snapshotId}`);
+    .select({
+      classes: trainingSnapshots.classes,
+      area: trainingSnapshots.area,
+    })
+    .from(trainingSnapshots)
+    .where(eq(trainingSnapshots.id, snapshotId));
+  if (!row) throw new Error(`Missing trainingSnapshots row: ${snapshotId}`);
   return row;
 }
 
 /** Creates or reuses a content-addressed snapshot; snapshot rows reference images directly to root their blobs against GC. */
-export async function createDatasetSnapshot(
+export async function createTrainingSnapshot(
   { id: modelId, classes, area }: Pick<Model, "id" | "classes" | "area">,
   tagIds: string[],
   at: Date,
   db: Executor,
-): Promise<DatasetSnapshot> {
+): Promise<TrainingSnapshot> {
   const reviewed = await listReviewedRecords(modelId, db, tagIds);
   if (reviewed.length < MIN_SNAPSHOT_IMAGES) {
     throw new TrainingRunConflictError(
@@ -94,16 +96,16 @@ export async function createDatasetSnapshot(
     })
     .sort((a, b) => a.digest.localeCompare(b.digest));
   const snapshotId = `snapshot-${documentDigest({ modelId, classes, area, members })}`;
-  const existing = await readDatasetSnapshot(snapshotId, db);
+  const existing = await readTrainingSnapshot(snapshotId, db);
   if (existing) return existing;
-  await db.insert(datasetSnapshots).values({
+  await db.insert(trainingSnapshots).values({
     id: snapshotId,
     modelId,
     classes,
     area,
     createdAt: at,
   });
-  await db.insert(datasetSnapshotImages).values(
+  await db.insert(trainingSnapshotImages).values(
     members.map(({ digest, split, coverage, annotation }) => ({
       snapshotId,
       modelId,
@@ -134,15 +136,16 @@ export async function snapshotForRun(runId: string, owner: AttemptOwner) {
   return snapshot(async (db) => {
     const stored = await requireTrainingRun(runId, db);
     const run = await requireOwnedRunningRun(stored, owner, db);
-    return requireSnapshot(run.datasetSnapshotId, db);
+    return requireSnapshot(run.snapshotId, db);
   });
 }
 
 async function requireSnapshot(
   snapshotId: string,
   db: Executor,
-): Promise<DatasetSnapshot> {
-  const snapshot = await readDatasetSnapshot(snapshotId, db);
-  if (!snapshot) throw new Error(`Missing datasetSnapshots row: ${snapshotId}`);
+): Promise<TrainingSnapshot> {
+  const snapshot = await readTrainingSnapshot(snapshotId, db);
+  if (!snapshot)
+    throw new Error(`Missing trainingSnapshots row: ${snapshotId}`);
   return snapshot;
 }

@@ -1,0 +1,124 @@
+{
+  "$id": "https://seedbuddy.local/contracts/training-artifact-completion.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "weights": {
+      "type": "object",
+      "properties": {
+        "bytes": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 536870912
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "bytes",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "inference": {
+      "type": "object",
+      "properties": {
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "imageSize": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 8192
+        },
+        "tileSize": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 8192
+        },
+        "maxDetections": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 10000
+        },
+        "endToEnd": {
+          "type": "boolean"
+        },
+        "area": {
+          "type": "string",
+          "enum": [
+            "image",
+            "dish"
+          ]
+        }
+      },
+      "required": [
+        "confidence",
+        "imageSize",
+        "maxDetections",
+        "endToEnd",
+        "area"
+      ],
+      "additionalProperties": false
+    },
+    "validation": {
+      "type": "object",
+      "properties": {
+        "precision": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "recall": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "map50": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "map50To95": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "fitness": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "precision",
+        "recall",
+        "map50",
+        "map50To95",
+        "fitness"
+      ],
+      "additionalProperties": false
+    },
+    "selectedEpoch": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "weights",
+    "inference",
+    "validation",
+    "selectedEpoch"
+  ],
+  "additionalProperties": false
+}

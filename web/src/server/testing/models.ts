@@ -3,12 +3,7 @@ import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 
 import type { ModelArea } from "../../domain/models/area";
-import {
-  SEED_DETECTOR,
-  SEED_DETECTOR_BASELINE,
-  SEED_DETECTOR_BASELINE_VERSION_ID,
-} from "../../domain/models/builtins";
-import { inferenceModeForArea } from "../../domain/models/inference";
+import { SEED_DETECTOR } from "../../domain/models/builtins";
 import type { ModelVersion } from "../../domain/models/schema";
 import {
   DEFAULT_MODEL_ANNOTATION,
@@ -17,61 +12,49 @@ import {
 import { YOLO26N_WHOLE_RECIPE } from "../../domain/training/recipes";
 import { database, operationTime, transaction } from "../infra/db/client";
 import {
-  datasetSnapshots,
   trainingJobs,
   trainingRecords,
+  trainingSnapshots,
 } from "../infra/db/schema";
 import {
   readCurrentVersionId,
-  readModelVersion,
   registerModel,
   registerModelVersion,
   requireModel,
   setCurrentVersion,
 } from "../models/registry";
 
-export async function baselineVersion(): Promise<ModelVersion> {
-  const version = await readModelVersion(
-    SEED_DETECTOR_BASELINE_VERSION_ID,
-    await database(),
-  );
-  if (!version) throw new Error("builtin models are not registered");
-  return version;
+type RunnableVersion = Exclude<ModelVersion, { artifact: null }>;
+export function seedVersion() {
+  return singleClassVersion(SEED_DETECTOR.id, "test-v1");
 }
-
-export async function traditionalVersion(
+export async function singleClassVersion(
   modelId: string,
   slug: string,
   createdAt = "2026-08-26T01:00:00.000Z",
-): Promise<ModelVersion> {
+): Promise<RunnableVersion> {
   const db = await database();
-  await registerModel(
-    {
-      schemaVersion: 1,
-      id: modelId,
-      name: `${modelId} detector`,
-      classes: SEED_DETECTOR.classes,
-      countedClasses: SEED_DETECTOR.classes,
-      area: DEFAULT_MODEL_AREA,
-      annotation: DEFAULT_MODEL_ANNOTATION,
-    },
-    db,
+  if (modelId !== SEED_DETECTOR.id)
+    await registerModel(
+      {
+        ...SEED_DETECTOR,
+        id: modelId,
+        name: `${modelId} detector`,
+        area: DEFAULT_MODEL_AREA,
+        countedClasses: SEED_DETECTOR.classes,
+        annotation: DEFAULT_MODEL_ANNOTATION,
+      },
+      db,
+    );
+  const version = await registerTrainedVersion(
+    modelId,
+    slug,
+    "image",
+    createdAt,
+    ["ungerminated"],
   );
-  const version = await registerModelVersion(
-    {
-      schemaVersion: 1,
-      id: `${modelId}.${slug}`,
-      modelId,
-      classes: SEED_DETECTOR_BASELINE.classes,
-      createdAt,
-      source: { kind: "builtin", definition: slug },
-      artifact: { kind: "traditional", digest: "c".repeat(64) },
-    },
-    db,
-  );
-  if ((await readCurrentVersionId(modelId, db)) === null) {
+  if ((await readCurrentVersionId(modelId, db)) === null)
     await setCurrentVersion({ model: modelId, version: version.id });
-  }
   return version;
 }
 
@@ -79,21 +62,22 @@ export async function registerTrainedVersion(
   modelId: string,
   slug = "yolo-v1",
   area: ModelArea = "image",
-): Promise<ModelVersion> {
+  createdAt = "2026-08-27T02:00:00.000Z",
+  selectedClasses?: string[],
+): Promise<RunnableVersion> {
   const snapshotId = `${modelId}.${slug}.snapshot`;
   const runId = `${modelId}.${slug}.run`;
   const { classes } = await requireModel(modelId, await database());
   const value: ModelVersion = {
-    schemaVersion: 1,
     id: `${modelId}.${slug}`,
     modelId,
-    classes,
-    createdAt: "2026-08-27T02:00:00.000Z",
+    classes: selectedClasses ?? classes,
+    createdAt,
     source: {
       kind: "training_run",
       trainingRunId: runId,
       trainingAttempt: 1,
-      datasetSnapshotId: snapshotId,
+      snapshotId: snapshotId,
     },
     artifact: {
       kind: "ultralytics",
@@ -104,7 +88,7 @@ export async function registerTrainedVersion(
         imageSize: 768,
         maxDetections: 500,
         endToEnd: false,
-        mode: inferenceModeForArea(area),
+        area,
       },
       validation: {
         precision: 0.6,
@@ -118,7 +102,7 @@ export async function registerTrainedVersion(
   };
   return transaction(async (db) => {
     await db
-      .insert(datasetSnapshots)
+      .insert(trainingSnapshots)
       .values({
         id: snapshotId,
 
@@ -133,7 +117,9 @@ export async function registerTrainedVersion(
       .values({
         id: runId,
         modelId,
-        datasetSnapshotId: snapshotId,
+        snapshotId,
+        kind: "managed",
+        trainMembershipKnown: true,
         recipe: YOLO26N_WHOLE_RECIPE,
         createdAt: new Date(value.createdAt),
       })
@@ -143,16 +129,20 @@ export async function registerTrainedVersion(
       .values({
         id: runId,
         modelId,
-        datasetSnapshotId: snapshotId,
         attempt: 1,
         status: "queued",
       })
       .onConflictDoNothing();
-    const version = await registerModelVersion(value, db);
+    const version = await registerModelVersion(value, db, {
+      weightsKey: `model-weights/${value.artifact.weights.digest}`,
+      trainingRecordId: runId,
+      selectedEpoch: null,
+    });
     await db
       .update(trainingJobs)
       .set({ status: "succeeded", modelVersionId: version.id })
       .where(eq(trainingJobs.id, runId));
+    if (!version.artifact) throw new Error("Expected runnable version");
     return version;
   });
 }
@@ -160,11 +150,10 @@ export async function registerTrainedVersion(
 export async function trainedVersion(
   modelId: string,
   classes: string[] = SEED_DETECTOR.classes,
-): Promise<ModelVersion> {
+): Promise<RunnableVersion> {
   const db = await database();
   await registerModel(
     {
-      schemaVersion: 1,
       id: modelId,
       name: `${modelId} detector`,
       classes,

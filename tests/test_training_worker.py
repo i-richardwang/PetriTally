@@ -19,13 +19,13 @@ from conftest import (
 )
 
 from seedctl.contracts.validation import validate_wire_contract
+from seedctl.detectors.contract import RuntimeDescriptor
 from seedctl.detectors.ultralytics import (
     DetectionLosses,
     EpochReport,
     YoloTrainingInterruptedError,
 )
 from seedctl.io.image_io import CANONICAL_EXTENSION
-from seedctl.models.bundle import read_bundle
 from seedctl.training.documents import TrainingClaim, TrainingSnapshot
 from seedctl.worker import session as worker_session
 from seedctl.worker import training as training_worker
@@ -43,6 +43,13 @@ from seedctl.worker.training import (
 )
 
 
+def completion(weights, recipe) -> dict[str, Any]:
+    bundle = model_bundle(weights, recipe)
+    return {key: bundle[key] for key in ("weights", "validation", "inference")} | {
+        "selectedEpoch": None
+    }
+
+
 def _parameters(**overrides: object) -> dict[str, object]:
     return {**PARAMETERS, **overrides}
 
@@ -51,10 +58,10 @@ def _run(
     run_id: str = "train-one", *, parameters: dict[str, object] | None = None
 ) -> dict[str, object]:
     return {
-        "schemaVersion": 1,
+        "kind": "managed",
         "id": run_id,
         "modelId": "set",
-        "datasetSnapshotId": "snapshot-one",
+        "snapshotId": "snapshot-one",
         "createdAt": "2026-08-27T00:00:00.000Z",
         "attempt": 1,
         "targetWorkerId": None,
@@ -78,7 +85,6 @@ def _run(
 
 def _snapshot(images: list[dict[str, object]]) -> dict[str, object]:
     return {
-        "schemaVersion": 1,
         "id": "snapshot-one",
         "modelId": "set",
         "classes": ["ungerminated", "germinated"],
@@ -101,7 +107,9 @@ def _snapshot_image(
     }
 
 
-SESSION = WorkerSession("trainer-session", "2026-08-27T00:00:00.000Z", ())
+SESSION = WorkerSession(
+    "trainer-session", "2026-08-27T00:00:00.000Z", RuntimeDescriptor("a" * 64)
+)
 
 
 def test_training_client_uses_its_own_control_plane_contract(tmp_path: Path) -> None:
@@ -273,7 +281,7 @@ def test_snapshot_parser_validates_every_image_entry() -> None:
         _snapshot_image("1" * 64, "val", []),
         _snapshot_image("2" * 64, "train", []),
     ]
-    with pytest.raises(ValueError, match=r"snapshot.schemaVersion.*shared contract"):
+    with pytest.raises(ValueError, match=r"snapshot.*shared contract"):
         TrainingSnapshot.from_document({**_snapshot(valid_images), "schemaVersion": 99})
     with pytest.raises(
         ValueError, match=r"snapshot.images\[0\].split.*shared contract"
@@ -356,7 +364,7 @@ def test_training_claim_parses_the_complete_claim_contract() -> None:
     claim = TrainingClaim.from_document(response["run"])
 
     assert claim.run_id == "train-one"
-    assert claim.dataset_snapshot_id == "snapshot-one"
+    assert claim.snapshot_id == "snapshot-one"
     assert claim.worker_id == "trainer"
     assert claim.session_id == "trainer-session"
 
@@ -445,7 +453,7 @@ def test_training_claim_reports_each_epoch_and_publishes_the_artifact(
                 (
                     claim.run_id,
                     (bundle / "weights.pt").read_bytes(),
-                    json.loads((bundle / "bundle.json").read_text()),
+                    json.loads((bundle / "completion.json").read_text()),
                 )
             )
 
@@ -461,7 +469,7 @@ def test_training_claim_reports_each_epoch_and_publishes_the_artifact(
             json.dumps(
                 {
                     "class_names": ["ungerminated", "germinated"],
-                    "mode": "whole_image",
+                    "area": "image",
                     "images": [
                         {"split": "train", "digest": "a" * 64},
                         {"split": "val", "digest": "b" * 64},
@@ -558,8 +566,8 @@ def test_training_claim_reports_each_epoch_and_publishes_the_artifact(
             processes=processes,
         )
     if delivery_fails:
-        retained = tmp_path / "training-runs" / "train-one-1" / "bundle"
-        assert read_bundle(retained)[1].read_bytes() == b"weights"
+        retained = tmp_path / "training-runs" / "train-one-1" / "artifact"
+        assert (retained / "weights.pt").read_bytes() == b"weights"
         return
 
     assert [entry["phase"] for _, entry in posted if "phase" in entry] == [
@@ -571,9 +579,9 @@ def test_training_claim_reports_each_epoch_and_publishes_the_artifact(
     assert [entry["lease"] for _, entry in posted if "lease" in entry] == ["renewed"]
     assert len(artifacts) == 1
     assert artifacts[0][:2] == ("train-one", b"weights")
-    assert artifacts[0][2]["classes"] == ["ungerminated", "germinated"]
-    assert artifacts[0][2]["provenance"]["dataset"]["trainDigests"] == ["a" * 64]
-    validate_wire_contract("model-bundle", artifacts[0][2], "published bundle")
+    validate_wire_contract(
+        "training-artifact-completion", artifacts[0][2], "published completion"
+    )
     assert not (tmp_path / "training-runs" / "train-one-1").exists()
 
 
@@ -717,7 +725,7 @@ def test_local_checkpoint_resume_validates_identity_and_requires_original_worker
         )
     with pytest.raises(ValueError, match="explicitly restart"):
         prepare_local_training(
-            replace(resumed, dataset_snapshot_id="another-snapshot"), destination
+            replace(resumed, snapshot_id="another-snapshot"), destination
         )
     (root / "run/weights/last.pt").unlink()
     with pytest.raises(ValueError, match="explicitly restart"):
@@ -734,9 +742,9 @@ def test_final_artifact_uses_bounded_parts_and_retries_only_failed_requests(
     payload = b"weights" * 40
     weights = tmp_path / "weights.pt"
     weights.write_bytes(payload)
-    bundle = tmp_path / "bundle.json"
+    bundle = tmp_path / "completion.json"
     descriptor = {"bytes": len(payload), "digest": sha256(payload).hexdigest()}
-    bundle.write_text(json.dumps(model_bundle(weights, recipe)))
+    bundle.write_text(json.dumps(completion(weights, recipe)))
     requests = []
     stored = {}
     completions = 0
@@ -793,10 +801,10 @@ def test_retry_delivers_retained_bundle_without_training_again(
     source = tmp_path / "training-runs/train-one-1"
     source.mkdir(parents=True)
     prepare_local_training(claim, source)
-    (source / "bundle").mkdir()
-    (source / "bundle/weights.pt").write_bytes(b"finished")
-    (source / "bundle/bundle.json").write_text(
-        json.dumps(model_bundle(source / "bundle/weights.pt", recipe))
+    (source / "artifact").mkdir()
+    (source / "artifact/weights.pt").write_bytes(b"finished")
+    (source / "artifact/completion.json").write_text(
+        json.dumps(completion(source / "artifact/weights.pt", recipe))
     )
     resumed = replace(
         claim,
@@ -841,7 +849,7 @@ def test_retry_delivers_retained_bundle_without_training_again(
         worker.close()
     if cancelled:
         assert not any(path.endswith(("artifact-parts", "artifact")) for path in calls)
-        assert (tmp_path / "training-runs/train-one-2/bundle/weights.pt").exists()
+        assert (tmp_path / "training-runs/train-one-2/artifact/weights.pt").exists()
         return
     assert any(path.endswith("artifact-parts") for path in calls)
     assert not any(path.endswith(("epochs", "checkpoint")) for path in calls)
@@ -924,8 +932,8 @@ def test_local_recovery_copy_is_atomic_and_retryable(
     source = tmp_path / "train-one-1"
     source.mkdir()
     local_training.prepare_local_training(claim, source)
-    (source / "bundle").mkdir()
-    (source / "bundle/weights.pt").write_bytes(b"complete weights")
+    (source / "artifact").mkdir()
+    (source / "artifact/weights.pt").write_bytes(b"complete weights")
     resumed = replace(
         claim,
         attempt=2,
@@ -943,10 +951,10 @@ def test_local_recovery_copy_is_atomic_and_retryable(
         with pytest.raises(ValueError, match="missing or invalid"):
             local_training.prepare_local_training(resumed, destination)
     assert list(destination.iterdir()) == []
-    assert (source / "bundle/weights.pt").read_bytes() == b"complete weights"
+    assert (source / "artifact/weights.pt").read_bytes() == b"complete weights"
 
     local_training.prepare_local_training(resumed, destination)
-    assert (destination / "bundle/weights.pt").read_bytes() == b"complete weights"
+    assert (destination / "artifact/weights.pt").read_bytes() == b"complete weights"
 
 
 def test_training_claim_follows_shared_attempt_and_worker_id_bounds() -> None:
@@ -1009,9 +1017,9 @@ def test_epoch_report_rejects_invalid_metrics_before_send(precision):
 def test_publication_validates_the_document_read_from_disk(tmp_path, recipe):
     weights = tmp_path / "weights.pt"
     weights.write_bytes(b"weights")
-    document = model_bundle(weights, recipe)
+    document = completion(weights, recipe)
     document["inference"]["confidence"] = 2
-    bundle = tmp_path / "bundle.json"
+    bundle = tmp_path / "completion.json"
     bundle.write_text(json.dumps(document))
     requests = []
 
@@ -1088,13 +1096,13 @@ def test_snapshot_frames_images_only_for_a_dish_area() -> None:
         {**_snapshot([framed, whole]), "area": "dish"}
     )
     assert snapshot.area == "dish"
-    assert snapshot.mode == "dish"
+    assert snapshot.area == "dish"
     assert snapshot.images[0].coverage is not None
     assert snapshot.images[0].coverage.to_dict() == coverage
     assert snapshot.images[1].coverage is None
     unframed = {**framed, "coverage": None}
-    assert TrainingSnapshot.from_document(_snapshot([unframed, whole])).mode == (
-        "whole_image"
+    assert TrainingSnapshot.from_document(_snapshot([unframed, whole])).area == (
+        "image"
     )
     with pytest.raises(
         ValueError, match="frames an image to a dish under an image area"
@@ -1153,7 +1161,7 @@ def test_materialized_dataset_is_exported_in_the_snapshot_mode(
     )
     cache.close()
     [export_call] = exports
-    assert export_call["mode"] == "dish"
+    assert export_call["area"] == "dish"
     assert export_call["link_images"] is True
     assert [c.to_dict() if c else None for c in export_call["coverage"]] == [
         coverage,

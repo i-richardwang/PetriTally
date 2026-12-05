@@ -17,7 +17,7 @@ async function detected(name: string, worker: string) {
   const digest = await imageDigest(name);
   const result = await resultFor(version, name);
   await seedDetectionResult({ versionId: version.id, digest }, result, {
-    runtimes: testHeartbeat(worker).runtimes,
+    runtime: testHeartbeat(worker).runtime,
   });
   return {
     version,

@@ -10,7 +10,7 @@ from seedctl.image_geometry.recipe import thumbnail_geometry
 def test_packages_share_the_dish_recipe() -> None:
     assert (
         files("seedbuddy.photos").joinpath("dish-recipe.json").read_bytes()
-        == files("seedctl.image_geometry").joinpath("dish-recipe.json").read_bytes()
+        == files("seedctl.contracts").joinpath("dish-recipe.json").read_bytes()
     )
 
 

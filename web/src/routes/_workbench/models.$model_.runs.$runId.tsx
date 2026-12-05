@@ -165,7 +165,7 @@ function History({
   const live = detail.kind === "managed" && isTrainingRunActive(detail.run);
   const scopeLabel =
     detail.kind === "offline"
-      ? detail.run.externalDataset.description
+      ? detail.run.externalCorpus.description
       : detail.scopeLabel || m.corpus_all();
   const scope =
     detail.kind === "managed" ? (

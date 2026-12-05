@@ -40,7 +40,7 @@ test("offline observations can precede a version, merge missing cells and relink
     target: {
       kind: "record" as const,
       runId,
-      inputs: { recipe, dataset: bundle.provenance.dataset },
+      inputs: { recipe, corpus: bundle.provenance.corpus },
     },
     epochs: [first],
   };
@@ -48,7 +48,7 @@ test("offline observations can precede a version, merge missing cells and relink
   expect((await readTrainingHistory({ runId }))?.outputs).toEqual([]);
   const { uploadId } = await prepareModelUpload(model.id, bundle);
   await uploadModelWeights(uploadId, weights);
-  const version = await importModelUpload(uploadId);
+  const version = await importModelUpload(uploadId, { runId, epochs: [] });
   const second = { epoch: 2, map50: 0.7 };
   const attach = {
     model: model.id,
@@ -204,10 +204,10 @@ test("offline records can reference a local snapshot without acquiring a managed
         runId: "offline-snapshot",
         inputs: {
           recipe,
-          dataset: {
+          corpus: {
             description: "Snapshot export",
             fingerprint: null,
-            snapshotId: managed.datasetSnapshotId,
+            snapshotId: managed.snapshotId,
           },
         },
       },
@@ -241,9 +241,9 @@ test("offline records can reference a local snapshot without acquiring a managed
       weights,
       publication,
       ["ungerminated"],
-      managed.datasetSnapshotId,
+      managed.snapshotId,
     );
-    bundle.provenance.dataset = input.target.inputs.dataset;
+    bundle.provenance.corpus = input.target.inputs.corpus;
     const upload = await prepareModelUpload(modelId, bundle);
     await uploadModelWeights(upload.uploadId, weights);
     const version = await importModelUpload(upload.uploadId, {

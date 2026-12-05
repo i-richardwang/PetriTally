@@ -9,7 +9,6 @@ from uuid import uuid4
 
 from seedctl.cli.connection import client, connection_options
 from seedctl.cli.output import json_output
-from seedctl.contracts.inference import inference_mode_for_area
 from seedctl.contracts.validation import outbound
 from seedctl.corpus.manifest import load_corpus_manifest, manifest_path
 from seedctl.detectors.ultralytics import train_yolo_detector
@@ -21,18 +20,9 @@ from seedctl.training.recipe import TrainingRecipe
 
 
 def _run(args: argparse.Namespace) -> int:
-    if args.local:
-        if args.worker:
-            raise ValueError("--worker cannot be combined with --local")
-        if not args.output:
-            raise ValueError("Local training requires --output")
-    elif args.resume or args.output or args.device or args.data_root:
-        raise ValueError(
-            "--resume, --output, --device and --data-root apply only to --local; use training resume for managed tasks"
-        )
     spec = json.loads(Path(args.spec).read_text())
     required = {"model", "recipe"}
-    allowed = required | ({"tag"} if args.local else {"tags"})
+    allowed = required | ({"tag"} if args.training_command == "local" else {"tags"})
     if not isinstance(spec, dict) or not required <= spec.keys() <= allowed:
         raise ValueError(f"Training spec requires {', '.join(sorted(required))}")
     if "tag" in spec and not isinstance(spec["tag"], str):
@@ -42,7 +32,7 @@ def _run(args: argparse.Namespace) -> int:
         and all(isinstance(tag, str) for tag in spec["tags"])
     ):
         raise ValueError("Training tags must be a list of tag IDs")
-    if not args.local:
+    if args.training_command != "local":
         json_output(
             client(args).call(
                 "start-training-run",
@@ -80,7 +70,7 @@ def _run(args: argparse.Namespace) -> int:
         data_root,
         output / "dataset",
         seed=recipe.parameters["seed"],
-        mode=inference_mode_for_area(manifest.area),
+        area=manifest.area,
     )
     exported = json.loads(dataset.with_name("manifest.json").read_text())
     fingerprint = hashlib.sha256(
@@ -96,12 +86,11 @@ def _run(args: argparse.Namespace) -> int:
         train_digests=[
             image["digest"] for image in exported["images"] if image["split"] == "train"
         ],
-        dataset_description=f"Pulled corpus {manifest.model_id}"
+        corpus_description=f"Pulled corpus {manifest.model_id}"
         + (f" (tag {manifest.tag})" if manifest.tag is not None else ""),
-        evaluation_description="Exported validation split",
     )
     record_path = output / "record.json"
-    record = {"recipe": spec["recipe"], "dataset": provenance["dataset"]}
+    record = {"recipe": spec["recipe"], "corpus": provenance["corpus"]}
     if record_path.exists():
         saved = outbound("training-record-spec", json.loads(record_path.read_text()))
         run_id = saved["runId"]
@@ -124,7 +113,7 @@ def _run(args: argparse.Namespace) -> int:
         on_epoch=lambda epoch: print(json.dumps(epoch.to_dict()), flush=True),
     )
     document = training_bundle(
-        result, list(manifest.classes), provenance, mode=exported["mode"]
+        result, list(manifest.classes), provenance, area=exported["area"]
     )
     epochs = read_epochs(output / "training" / "epochs.jsonl")
     print(
@@ -156,16 +145,10 @@ def _import_history(args: argparse.Namespace) -> int:
             if args.run_id and spec.get("runId", args.run_id) != args.run_id:
                 raise ValueError("--run-id differs from the supplied record")
             spec.setdefault("runId", args.run_id)
-            if isinstance(dataset := spec.get("dataset"), str):
-                spec["dataset"] = {
-                    "description": dataset,
-                    "fingerprint": None,
-                    "snapshotId": None,
-                }
             outbound("training-record-spec", spec)
             target.update(
                 runId=spec["runId"],
-                inputs={"recipe": spec["recipe"], "dataset": spec["dataset"]},
+                inputs={"recipe": spec["recipe"], "corpus": spec["corpus"]},
             )
         if not target["runId"]:
             raise ValueError("An independent training record requires a run ID")
@@ -208,20 +191,18 @@ def add_training_commands(commands: Any) -> None:
         "training", help="Run local training or control workbench training"
     )
     sub = parser.add_subparsers(dest="training_command", required=True)
-    start = sub.add_parser("run")
-    start.add_argument(
-        "--spec",
-        required=True,
-        help="JSON with model and recipe, optionally tag (local name) or tags (managed IDs)",
-    )
-    start.add_argument("--local", action="store_true")
+    start = sub.add_parser("start", help="Queue a managed training run")
+    start.add_argument("--spec", required=True)
     start.add_argument("--worker")
-    start.add_argument("--output")
-    start.add_argument("--data-root", type=Path)
-    start.add_argument("--device")
-    start.add_argument("--resume", action="store_true")
     connection_options(start, "experiments")
     start.set_defaults(handler=_run)
+    local = sub.add_parser("local", help="Train on a local corpus")
+    local.add_argument("--spec", required=True)
+    local.add_argument("--output", required=True)
+    local.add_argument("--data-root", type=Path)
+    local.add_argument("--device")
+    local.add_argument("--resume", action="store_true")
+    local.set_defaults(handler=_run)
     history = sub.add_parser(
         "import", help="Record offline epochs without transferring weights"
     )
@@ -236,7 +217,7 @@ def add_training_commands(commands: Any) -> None:
     source.add_argument(
         "--spec",
         type=Path,
-        help="Training recipe and dataset provenance for an independent run",
+        help="Training recipe and corpus provenance for an independent run",
     )
     connection_options(history, "experiments")
     history.set_defaults(handler=_import_history)

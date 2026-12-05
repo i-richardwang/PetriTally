@@ -1,9 +1,11 @@
 import { z } from "zod";
 
 import { sha256Schema } from "../../../domain/identifiers/schema";
-import { modelBundleSchema } from "../../../domain/models/bundle";
 import { MAX_MODEL_MANIFEST_BYTES } from "../../../domain/models/transfer";
-import { artifactPartSize } from "../../../domain/training/artifact";
+import {
+  artifactPartSize,
+  trainingArtifactCompletionSchema,
+} from "../../../domain/training/artifact";
 import {
   completeTrainingRun,
   saveTrainingArtifactPart,
@@ -73,8 +75,12 @@ export async function serveTrainingArtifact(
     } catch {
       throw new WorkerRequestError("Request body must be valid JSON");
     }
-    const bundle = parseWorkerValue(value, modelBundleSchema, "Request body");
-    return Response.json(await completeTrainingRun(runId, bundle, owner));
+    const completion = parseWorkerValue(
+      value,
+      trainingArtifactCompletionSchema,
+      "Request body",
+    );
+    return Response.json(await completeTrainingRun(runId, completion, owner));
   } catch (error) {
     return workerErrorResponse(error, "Training artifact publication failed");
   }

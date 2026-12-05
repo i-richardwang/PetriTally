@@ -18,7 +18,7 @@ import {
   FIXTURE_COVERAGE,
   imageDigest,
 } from "../testing/images";
-import { traditionalVersion } from "../testing/models";
+import { singleClassVersion } from "../testing/models";
 import {
   freezeSamples,
   recipe,
@@ -27,7 +27,7 @@ import {
 } from "../testing/training";
 import { controlTrainingRun } from "./control";
 import { createTrainingRun } from "./runs";
-import { readDatasetSnapshot, snapshotForRun } from "./snapshots";
+import { readTrainingSnapshot, snapshotForRun } from "./snapshots";
 
 const account = (await signInAs("member")).user.id;
 
@@ -60,7 +60,7 @@ test("snapshot access distinguishes a missing run from a run the worker does not
 });
 
 test("a dish model's snapshot freezes each image's coverage, and keeps it when the model's area changes", async () => {
-  const version = await traditionalVersion("dish-snapshot-detector", "dish-v1");
+  const version = await singleClassVersion("dish-snapshot-detector", "dish-v1");
   const settings = {
     model: version.modelId,
     countedClasses: SEED_DETECTOR.classes,
@@ -89,7 +89,7 @@ test("a dish model's snapshot freezes each image's coverage, and keeps it when t
   expect(await freezeSamples(modelId)).toEqual(framed);
 
   await setModelSettings({ ...settings, area: "image" });
-  expect(await readDatasetSnapshot(framed.id, db)).toEqual(framed);
+  expect(await readTrainingSnapshot(framed.id, db)).toEqual(framed);
   const whole = await freezeSamples(modelId);
   expect(whole.id).not.toBe(framed.id);
   expect(whole.area).toBe("image");
@@ -97,7 +97,7 @@ test("a dish model's snapshot freezes each image's coverage, and keeps it when t
 });
 
 test("a snapshot freezes the model's classes, and keeps them when a release has the model declare more", async () => {
-  const version = await traditionalVersion("class-snapshot-detector", "v1");
+  const version = await singleClassVersion("class-snapshot-detector", "v1");
   const {
     version: { modelId },
   } = await reviewedCorpus(
@@ -116,7 +116,7 @@ test("a snapshot freezes the model's classes, and keeps them when a release has 
     .update(models)
     .set({ classes: grown })
     .where(eq(models.id, model.id));
-  expect(await readDatasetSnapshot(before.id, db)).toEqual(before);
+  expect(await readTrainingSnapshot(before.id, db)).toEqual(before);
   const after = await freezeSamples(modelId);
   expect(after.id).not.toBe(before.id);
   expect(after.classes).toEqual(grown);
@@ -124,7 +124,7 @@ test("a snapshot freezes the model's classes, and keeps them when a release has 
 });
 
 test("two runs with identical content share a snapshot and retain their own scope labels", async () => {
-  const version = await traditionalVersion("scope-reuse", "v1");
+  const version = await singleClassVersion("scope-reuse", "v1");
   const model = version.modelId;
   const { tag } = await reviewedCorpus(
     "First scope",
@@ -150,14 +150,14 @@ test("two runs with identical content share a snapshot and retain their own scop
     { action: "cancel" },
     account,
   );
-  expect(second.datasetSnapshotId).toBe(first.datasetSnapshotId);
+  expect(second.snapshotId).toBe(first.snapshotId);
   const jobs = await (
     await database()
   )
     .select({ id: trainingJobs.id, label: trainingJobs.scopeLabel })
     .from(trainingJobs)
     .where(eq(trainingJobs.modelId, model));
-  expect(Object.fromEntries(jobs.map((j) => [j.id, j.label]))).toEqual({
+  expect(Object.fromEntries(jobs.map((j) => [j.id, j.label]))).toMatchObject({
     [first.id]: "First scope",
     [second.id]: "",
   });

@@ -1,5 +1,3 @@
-import csv
-import json
 from pathlib import Path
 
 import pytest
@@ -12,7 +10,6 @@ from conftest import (
 )
 
 from seedctl.cli import main
-from seedctl.corpus.manifest import blob_path
 from seedctl.io.image_io import CANONICAL_EXTENSION
 
 
@@ -23,112 +20,6 @@ def _pulled_corpus(data_root: Path, count: int = 1) -> list[str]:
     ]
     write_manifest(data_root, "seeds", [manifest_entry(digest) for digest in digests])
     return digests
-
-
-def test_recognize_reads_the_images_of_a_pulled_corpus(tmp_path: Path) -> None:
-    data_root = tmp_path / "data"
-    digest = _pulled_corpus(data_root)[0]
-    output = tmp_path / "run"
-
-    exit_code = main(
-        [
-            "recognize",
-            "--model",
-            "seeds",
-            "--data-root",
-            str(data_root),
-            "--output",
-            str(output),
-        ]
-    )
-
-    assert exit_code == 0
-    with (output / "counts.csv").open(newline="", encoding="utf-8") as handle:
-        rows = list(csv.DictReader(handle))
-    assert rows == [{"image": str(blob_path(data_root, digest)), "count": "0"}]
-    result = json.loads((output / f"{digest}.json").read_text(encoding="utf-8"))
-    assert result["image"]["digest"] == digest
-    assert (output / f"{digest}_overlay.jpg").is_file()
-
-
-def test_recognize_refuses_a_blob_that_fails_its_digest(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    data_root = tmp_path / "data"
-    digest = _pulled_corpus(data_root)[0]
-    blob_path(data_root, digest).write_bytes(b"corrupted")
-    output = tmp_path / "run"
-
-    exit_code = main(
-        [
-            "recognize",
-            "--model",
-            "seeds",
-            "--data-root",
-            str(data_root),
-            "--output",
-            str(output),
-        ]
-    )
-
-    assert exit_code == 2
-    assert digest in capsys.readouterr().err
-    assert not output.exists()
-
-
-def test_traditional_recognition_requires_the_traditional_class(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    data_root = tmp_path / "data"
-    digest = write_blob(data_root, encoded_image())
-    write_manifest(
-        data_root,
-        "germination",
-        [manifest_entry(digest)],
-        tag="Spring",
-        classes=["germinated"],
-    )
-
-    exit_code = main(
-        [
-            "recognize",
-            "--model",
-            "germination",
-            "--tag",
-            "Spring",
-            "--data-root",
-            str(data_root),
-            "--output",
-            str(tmp_path / "run"),
-        ]
-    )
-
-    assert exit_code == 2
-    assert "declares ungerminated" in capsys.readouterr().err
-
-
-def test_recognize_requires_a_new_output_directory(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    data_root = tmp_path / "data"
-    _pulled_corpus(data_root)
-    output = tmp_path / "run"
-    output.mkdir()
-
-    exit_code = main(
-        [
-            "recognize",
-            "--model",
-            "seeds",
-            "--data-root",
-            str(data_root),
-            "--output",
-            str(output),
-        ]
-    )
-
-    assert exit_code == 2
-    assert "already exists" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("command", ["pull", "push"])

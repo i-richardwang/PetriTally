@@ -13,18 +13,18 @@ import {
   annotationRevisions,
   annotationRuns,
   annotations,
-  datasetSnapshots,
   experiments,
   modelSamples,
   modelUploads,
   modelVersions,
   trainingRecords,
+  trainingSnapshots,
 } from "../infra/db/schema";
 
 // Exhaustive map of model-referencing tables; keeps catalog counts and delete guards in sync.
 const MODEL_RECORD_COLUMNS: Record<ModelRecordKind, PgColumn> = {
   annotationRuns: annotationRuns.modelId,
-  datasetSnapshots: datasetSnapshots.modelId,
+  trainingSnapshots: trainingSnapshots.modelId,
   versions: modelVersions.modelId,
   uploads: modelUploads.modelId,
   experiments: experiments.modelId,
@@ -73,7 +73,7 @@ function buildModelRecords<T>(
 ): Record<ModelRecordKind, T> {
   return {
     annotationRuns: value("annotationRuns"),
-    datasetSnapshots: value("datasetSnapshots"),
+    trainingSnapshots: value("trainingSnapshots"),
     versions: value("versions"),
     experiments: value("experiments"),
     annotations: value("annotations"),

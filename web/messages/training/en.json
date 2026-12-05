@@ -17,6 +17,7 @@
   ],
   "attempt_state_expired": "Lost contact",
   "attempt_state_running": "In progress",
+  "attempt_state_unrecorded": "Unrecorded",
   "epoch_chart_map": "mAP",
   "epoch_chart_precision_recall": "Precision and recall",
   "epoch_chart_train_loss": "Train loss",

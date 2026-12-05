@@ -128,8 +128,8 @@
   "version_impact_unaffected": "Experiments unaffected by this change: {count}",
   "version_imported_provenance": "External training: {description}",
   "version_not_made_current": "Version not made current",
-  "version_source_builtin": "Built in",
   "version_source_import": "Imported",
+  "version_source_retired": "Retired",
   "version_source_training": "Training run {run}",
   "versions_compare": "Compare and choose…",
   "versions_comparing": [

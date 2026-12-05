@@ -19,7 +19,7 @@ export const SEED_ANNOTATION_CONFIG = {
   ...DEFAULT_ANNOTATION_REGION,
   area: "dish" as const,
   classes: ["ungerminated", "germinated", "empty", "dead"],
-  rules: `Identify the object, then its state, then its box. Box every visible seed
+  instructions: `Identify the object, then its state, then its box. Box every visible seed
 separately, whatever its state, and give each box one of four states. A seed is
 germinated when a radicle or shoot has visibly broken through its coat, or when
 it shows discernible swollen, plump, globular, or clustered developing tissue,
@@ -44,6 +44,6 @@ export const annotationConfigSchema = annotationRegionSchema
   .extend({
     area: modelAreaSchema,
     classes: classListSchema,
-    rules: z.string().trim().min(1),
+    instructions: z.string().trim().min(1),
   })
   .meta({ default: SEED_ANNOTATION_CONFIG });

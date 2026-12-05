@@ -15,8 +15,8 @@ import { readTrainingHistory } from "../queries/public";
 import { signInAs } from "../testing/auth";
 import { reviewedCorpus as reviewed } from "../testing/corpus";
 import { imageDigest } from "../testing/images";
-import { trainingBundle } from "../testing/model-bundle";
-import { traditionalVersion } from "../testing/models";
+import { completionFrom, trainingBundle } from "../testing/model-bundle";
+import { singleClassVersion } from "../testing/models";
 import { recordTestHeartbeat } from "../testing/workers";
 import { enrollWorker, removeWorker } from "../workers/public";
 import {
@@ -38,7 +38,7 @@ import {
   renewTrainingRun,
 } from "./runs";
 import { readTrainingRun } from "./runs-access";
-import { readDatasetSnapshot } from "./snapshots";
+import { readTrainingSnapshot } from "./snapshots";
 
 async function completeTrainingRun(
   runId: string,
@@ -47,8 +47,8 @@ async function completeTrainingRun(
   publication: Parameters<typeof trainingBundle>[1],
 ) {
   const run = await readTrainingRun(runId, await database());
-  const snapshot = await readDatasetSnapshot(
-    run!.datasetSnapshotId,
+  const snapshot = await readTrainingSnapshot(
+    run!.snapshotId,
     await database(),
   );
   const bundle = trainingBundle(
@@ -79,7 +79,7 @@ async function completeTrainingRun(
       );
     }
   }
-  return publishTrainingBundle(runId, bundle, owner);
+  return publishTrainingBundle(runId, completionFrom(bundle), owner);
 }
 
 import {
@@ -162,8 +162,8 @@ test("a training run owns an immutable self-contained snapshot", async () => {
   expect(await claimTrainingRun(owner("snapshot-trainer"))).toEqual(claimed);
   if (!claimed) throw new Error("run was not claimed");
 
-  const snapshot = await readDatasetSnapshot(
-    claimed.datasetSnapshotId,
+  const snapshot = await readTrainingSnapshot(
+    claimed.snapshotId,
     await database(),
   );
   if (!snapshot) throw new Error("missing snapshot");
@@ -192,7 +192,7 @@ test("a snapshot takes an unclear photograph like any other", async () => {
   } = await reviewed(
     "unclear-snapshot",
     contents,
-    await traditionalVersion("training-detector", "training-v1"),
+    await singleClassVersion("training-detector", "training-v1"),
   );
   const [clear, fogged] = await Promise.all(contents.map(imageDigest));
   await markImageUnclear({ digest: fogged! });
@@ -205,8 +205,8 @@ test("a snapshot takes an unclear photograph like any other", async () => {
   await trainer("unclear-trainer");
   const claimed = await claimTrainingRun(owner("unclear-trainer"));
   if (!claimed) throw new Error("run was not claimed");
-  const snapshot = await readDatasetSnapshot(
-    claimed.datasetSnapshotId,
+  const snapshot = await readTrainingSnapshot(
+    claimed.snapshotId,
     await database(),
   );
   expect(snapshot?.images.map((image) => image.digest)).toEqual(
@@ -228,15 +228,6 @@ test("publication registers one immutable version per training run", async () =>
   await enterTrainingPhase(run.id, "validating", owner("publisher"));
 
   const weights = new TextEncoder().encode("trained-weights");
-  await expect(
-    completeTrainingRun(run.id, weights, owner("publisher"), {
-      ...publication,
-      training: {
-        ...publication.training,
-        runtime: { ...publication.training.runtime, version: "different" },
-      },
-    }),
-  ).rejects.toThrow(/identity does not match/);
   const completed = await completeTrainingRun(
     run.id,
     weights,
@@ -276,13 +267,10 @@ test("publication registers one immutable version per training run", async () =>
     kind: "training_run",
     trainingRunId: run.id,
     trainingAttempt: completed.attempt,
-    datasetSnapshotId: run.datasetSnapshotId,
+    snapshotId: run.snapshotId,
   });
-  expect(version?.artifact.kind).toBe("ultralytics");
-  if (
-    version?.source.kind !== "training_run" ||
-    version.artifact.kind !== "ultralytics"
-  ) {
+  expect(version?.artifact?.kind).toBe("ultralytics");
+  if (version?.source.kind !== "training_run" || !version.artifact) {
     throw new Error("missing ultralytics version");
   }
   expect(modelId).toBe(version.modelId);

@@ -24,7 +24,7 @@ import {
   seedDetectionResult,
   seedInferenceTaskFailure,
 } from "../testing/inference";
-import { traditionalVersion } from "../testing/models";
+import { singleClassVersion } from "../testing/models";
 import { testHeartbeat } from "../testing/workers";
 
 const worker: Worker = {
@@ -35,7 +35,7 @@ const worker: Worker = {
 import { readImageRecord, storedDetection } from "../testing/records";
 
 const outcomeVersion = (slug: string, createdAt?: string) =>
-  traditionalVersion("outcome-detector", slug, createdAt);
+  singleClassVersion("outcome-detector", slug, createdAt);
 
 async function isReviewed(ref: { model: string; digest: string }) {
   const record = await readImageRecord(ref);
@@ -96,7 +96,17 @@ describe("detections", () => {
     await expect(
       seedDetectionResult(
         target,
-        { ...result, quality: { status: "review_required", warnings: [] } },
+        {
+          ...result,
+          instances: [
+            {
+              id: "new",
+              class: "ungerminated",
+              score: 0.5,
+              bbox: { x: 0, y: 0, width: 1, height: 1 },
+            },
+          ],
+        },
         worker,
       ),
     ).rejects.toBeInstanceOf(DetectionConflictError);
@@ -184,19 +194,8 @@ describe("detections", () => {
     ).rejects.toBeInstanceOf(ProducerMismatchError);
     await expect(
       seedDetectionResult(target, result, {
-        runtimes: [{ adapter: "ultralytics", fingerprint: "c".repeat(64) }],
+        runtime: { fingerprint: "c".repeat(64) },
       }),
-    ).rejects.toBeInstanceOf(ProducerMismatchError);
-    const wrongRuntime = {
-      adapter: "ultralytics" as const,
-      fingerprint: "c".repeat(64),
-    };
-    await expect(
-      seedDetectionResult(
-        target,
-        { ...result, producer: { ...result.producer, runtime: wrongRuntime } },
-        { runtimes: [wrongRuntime] },
-      ),
     ).rejects.toBeInstanceOf(ProducerMismatchError);
     expect(await storedDetection(target)).toBeNull();
   });

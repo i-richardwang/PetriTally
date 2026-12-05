@@ -11,13 +11,6 @@ DEPENDENCIES: dict[str, set[str]] = {
     "image_geometry": {"contracts"},
     "corpus": {"contracts", "detector_contracts", "io"},
     "training": {"contracts"},
-    "traditional": {
-        "detector_contracts",
-        "contracts",
-        "corpus",
-        "io",
-        "image_geometry",
-    },
     "ultralytics": {
         "detector_contracts",
         "contracts",
@@ -31,7 +24,6 @@ DEPENDENCIES: dict[str, set[str]] = {
         "contracts",
         "training",
         "io",
-        "traditional",
         "ultralytics",
     },
     "host": {"worker", "io"},
@@ -41,7 +33,6 @@ DEPENDENCIES: dict[str, set[str]] = {
         "models",
         "host",
         "corpus",
-        "traditional",
         "ultralytics",
         "io",
         "training",
@@ -55,7 +46,6 @@ def owner(module: str) -> str:
         return "entry"
     suffix = module.removeprefix("seedctl.")
     for prefix, name in (
-        ("detectors.traditional", "traditional"),
         ("detectors.ultralytics", "ultralytics"),
         ("detectors", "detector_contracts"),
         ("worker.host", "host"),

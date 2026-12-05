@@ -10,7 +10,7 @@ import { signInAs } from "../testing/auth";
 import { observeSamples } from "../testing/corpus";
 import { imageDigest, resultFor } from "../testing/images";
 import { seedDetectionResult } from "../testing/inference";
-import { traditionalVersion } from "../testing/models";
+import { singleClassVersion } from "../testing/models";
 import { readAnnotation } from "../testing/records";
 import {
   recordTestHeartbeat,
@@ -35,7 +35,7 @@ test("the overview derives review progress and training readiness", async () => 
   const { version, tag } = await observeSamples(
     "overview",
     ["ov-a", "ov-b", "ov-c"],
-    await traditionalVersion("overview-detector", "first"),
+    await singleClassVersion("overview-detector", "first"),
   );
   const worker = await recordTestHeartbeat(
     testHeartbeat("overview-worker"),
@@ -99,7 +99,9 @@ test("the overview derives review progress and training readiness", async () => 
   });
   const online = (workers: TrainingWorkerOverview[]) =>
     workers.filter((worker) => worker.online);
-  expect(online(overview.training.workers)).toEqual([]);
+  expect(online(overview.training.workers)).toEqual([
+    { workerId: "overview-worker", online: true, personal: false },
+  ]);
 
   const run = await createTrainingRun(
     version.modelId,
@@ -112,7 +114,7 @@ test("the overview derives review progress and training readiness", async () => 
   const owner = await recordTestHeartbeat(
     {
       ...testHeartbeat("overview-trainer"),
-      runtimes: [ULTRALYTICS_RUNTIME],
+      runtime: ULTRALYTICS_RUNTIME,
     },
     HEARTBEAT_AT,
   );
@@ -122,6 +124,7 @@ test("the overview derives review progress and training readiness", async () => 
   expect(overview?.training.active).toBeNull();
   expect(online(overview?.training.workers ?? [])).toEqual([
     { workerId: "overview-trainer", online: true, personal: false },
+    { workerId: "overview-worker", online: true, personal: false },
   ]);
 
   const a = { digest: await imageDigest("ov-a"), modelId: version.modelId };
@@ -158,7 +161,7 @@ test("the overview derives review progress and training readiness", async () => 
     (await modelDetail(version.modelId, account, at))?.runs.map(
       ({ run }) => run.id,
     ),
-  ).toEqual([run.id]);
+  ).toEqual([run.id, `${version.id}.run`]);
 
   const model = await modelDetail(version.modelId, account);
   expect(model?.versions.map((item) => item.version.id)).toContain(version.id);

@@ -119,9 +119,6 @@ export async function listSampleOverviews(
             detectionCount: sql<
               number | null
             >`jsonb_array_length(${detection.detection}->'instances')`,
-            quality: sql<
-              SampleOverview["quality"]
-            >`${detection.detection}->'quality'`,
             pendingAiCount: readings.pendingOpCount,
             hasPendingScan: readings.hasPendingScan,
             unclear: images.unclear,

@@ -12,13 +12,7 @@ import httpx
 
 from seedctl.contracts.identifiers import WORKER_DEVICE
 from seedctl.detectors.contract import RuntimeDescriptor
-from seedctl.detectors.traditional.config import (
-    DEFAULT_PIPELINE_CONFIG,
-)
-from seedctl.detectors.traditional.detector import TraditionalDetector
-from seedctl.detectors.traditional.scoring import DEFAULT_MODEL
 from seedctl.detectors.ultralytics.detector import ultralytics_runtime_descriptor
-from seedctl.detectors.ultralytics.runtime import ultralytics_installed
 from seedctl.worker.connection import (
     WorkerConnection,
     WorkerHttpClient,
@@ -55,40 +49,29 @@ class WorkerSettings:
         return WorkerConnection(server_url=self.server_url, token=self.token)
 
 
-def available_runtimes() -> tuple[RuntimeDescriptor, ...]:
-    runtimes = [TraditionalDetector(DEFAULT_PIPELINE_CONFIG, DEFAULT_MODEL).runtime]
-    if ultralytics_installed():
-        runtimes.append(ultralytics_runtime_descriptor())
-    return tuple(runtimes)
-
-
 @dataclass(frozen=True)
 class WorkerSession:
     session_id: str
     started_at: str
-    runtimes: tuple[RuntimeDescriptor, ...]
+    runtime: RuntimeDescriptor
 
     @classmethod
     def create(cls) -> WorkerSession:
         return cls(
             f"session-{uuid4()}",
             datetime.now(UTC).isoformat(),
-            available_runtimes(),
+            ultralytics_runtime_descriptor(),
         )
 
     @property
     def identity(self) -> dict[str, str]:
         return {"sessionId": self.session_id}
 
-    @property
-    def can_train(self) -> bool:
-        return any(runtime.adapter == "ultralytics" for runtime in self.runtimes)
-
     def heartbeat(self) -> dict[str, object]:
         return {
             **self.identity,
             "startedAt": self.started_at,
-            "runtimes": [runtime.to_dict() for runtime in self.runtimes],
+            "runtime": self.runtime.to_dict(),
         }
 
 

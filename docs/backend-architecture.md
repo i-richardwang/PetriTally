@@ -42,7 +42,7 @@ Enforced by `web/scripts/architecture.ts` (`bun run architecture:check`):
 - **Training**:
   - **Target auth**: Shared Workers accept runs from any user; personal Workers only from their owner (`takesTrainingFrom`, enforced at both submission and claim so runs never follow a reused Worker name across owners). Unpinned runs claim only on shared Workers.
   - **Fencing**: Phase updates, epoch reports, lease renewals, and artifact publication use `fencedUpdate` checking Worker, active session, attempt, and unexpired lease in SQL.
-  - **Snapshots**: Freeze confirmed model samples in the selected tag scope, model-level splits, classes, model area, and per-image dish coverage via canonical JSON digest; publication rejects bundles whose `inference.mode` mismatches the snapshot area.
+  - **Snapshots**: Freeze confirmed model samples in the selected tag scope, model-level splits, classes, model area, and per-image dish coverage via canonical JSON digest; managed publication requires the worker's `inference.area` to match the frozen snapshot area.
 
 ## Annotation and batch locking
 

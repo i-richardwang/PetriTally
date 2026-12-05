@@ -5,29 +5,11 @@ import { imageFrameSchema } from "../images/schema";
 import { detectionProducerSchema } from "../inference/schema";
 import { classNameSchema } from "../models/classes";
 
-const warningCodeSchema = z.string().regex(/^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/);
-
-const detectionQualitySchema = z.strictObject({
-  status: z.enum(["ok", "review_required"]),
-  warnings: z.array(warningCodeSchema),
-});
-
 const detectionInstanceSchema = z.strictObject({
   id: z.string().min(1),
   class: classNameSchema,
   bbox: imageRectangleSchema,
   score: z.number().finite().min(0).max(1),
-});
-
-const dishSchema = z.strictObject({
-  centerX: z.number().finite(),
-  centerY: z.number().finite(),
-  radius: z.number().positive(),
-});
-
-const diagnosticsSchema = z.strictObject({
-  dish: dishSchema.optional(),
-  metrics: z.record(z.string().min(1), z.number().finite()).optional(),
 });
 
 export const detectionResultSchema = z
@@ -36,8 +18,6 @@ export const detectionResultSchema = z
     image: imageFrameSchema,
     producer: detectionProducerSchema,
     instances: z.array(detectionInstanceSchema),
-    quality: detectionQualitySchema,
-    diagnostics: diagnosticsSchema.optional(),
   })
   .superRefine((result, context) => {
     const ids = new Set<string>();
@@ -67,4 +47,3 @@ export const detectionResultSchema = z
   });
 
 export type DetectionResult = z.infer<typeof detectionResultSchema>;
-export type DetectionQuality = z.infer<typeof detectionQualitySchema>;

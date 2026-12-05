@@ -40,7 +40,7 @@ flowchart LR
   end
 
   subgraph workers["seedctl Workers"]
-    inf["Inference<br/>YOLO26 · OpenCV baseline"]
+    inf["Inference<br/>YOLO26"]
     train["Training<br/>CPU · CUDA · Apple Silicon"]
   end
 
@@ -55,7 +55,7 @@ flowchart LR
 ```
 
 - **Workbench**: TypeScript, React 19, [TanStack Start](https://tanstack.com/start), [Bun](https://bun.sh), PostgreSQL + Drizzle ORM, S3-compatible storage, [Better Auth](https://better-auth.com).
-- **Detection**: [Ultralytics](https://docs.ultralytics.com) YOLO26 with an OpenCV traditional baseline; OpenCV dish localization frames training and inference inside the dish.
+- **Detection**: [Ultralytics](https://docs.ultralytics.com) YOLO26. OpenCV locates the dish for training and inference. New workbenches include the seed germination classes and annotation instructions. Select a trained or imported version to enable detection.
 - **Workers**: [`seedctl`](docs/seedctl.md) runs inference and training on CPU, CUDA, or Apple Silicon.
 - **Agent access**: Unified [HTTP & MCP API](docs/agent-api.md) for experiment/model operations, plus a separate [AI annotation MCP server](docs/ai-annotation.md) whose proposals require human confirmation.
 

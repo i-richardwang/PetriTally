@@ -75,7 +75,7 @@ def test_yolo_detector_uses_published_inference_settings(
     )
     detector = UltralyticsDetector(
         _weights(tmp_path),
-        YoloInferenceSettings(0.42, 100, 500, False, "whole_image"),
+        YoloInferenceSettings(0.42, 100, 500, False, "image"),
         ("seed", "germinated"),
         device="mps",
     )
@@ -85,7 +85,7 @@ def test_yolo_detector_uses_published_inference_settings(
 
     result = detector.predict(_source(tmp_path), "c" * 64, producer, None)
 
-    assert detector.runtime.adapter == "ultralytics"
+    assert len(detector.runtime.fingerprint) == 64
     assert result.producer == producer
     assert (result.width, result.height) == (100, 80)
     [options] = calls
@@ -152,10 +152,6 @@ def test_dish_version_reads_the_covered_frame_and_answers_in_image_pixels(
         pytest.approx((74.0, 35.0, 5.0, 5.0)),
         pytest.approx((94.0, 49.0, 15.0, 10.0)),
     ]
-    assert framed.to_dict()["diagnostics"] == {
-        "dish": {"centerX": 120.0, "centerY": 80.0, "radius": 40.0}
-    }
-
     whole = detector.predict(source, "c" * 64, producer, None)
     assert calls[-1]["source"].shape == (148, 184, 3)
     assert astuple(whole.instances[0].bbox) == pytest.approx(
@@ -175,7 +171,7 @@ def test_a_tiled_version_answers_once_for_what_neighbouring_tiles_both_find(
     )
     detector = UltralyticsDetector(
         _weights(tmp_path),
-        YoloInferenceSettings(0.42, 100, 500, False, "whole_image", 64),
+        YoloInferenceSettings(0.42, 100, 500, False, "image", 64),
         ("seed", "germinated"),
         device=None,
     )
@@ -195,27 +191,27 @@ def test_a_tiled_version_answers_once_for_what_neighbouring_tiles_both_find(
     assert [instance.instance_id for instance in result.instances] == ["0", "1"]
 
 
-def test_whole_image_version_refuses_a_frame(
+def test_image_version_refuses_a_frame(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(ultralytics_module, "load_yolo", lambda: _fake_yolo([], []))
     detector = UltralyticsDetector(
         _weights(tmp_path),
-        YoloInferenceSettings(0.42, 768, 500, False, "whole_image"),
+        YoloInferenceSettings(0.42, 768, 500, False, "image"),
         ("seed", "germinated"),
         device=None,
     )
     producer = DetectionProducer(
         "set.yolo-v1", detector.artifact_digest, detector.runtime
     )
-    with pytest.raises(ValueError, match="whole_image version reads no dish"):
+    with pytest.raises(ValueError, match="image version reads no dish"):
         detector.predict(
             _source(tmp_path),
             "c" * 64,
             producer,
             ImageCoverage(50.0, 40.0, 30.0, 0.15),
         )
-    with pytest.raises(ValueError, match="Unknown inference mode"):
+    with pytest.raises(ValueError, match="Unknown inference area"):
         YoloInferenceSettings(0.42, 768, 500, False, "panorama")  # type: ignore[arg-type]
 
 
@@ -229,7 +225,7 @@ def test_yolo_detector_binds_weight_classes_to_the_model(
     monkeypatch.setattr(ultralytics_module, "load_yolo", lambda: FakeYolo)
     detector = UltralyticsDetector(
         _weights(tmp_path),
-        YoloInferenceSettings(0.42, 768, 500, False, "whole_image"),
+        YoloInferenceSettings(0.42, 768, 500, False, "image"),
         ("seed", "germinated"),
         device=None,
     )
@@ -245,13 +241,13 @@ def test_yolo_fingerprint_covers_weights_and_inference_settings(tmp_path: Path) 
     weights = _weights(tmp_path)
     baseline = UltralyticsDetector(
         weights,
-        YoloInferenceSettings(0.42, 768, 500, False, "whole_image"),
+        YoloInferenceSettings(0.42, 768, 500, False, "image"),
         ("seed",),
         device=None,
     )
     changed = UltralyticsDetector(
         weights,
-        YoloInferenceSettings(0.5, 768, 500, False, "whole_image"),
+        YoloInferenceSettings(0.5, 768, 500, False, "image"),
         ("seed",),
         device=None,
     )
@@ -273,14 +269,30 @@ def test_yolo_fingerprint_covers_weights_and_inference_settings(tmp_path: Path) 
     assert "tileSize" not in baseline.settings.to_dict()
     tiled = UltralyticsDetector(
         weights,
-        YoloInferenceSettings(0.42, 768, 500, False, "whole_image", 384),
+        YoloInferenceSettings(0.42, 768, 500, False, "image", 384),
         ("seed",),
         device=None,
     )
     assert tiled.settings.to_dict()["tileSize"] == 384
     assert tiled.artifact_digest != baseline.artifact_digest
-    assert framed.artifact_digest == baseline.artifact_digest
+    assert framed.artifact_digest != baseline.artifact_digest
     assert baseline.runtime == changed.runtime
+
+
+@pytest.mark.parametrize(
+    ("confidence", "encoded"),
+    [(1.0, "1"), (-0.0, "0"), (1e-6, "0.000001"), (1.5e-7, "1.5e-7")],
+)
+def test_digest_settings_match_registry_number_encoding(confidence, encoded) -> None:
+    settings = YoloInferenceSettings(confidence, 768, 500, False, "dish")
+    numeric = (
+        f'"confidence":{encoded},"endToEnd":false,"imageSize":768,"maxDetections":500'
+    )
+    assert settings.digest_settings(legacy=True) == ("{" + numeric + "}").encode()
+    assert (
+        settings.digest_settings(legacy=False)
+        == ('{"area":"dish",' + numeric + "}").encode()
+    )
 
 
 def _weights(tmp_path: Path) -> Path:

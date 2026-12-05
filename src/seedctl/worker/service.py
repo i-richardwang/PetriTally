@@ -7,7 +7,10 @@ from collections.abc import Callable
 import httpx
 
 from seedctl.detectors.ultralytics import YoloTrainingInterruptedError
+from seedctl.detectors.ultralytics.runtime import load_yolo as load_worker_runtime
 from seedctl.detectors.ultralytics.runtime import release_accelerator
+
+__all__ = ["Worker", "load_worker_runtime", "run_worker"]
 from seedctl.worker.control import WorkerControl
 from seedctl.worker.images import ImageCache
 from seedctl.worker.inference import WORKER_ERRORS, InferenceRunner
@@ -56,27 +59,26 @@ class Worker:
         self.client.heartbeat()
         if stopped.is_set() or (draining is not None and draining.is_set()):
             return False
-        if self.client.session.can_train:
-            claim = self.training.claim()
-            if claim is not None:
-                self.runner.close()
-                images = ImageCache(self.settings.work_dir / "images")
-                try:
-                    self.on_training(True)
-                    serve_training_claim(
-                        self.training,
-                        claim,
-                        self.settings.work_dir,
-                        self.settings.device,
-                        images,
-                        stopped=stopped,
-                        processes=self.processes,
-                    )
-                finally:
-                    images.close()
-                    release_accelerator()
-                    self.on_training(False)
-                return True
+        claim = self.training.claim()
+        if claim is not None:
+            self.runner.close()
+            images = ImageCache(self.settings.work_dir / "images")
+            try:
+                self.on_training(True)
+                serve_training_claim(
+                    self.training,
+                    claim,
+                    self.settings.work_dir,
+                    self.settings.device,
+                    images,
+                    stopped=stopped,
+                    processes=self.processes,
+                )
+            finally:
+                images.close()
+                release_accelerator()
+                self.on_training(False)
+            return True
         if draining is not None and draining.is_set():
             return False
         return self.runner.run_once(stopped)

@@ -22,7 +22,7 @@ import { createModel } from "../models/public";
 import { signInAs } from "../testing/auth";
 import { observeImagesForModel } from "../testing/experiments";
 import { imageDigest, storeTexts } from "../testing/images";
-import { baselineVersion } from "../testing/models";
+import { seedVersion } from "../testing/models";
 import { recipe, trainer, trainingDataset } from "../testing/training";
 import { enrollWorker } from "../workers/public";
 import { type AgentCallResult, executeAgentOperation } from "./execution";
@@ -159,7 +159,7 @@ describe("agent operations", () => {
   });
 
   test("operations drive a data-entry workflow end to end", async () => {
-    const version = await baselineVersion();
+    const version = await seedVersion();
     const experiment = output(
       await executeAgentOperation(
         "create-experiment",
@@ -219,7 +219,7 @@ describe("agent operations", () => {
   });
 
   test("culture events are recorded on units together, and the sheet says what they take out", async () => {
-    const version = await baselineVersion();
+    const version = await seedVersion();
     const experiment = output(
       await executeAgentOperation(
         "create-experiment",
@@ -347,7 +347,7 @@ describe("agent operations", () => {
   });
 
   test("counts taken by hand enter a day, outrank its photographs, and withdraw", async () => {
-    const version = await baselineVersion();
+    const version = await seedVersion();
     const experiment = output(
       await executeAgentOperation(
         "create-experiment",
@@ -595,7 +595,7 @@ describe("agent operations", () => {
   });
 
   test("a photograph is marked unclear by digest, or as it is assigned", async () => {
-    const version = await baselineVersion();
+    const version = await seedVersion();
     const experiment = output(
       await executeAgentOperation(
         "create-experiment",

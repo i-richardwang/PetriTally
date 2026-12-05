@@ -24,7 +24,7 @@ import {
 import { seedDetectionResult } from "../testing/inference";
 import {
   registerTrainedVersion,
-  traditionalVersion,
+  singleClassVersion,
   trainedVersion,
 } from "../testing/models";
 import { TEST_RUNTIME, ultralyticsWorker as worker } from "../testing/workers";
@@ -78,7 +78,7 @@ test("two experiments analyzing one image with one version share one inference",
 });
 
 test("a photograph read by a version that finds fewer classes than its model names the ones left unfound", async () => {
-  const baseline = await traditionalVersion("exp-unfound", "baseline-v1");
+  const baseline = await singleClassVersion("exp-unfound", "baseline-v1");
   const [digest] = await storeTexts(["unfound-image"]);
   const experiment = await createExperiment({
     modelId: baseline.modelId,
@@ -107,7 +107,7 @@ test("a photograph read by a version that finds fewer classes than its model nam
   await seedDetectionResult(
     { versionId: baseline.id, digest: digest! },
     await countedResult(baseline, "unfound-image", { ungerminated: 6 }),
-    { runtimes: [TEST_RUNTIME] },
+    { runtime: TEST_RUNTIME },
   );
   expect(await photograph()).toMatchObject({
     state: "analyzed",

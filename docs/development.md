@@ -73,8 +73,6 @@ Additional checks:
 # Build production Docker image
 make check-image
 
-# Private reference-image regression suite
-make check-reference REFERENCE_IMAGE_DIR=/absolute/path/to/reference-images
 
 # PostgreSQL concurrency & constraint suite (requires existing DB; Compose creates `seedbuddy`)
 SEEDBUDDY_TEST_DATABASE_URL=postgres://seedbuddy:seedbuddy@localhost:5432/seedbuddy make check-postgres

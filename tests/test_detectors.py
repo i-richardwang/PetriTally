@@ -1,7 +1,6 @@
 import json
 import math
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 from conftest import decode_annotation, decode_detection
@@ -11,37 +10,16 @@ from seedctl.contracts.validation import validate_wire_contract
 from seedctl.detectors.contract import (
     DetectionInstance,
     DetectionProducer,
-    DetectionQuality,
     DetectionResult,
     RuntimeDescriptor,
 )
-from seedctl.detectors.traditional.config import (
-    DEFAULT_PIPELINE_CONFIG,
-    DecisionConfig,
-    PipelineConfig,
-)
-from seedctl.detectors.traditional.detector import TraditionalDetector
-from seedctl.detectors.traditional.scoring import DEFAULT_MODEL
 
 CONTRACT_FIXTURE = Path(__file__).parent / "fixtures" / "contracts" / "detection.json"
 PRODUCER = DetectionProducer(
-    model_version_id="set.traditional-v1",
+    model_version_id="set.yolo-v1",
     artifact_digest="a" * 64,
-    runtime=RuntimeDescriptor(adapter="traditional", fingerprint="b" * 64),
+    runtime=RuntimeDescriptor(fingerprint="b" * 64),
 )
-
-
-def test_traditional_manifest_matches_the_default_artifact() -> None:
-    root = Path(__file__).resolve().parents[1]
-    manifest = json.loads((root / "configs/traditional-v1.json").read_text())
-    assert manifest == {
-        "schemaVersion": 1,
-        "definition": "traditional-v1",
-        "createdAt": "2026-08-27T00:00:00.000Z",
-        "artifactDigest": TraditionalDetector(
-            config=DEFAULT_PIPELINE_CONFIG, model=DEFAULT_MODEL
-        ).artifact_digest,
-    }
 
 
 def test_shared_detection_contract() -> None:
@@ -53,7 +31,6 @@ def test_shared_detection_contract() -> None:
         instances=(
             DetectionInstance("seed-1", "seed", BoundingBox(10, 20, 8, 6), 0.9),
         ),
-        quality=DetectionQuality("ok"),
     ).to_dict()
     fixture = json.loads(CONTRACT_FIXTURE.read_text(encoding="utf-8"))
     assert document == fixture
@@ -67,71 +44,9 @@ def test_parser_rejects_unknown_contract_fields() -> None:
         validate_wire_contract("detection-result", document, "detection")
 
 
-def test_traditional_detector_adapts_detections_to_boxes(monkeypatch) -> None:
-    config = PipelineConfig()
-    detector = TraditionalDetector(config, DEFAULT_MODEL)
-    producer = DetectionProducer(
-        "set.traditional-v1", detector.artifact_digest, detector.runtime
-    )
-    result = SimpleNamespace(
-        width=100,
-        height=80,
-        dish_radius=200.0,
-        dish_center=(50.0, 40.0),
-        detections=[SimpleNamespace(detection_id=3, x=10.0, y=12.0, score=0.91)],
-        quality=SimpleNamespace(
-            status="ok", warnings=(), clipped_fraction=0.01, focus_score=20.0
-        ),
-    )
-    monkeypatch.setattr(
-        "seedctl.detectors.traditional.detector.count_seeds",
-        lambda *args, **kwargs: result,
-    )
-
-    document = detector.predict(Path("a.jpg"), "c" * 64, producer, None).to_dict()
-
-    assert document["schemaVersion"] == 1
-    assert document["image"] == {"digest": "c" * 64, "width": 100, "height": 80}
-    assert document["producer"] == producer.to_dict()
-    assert document["instances"] == [
-        {
-            "id": "3",
-            "class": "ungerminated",
-            "bbox": {"x": 7.5, "y": 9.5, "width": 5.0, "height": 5.0},
-            "score": 0.91,
-        }
-    ]
-    assert document["diagnostics"] == {
-        "dish": {"centerX": 50.0, "centerY": 40.0, "radius": 200.0},
-        "metrics": {
-            "confidence_threshold": config.decision.confidence_threshold,
-            "clipped_fraction": 0.01,
-            "focus_score": 20.0,
-        },
-    }
-
-
-def test_traditional_artifact_identity_covers_model_and_configuration() -> None:
-    baseline = TraditionalDetector(config=DEFAULT_PIPELINE_CONFIG, model=DEFAULT_MODEL)
-    changed = TraditionalDetector(
-        PipelineConfig(decision=DecisionConfig(confidence_threshold=0.5)),
-        DEFAULT_MODEL,
-    )
-    assert changed.artifact_digest != baseline.artifact_digest
-    assert changed.runtime.adapter == baseline.runtime.adapter == "traditional"
-
-
 @pytest.mark.parametrize(
     ("change", "reason"),
     [
-        (
-            {"quality": {"status": "unknown", "warnings": []}},
-            "quality.status.*shared contract",
-        ),
-        (
-            {"quality": {"status": "ok", "warnings": ["Not A Code"]}},
-            r"quality.warnings\[0\].*shared contract",
-        ),
         (
             {
                 "instances": [

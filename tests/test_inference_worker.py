@@ -8,7 +8,7 @@ from typing import Any
 
 import httpx
 import pytest
-from conftest import decode_model_manifest, detection_document
+from conftest import detection_document
 
 from seedctl.detectors.contract import RuntimeDescriptor
 from seedctl.worker import inference
@@ -16,17 +16,15 @@ from seedctl.worker.connection import WorkerConnection
 from seedctl.worker.inference import InferenceRunner
 from seedctl.worker.inference_process import InferenceExecutionError
 from seedctl.worker.inference_protocol import Assignment, InferenceClient
-from seedctl.worker.model_store import ModelStore
 from seedctl.worker.session import LeaseLostError, WorkerClient, WorkerSession
 
-RUNTIME = RuntimeDescriptor(adapter="traditional", fingerprint="b" * 64)
-SESSION = WorkerSession("test-session", "2026-08-27T00:00:00+00:00", (RUNTIME,))
-MANIFEST = {
-    "schemaVersion": 1,
-    "modelVersionId": "traditional-v1",
-    "classes": ["ungerminated", "germinated"],
-    "artifact": {"kind": "traditional", "digest": "a" * 64},
-}
+RUNTIME = RuntimeDescriptor(fingerprint="b" * 64)
+SESSION = WorkerSession("test-session", "2026-08-27T00:00:00+00:00", RUNTIME)
+MANIFEST = json.loads(
+    (
+        Path(__file__).parent / "fixtures/contracts/inference-assignment-yolo.json"
+    ).read_text()
+)["manifest"]
 DOCUMENT = {
     "manifest": MANIFEST,
     "image": "c" * 64,
@@ -95,17 +93,9 @@ class Process:
         self.closed += 1
 
 
-@pytest.mark.parametrize(
-    "filename", ["inference-assignment.json", "inference-assignment-yolo.json"]
-)
-def test_shared_assignment_contract(filename: str):
-    a = Assignment.from_document(
-        json.loads(
-            (Path(__file__).parent / "fixtures/contracts" / filename).read_text()
-        )
-    )
-    assert a.attempt == 1
-    assert a.image in {"c" * 64, "d" * 64}
+def test_shared_assignment_contract():
+    a = Assignment.from_document(DOCUMENT)
+    assert a.manifest.artifact["kind"] == "ultralytics"
 
 
 def test_assignment_requires_an_attempt_and_valid_deadlines():
@@ -258,18 +248,6 @@ def test_inference_network_deadline_bounds_a_streaming_response():
         worker.close()
 
 
-def test_traditional_detector_requires_its_class(tmp_path: Path):
-    class NoWeights:
-        def weights(self, version_id: str, deadline: float) -> bytes:
-            raise AssertionError(version_id)
-
-    store = ModelStore(NoWeights(), tmp_path, None)
-    with pytest.raises(ValueError, match="declares ungerminated"):
-        store.load(
-            decode_model_manifest({**MANIFEST, "classes": ["germinated"]}), 123.0
-        )
-
-
 def test_bounded_http_decodes_compressed_responses_once():
     import gzip
 
@@ -296,10 +274,6 @@ def test_bounded_http_decodes_compressed_responses_once():
 @pytest.mark.parametrize(
     ("change", "reason"),
     [
-        (
-            {"quality": {"status": "ok", "warnings": ["Not A Code"]}},
-            r"quality.warnings\[0\]",
-        ),
         (
             {
                 "instances": [

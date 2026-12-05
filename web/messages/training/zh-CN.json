@@ -17,6 +17,7 @@
   ],
   "attempt_state_expired": "失去联系",
   "attempt_state_running": "进行中",
+  "attempt_state_unrecorded": "无历史记录",
   "epoch_chart_map": "mAP",
   "epoch_chart_precision_recall": "精确率与召回率",
   "epoch_chart_train_loss": "训练损失",

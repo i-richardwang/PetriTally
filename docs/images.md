@@ -8,7 +8,7 @@ Uploaded JPEG, PNG, and TIFF files canonicalize to oriented, opaque sRGB AVIF st
 
 Runs in a lazy per-process worker thread via pinned OpenCV.js 4.12 WASM on a ≤1200 px RGB thumbnail of the stored AVIF, persisting to `images.dish_analysis` (circle found / `null` circle = analyzed, no dish, not retried / `null` analysis = pending).
 
-Hough parameters and coverage margin live in `src/seedctl/image_geometry/dish-recipe.json` (shared with Python, 1 px thumbnail radius tolerance between Sharp Lanczos3 and OpenCV `INTER_AREA`). Analysis identity hashes detection parameters, preprocessing, and an explicit implementation revision (excluding dependency versions and coverage margin).
+Hough parameters and coverage margin live in `src/seedctl/contracts/dish-recipe.json` (shared with Python, 1 px thumbnail radius tolerance between Sharp Lanczos3 and OpenCV `INTER_AREA`). Analysis identity hashes detection parameters, preprocessing, and an explicit implementation revision (excluding dependency versions and coverage margin).
 
 ## Maintenance
 

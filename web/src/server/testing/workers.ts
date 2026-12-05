@@ -9,12 +9,10 @@ import { workers } from "../infra/db/schema";
 import { recordWorkerHeartbeat } from "../workers/sessions";
 
 export const TEST_RUNTIME: RuntimeDescriptor = {
-  adapter: "traditional",
   fingerprint: "b".repeat(64),
 };
 
 export const ULTRALYTICS_RUNTIME: RuntimeDescriptor = {
-  adapter: "ultralytics",
   fingerprint: "e".repeat(64),
 };
 
@@ -23,7 +21,7 @@ export function testHeartbeat(workerId: string): WorkerHeartbeat {
     workerId,
     sessionId: `session-${workerId}`,
     startedAt: "2026-08-27T00:00:00.000Z",
-    runtimes: [TEST_RUNTIME],
+    runtime: TEST_RUNTIME,
   };
 }
 
@@ -51,7 +49,7 @@ export function trainingHeartbeat(
     workerId: identity.workerId,
     sessionId: identity.sessionId,
     startedAt: startedAt.toISOString(),
-    runtimes: [ULTRALYTICS_RUNTIME],
+    runtime: ULTRALYTICS_RUNTIME,
   };
 }
 

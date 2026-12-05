@@ -19,10 +19,7 @@ import {
   calendarDaySchema,
   formatFactor,
 } from "../../domain/experiments/schema";
-import {
-  SEED_DETECTOR_BASELINE_VERSION_ID,
-  SEED_DETECTOR_MODEL_ID,
-} from "../../domain/models/builtins";
+import { SEED_DETECTOR_MODEL_ID } from "../../domain/models/builtins";
 import { imageBlobKey } from "../images/keys";
 import { blobExists } from "../infra/blobs/store";
 import { database } from "../infra/db/client";
@@ -58,9 +55,7 @@ test("start on a fresh deployment with the builtin seed germination model", asyn
   expect(calendarDaySchema.safeParse("2026-02-29").success).toBeFalse();
   expect(calendarDaySchema.safeParse("2024-02-29").success).toBeTrue();
   const offered = await listModelVersions("seed-detector");
-  expect(offered.map((version) => version.id)).toContain(
-    SEED_DETECTOR_BASELINE_VERSION_ID,
-  );
+  expect(offered.every((v) => v.artifact !== null)).toBeTrue();
   const experiment = await createExperiment({
     modelId: SEED_DETECTOR_MODEL_ID,
     name: "Day one",

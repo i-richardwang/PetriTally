@@ -51,7 +51,9 @@ test("unmodified seed-detector instructions upgrade to the unified criteria and 
     const model = await db.query<{ instructions: string }>(
       "select annotation->>'instructions' as instructions from models where id='seed-detector'",
     );
-    expect(model.rows[0]?.instructions).toBe(SEED_ANNOTATION_CONFIG.rules);
+    expect(model.rows[0]?.instructions).toBe(
+      SEED_ANNOTATION_CONFIG.instructions,
+    );
     const grants = await db.query<{ active: boolean }>(
       "select active from annotation_grants where model_id='seed-detector'",
     );

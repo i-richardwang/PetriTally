@@ -7,14 +7,6 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from seedctl.detectors.contract import Detector
-from seedctl.detectors.traditional.config import (
-    DEFAULT_PIPELINE_CONFIG,
-)
-from seedctl.detectors.traditional.detector import (
-    TRADITIONAL_CLASS,
-    TraditionalDetector,
-)
-from seedctl.detectors.traditional.scoring import DEFAULT_MODEL
 from seedctl.detectors.ultralytics.detector import (
     UltralyticsDetector,
     YoloInferenceSettings,
@@ -61,20 +53,9 @@ class ModelStore:
             return self._loaded[1]
         self.unload()
         artifact = manifest.artifact
-        if artifact["kind"] == "ultralytics":
-            detector: Detector = self._ultralytics_detector(
-                version_id, manifest.classes, artifact, deadline
-            )
-        else:
-            if TRADITIONAL_CLASS not in manifest.classes:
-                raise ValueError(
-                    f"Traditional detector requires a model that declares {TRADITIONAL_CLASS}"
-                )
-            detector = TraditionalDetector(DEFAULT_PIPELINE_CONFIG, DEFAULT_MODEL)
-            if detector.artifact_digest != artifact["digest"]:
-                raise ValueError(
-                    f"Local artifact for {version_id} does not match the published digest"
-                )
+        detector = self._ultralytics_detector(
+            version_id, manifest.classes, artifact, deadline
+        )
         self._loaded = (version_id, detector)
         LOGGER.info("loaded %s", version_id)
         return detector
@@ -103,7 +84,11 @@ class ModelStore:
         if destination.exists():
             try:
                 return self._verified_ultralytics_detector(
-                    destination, classes, expected_digest, settings
+                    destination,
+                    classes,
+                    expected_digest,
+                    settings,
+                    artifact.get("legacyDigest", False),
                 )
             except CACHE_VALIDATION_ERRORS as error:
                 LOGGER.warning("discarding invalid cache for %s: %s", version_id, error)
@@ -118,7 +103,11 @@ class ModelStore:
             verify_digest(content_digest(content), artifact["weights"]["digest"])
             weights.write_bytes(content)
         return self._verified_ultralytics_detector(
-            destination, classes, expected_digest, settings
+            destination,
+            classes,
+            expected_digest,
+            settings,
+            artifact.get("legacyDigest", False),
         )
 
     def _verified_ultralytics_detector(
@@ -127,9 +116,14 @@ class ModelStore:
         classes: tuple[str, ...],
         expected_digest: str,
         settings: YoloInferenceSettings,
+        legacy_digest: bool,
     ) -> UltralyticsDetector:
         cached = UltralyticsDetector(
-            artifact_directory / "weights" / "best.pt", settings, classes, self._device
+            artifact_directory / "weights" / "best.pt",
+            settings,
+            classes,
+            self._device,
+            legacy_digest=legacy_digest,
         )
         if cached.artifact_digest != expected_digest:
             raise ValueError("YOLO artifact does not match its published digest")

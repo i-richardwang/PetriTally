@@ -106,10 +106,6 @@
       }
     }
   ],
-  "quality_dish_detection_failed": "Petri dish not detected",
-  "quality_exposure_clipping": "Exposure clipped",
-  "quality_low_focus": "Low focus",
-  "quality_unknown_warning": "Image quality needs a check",
   "relative_time_days": [
     {
       "declarations": ["input count", "local formattedCount = count: number"],

@@ -5,7 +5,7 @@ const count = z.number().int().min(0);
 /** Reference counts across all entities referencing a model; deletion requires all counts to be zero. */
 const modelRecordsSchema = z.strictObject({
   annotationRuns: count,
-  datasetSnapshots: count,
+  trainingSnapshots: count,
   versions: count,
   experiments: count,
   annotations: count,

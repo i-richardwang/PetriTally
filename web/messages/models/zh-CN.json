@@ -111,8 +111,8 @@
   "version_impact_unaffected": "不受此变更影响的实验：{count} 个",
   "version_imported_provenance": "外部训练：{description}",
   "version_not_made_current": "版本未设为当前版本",
-  "version_source_builtin": "内置",
   "version_source_import": "外部导入",
+  "version_source_retired": "已停用",
   "version_source_training": "训练任务 {run}",
   "versions_compare": "对比与启用…",
   "versions_comparing": [

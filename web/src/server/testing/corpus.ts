@@ -10,7 +10,7 @@ import {
   setSampleSplit,
 } from "../corpus/public";
 import { database } from "../infra/db/client";
-import { datasetSnapshotImages } from "../infra/db/schema";
+import { trainingSnapshotImages } from "../infra/db/schema";
 import { type ObservedImages, observeImages } from "./experiments";
 import {
   countedInstances,
@@ -60,7 +60,7 @@ export async function reviewedCorpus(
     await seedDetectionResult(
       { digest: ref.digest, versionId: seeded.version.id },
       result,
-      { runtimes: [result.producer.runtime] },
+      { runtime: result.producer.runtime },
     );
     await storeAnnotation(
       ref,
@@ -80,7 +80,7 @@ export async function snapshotImages(
   if (version.source.kind !== "training_run") {
     throw new Error(`${version.id} was not trained`);
   }
-  const { datasetSnapshotId: snapshotId } = version.source;
+  const { snapshotId } = version.source;
   const digests = await storeTexts(images.map((image) => image.content));
   for (const [index, photo] of images.entries()) {
     const digest = digests[index]!;
@@ -101,7 +101,7 @@ export async function snapshotImages(
       true,
     );
   }
-  await (await database()).insert(datasetSnapshotImages).values(
+  await (await database()).insert(trainingSnapshotImages).values(
     images.map((image, index) => ({
       snapshotId,
       modelId: version.modelId,

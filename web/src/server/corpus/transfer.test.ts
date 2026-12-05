@@ -26,7 +26,7 @@ import {
   imageDigest,
   storeTexts,
 } from "../testing/images";
-import { traditionalVersion } from "../testing/models";
+import { singleClassVersion } from "../testing/models";
 import { readAnnotation } from "../testing/records";
 import { handleCanonicalImageUpload } from "../transport/http/image-upload";
 import { listManifestRecords } from "./records";
@@ -94,7 +94,7 @@ describe("canonical images entering by digest", () => {
 
 describe("corpus transfer", () => {
   test("a full corpus can be imported despite a legacy tag named after its model", async () => {
-    const { modelId } = await traditionalVersion("legacy-corpus-tag", "v1");
+    const { modelId } = await singleClassVersion("legacy-corpus-tag", "v1");
     const manifest = (await readCorpusManifest(modelId))!;
     await (await database()).insert(modelSampleTags).values({
       modelId,
@@ -369,7 +369,7 @@ describe("corpus transfer", () => {
 
 describe("dish corpora", () => {
   test("a manifest frames each image to the dish its analysis found, as the model's area asks", async () => {
-    const version = await traditionalVersion(
+    const version = await singleClassVersion(
       "transfer-dish-detector",
       "dish-v1",
     );

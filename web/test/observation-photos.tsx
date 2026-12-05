@@ -47,8 +47,6 @@ const placing = {
   ],
 };
 const model: Model = {
-  schemaVersion: 1,
-
   annotation: DEFAULT_MODEL_ANNOTATION,
   id: "seeds",
   name: "Seeds",

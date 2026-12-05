@@ -65,9 +65,8 @@ const snapshotImageSchema = z
     }
   });
 
-export const datasetSnapshotSchema = z
+export const trainingSnapshotSchema = z
   .strictObject({
-    schemaVersion: z.literal(1),
     id: resourceIdSchema,
     modelId: resourceIdSchema,
     classes: classListSchema,
@@ -175,6 +174,7 @@ export const trainingControlSchema = z.discriminatedUnion("action", [
 export type TrainingControl = z.infer<typeof trainingControlSchema>;
 
 export const TRAINING_ATTEMPT_OUTCOMES = [
+  "unrecorded",
   "succeeded",
   "failed",
   "paused",
@@ -184,18 +184,19 @@ export const TRAINING_ATTEMPT_OUTCOMES = [
 
 export interface TrainingAttempt {
   attempt: number;
-  workerId: string;
-  startedAt: z.infer<typeof timestampSchema>;
+  workerId: string | null;
+  startedAt: z.infer<typeof timestampSchema> | null;
   finishedAt: z.infer<typeof timestampSchema> | null;
   outcome: (typeof TRAINING_ATTEMPT_OUTCOMES)[number] | null;
   error: string | null;
 }
 
 export const trainingRunSchema = z.strictObject({
-  schemaVersion: z.literal(1),
+  kind: z.literal("managed"),
+
   id: resourceIdSchema,
   modelId: resourceIdSchema,
-  datasetSnapshotId: resourceIdSchema,
+  snapshotId: resourceIdSchema,
   createdAt: timestampSchema,
   attempt: z.int().nonnegative(),
   targetWorkerId: resourceIdSchema.nullable(),
@@ -205,7 +206,7 @@ export const trainingRunSchema = z.strictObject({
   state: trainingRunStateSchema,
 });
 
-export type DatasetSnapshot = z.infer<typeof datasetSnapshotSchema>;
+export type TrainingSnapshot = z.infer<typeof trainingSnapshotSchema>;
 export type TrainingRecipe = z.infer<typeof trainingRecipeSchema>;
 export type TrainingRun = z.infer<typeof trainingRunSchema>;
 export type TrainingEpochReport = z.infer<typeof trainingEpochReportSchema>;

@@ -39,7 +39,7 @@ test("training overviews list the model’s runs", async () => {
     (await listTrainingRunOverviews({ modelId }))
       .map(({ run }) => run.id)
       .sort(),
-  ).toEqual([first.id, next.id].sort());
+  ).toEqual([first.id, next.id, `${modelId}.training-v1.run`].sort());
 });
 
 test("training overviews count epochs only from the current attempt", async () => {
@@ -60,7 +60,11 @@ test("training overviews count epochs only from the current attempt", async () =
   expect((await claimTrainingRun(nextOwner, expired))?.id).toBe(run.id);
   await enterTrainingPhase(run.id, "training", nextOwner, expired);
   await recordTrainingEpoch(run.id, epochReport(1), nextOwner, expired);
-  expect(await listTrainingRunOverviews({ modelId })).toMatchObject([
+  expect(
+    (await listTrainingRunOverviews({ modelId })).filter(
+      (row) => row.run.id === run.id,
+    ),
+  ).toMatchObject([
     {
       scopeLabel: "",
       run: { id: run.id },

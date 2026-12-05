@@ -67,7 +67,6 @@ def test_detector_contracts_have_only_their_designated_importers() -> None:
         assert any("direction" in error for error in errors)
     for layer in (
         "corpus",
-        "detectors.traditional",
         "detectors.ultralytics",
         "worker",
     ):

@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, lte } from "drizzle-orm";
+import { and, asc, eq, gt, isNotNull, lte } from "drizzle-orm";
 
 import type { DetectionResult } from "../../domain/detection/schema";
 import type { InferenceTarget } from "../../domain/inference/assignments";
@@ -46,11 +46,7 @@ import {
 } from "./tasks";
 
 async function taskCoverage(db: Executor, task: Task, version: ModelVersion) {
-  if (
-    version.artifact.kind !== "ultralytics" ||
-    version.artifact.inference.mode !== "dish"
-  )
-    return null;
+  if (version.artifact?.inference.area !== "dish") return null;
   const image = single(
     await db
       .select({
@@ -169,8 +165,6 @@ export async function claimInferenceTask(
       )
       .limit(1);
     if (cooling) return null;
-    const kinds = [...new Set(worker.runtimes.map((r) => r.adapter))];
-    if (!kinds.length) return null;
     const [candidate] = await db
       .select({ task: inferenceTasks, version: modelVersions })
       .from(inferenceTasks)
@@ -182,7 +176,7 @@ export async function claimInferenceTask(
         and(
           eq(inferenceTasks.status, "queued"),
           lte(inferenceTasks.availableAt, at),
-          inArray(modelVersions.artifactKind, kinds),
+          isNotNull(modelVersions.artifact),
         ),
       )
       .orderBy(
@@ -196,9 +190,7 @@ export async function claimInferenceTask(
 
     const { task } = candidate;
     const deadlineAt = new Date(
-      at.getTime() +
-        inferenceBudgetSeconds(toModelVersion(candidate.version).artifact) *
-          1000,
+      at.getTime() + inferenceBudgetSeconds(candidate.version.artifact!) * 1000,
     );
     const attempt: typeof inferenceAttempts.$inferInsert = {
       imageId: task.imageId,

@@ -1,6 +1,5 @@
 {
   "manifest": {
-    "schemaVersion": 1,
     "modelVersionId": "set.yolo-v1",
     "classes": [
       "seed"
@@ -17,7 +16,7 @@
         "imageSize": 768,
         "maxDetections": 500,
         "endToEnd": false,
-        "mode": "whole_image"
+        "area": "image"
       },
       "validation": {
         "precision": 0.6,

@@ -23,7 +23,6 @@ import {
 const HEADING_ROWS = 2;
 
 const SEEDS: Model = {
-  schemaVersion: 1,
   id: "seed-detector",
   name: "Seed germination",
   classes: ["ungerminated", "germinated"],

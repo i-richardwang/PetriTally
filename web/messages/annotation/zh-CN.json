@@ -58,7 +58,6 @@
   "annotation_conflict": "这份复核已在其他页面修改",
   "annotation_conflict_description": "当前无法保存。重新载入会放弃你的修改并读取最新复核。",
   "annotation_counted_classes": "只计{classes}",
-  "annotation_detection_threshold": "阈值",
   "annotation_discard": "不保存",
   "annotation_discard_confirm": "放弃未保存的修改？",
   "annotation_discard_description": "这张图片上尚未确认的修改将会丢失。",

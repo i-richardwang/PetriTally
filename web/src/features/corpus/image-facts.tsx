@@ -1,18 +1,13 @@
 import type { SampleOverview } from "../../domain/corpus/read-model";
 import { m } from "../../paraglide/messages";
 import { Absent } from "../../ui/Absent";
-import { QualityTags } from "../../ui/detection-quality";
 import { Flexbox } from "../../ui/kit/Flex";
 import { Status } from "../../ui/kit/Status";
 import { Tag } from "../../ui/kit/Tag";
 import { Text } from "../../ui/kit/Text";
 import { formatCount } from "../../ui/numbers";
 import { UnclearTag } from "../images/unclear";
-import {
-  qualityWarningLabels,
-  sampleStateLabel,
-  sampleStateTone,
-} from "./labels";
+import { sampleStateLabel, sampleStateTone } from "./labels";
 
 export function ImageStatus({ image }: { image: SampleOverview }) {
   const { state } = image;
@@ -33,21 +28,11 @@ export function ImageStatus({ image }: { image: SampleOverview }) {
 }
 
 export function hasQualityNotes(image: SampleOverview): boolean {
-  return (
-    (image.quality !== null && image.quality.status !== "ok") || image.unclear
-  );
+  return image.unclear;
 }
 
 export function ImageQuality({ image }: { image: SampleOverview }) {
-  if (!hasQualityNotes(image)) return <Absent />;
-  return (
-    <Flexbox horizontal gap={4} wrap="wrap">
-      {image.unclear ? <UnclearTag /> : null}
-      {image.quality && image.quality.status !== "ok" ? (
-        <QualityTags labels={qualityWarningLabels(image.quality)} />
-      ) : null}
-    </Flexbox>
-  );
+  return image.unclear ? <UnclearTag /> : <Absent />;
 }
 
 export function BoxCount({ image }: { image: SampleOverview }) {

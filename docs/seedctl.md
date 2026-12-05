@@ -3,7 +3,7 @@
 Operator CLI and native Worker runtime for [SeedBuddy](../README.md). Runs inference and training Workers, transfers model corpora, and executes local detection/training.
 
 - Background Worker services use `launchd` (macOS only); on Linux and Windows, run foreground Workers with `seedctl worker run`.
-- `corpus`, `recognize`, `traditional`, `training`, and `models` commands run on any Python 3.11+ host.
+- `corpus`, `training`, and `models` commands run on any Python 3.11+ host.
 
 ## Install
 
@@ -13,7 +13,7 @@ Install or upgrade from the workbench's bundled wheel (unauthenticated) to match
 uv tool install --reinstall 'seedctl[yolo] @ https://<workbench>/worker-package/<file>'
 ```
 
-The `yolo` extra adds Ultralytics for YOLO inference and training; without it, Workers serve only the traditional detector and accept no training runs.
+Install the `yolo` extra on hosts that run inference or training.
 
 Install from source for development or offline CLI use:
 
@@ -49,26 +49,16 @@ seedctl corpus export-yolo --model seed-detector --tag fixtures --data-root data
 
 Use `--model` on every command in this group. Omit `--tag` for the whole corpus or pass a tag name for a subset. Pull stores the server’s canonical tag spelling. Use that spelling for subsequent local commands. The data root uses the same bounded manifest filename and content-addressed blob paths as a workbench ZIP. Reads verify blob SHA-256 digests. See [Corpus transfer](domain.md#corpus-transfer).
 
-## Local detection and traditional training
-
-```bash
-seedctl recognize --model seed-detector --tag fixtures --data-root data --output output/recognition
-seedctl traditional evaluate --model seed-detector --tag fixtures --data-root data
-seedctl traditional train --model seed-detector --tag fixtures --data-root data --output output/models/traditional-candidate
-```
-
-Use `--candidate-model <file.json>` with `recognize` or `traditional evaluate` to supply custom candidate scoring parameters.
-
 ## Training and model delivery
 
-Managed Workers and local runs produce identical portable bundles (`bundle.json` + `weights.pt`, plus `history.json` locally). Immutable YOLO26 presets live in `configs/yolo26/` (AdamW `lr=0.001`, Mosaic/MixUp/Copy-Paste disabled).
+Local runs produce portable bundles containing `bundle.json`, `weights.pt` and `history.json`. Managed Workers send weight parts and a completion document containing `weights`, `inference`, `validation` and `selectedEpoch`. The server attaches the frozen recipe, snapshot and classes. Immutable YOLO26 presets live in `configs/yolo26/` (AdamW `lr=0.001`, Mosaic/MixUp/Copy-Paste disabled).
 
 - **MPS memory cap**: On macOS, `MPS_MEMORY_BOUNDS` caps PyTorch's Metal allocator to the recommended working set to prevent swap thrashing (OOM in epoch 1 halves batch size automatically; override with `PYTORCH_MPS_*_WATERMARK_RATIO`).
-- **Validation & pipeline constraints**: Validation scores full frames and calibrates best-F1 confidence. Multi-GPU training is unsupported. Only `mode: "whole_image"` or `"dish"` with `iou: 0.7` (whole-frame or tiled) is accepted at registration.
+- **Validation & pipeline constraints**: Validation scores full frames and calibrates best-F1 confidence. Multi-GPU training is unsupported. Set `inference.area` to `image` or `dish`.
 
 ### Dish framing
 
-For `dish` models, snapshots and manifests freeze per-image dish crop windows (expanded by coverage margin, clipped to image bounds; fallback to full frame when undetected). Exports preserve canonical AVIF bytes and crop identically in training, validation, and inference via `StoredImageDetectionTrainer` / `StoredImageValidator` (no global Ultralytics monkey-patching). Bundle `inference.mode` must match the snapshot's area.
+For `dish` models, snapshots and manifests freeze per-image dish crop windows (expanded by coverage margin, clipped to image bounds; fallback to full frame when undetected). Exports preserve canonical AVIF bytes and crop identically in training, validation, and inference via `StoredImageDetectionTrainer` / `StoredImageValidator` (no global Ultralytics monkey-patching). Managed `inference.area` must match the snapshot's area.
 
 ### Resolution and tiles
 
@@ -76,16 +66,16 @@ Frames scale their longer edge to `imgsz` and slice into `tile × tile` windows 
 
 ### CLI commands
 
-Managed training takes a model ID in `model`, optional tag IDs in `tags`, and a complete `recipe`. Workers receive the frozen snapshot through protocol revision 3. For local training, supply the model ID in `model`, an optional tag name in `tag`, and the same `recipe`. Both workflows record the exported training digests in new bundle provenance. Resuming a local run preserves its original corpus declaration and run ID.
+Managed training takes a model ID in `model`, optional tag IDs in `tags`, and a complete `recipe`. Workers receive the frozen snapshot through protocol revision 4. For local training, supply the model ID in `model`, an optional tag name in `tag`, and the same `recipe`. Offline bundles declare training digests in `provenance.corpus.trainDigests`. Managed runs retain snapshot membership. Resuming a local run preserves its original corpus declaration and run ID.
 
 ```bash
 # Local training & resume (input.json must match canonical spec + manifest)
-seedctl training run --local --spec training.json --data-root data --device mps --output output/my-training
-seedctl training run --local --resume --spec training.json --data-root data --device mps --output output/my-training
+seedctl training local --spec training.json --data-root data --device mps --output output/my-training
+seedctl training local --resume --spec training.json --data-root data --device mps --output output/my-training
 
 # Managed training (requires Experiment records API key)
 seedctl training workers
-seedctl training run --spec managed-training.json --worker mac-studio
+seedctl training start --spec managed-training.json --worker mac-studio
 seedctl training list --model seed-detector
 seedctl training get <run-id>
 seedctl training pause|resume|cancel <run-id> --model <model-id> --attempt <n>
@@ -98,4 +88,4 @@ seedctl models pack --weights last.pt --metadata bundle-meta.json --output outpu
 seedctl training import --model seed-detector --version <version-id> --epochs results.csv
 ```
 
-Local exports are immutable (`layout_version` verified; legacy unversioned exports auto-migrate atomically into `dataset/layout-2/`). Packaging/import verify weights on CPU; upload reservations expire after 24 h; identical imports are idempotent. See [Agent API](agent-api.md#training-and-model-delivery) for HTTP/MCP delivery.
+The YOLO export directory directly contains `dataset.yaml`, `manifest.json`, images and labels. Packaging/import verify weights on CPU; upload reservations expire after 24 h; identical imports are idempotent. See [Agent API](agent-api.md#training-and-model-delivery) for HTTP/MCP delivery.

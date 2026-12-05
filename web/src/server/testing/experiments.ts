@@ -26,7 +26,7 @@ import { experimentRecordsDetail } from "../queries/experiment-records-detail";
 import { type UnitView, unitDetail } from "../queries/unit-detail";
 import { countedImageResult, imageDigest, storeTexts } from "./images";
 import { seedDetectionResult } from "./inference";
-import { baselineVersion, trainedVersion } from "./models";
+import { seedVersion, trainedVersion } from "./models";
 import { ultralyticsWorker as worker } from "./workers";
 
 interface ObservedExperiment {
@@ -99,7 +99,7 @@ export async function observeImages(
   contents: string[],
   version?: ModelVersion,
 ): Promise<ObservedImages> {
-  const selectedVersion = version ?? (await baselineVersion());
+  const selectedVersion = version ?? (await seedVersion());
   const observed = await observeImagesForModel(
     experimentName,
     contents,

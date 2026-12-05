@@ -47,7 +47,7 @@ test("HTTP uploads and MCP registration share a candidate without creating train
     ["seed"],
     "external-snapshot",
   );
-  bundle.provenance.dataset.snapshotId = null;
+  bundle.provenance.corpus.snapshotId = null;
   const prepared = await serveAgentOperationCall(
     "prepare-model-upload",
     new Request("http://workbench/api/agent/prepare-model-upload", {

@@ -14,11 +14,7 @@ import {
   type TrainingRun,
   trainingRunId,
 } from "../../domain/training/schema";
-import {
-  type AttemptOwner,
-  canTrain,
-  type WorkerIdentity,
-} from "../../domain/workers/schema";
+import type { AttemptOwner, WorkerIdentity } from "../../domain/workers/schema";
 import { lockCorpus, resolveTags } from "../corpus/public";
 import {
   type Executor,
@@ -42,7 +38,7 @@ import {
   toTrainingRun,
 } from "./records";
 import { ownershipConflict, requireTrainingRun } from "./runs-access";
-import { createDatasetSnapshot } from "./snapshots";
+import { createTrainingSnapshot } from "./snapshots";
 import { sentToWorker, validateTrainingTarget } from "./targets";
 
 const MESSAGE_LIMIT = 2000;
@@ -242,7 +238,7 @@ export async function createTrainingRun(
     }
     const at = await operationTime(db);
     const tags = await resolveTags(modelId, tagIds ?? [], db);
-    const snapshot = await createDatasetSnapshot(
+    const snapshot = await createTrainingSnapshot(
       model,
       tags.map((tag) => tag.id),
       at,
@@ -254,11 +250,13 @@ export async function createTrainingRun(
       .join(", ");
     const runId = trainingRunId(randomUUID());
     await db.insert(trainingRecords).values({
+      kind: "managed",
+      trainMembershipKnown: true,
       id: runId,
       modelId: snapshot.modelId,
       createdAt: at,
       recipe,
-      datasetSnapshotId: snapshot.id,
+      snapshotId: snapshot.id,
     });
     const row = single(
       await db
@@ -267,7 +265,6 @@ export async function createTrainingRun(
           id: runId,
           scopeLabel,
           modelId: snapshot.modelId,
-          datasetSnapshotId: snapshot.id,
           attempt: 0,
           targetWorkerId,
           senderId: user,
@@ -276,7 +273,12 @@ export async function createTrainingRun(
         .returning(),
       "training_jobs",
     );
-    return toTrainingRun({ ...row, createdAt: at, recipe });
+    return toTrainingRun({
+      ...row,
+      snapshotId: snapshot.id,
+      createdAt: at,
+      recipe,
+    });
   });
 }
 
@@ -286,9 +288,8 @@ export async function claimTrainingRun(
   suppliedAt?: Date,
 ): Promise<TrainingRun | null> {
   return transaction(async (db) => {
-    const worker = await lockWorkerSession(owner, db);
+    await lockWorkerSession(owner, db);
     const at = await operationTime(db, suppliedAt);
-    if (!canTrain(worker)) return null;
     const [inference] = await db
       .select({ attempt: inferenceAttempts.attempt })
       .from(inferenceAttempts)
@@ -358,6 +359,7 @@ export async function claimTrainingRun(
     );
     return toTrainingRun({
       ...row,
+      snapshotId: candidate.snapshotId,
       createdAt: candidate.createdAt,
       recipe: candidate.recipe,
     });

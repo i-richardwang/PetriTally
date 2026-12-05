@@ -1,9 +1,6 @@
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 
-import {
-  SEED_DETECTOR,
-  SEED_DETECTOR_BASELINE,
-} from "../../domain/models/builtins";
+import { SEED_DETECTOR } from "../../domain/models/builtins";
 import { chosenClasses, classesAmong } from "../../domain/models/classes";
 import {
   ModelNameTakenError,
@@ -38,7 +35,6 @@ import { heldBy, modelRecords } from "./records";
 
 export function toModel(row: typeof models.$inferSelect): Model {
   return modelSchema.parse({
-    schemaVersion: 1,
     id: row.id,
     name: row.name,
     classes: row.classes,
@@ -52,7 +48,6 @@ export function toModelVersion(
   row: typeof modelVersions.$inferSelect,
 ): ModelVersion {
   return modelVersionSchema.parse({
-    schemaVersion: 1,
     id: row.id,
     modelId: row.modelId,
     classes: row.classes,
@@ -142,8 +137,6 @@ export async function createModel(
   db?: Executor,
 ): Promise<Model> {
   const model = modelSchema.parse({
-    schemaVersion: 1,
-
     ...request,
     countedClasses: chosenClasses(
       request.classes,
@@ -186,6 +179,10 @@ export async function setModelSettings(
 // Lock the model row before counting references so concurrent inserts cannot race deletion.
 export async function deleteModel(ref: ModelRef, db?: Executor): Promise<void> {
   await inTransaction(db, async (db) => {
+    if (ref.model === SEED_DETECTOR.id)
+      throw new ModelUsageConflictError(
+        "The built-in seed detector is required",
+      );
     const [taken] = await db
       .select({ id: models.id })
       .from(models)
@@ -205,7 +202,11 @@ export async function deleteModel(ref: ModelRef, db?: Executor): Promise<void> {
 export async function registerModelVersion(
   version: ModelVersion,
   db: Executor,
-  delivery?: { weightsKey: string; selectedEpoch: number | null },
+  delivery: {
+    weightsKey: string;
+    selectedEpoch: number | null;
+    trainingRecordId: string;
+  },
 ): Promise<ModelVersion> {
   const model = await requireModel(version.modelId, db);
   if (!classesAmong(version.classes, model.classes)) {
@@ -221,9 +222,9 @@ export async function registerModelVersion(
       classes: [...version.classes],
       createdAt: new Date(version.createdAt),
       ...delivery,
-      trainingRecordId:
+      trainingAttempt:
         version.source.kind === "training_run"
-          ? version.source.trainingRunId
+          ? version.source.trainingAttempt
           : null,
       source: version.source,
       artifact: version.artifact,
@@ -257,7 +258,7 @@ export async function setCurrentVersion(
 ): Promise<ModelVersion> {
   return transaction(async (db) => {
     const version = await readModelVersion(ref.version, db);
-    if (!version || version.modelId !== ref.model) {
+    if (!version?.artifact || version.modelId !== ref.model) {
       throw new ModelVersionNotFoundError(
         `${ref.model} has no version ${ref.version}`,
       );
@@ -279,13 +280,6 @@ export async function listModels(db?: Executor): Promise<Model[]> {
 /** Registers builtin models on startup without overriding an existing current version selection. */
 export async function installBuiltinModels(db: Executor): Promise<void> {
   await registerModel(SEED_DETECTOR, db);
-  await registerModelVersion(SEED_DETECTOR_BASELINE, db);
-  await db
-    .update(models)
-    .set({ currentVersionId: SEED_DETECTOR_BASELINE.id })
-    .where(
-      and(eq(models.id, SEED_DETECTOR.id), isNull(models.currentVersionId)),
-    );
 }
 
 function modelColumns(model: Model) {

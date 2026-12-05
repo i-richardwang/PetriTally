@@ -157,7 +157,7 @@ async function freezeDefinition(request: StartAnnotationRun, db: Executor) {
     scope: request.scope,
     config: {
       classes: model.classes,
-      rules: instructions,
+      instructions: instructions,
       area: model.area,
       ...region,
     },

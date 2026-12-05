@@ -66,4 +66,6 @@ Use `list-model-tags`, `create-model-tag`, `rename-model-tag` and `delete-model-
 
 Training and model operations execute under the authenticated account (`list-training-workers` returns shared Workers + caller's personal Workers; targeting another user's personal Worker returns `conflict`). `import-training-record` accepts up to 300 epoch observations per batch and rejects conflicting duplicate metrics.
 
-A bundle declares training membership in `provenance.dataset`. The benchmark uses `trainDigests` and any `snapshotId` that matches a local snapshot of the same model. See [`seedctl`](seedctl.md#training-and-model-delivery) for recipes and local delivery.
+`list-training-runs` and `get-training-run` return a `kind` of `managed` or `offline`. Managed runs include execution state and a snapshot ID. Offline records include their declared external corpus. The detail response includes measured epochs and output versions.
+
+A bundle declares training membership in `provenance.corpus`. The benchmark uses `trainDigests` and any `snapshotId` that matches a local snapshot of the same model. See [`seedctl`](seedctl.md#training-and-model-delivery) for recipes and local delivery.

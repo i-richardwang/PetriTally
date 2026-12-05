@@ -193,7 +193,7 @@
       ],
       "additionalProperties": false
     },
-    "dataset": {
+    "corpus": {
       "type": "object",
       "properties": {
         "trainDigests": {
@@ -246,7 +246,7 @@
   },
   "required": [
     "recipe",
-    "dataset",
+    "corpus",
     "runId"
   ],
   "additionalProperties": false
