@@ -10,6 +10,7 @@ import {
   listAnnotationRevisions,
   pendingImageDigests,
   restoreAnnotationRevision,
+  revisionAt,
   storeAnnotation,
 } from "../server/annotations/public";
 import { readUnclearImages } from "../server/images/public";
@@ -80,6 +81,13 @@ export const getAnnotationHistory = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     await requireAccount();
     return snapshot((db) => listAnnotationRevisions(data, db));
+  });
+
+export const getAnnotationRevision = createServerFn({ method: "GET" })
+  .validator(revisionRequest)
+  .handler(async ({ data }) => {
+    await requireAccount();
+    return snapshot((db) => revisionAt(data, data.revisionId, db));
   });
 
 export const restoreAnnotation = createServerFn({ method: "POST" })

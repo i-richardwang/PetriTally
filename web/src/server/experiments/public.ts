@@ -13,6 +13,11 @@ export {
   updateTreatment,
   updateUnit,
 } from "./design";
+export {
+  archiveExperiment,
+  setExperimentVersionPin,
+  unarchiveExperiment,
+} from "./lifecycle";
 export { recordManualReadings } from "./manual-readings";
 export {
   assignObservationImages,

@@ -6,9 +6,13 @@ import { type ReactNode, useState } from "react";
 import { SignedInUser } from "../features/account/SignedInUser";
 import { getExperimentNames } from "../functions/experiments";
 import { getSession } from "../functions/session";
+import { getWorkbenchStatus } from "../functions/workers";
 import { m } from "../paraglide/messages";
 import { errorMessage } from "../ui/errors";
-import { useRefreshOnReturn } from "../ui/hooks/useRouteRefresh";
+import {
+  useRefreshOnChange,
+  useRefreshOnReturn,
+} from "../ui/hooks/useRouteRefresh";
 import { Alert } from "../ui/kit/Alert";
 import { Button } from "../ui/kit/Button";
 import { RouteNotice } from "../ui/RouteNotice";
@@ -35,11 +39,12 @@ export const Route = createFileRoute("/_workbench")({
     inspectorCollapsed: readCollapsed(INSPECTOR_COOKIE),
   }),
   loader: async () => {
-    const [{ user }, experiments] = await Promise.all([
+    const [{ user }, experiments, status] = await Promise.all([
       getSession(),
       getExperimentNames(),
+      getWorkbenchStatus(),
     ]);
-    return { user, experiments };
+    return { user, experiments, status };
   },
   component: WorkbenchLayout,
   notFoundComponent: WorkbenchNotFound,
@@ -88,10 +93,17 @@ function WorkbenchShell({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(navCollapsed);
   const [inspectorFolded, setInspectorFolded] = useState(inspectorCollapsed);
   useRefreshOnReturn();
+  useRefreshOnChange(
+    async () => JSON.stringify(await getWorkbenchStatus()),
+    JSON.stringify(workbench?.status),
+    30_000,
+    !!workbench,
+  );
   if (!workbench) return children;
   const { user, experiments } = workbench;
   return (
     <Shell
+      status={workbench.status}
       user={user}
       account={<SignedInUser user={user} />}
       experiments={experiments}

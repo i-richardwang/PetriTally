@@ -27,7 +27,8 @@ See [Backend architecture](backend-architecture.md) for server rules.
 - `ImageWorkbench` keeps one `ImageViewport` mounted across edits, saves, and conflicts (preserving layers, zoom, pan, and preview-to-full layering).
 - Edit lock is module-global: starts locked on page load and persists across image switches until reload.
 - Drafts track the loaded base revision (`null` if unreviewed). Unedited drafts track live refreshes; once edited, saves send the base revision so external edits fail with a conflict without closing the draft.
-- Confirming an image (`Enter`) saves full coverage and settles pending whole-image AI scan proposals; `Mod+S` saves a partial draft only (or preserves full coverage on already-verified images).
+- Enter or Mod+S confirms an unverified image. Save draft preserves partial coverage. Whole-image confirmation submits the edited scan candidate with its observed revision and operation IDs.
+- Experiment reads and inference demand resolve the pinned version first, then the model default. Archive and model changes serialize with observation creation on the experiment row.
 
 ## Python boundaries and execution identity
 

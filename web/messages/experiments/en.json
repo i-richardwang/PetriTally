@@ -49,6 +49,36 @@
   "culture_event_removed": "{event} removed",
   "culture_event_units_changed": "The units changed after they were chosen. The table now shows them as they are; choose them again.",
   "dataset_add_menu": "Add to dataset…",
+  "exp_active": "Ongoing",
+  "exp_archive": "Archive experiment",
+  "exp_archived": "Archived",
+  "exp_archived_empty": "No archived experiments",
+  "exp_archived_toast": "Experiment archived and version pinned",
+  "exp_follow": "Follow model default",
+  "exp_follow_version": "Following default ({version})",
+  "exp_linked": "Linked experiments",
+  "exp_lock": "Pin a version",
+  "exp_no_version": "No active version",
+  "exp_none_linked": "No linked experiments",
+  "exp_pinned_version": "Pinned ({version})",
+  "exp_reopen": "Reopen experiment",
+  "exp_reopened_toast": "Experiment reopened",
+  "exp_review_pending": [
+    {
+      "declarations": [
+        "input count",
+        "local formattedCount = count: number",
+        "local countPlural = count: plural"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{formattedCount} photo has pending AI suggestions",
+        "countPlural=other": "{formattedCount} photos have pending AI suggestions"
+      }
+    }
+  ],
+  "exp_version_column": "Model version",
+  "exp_version_settings": "Version settings…",
   "experiment_cell_excluded_event": "{event}: excluded from analysis at this observation",
   "experiment_cell_excluded_unclear": "The photo is unclear, so this observation is out of the analysis",
   "experiment_cell_manual": "Entered by hand",
@@ -131,6 +161,7 @@
   "experiments_no_matches": "No experiments match",
   "experiments_no_matches_description": "Try another name, material or medium.",
   "experiments_search": "Search experiments",
+  "history_review_action": "Review photos",
   "manual_readings_column_photograph": "From photo",
   "manual_readings_description": "A count entered here stands for the unit on this day, over whatever its photo reads. Leave a unit empty to keep no count for it.",
   "manual_readings_field": "{unit}: {class}",
@@ -155,7 +186,7 @@
   "observation_menu_delete": "Delete empty observation…",
   "observation_menu_edit": "Edit observation…",
   "observation_menu_manual_readings": "Enter counts…",
-  "observation_model_label": "Model",
+  "observation_model_label": "Recognition model",
   "observation_not_deleted": "Observation not deleted",
   "observation_not_loaded": "Observation not loaded",
   "observation_not_recorded": "Observation not recorded",
@@ -286,7 +317,6 @@
   "unit_baseline_description": "Rate = the day's count ÷ the unit's count on the observation chosen, over the classes the first observation counts. Where the first observation gives no usable count, choose a later one that still shows every individual.",
   "unit_baseline_first": "{day} (first observation)",
   "unit_baseline_gap_event": "out of the analysis",
-  "unit_baseline_gap_model": "another model",
   "unit_baseline_gap_on": "{day}: {gap}",
   "unit_baseline_gap_unclear": "unclear photo",
   "unit_baseline_gap_unread": "no count",

@@ -44,6 +44,7 @@
   "photo_batches_empty": "还没有批次",
   "photo_batches_empty_description": "先把一次拍摄的照片作为一个批次传上来，之后再在实验里对应到试验单元。",
   "photo_batches_table": "照片批次",
+  "photo_inbox": "待归档照片",
   "photos_description": "你已上传、尚未对应到试验单元的照片，按批次存放，只有你能看到。",
   "photos_label": "照片"
 }

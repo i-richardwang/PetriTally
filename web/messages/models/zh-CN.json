@@ -5,6 +5,7 @@
   "builtin_class_germinated": "已萌发",
   "builtin_class_ungerminated": "未萌发",
   "builtin_model_seed_detector": "种子萌发",
+  "model_active_experiments": "进行中实验",
   "model_annotation_label": "标注说明",
   "model_annotation_placeholder": "描述每个类别下 AI 应圈出的个体，以及应排除的内容。",
   "model_area_dish_description": "自动识别每张照片中的培养皿，AI 标注、训练和识别都只处理培养皿及其边缘；识别不到培养皿的照片按整图处理。",
@@ -23,6 +24,7 @@
   "model_not_deleted": "模型未删除",
   "model_open": "打开模型",
   "model_open_training_dataset": "打开数据集以训练",
+  "model_pending_images": "待审 AI 建议 · {count}",
   "model_settings_not_saved": "设置未保存",
   "model_settings_title": "{name}的设置",
   "model_versions": "版本",
@@ -38,7 +40,7 @@
   "version_dialog_column_candidate": "本版本",
   "version_dialog_column_current": "当前 {version}",
   "version_dialog_confirm": "设为当前版本",
-  "version_dialog_effect": "设为当前版本后，使用这个模型的观测日照片会按它重新计数；已确认和 AI 建议的计数保持不变。随时可以换回其他版本，换回后立即恢复该版本的计数，不需要重新读取。",
+  "version_dialog_effect": "已确认标注和手工计数继续生效。已有的版本检测结果会直接复用。",
   "version_dialog_failed": [
     {
       "declarations": [
@@ -106,6 +108,9 @@
   "version_dialog_total_error": "合计误差（每张）",
   "version_dialog_unfound_classes": "这个版本不识别{classes}，它读出的计数里这些类别为 0。",
   "version_dialog_waiting": "读图完成后这里会显示对比结果，需要有在线的计算节点。",
+  "version_impact_follow": "跟随新默认版本的实验：{count} 个",
+  "version_impact_photos": "{name} · {count} 张尚未确认的照片",
+  "version_impact_pinned": "继续使用锁定版本的实验：{count} 个",
   "version_imported_provenance": "外部训练：{description}",
   "version_not_made_current": "版本未设为当前版本",
   "version_source_builtin": "内置",

@@ -8,6 +8,16 @@
   --ui-alert-border: color-mix(in srgb, var(--color-error) 14%, transparent);
 }
 
+.ui-alert-tone-info {
+  --ui-alert-accent: var(--color-info);
+  --ui-alert-background: color-mix(
+    in srgb,
+    var(--color-info) 5%,
+    var(--color-container)
+  );
+  --ui-alert-border: color-mix(in srgb, var(--color-info) 14%, transparent);
+}
+
 .ui-alert-tone-warning {
   --ui-alert-accent: var(--color-warning);
   --ui-alert-background: color-mix(

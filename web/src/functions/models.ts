@@ -15,6 +15,7 @@ import {
 import {
   listModelOverviews,
   modelDetail,
+  modelOptions,
   versionComparisonDetail,
 } from "../server/queries/public";
 
@@ -47,3 +48,6 @@ export const removeModel = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     await deleteModel(data);
   });
+export const getModelOptions = createServerFn({ method: "GET" }).handler(() =>
+  modelOptions(),
+);

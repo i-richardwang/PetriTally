@@ -59,10 +59,10 @@ export async function recordManualReadings(
     readings: entries,
   } = value;
   return inTransaction(db, async (db) => {
-    await lockExperiment(experimentId, db);
+    const experiment = await lockExperiment(experimentId, db);
     const observations = await listObservations(experimentId, db);
     const observation = requireObservation(observations, observationId);
-    const model = await requireModel(observation.modelId, db);
+    const model = await requireModel(experiment.modelId, db);
     const units = await requireUnits(
       experimentId,
       entries.map((entry) => entry.unit),

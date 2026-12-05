@@ -15,7 +15,6 @@ import {
   assignImages,
   createExperiment,
   INOCULATED,
-  reading,
   unitsOf,
 } from "../testing/experiments";
 import { countedImageResult, imageDigest, storeTexts } from "../testing/images";
@@ -36,6 +35,7 @@ import { createObservation } from "./observations";
 test("image assignment rejects duplicate units and reused images", async () => {
   const version = await trainedVersion("exp-assignment");
   const experiment = await createExperiment({
+    modelId: version.modelId,
     name: "Image assignment",
     inoculatedOn: INOCULATED,
     treatments: [{ name: "A", replicates: 2 }],
@@ -45,13 +45,11 @@ test("image assignment rejects duplicate units and reused images", async () => {
     experiment: experiment.id,
     observedOn: "2026-08-08",
     note: "",
-    ...reading(version),
   });
   const day14 = await createObservation({
     experiment: experiment.id,
     observedOn: "2026-08-15",
     note: "",
-    ...reading(version),
   });
   const [first, other] = await storeTexts(["f-a1", "f-a2"]);
 
@@ -150,6 +148,7 @@ test("image assignment rejects duplicate units and reused images", async () => {
 test("a filled cell can be given a different image", async () => {
   const version = await trainedVersion("exp-replace");
   const experiment = await createExperiment({
+    modelId: version.modelId,
     name: "Replace image",
     inoculatedOn: INOCULATED,
     treatments: [{ name: "A", replicates: 2 }],
@@ -159,7 +158,6 @@ test("a filled cell can be given a different image", async () => {
     experiment: experiment.id,
     observedOn: "2026-08-08",
     note: "",
-    ...reading(version),
   });
   const [first, other, third] = await storeTexts(["r-a1", "r-a2", "r-a3"]);
 
@@ -239,6 +237,7 @@ test("a filled cell can be given a different image", async () => {
 test("an assignment can be unassigned and the image given to another unit", async () => {
   const version = await trainedVersion("exp-unassign");
   const experiment = await createExperiment({
+    modelId: version.modelId,
     name: "Refile",
     inoculatedOn: INOCULATED,
     treatments: [{ name: "A", replicates: 2 }],
@@ -248,7 +247,6 @@ test("an assignment can be unassigned and the image given to another unit", asyn
     experiment: experiment.id,
     observedOn: "2026-08-08",
     note: "",
-    ...reading(version),
   });
   const [first, other] = await storeTexts(["w-a1", "w-a2"]);
   await assignObservationImages({
@@ -317,6 +315,7 @@ test("an assignment can be unassigned and the image given to another unit", asyn
 test("analyzes images for the observation's model and exposes tallies", async () => {
   const version = await trainedVersion("exp-metrics");
   const experiment = await createExperiment({
+    modelId: version.modelId,
     name: "Metrics",
     inoculatedOn: INOCULATED,
     treatments: [{ name: "D", replicates: 2 }],
@@ -326,7 +325,6 @@ test("analyzes images for the observation's model and exposes tallies", async ()
     experiment: experiment.id,
     observedOn: "2026-08-08",
     note: "",
-    ...reading(version),
   });
   await assignImages(experiment.id, day7.id, units, {
     "D-1": "c-d1",
@@ -400,6 +398,7 @@ test("analyzes images for the observation's model and exposes tallies", async ()
 test("an observation day is recorded with its photographs, or not at all", async () => {
   const version = await trainedVersion("exp-record");
   const experiment = await createExperiment({
+    modelId: version.modelId,
     name: "Record",
     inoculatedOn: INOCULATED,
     treatments: [{ name: "A", replicates: 2 }],
@@ -411,7 +410,6 @@ test("an observation day is recorded with its photographs, or not at all", async
     experiment: experiment.id,
     observedOn: "2026-08-07",
     note: "",
-    ...reading(version),
     images: [
       { unit: units.get("A-1")!, digest: first!, filename: "A-1.jpg" },
       { unit: units.get("A-2")!, digest: second!, filename: "A-2.jpg" },
@@ -430,7 +428,6 @@ test("an observation day is recorded with its photographs, or not at all", async
       experiment: experiment.id,
       observedOn: "2026-08-14",
       note: "",
-      ...reading(version),
       images: [
         { unit: units.get("A-1")!, digest: first!, filename: "A-1.jpg" },
       ],

@@ -1,5 +1,22 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
+  "compute_offline": "No workers online",
+  "compute_offline_training": "Offline · {training} training",
+  "compute_online": [
+    {
+      "declarations": [
+        "input online",
+        "local formattedOnline = online: number",
+        "local onlinePlural = online: plural"
+      ],
+      "selectors": ["onlinePlural"],
+      "match": {
+        "onlinePlural=one": "{formattedOnline} worker online",
+        "onlinePlural=other": "{formattedOnline} workers online"
+      }
+    }
+  ],
+  "compute_status": "{online} online · {training} training",
   "worker_activity_idle": "Idle",
   "worker_activity_inference": "Detecting {image}",
   "worker_activity_inference_unnamed": "Detecting an image",

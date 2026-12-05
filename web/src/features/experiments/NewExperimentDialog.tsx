@@ -14,10 +14,12 @@ import {
   submittedDesign,
 } from "./DesignField";
 import { ExperimentFields, readExperimentFields } from "./ExperimentFields";
+import { ModelField, type ModelOption } from "./ModelField";
 
 const FORM_ID = "new-experiment";
 
 interface NewExperimentDialogProps {
+  models: ModelOption[];
   open: boolean;
   onClose: () => void;
 }
@@ -33,6 +35,7 @@ export function NewExperimentDialog(props: NewExperimentDialogProps) {
 }
 
 function NewExperimentSession({
+  models,
   open,
   onClose,
   afterClose,
@@ -42,6 +45,13 @@ function NewExperimentSession({
   const [inoculatedOn, setInoculatedOn] = useState(today);
   const [countsUnclear, setCountsUnclear] = useState(false);
   const [design, setDesign] = useState<DesignRow[]>(initialDesign);
+  const [modelId, setModelId] = useState(
+    () =>
+      models.find((model) => model.id === "seed-detector")?.id ??
+      models.find((model) => model.currentVersionId)?.id ??
+      models[0]?.id ??
+      "",
+  );
   const treatments = submittedDesign(design);
 
   return (
@@ -53,14 +63,14 @@ function NewExperimentSession({
       okText={m.experiment_start()}
       formId={FORM_ID}
       busy={action.busy}
-      okDisabled={treatments.length === 0}
+      okDisabled={!modelId || treatments.length === 0}
       width="wide"
     >
       <Form
         id={FORM_ID}
         onSubmit={(event) => {
           event.preventDefault();
-          if (treatments.length === 0) return;
+          if (!modelId || treatments.length === 0) return;
           const form = new FormData(event.currentTarget);
           void action.run(
             () =>
@@ -70,6 +80,7 @@ function NewExperimentSession({
                   inoculatedOn,
                   countsUnclear,
                   treatments,
+                  modelId,
                 },
               }),
             m.experiment_not_started(),
@@ -92,6 +103,12 @@ function NewExperimentSession({
           onInoculatedOnChange={setInoculatedOn}
           countsUnclear={countsUnclear}
           onCountsUnclearChange={setCountsUnclear}
+        />
+        <ModelField
+          models={models}
+          value={modelId}
+          onChange={setModelId}
+          disabled={action.busy}
         />
         <DesignField
           disabled={action.busy}

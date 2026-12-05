@@ -23,6 +23,7 @@ import {
   experimentRequestSchema,
   experimentSchema,
   experimentUpdateSchema,
+  experimentVersionPinSchema,
   manualReadingSchema,
   manualReadingsRequestSchema,
   observationImageAssignmentResultSchema,
@@ -50,6 +51,7 @@ import {
 import {
   addReplicates,
   addTreatment,
+  archiveExperiment,
   assignObservationImages,
   createExperiment,
   deleteCultureEvent,
@@ -62,7 +64,9 @@ import {
   recordManualReadings,
   recordObservation,
   retryObservationImageAnalysis,
+  setExperimentVersionPin,
   setUnitBaselines,
+  unarchiveExperiment,
   unassignObservationImage,
   updateExperiment,
   updateObservation,
@@ -79,6 +83,35 @@ import {
 import { command, query } from "./definition";
 
 export const experimentOperations = [
+  command({
+    transaction: "operation",
+    name: "set-experiment-version-pin",
+    description:
+      "Pin a version of the experiment model or pass null to follow its default.",
+    destructive: true,
+    input: experimentVersionPinSchema,
+    output: experimentSchema,
+    handler: (input, db) => setExperimentVersionPin(input, db),
+  }),
+  command({
+    transaction: "operation",
+    name: "unarchive-experiment",
+    description: "Reopen an experiment, retaining its version binding.",
+    destructive: true,
+    input: experimentRefSchema,
+    output: experimentSchema,
+    handler: (input, db) => unarchiveExperiment(input, db),
+  }),
+  command({
+    transaction: "operation",
+    name: "archive-experiment",
+    description:
+      "Archive an experiment and pin its effective version when available.",
+    destructive: true,
+    input: experimentRefSchema,
+    output: experimentSchema,
+    handler: (input, db) => archiveExperiment(input, db),
+  }),
   query({
     name: "list-experiments",
     description:
@@ -241,7 +274,7 @@ export const experimentOperations = [
     transaction: "operation",
     name: "create-observation",
     description:
-      "Create an observation for a date and model, optionally assigning uploaded photos atomically. `countedClasses` defaults to the model's default counted classes.",
+      "Create an observation for a date, optionally assigning uploaded photos atomically. `countedClasses` defaults to the model's default counted classes.",
     destructive: false,
     input: observationRecordSchema,
     output: experimentObservationSchema,
@@ -251,7 +284,7 @@ export const experimentOperations = [
     transaction: "operation",
     name: "update-observation",
     description:
-      "Update an observation's date, note, model, or `countedClasses`. Changing the model re-queues inference; changing `countedClasses` recounts existing tallies only.",
+      "Update an observation's date, note, or `countedClasses`. Changing `countedClasses` recounts existing tallies only.",
     destructive: true,
     input: observationUpdateSchema,
     output: experimentObservationSchema,

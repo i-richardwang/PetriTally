@@ -19,7 +19,6 @@ import {
   assignImages,
   createExperiment,
   INOCULATED,
-  reading,
   unitsOf,
 } from "../testing/experiments";
 import { imageDigest, storeTexts } from "../testing/images";
@@ -153,6 +152,7 @@ describe("photo batches", () => {
     const other = await account();
     const version = await trainedVersion("photo-batch-placing");
     const experiment = await createExperiment({
+      modelId: version.modelId,
       name: "Photo batch placing",
       inoculatedOn: INOCULATED,
       treatments: [{ name: "A", replicates: 2 }],
@@ -162,7 +162,6 @@ describe("photo batches", () => {
       experiment: experiment.id,
       observedOn: "2026-08-08",
       note: "",
-      ...reading(version),
     });
     const partly = await batchOf(owner, "Partly placed", [
       "batch-placed-1",
@@ -203,6 +202,7 @@ describe("photo batches", () => {
     const [first, second] = await Promise.all(
       ["Photo batch held 1", "Photo batch held 2"].map(async (name) => {
         const experiment = await createExperiment({
+          modelId: version.modelId,
           name,
           inoculatedOn: INOCULATED,
           treatments: [{ name: "A", replicates: 1 }],
@@ -211,7 +211,6 @@ describe("photo batches", () => {
           experiment: experiment.id,
           observedOn: "2026-08-08",
           note: "",
-          ...reading(version),
         });
         return { experiment, day, units: await unitsOf(experiment.id) };
       }),
@@ -235,6 +234,7 @@ describe("photo batches", () => {
       const owner = await account();
       const version = await trainedVersion("photo-batch-contended");
       const experiment = await createExperiment({
+        modelId: version.modelId,
         name: "Photo batch contended",
         inoculatedOn: INOCULATED,
         treatments: [{ name: "A", replicates: 1 }],
@@ -244,7 +244,6 @@ describe("photo batches", () => {
         experiment: experiment.id,
         observedOn: "2026-08-08",
         note: "",
-        ...reading(version),
       });
       const { batch } = await batchOf(owner, "Contended", ["batch-last"]);
       const [arriving] = await storeTexts(["batch-arriving"]);

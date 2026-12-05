@@ -56,6 +56,7 @@ describe("agent execution", () => {
     const result = await executeAgentOperation(
       "create-experiment",
       {
+        modelId: "seed-detector",
         name: "",
       },
       account,
@@ -81,24 +82,15 @@ describe("agent execution", () => {
     const created = await executeAgentOperation(
       "create-experiment",
       {
-        name: `Orphan ${crypto.randomUUID()}`,
-        inoculatedOn: "2026-08-01",
-        treatments: [{ name: "T1", replicates: 1 }],
-      },
-      account,
-    );
-    if (!created.ok) throw new Error(created.message);
-    const observe = await executeAgentOperation(
-      "create-observation",
-      {
-        experiment: (created.output as { id: string }).id,
-        observedOn: "2026-08-01",
+        name: "Unknown binding",
         modelId: "nobody",
+        inoculatedOn: "2026-08-01",
+        treatments: [{ name: "A", replicates: 1 }],
       },
       account,
     );
-    expect(failure(observe).code).toBe("not_found");
-    expect(failure(observe).message).toContain("Unknown model");
+    expect(failure(created).code).toBe("not_found");
+    expect(failure(created).message).toContain("Unknown model");
   });
 
   test("defects are logged and sanitized, wherever they arose", async () => {
@@ -221,6 +213,7 @@ describe("agent execution", () => {
   test("a repeated command is refused by the record it would duplicate", async () => {
     const input = {
       name: `Twice ${crypto.randomUUID()}`,
+      modelId: "seed-detector",
       inoculatedOn: "2026-09-01",
       treatments: [{ name: "T1", replicates: 1 }],
     };

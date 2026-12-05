@@ -10,7 +10,6 @@
   "ai_adopt_confirm": "采纳并确认整图",
   "ai_close_focus": "退出聚焦",
   "ai_confirm_next": "确认本图并下一张",
-  "ai_confirm_scan": "确认全图扫描",
   "ai_continuous": "连续审阅",
   "ai_continuous_count": "连续审阅（{count} 张）",
   "ai_decision_failed": "未能保存 AI 建议的处理结果",
@@ -28,9 +27,11 @@
   "ai_pending_tooltip": "有 AI 建议待确认",
   "ai_previous_change": "上一处建议",
   "ai_proposed_boxes": "建议框数 {count}",
+  "ai_redraw_compare": "可直接编辑重标结果，按住 V 对照当前标注。",
   "ai_reject_change": "拒绝",
   "ai_reject_description": "拒绝这张图上所有待审的 AI 建议？",
   "ai_reject_image": "拒绝本图全部建议",
+  "ai_reject_redraw": "拒绝全图重标",
   "ai_reject_scan": "拒绝 AI 建议",
   "ai_reject_scan_description": "拒绝本次全图扫描的建议？",
   "ai_revert_done": "已撤回 {reverted} 张图像上的 AI 建议",
@@ -173,5 +174,8 @@
         "count=*": "{formattedCount} 张在验证子集"
       }
     }
-  ]
+  ],
+  "history_preview": "预览此版本",
+  "history_preview_banner": "正在预览历史版本 · 只读",
+  "history_preview_exit": "退出预览"
 }

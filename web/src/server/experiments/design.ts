@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, inArray, lt, ne, sql } from "drizzle-orm";
 
 import {
+  ExperimentModelConflictError,
   ExperimentNameTakenError,
   ExperimentRecordsConflictError,
   ObservationConflictError,
@@ -44,6 +45,7 @@ import {
   experimentTreatments,
   experimentUnits,
 } from "../infra/db/schema";
+import { requireModel } from "../models/public";
 import {
   atTreatment,
   atUnit,
@@ -70,6 +72,7 @@ export async function createExperiment(
 ): Promise<Experiment> {
   const { treatments, ...page } = value;
   return inTransaction(db, async (db) => {
+    await requireModel(page.modelId, db);
     const at = await operationTime(db);
     const row = single(
       await refuseTakenName(page.name, () =>
@@ -108,6 +111,20 @@ export async function updateExperiment(
   const { experiment: experimentId, ...page } = value;
   return inTransaction(db, async (db) => {
     const current = await lockExperiment(experimentId, db);
+    const changingModel =
+      page.modelId !== undefined && page.modelId !== current.modelId;
+    if (changingModel) {
+      if (
+        await db.$count(
+          experimentObservations,
+          eq(experimentObservations.experimentId, experimentId),
+        )
+      )
+        throw new ExperimentModelConflictError(
+          "An experiment with observations must retain its model",
+        );
+      await requireModel(page.modelId!, db);
+    }
     if (page.inoculatedOn !== current.inoculatedOn) {
       const [early] = await db
         .select({ observedOn: experimentObservations.observedOn })
@@ -129,7 +146,7 @@ export async function updateExperiment(
       await refuseTakenName(page.name, () =>
         db
           .update(experiments)
-          .set(page)
+          .set({ ...page, ...(changingModel && { pinnedVersionId: null }) })
           .where(eq(experiments.id, experimentId))
           .returning(),
       ),

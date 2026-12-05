@@ -48,6 +48,7 @@ export async function observeImagesForModel(
   const model = await readModel(modelId, await database());
   if (!model) throw new Error(`Unknown model: ${modelId}`);
   const experiment = await createExperimentRecord({
+    modelId,
     name: experimentName,
     plantMaterial: "",
     explantType: "",
@@ -71,7 +72,6 @@ export async function observeImagesForModel(
     experiment: experiment.id,
     observedOn: "2026-08-08",
     note: "",
-    modelId,
   });
   await assignObservationImages({
     experiment: experiment.id,
@@ -137,19 +137,16 @@ export async function listObservationImageRefs(experimentId: string) {
 export const INOCULATED = "2026-08-01";
 
 export async function createExperiment(
-  value: Omit<ExperimentRequestInput, "treatments"> &
-    Partial<Pick<ExperimentRequestInput, "treatments">>,
+  value: Omit<ExperimentRequestInput, "treatments" | "modelId"> &
+    Partial<Pick<ExperimentRequestInput, "treatments" | "modelId">>,
 ): Promise<Experiment> {
   return createExperimentRecord(
     experimentRequestSchema.parse({
+      modelId: "seed-detector",
       treatments: [{ name: "A", replicates: 1 }],
       ...value,
     }),
   );
-}
-
-export function reading(version: ModelVersion) {
-  return { modelId: version.modelId };
 }
 
 export async function unitsOf(
@@ -183,6 +180,7 @@ export async function observedTwice(name: string) {
     `observed-${name.toLowerCase().replaceAll(" ", "-")}`,
   );
   const experiment = await createExperiment({
+    modelId: version.modelId,
     name,
     inoculatedOn: INOCULATED,
     treatments: [
@@ -195,13 +193,11 @@ export async function observedTwice(name: string) {
     experiment: experiment.id,
     observedOn: "2026-08-08",
     note: "",
-    ...reading(version),
   });
   const second = await createObservation({
     experiment: experiment.id,
     observedOn: "2026-08-15",
     note: "",
-    ...reading(version),
   });
   await assignImages(experiment.id, first.id, units, {
     "A-1": `${name}-a1`,

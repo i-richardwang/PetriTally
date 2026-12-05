@@ -35,7 +35,6 @@ import {
   assignImages,
   createExperiment,
   INOCULATED,
-  reading,
   unitsOf,
 } from "../testing/experiments";
 import { imageDigest } from "../testing/images";
@@ -63,6 +62,7 @@ test("start on a fresh deployment with the builtin seed germination model", asyn
     SEED_DETECTOR_BASELINE_VERSION_ID,
   );
   const experiment = await createExperiment({
+    modelId: SEED_DETECTOR_MODEL_ID,
     name: "Day one",
     inoculatedOn: INOCULATED,
   });
@@ -71,9 +71,9 @@ test("start on a fresh deployment with the builtin seed germination model", asyn
     experiment: experiment.id,
     observedOn: INOCULATED,
     note: "",
-    modelId: SEED_DETECTOR_MODEL_ID,
   });
-  expect(observation.modelId).toBe(SEED_DETECTOR_MODEL_ID);
+  expect(experiment.modelId).toBe(SEED_DETECTOR_MODEL_ID);
+  expect(observation.countedClasses).toContain("germinated");
 });
 
 test("have server-owned identities and one name each", async () => {
@@ -354,6 +354,7 @@ test("several units can move to another treatment together", async () => {
 test("a treatment leaves with its units unless they have records", async () => {
   const version = await trainedVersion("exp-delete-treatment");
   const experiment = await createExperiment({
+    modelId: version.modelId,
     name: "Delete treatment",
     inoculatedOn: INOCULATED,
     treatments: [
@@ -367,7 +368,6 @@ test("a treatment leaves with its units unless they have records", async () => {
     experiment: experiment.id,
     observedOn: "2026-08-08",
     note: "",
-    ...reading(version),
   });
   await assignImages(
     experiment.id,
@@ -396,6 +396,7 @@ test("a treatment leaves with its units unless they have records", async () => {
 test("a unit keeps its images when its code is corrected", async () => {
   const version = await trainedVersion("exp-rename");
   const experiment = await createExperiment({
+    modelId: version.modelId,
     name: "Typo",
     inoculatedOn: INOCULATED,
     treatments: [{ name: "A", replicates: 2 }],
@@ -405,7 +406,6 @@ test("a unit keeps its images when its code is corrected", async () => {
     experiment: experiment.id,
     observedOn: "2026-08-08",
     note: "",
-    ...reading(version),
   });
   await assignImages(experiment.id, observation.id, units, {
     "A-1": "r-a1",
@@ -438,6 +438,7 @@ test("a unit keeps its images when its code is corrected", async () => {
 test("the notebook stays editable after an observation is added", async () => {
   const version = await trainedVersion("exp-notebook");
   const experiment = await createExperiment({
+    modelId: version.modelId,
     name: "Notebook",
     plantMaterial: "Arabidopsis",
     explantType: "Leaf discs",
@@ -450,7 +451,6 @@ test("the notebook stays editable after an observation is added", async () => {
     experiment: experiment.id,
     observedOn: "2026-08-08",
     note: "",
-    ...reading(version),
   });
 
   const added = await addTreatment({
@@ -532,6 +532,7 @@ test("the notebook stays editable after an observation is added", async () => {
 test("images keep their units, and experiments without them can be deleted", async () => {
   const version = await trainedVersion("exp-maint");
   const experiment = await createExperiment({
+    modelId: version.modelId,
     name: "Draft",
     inoculatedOn: INOCULATED,
     treatments: [{ name: "A", replicates: 2 }],
@@ -553,7 +554,6 @@ test("images keep their units, and experiments without them can be deleted", asy
     experiment: experiment.id,
     observedOn: "2026-08-08",
     note: "",
-    ...reading(version),
   });
   await assignImages(experiment.id, day7.id, units, {
     "A-1": "m-a1-1",
@@ -591,6 +591,7 @@ test("images keep their units, and experiments without them can be deleted", asy
 test("a unit takes its rates against the observation it names, until it names none", async () => {
   const version = await trainedVersion("exp-unit-baseline");
   const experiment = await createExperiment({
+    modelId: version.modelId,
     name: "Named baseline",
     inoculatedOn: INOCULATED,
     treatments: [{ name: "A", replicates: 2 }],
@@ -602,7 +603,6 @@ test("a unit takes its rates against the observation it names, until it names no
       experiment: experiment.id,
       observedOn,
       note: "",
-      ...reading(version),
       countedClasses,
     });
   const sown = await observe(INOCULATED, ["ungerminated", "germinated"]);

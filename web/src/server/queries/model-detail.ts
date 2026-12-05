@@ -3,7 +3,7 @@ import { desc, eq, sql } from "drizzle-orm";
 import type {
   ModelDetail,
   VersionComparison,
-  VersionComparisonDetail,
+  VersionComparisonImages,
   VersionOverview,
 } from "../../domain/models/read-model";
 import {
@@ -14,6 +14,9 @@ import { listDatasetOverviews } from "../datasets/public";
 import { type Executor, snapshot } from "../infra/db/client";
 import {
   datasetSnapshotImages,
+  experimentObservations,
+  experiments,
+  experimentUnits,
   models,
   modelVersions,
   trainingRecords,
@@ -26,6 +29,7 @@ import {
   toModelVersion,
 } from "../models/public";
 import { findVersionComparisons } from "./find-version-comparisons";
+import { experimentChildCount } from "./list-experiment-overviews";
 import { listTrainingRunOverviews } from "./list-training-run-overviews";
 
 export async function modelDetail(
@@ -38,15 +42,35 @@ export async function modelDetail(
       .where(eq(models.id, modelId));
     if (!row) return null;
     const entry = { model: toModel(row.model), records: toModelRecords(row) };
-    const [versions, datasets, runs, batches, queue] = await Promise.all([
-      listVersionOverviews(modelId, db),
-      listDatasetOverviews(modelId, db),
-      listTrainingRunOverviews({ modelId }, db),
-      countFrozenChangesets(modelId, db),
-      pendingImageDigests(modelId, db),
-    ]);
+    const [versions, datasets, runs, batches, queue, linked] =
+      await Promise.all([
+        listVersionOverviews(modelId, db),
+        listDatasetOverviews(modelId, db),
+        listTrainingRunOverviews({ modelId }, db),
+        countFrozenChangesets(modelId, db),
+        pendingImageDigests(modelId, db),
+        db
+          .select({
+            id: experiments.id,
+            name: experiments.name,
+            archivedAt: experiments.archivedAt,
+            pinnedVersionId: experiments.pinnedVersionId,
+            units: experimentChildCount(experimentUnits),
+            observations: experimentChildCount(experimentObservations),
+          })
+          .from(experiments)
+          .where(eq(experiments.modelId, modelId))
+          .orderBy(experiments.name),
+      ]);
     return {
       ...entry,
+      currentVersionId: row.model.currentVersionId,
+      pendingAiImages: queue.length,
+      activeExperimentsCount: linked.filter((e) => !e.archivedAt).length,
+      experiments: linked.map((e) => ({
+        ...e,
+        archivedAt: e.archivedAt?.toISOString() ?? null,
+      })),
       versions,
       datasets,
       runs,
@@ -93,7 +117,7 @@ async function listVersionOverviews(
 }
 
 function summary(
-  detail: VersionComparisonDetail | undefined,
+  detail: VersionComparisonImages | undefined,
 ): VersionComparison | null {
   if (!detail) return null;
   const { images: _images, ...comparison } = detail;

@@ -40,7 +40,7 @@ import {
   datasetImages,
   datasets,
   experimentObservationImages,
-  experimentObservations,
+  experiments,
   type images as imageAssets,
 } from "../infra/db/schema";
 import { requireModel } from "../models/public";
@@ -216,21 +216,12 @@ function observedImages(db: Executor) {
       observationImageId: experimentObservationImages.id,
       digest: experimentObservationImages.imageId,
       filename: experimentObservationImages.filename,
-      modelId: experimentObservations.modelId,
+      modelId: experiments.modelId,
     })
     .from(experimentObservationImages)
     .innerJoin(
-      experimentObservations,
-      and(
-        eq(
-          experimentObservations.experimentId,
-          experimentObservationImages.experimentId,
-        ),
-        eq(
-          experimentObservations.id,
-          experimentObservationImages.observationId,
-        ),
-      ),
+      experiments,
+      eq(experiments.id, experimentObservationImages.experimentId),
     )
     .$dynamic();
 }

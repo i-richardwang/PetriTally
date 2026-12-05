@@ -8,7 +8,6 @@ import {
   assignImages,
   createExperiment,
   INOCULATED,
-  reading,
   unitSeries,
   unitsOf,
 } from "../testing/experiments";
@@ -19,6 +18,7 @@ import { unitWorkbench } from "./unit-workbench";
 test("a unit page shows its newest image or the day asked, its place among the units, and whether it may go", async () => {
   const version = await trainedVersion("exp-observation-unit");
   const experiment = await createExperiment({
+    modelId: version.modelId,
     name: "Unit series",
     inoculatedOn: INOCULATED,
     treatments: [{ name: "S", replicates: 2 }],
@@ -28,13 +28,11 @@ test("a unit page shows its newest image or the day asked, its place among the u
     experiment: experiment.id,
     observedOn: "2026-08-08",
     note: "",
-    ...reading(version),
   });
   const day14 = await createObservation({
     experiment: experiment.id,
     observedOn: "2026-08-15",
     note: "",
-    ...reading(version),
   });
   await assignImages(experiment.id, day7.id, units, {
     "S-1": "s-d1-s1",
@@ -107,6 +105,7 @@ test("a unit page shows its newest image or the day asked, its place among the u
 test("the next unit to review is the first after this one, then around again", async () => {
   const version = await trainedVersion("exp-review-queue");
   const experiment = await createExperiment({
+    modelId: version.modelId,
     name: "Review queue",
     inoculatedOn: INOCULATED,
     treatments: [{ name: "Q", replicates: 4 }],
@@ -116,7 +115,6 @@ test("the next unit to review is the first after this one, then around again", a
     experiment: experiment.id,
     observedOn: "2026-08-08",
     note: "",
-    ...reading(version),
   });
   await assignImages(experiment.id, day.id, units, {
     "Q-1": "queue-q1",

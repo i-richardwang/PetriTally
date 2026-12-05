@@ -73,7 +73,7 @@ export async function findImages(
         : db
             .select({
               digest: experimentObservationImages.imageId,
-              modelId: experimentObservations.modelId,
+              modelId: experiments.modelId,
               filename: experimentObservationImages.filename,
               experiment: experiments.name,
               unit: experimentUnits.code,

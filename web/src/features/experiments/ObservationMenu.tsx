@@ -43,7 +43,7 @@ export function ObservationMenu({
   observations,
   treatments,
   treatment,
-  models,
+  model,
 }: {
   experiment: string;
   inoculatedOn: string;
@@ -51,18 +51,16 @@ export function ObservationMenu({
   observations: readonly ExperimentObservation[];
   treatments: readonly Treatment[];
   treatment: string | null;
-  models: readonly Model[];
+  model: Model;
 }) {
   const confirmDestructive = useConfirmDestructive();
   const [editing, setEditing] = useState(false);
   const day = useLoadedDialog<DayReads>();
   const ref = { experiment, observation: observation.id };
   const name = observationLabel(observation);
-  const question = observationQuestion(
-    observation,
-    models.find((model) => model.id === observation.modelId),
-    { nameModel: new Set(observations.map((item) => item.modelId)).size > 1 },
-  );
+  const question = observationQuestion(observation, model, {
+    nameModel: false,
+  });
   const addPhotos = () =>
     day.show("images", () => readPhotoPlacing(ref), m.observation_not_loaded());
   // Only offered when observation.available > 0, so treatments is non-empty.
@@ -75,7 +73,7 @@ export function ObservationMenu({
   const addToDataset = () =>
     day.show(
       "dataset",
-      () => getModelDatasets({ data: { model: observation.modelId } }),
+      () => getModelDatasets({ data: { model: model.id } }),
       m.observation_not_loaded(),
     );
 
@@ -171,7 +169,7 @@ export function ObservationMenu({
       <ObservationDialog
         experiment={experiment}
         inoculatedOn={inoculatedOn}
-        models={models}
+        model={model}
         observation={observation}
         observations={observations}
         open={editing}

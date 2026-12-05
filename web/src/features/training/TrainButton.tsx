@@ -1,9 +1,12 @@
+import { Link } from "@tanstack/react-router";
 import { Play } from "lucide-react";
 
 import type { DatasetTrainingReadiness } from "../../domain/datasets/read-model";
+import { identifierLabel } from "../../domain/identifiers/schema";
 import { MIN_SNAPSHOT_IMAGES } from "../../domain/training/schema";
 import { m } from "../../paraglide/messages";
 import { Button } from "../../ui/kit/Button";
+import { TextLink } from "../../ui/kit/TextLink";
 import { Tooltip } from "../../ui/kit/Tooltip";
 
 export function TrainButton({
@@ -17,16 +20,33 @@ export function TrainButton({
 }) {
   const refusal = trainRefusal({ reviewed, training });
   return (
-    <Tooltip title={refusal}>
-      <Button
-        type="primary"
-        icon={Play}
-        disabled={refusal !== null}
-        onClick={onClick}
-      >
-        {m.training_button()}
-      </Button>
-    </Tooltip>
+    <>
+      <Tooltip title={refusal}>
+        <Button
+          type="primary"
+          icon={Play}
+          disabled={refusal !== null}
+          onClick={onClick}
+        >
+          {m.training_button()}
+        </Button>
+      </Tooltip>
+      {training.active && (
+        <TextLink
+          render={
+            <Link
+              to="/models/$model/runs/$runId"
+              params={{
+                model: training.active.modelId,
+                runId: training.active.id,
+              }}
+            />
+          }
+        >
+          {m.training_open_active({ run: identifierLabel(training.active.id) })}
+        </TextLink>
+      )}
+    </>
   );
 }
 

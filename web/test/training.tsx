@@ -152,6 +152,29 @@ try {
       },
     },
   ]);
+  await render(
+    <TrainDialog
+      key="personal"
+      open
+      onClose={() => {}}
+      set={{
+        dataset: "personal-test",
+        trainingPresets: TRAINING_PRESETS,
+        defaultTrainingPresetId: DEFAULT_TRAINING_PRESET_ID,
+        training: {
+          active: null,
+          reviewedSinceLastRun: 0,
+          workers: [{ workerId: "desktop", personal: true, online: true }],
+        },
+      }}
+    />,
+  );
+  assert.equal(
+    body.textContent?.includes(m.training_worker_unavailable()),
+    false,
+  );
+  assert.ok(body.textContent?.includes(m.training_worker_personal_hint()));
+  assert.ok(field(m.worker_label()).textContent?.includes("desktop"));
   console.log("training presets behave");
 } finally {
   await unmount();

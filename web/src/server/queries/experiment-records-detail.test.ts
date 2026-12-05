@@ -15,12 +15,7 @@ import { createObservation } from "../experiments/observations";
 import { database } from "../infra/db/client";
 import { setCurrentVersion } from "../models/public";
 import { readReadings } from "../readings/public";
-import {
-  createExperiment,
-  INOCULATED,
-  reading,
-  unitsOf,
-} from "../testing/experiments";
+import { createExperiment, INOCULATED, unitsOf } from "../testing/experiments";
 import {
   countedImageResult,
   countedResult,
@@ -41,6 +36,7 @@ test("two experiments analyzing one image with one version share one inference",
   const experimentIds: string[] = [];
   for (const name of ["Shared demand A", "Shared demand B"]) {
     const experiment = await createExperiment({
+      modelId: version.modelId,
       name,
       inoculatedOn: INOCULATED,
       treatments: [{ name: "S", replicates: 1 }],
@@ -50,7 +46,6 @@ test("two experiments analyzing one image with one version share one inference",
       experiment: experiment.id,
       observedOn: "2026-08-08",
       note: "",
-      ...reading(version),
     });
     await assignObservationImages({
       experiment: experiment.id,
@@ -86,6 +81,7 @@ test("a photograph read by a version that finds fewer classes than its model nam
   const baseline = await traditionalVersion("exp-unfound", "baseline-v1");
   const [digest] = await storeTexts(["unfound-image"]);
   const experiment = await createExperiment({
+    modelId: baseline.modelId,
     name: "Unfound classes",
     inoculatedOn: INOCULATED,
     treatments: [{ name: "U", replicates: 1 }],
@@ -95,7 +91,6 @@ test("a photograph read by a version that finds fewer classes than its model nam
     experiment: experiment.id,
     observedOn: INOCULATED,
     note: "",
-    ...reading(baseline),
   });
   await assignObservationImages({
     experiment: experiment.id,

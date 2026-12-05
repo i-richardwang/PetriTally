@@ -43,6 +43,10 @@ Requires a `Dataset transfer` API key (see [Dataset transfer](domain.md#dataset-
 - `GET / PUT /api/transfer/datasets/:dataset` — download or import dataset manifest JSON.
 - `GET / PUT /api/transfer/images/:digest` — download or store canonical AVIF bytes.
 
+## Experiment lifecycle
+
+`create-experiment` requires `modelId`. `update-experiment` accepts a different model while the experiment has zero observations. Observation operations inherit the experiment model and accept per-day `countedClasses`. `set-experiment-version-pin` takes `{experiment, versionId}`, with null following the model default. `archive-experiment` records the archive time and captures the default version when available. `unarchive-experiment` retains the pin. Both take `{experiment}`.
+
 ## Training and model delivery
 
 Training and model operations execute under the authenticated account (`list-training-workers` returns shared Workers + caller's personal Workers; targeting another user's personal Worker returns `conflict`). `import-training-record` accepts up to 300 epoch observations per batch and rejects conflicting duplicate metrics. See [`seedctl`](seedctl.md#training-and-model-delivery) for recipes and local delivery.

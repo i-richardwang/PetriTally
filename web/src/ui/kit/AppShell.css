@@ -135,9 +135,9 @@
 .ui-app-shell-sidebar-footer {
   display: flex;
   flex: none;
-  gap: 2px;
+  gap: 4px;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
 
   padding: 8px;
 }

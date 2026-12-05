@@ -10,6 +10,7 @@ import {
   experimentRefSchema,
   experimentRequestSchema,
   experimentUpdateSchema,
+  experimentVersionPinSchema,
   manualEntryRequestSchema,
   manualReadingsRequestSchema,
   observationImageAssignmentSchema,
@@ -31,6 +32,7 @@ import {
 import {
   addReplicates,
   addTreatment,
+  archiveExperiment as archiveExperimentService,
   assignObservationImages,
   createExperiment as createExperimentService,
   deleteCultureEvent,
@@ -43,7 +45,9 @@ import {
   recordManualReadings,
   recordObservation,
   retryObservationImageAnalysis,
+  setExperimentVersionPin as setExperimentVersionPinService,
   setUnitBaselines,
+  unarchiveExperiment as unarchiveExperimentService,
   unassignObservationImage,
   updateExperiment as updateExperimentService,
   updateObservation as updateObservationService,
@@ -177,3 +181,15 @@ export const createImageAnalysisRetry = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     await retryObservationImageAnalysis(data);
   });
+
+export const archiveExperiment = createServerFn({ method: "POST" })
+  .validator(experimentRefSchema)
+  .handler(({ data }) => archiveExperimentService(data));
+
+export const unarchiveExperiment = createServerFn({ method: "POST" })
+  .validator(experimentRefSchema)
+  .handler(({ data }) => unarchiveExperimentService(data));
+
+export const setExperimentVersionPin = createServerFn({ method: "POST" })
+  .validator(experimentVersionPinSchema)
+  .handler(({ data }) => setExperimentVersionPinService(data));

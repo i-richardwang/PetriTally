@@ -27,7 +27,6 @@ test("a person's filename or page link finds the image, once per model, with eve
     experiment: experiment.id,
     observedOn: "2026-08-15",
     note: "",
-    modelId: model.id,
   });
   const [laterDigest] = await storeTexts(["find-image-c"]);
   await assignObservationImages({

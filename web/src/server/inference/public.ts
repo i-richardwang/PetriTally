@@ -4,7 +4,7 @@ export {
   failInferenceTask,
   renewInferenceTask,
 } from "./attempts";
-export { currentVersion } from "./reading-sql";
+export { currentVersion, effectiveExperimentVersion } from "./reading-sql";
 export {
   attemptIsActive,
   maintainInferenceTasks,

@@ -9,14 +9,14 @@ import { experimentProgressDetail } from "./experiment-progress-detail";
 import { listImageCells } from "./experiment-records";
 
 test("a photograph waits exactly while its state is pending", async () => {
-  const { experiment, first, version } = await observedTwice("Progress states");
+  const { experiment, version } = await observedTwice("Progress states");
   const failed = await imageDigest("Progress states-a2");
   const proposed = await imageDigest("Progress states-b1");
   await seedInferenceTaskFailure(
     { versionId: version.id, digest: failed },
     "unreadable",
   );
-  await agentProposal({ digest: proposed, modelId: first.modelId });
+  await agentProposal({ digest: proposed, modelId: experiment.modelId });
   const db = await database();
   const cells = await listImageCells(experiment.id, db, { units: "all" });
   expect(

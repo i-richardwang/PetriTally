@@ -184,22 +184,6 @@ describe("what a unit's rates are taken over", () => {
     ).toBe(19);
   });
 
-  test("no number from a day read for another model than the first", () => {
-    const rooted = observation(3, ["rooted"], "rooting");
-    const unit = [
-      ...photographed().slice(0, 2),
-      {
-        observation: rooted,
-        image: photograph("dish", rooted, { detectionTally: { rooted: 3 } }),
-        manual: null,
-      },
-    ];
-    expect(baselineOf(unit, rooted.id)).toMatchObject({
-      count: null,
-      gap: "model",
-    });
-  });
-
   test("says why it has no number, and is wanted only where a rate waits on it", () => {
     const gap = (unit: UnitDay[], events: CultureEvent[] = []) => {
       const { gap, wanted } = baselineOf(unit, null, events)!;

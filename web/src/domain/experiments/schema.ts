@@ -108,6 +108,9 @@ const observationNoteSchema = z
   .max(500, "Observation note must be at most 500 characters");
 
 export const experimentSchema = z.strictObject({
+  modelId: resourceIdSchema,
+  pinnedVersionId: resourceIdSchema.nullable(),
+  archivedAt: timestampSchema.nullable(),
   id: experimentIdSchema,
   name: experimentNameSchema,
   plantMaterial: plantMaterialSchema,
@@ -147,6 +150,7 @@ function distinctIds(ids: readonly string[]): boolean {
 }
 
 export const experimentRequestSchema = z.strictObject({
+  modelId: resourceIdSchema,
   name: experimentNameSchema,
   plantMaterial: plantMaterialSchema.default(""),
   explantType: explantTypeSchema.default(""),
@@ -165,6 +169,7 @@ export type ExperimentRequest = z.infer<typeof experimentRequestSchema>;
 export type ExperimentRequestInput = z.input<typeof experimentRequestSchema>;
 
 export const experimentUpdateSchema = z.strictObject({
+  modelId: resourceIdSchema.optional(),
   experiment: experimentIdSchema,
   name: experimentNameSchema,
   plantMaterial: plantMaterialSchema,
@@ -180,6 +185,11 @@ export type ExperimentUpdate = z.infer<typeof experimentUpdateSchema>;
 export const experimentRefSchema = z.strictObject({
   experiment: experimentIdSchema,
 });
+
+export const experimentVersionPinSchema = experimentRefSchema.extend({
+  versionId: resourceIdSchema.nullable(),
+});
+export type ExperimentVersionPin = z.infer<typeof experimentVersionPinSchema>;
 
 export type ExperimentRef = z.infer<typeof experimentRefSchema>;
 
@@ -320,7 +330,6 @@ export const experimentObservationSchema = z.strictObject({
   ordinal: z.number().int().min(1),
   observedOn: calendarDaySchema,
   note: observationNoteSchema,
-  modelId: resourceIdSchema,
   countedClasses: classListSchema,
   hasRecords: z.boolean(),
 });
@@ -348,7 +357,6 @@ const observationRequestSchema = z.strictObject({
   experiment: experimentIdSchema,
   observedOn: calendarDaySchema,
   note: observationNoteSchema.default(""),
-  modelId: resourceIdSchema,
   countedClasses: classListSchema.optional(),
 });
 
@@ -357,7 +365,6 @@ export type ObservationRequest = z.infer<typeof observationRequestSchema>;
 export const observationUpdateSchema = observationRefSchema.extend({
   observedOn: calendarDaySchema,
   note: observationNoteSchema,
-  modelId: resourceIdSchema,
   countedClasses: classListSchema,
 });
 

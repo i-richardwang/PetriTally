@@ -1,11 +1,18 @@
 import { expect, test } from "bun:test";
 
+import { storeAnnotation } from "../annotations/public";
+import { archiveExperiment } from "../experiments/public";
 import { setCurrentVersion } from "../models/public";
+import { agentProposal } from "../testing/annotation";
 import { snapshotImages } from "../testing/datasets";
+import { observeImages } from "../testing/experiments";
 import { countedResult } from "../testing/images";
 import { seedDetectionResult } from "../testing/inference";
 import { registerTrainedVersion, traditionalVersion } from "../testing/models";
 import { TEST_RUNTIME, ULTRALYTICS_RUNTIME } from "../testing/workers";
+import { experimentPage } from "./experiment-page";
+import { listExperimentOverviews } from "./list-experiment-overviews";
+import { listModelOverviews } from "./list-model-overviews";
 import { modelDetail } from "./model-detail";
 import { versionComparisonDetail } from "./version-comparison-detail";
 
@@ -99,4 +106,85 @@ test("a candidate is scored against the reviewers' counts on the held-out images
   expect(
     await versionComparisonDetail(candidate.modelId, candidate.id),
   ).toBeNull();
+});
+
+test("following and archived experiments resolve and report independent versions", async () => {
+  const first = await traditionalVersion("impact-model", "first");
+  const candidate = await registerTrainedVersion(first.modelId, "next");
+  const following = await observeImages(
+    "Follow impact",
+    ["impact-waiting", "impact-confirmed"],
+    first,
+  );
+  const pinned = await observeImages(
+    "Archived impact",
+    ["impact-archived"],
+    first,
+  );
+  await storeAnnotation(
+    { digest: following.digests[1]!, modelId: first.modelId },
+    [],
+    null,
+    "reviewer",
+    true,
+  );
+  await agentProposal({
+    digest: following.digests[0]!,
+    modelId: first.modelId,
+  });
+  await archiveExperiment({ experiment: pinned.experiment.id });
+  expect(
+    (await versionComparisonDetail(first.modelId, candidate.id))?.impact,
+  ).toEqual({
+    followingExperiments: [
+      {
+        id: following.experiment.id,
+        name: following.experiment.name,
+        unconfirmedPhotos: 1,
+      },
+    ],
+    pinnedExperimentsCount: 1,
+  });
+  await setCurrentVersion({ model: first.modelId, version: candidate.id });
+  const catalog = (await listExperimentOverviews()).filter(
+    (e) => e.model.id === first.modelId,
+  );
+  expect(
+    catalog.find((e) => e.experiment.id === following.experiment.id),
+  ).toMatchObject({ effectiveVersionId: candidate.id, pendingAiImages: 1 });
+  expect(
+    catalog.find((e) => e.experiment.id === pinned.experiment.id),
+  ).toMatchObject({ effectiveVersionId: first.id, pendingAiImages: 0 });
+  expect(
+    (await listModelOverviews()).find((e) => e.model.id === first.modelId),
+  ).toMatchObject({
+    activeExperimentsCount: 1,
+    pendingAiImages: 1,
+    currentVersionId: candidate.id,
+    records: { experiments: 2 },
+  });
+  expect(await modelDetail(first.modelId)).toMatchObject({
+    activeExperimentsCount: 1,
+    pendingAiImages: 1,
+    experiments: expect.arrayContaining([
+      {
+        id: pinned.experiment.id,
+        name: pinned.experiment.name,
+        pinnedVersionId: first.id,
+        archivedAt: expect.any(String),
+        units: 1,
+        observations: 1,
+      },
+    ]),
+  });
+  const page = await experimentPage(following.experiment.id, {
+    tab: "treatments",
+  });
+  expect(page).toMatchObject({
+    frame: {
+      pendingAiImages: 1,
+      firstPendingObservation: following.observation.id,
+      firstPendingUnit: expect.any(String),
+    },
+  });
 });

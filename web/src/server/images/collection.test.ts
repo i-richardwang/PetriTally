@@ -7,7 +7,6 @@ import {
   createExperiment,
   INOCULATED,
   observeImages,
-  reading,
   unitsOf,
 } from "../testing/experiments";
 import { imageBytes, imageDigest, storeTexts } from "../testing/images";
@@ -89,6 +88,7 @@ test("an unclear mark keeps no image alive", async () => {
 test("an experiment observation image is a garbage-collection root", async () => {
   const version = await trainedVersion("exp-gc");
   const experiment = await createExperiment({
+    modelId: version.modelId,
     name: "GC",
     inoculatedOn: INOCULATED,
     treatments: [{ name: "E", replicates: 1 }],
@@ -98,7 +98,6 @@ test("an experiment observation image is a garbage-collection root", async () =>
     experiment: experiment.id,
     observedOn: "2026-08-08",
     note: "",
-    ...reading(version),
   });
   await assignImages(experiment.id, observation.id, units, {
     "E-1": "gc-e1",

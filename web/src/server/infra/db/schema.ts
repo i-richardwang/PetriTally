@@ -805,10 +805,22 @@ export const experiments = pgTable(
     baseMedium: text("base_medium").notNull(),
     notes: text("notes").notNull(),
     inoculatedOn: date("inoculated_on", { mode: "string" }).notNull(),
+    modelId: text("model_id")
+      .notNull()
+      .references(() => models.id),
+    pinnedVersionId: text("pinned_version_id"),
+    archivedAt: timestamp("archived_at", { withTimezone: true, mode: "date" }),
     countsUnclear: boolean("counts_unclear").notNull().default(false),
     createdAt: instant("created_at"),
   },
   (table) => [
+    foreignKey({
+      name: "experiments_pinned_version_fk",
+      columns: [table.pinnedVersionId, table.modelId],
+      foreignColumns: [modelVersions.id, modelVersions.modelId],
+    }),
+    index("experiments_model_idx").on(table.modelId),
+    index("experiments_archived_idx").on(table.archivedAt),
     unique("experiments_id_inoculated").on(table.id, table.inoculatedOn),
     uniqueIndex("experiments_name").on(sql`lower(${table.name})`),
     check(
@@ -885,15 +897,12 @@ export const experimentObservations = pgTable(
     inoculatedOn: date("inoculated_on", { mode: "string" }).notNull(),
     observedOn: date("observed_on", { mode: "string" }).notNull(),
     note: text("note").notNull(),
-    modelId: text("model_id")
-      .notNull()
-      .references(() => models.id),
     countedClasses: jsonb("counted_classes").$type<string[]>().notNull(),
     createdAt: instant("created_at"),
   },
   (table) => [
     primaryKey({ columns: [table.experimentId, table.id] }),
-    index("experiment_observations_model_idx").on(table.modelId),
+
     foreignKey({
       columns: [table.experimentId, table.inoculatedOn],
       foreignColumns: [experiments.id, experiments.inoculatedOn],

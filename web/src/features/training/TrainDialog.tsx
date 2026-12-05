@@ -74,7 +74,12 @@ function TrainSession({
   const presetOf = (id: TrainingPresetId) =>
     trainingPresets.find((candidate) => candidate.id === id)!;
   const preset = presetOf(presetId);
-  const [targetWorkerId, setTargetWorkerId] = useState<string | null>(null);
+  const [targetWorkerId, setTargetWorkerId] = useState<string | null>(() =>
+    training.workers.some((w) => w.online && !w.personal)
+      ? null
+      : (training.workers.find((w) => w.online && w.personal)?.workerId ??
+        null),
+  );
   const valid = trainingOverridesSchema.safeParse(overrides).success;
   // Automatic assignment only schedules onto shared (non-personal) workers.
   const awaitsSharedWorker =

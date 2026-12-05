@@ -11,7 +11,7 @@ import { optionLabel } from "./UnitBaselineDialog";
 
 const sown = observation(1);
 const grown = observation(2, ["germinated"]);
-const rooted = observation(3, ["rooted"], "rooting");
+const rooted = observation(3, ["rooted"]);
 const observations = [sown, grown, rooted];
 
 function baseline(overrides: Partial<UnitBaseline> = {}): UnitBaseline {
@@ -82,8 +82,6 @@ test("the dialog offers each observation with what it would give", () => {
     "Sep 1, 2026 (first observation) · unclear photo",
   );
   expect(optionLabel(grown, sown, days)).toBe("Sep 2, 2026 · 20");
-  expect(optionLabel(rooted, sown, undefined)).toBe(
-    "Sep 3, 2026 · another model",
-  );
+  expect(optionLabel(rooted, sown, undefined)).toBe("Sep 3, 2026");
   expect(optionLabel(grown, sown, undefined)).toBe("Sep 2, 2026");
 });

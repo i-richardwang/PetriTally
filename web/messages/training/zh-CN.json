@@ -113,6 +113,7 @@
   "training_not_retried": "训练未重试",
   "training_not_started": "训练未启动",
   "training_offline": "外部训练",
+  "training_open_active": "查看进行中的训练 {run}",
   "training_parameters_group": "训练参数",
   "training_parameters_heading": "参数",
   "training_pause": "暂停",
@@ -125,7 +126,7 @@
   "training_preset_tiled_description": "以 3072 读取图片、按 1536 切片：细节更清晰，内存占用与 1536 训练相当。",
   "training_queued": "训练已加入队列",
   "training_recorded_epochs": "已记录轮次",
-  "training_refused_active": "已有训练正在进行",
+  "training_refused_active": "该模型已有训练任务进行中。",
   "training_refused_reviewed": [
     {
       "declarations": ["input count", "local formattedCount = count: number"],

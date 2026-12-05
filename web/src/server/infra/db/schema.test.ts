@@ -47,6 +47,7 @@ test("the database rejects a second terminal event", async () => {
   const suffix = randomUUID();
   const version = await baselineVersion();
   const experiment = await createExperiment({
+    modelId: version.modelId,
     name: `Terminal invariant ${suffix}`,
     plantMaterial: "",
     explantType: "",
@@ -61,13 +62,11 @@ test("the database rejects a second terminal event", async () => {
     experiment: experiment.id,
     observedOn: "2026-08-08",
     note: "",
-    modelId: version.modelId,
   });
   const day14 = await createObservation({
     experiment: experiment.id,
     observedOn: "2026-08-15",
     note: "",
-    modelId: version.modelId,
   });
   await recordCultureEvents({
     experiment: experiment.id,
@@ -134,6 +133,7 @@ test("the database rejects a trained version without its provenance", async () =
 test("the database compares experiment, treatment and unit names without case", async () => {
   const suffix = randomUUID();
   const experiment = await createExperiment({
+    modelId: "seed-detector",
     name: `Case invariant ${suffix}`,
     plantMaterial: "",
     explantType: "",
@@ -162,6 +162,7 @@ test("the database compares experiment, treatment and unit names without case", 
           .insert(experiments)
           .values({
             id: randomUUID(),
+            modelId: experiment.modelId,
             name: experiment.name.toUpperCase(),
             plantMaterial: "",
             explantType: "",

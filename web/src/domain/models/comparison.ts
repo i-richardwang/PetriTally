@@ -4,7 +4,7 @@ import type {
   ComparedReading,
   CountAccuracy,
   VersionComparison,
-  VersionComparisonDetail,
+  VersionComparisonImages,
 } from "./read-model";
 
 export function isReading(comparison: VersionComparison): boolean {
@@ -62,7 +62,7 @@ export function compareVersions(
   classes: readonly string[],
   currentVersionId: string | null,
   images: ComparedImage[],
-): VersionComparisonDetail {
+): VersionComparisonImages {
   const scored = images.flatMap(({ reviewed, candidate, current }) =>
     isCounted(candidate) && (currentVersionId === null || isCounted(current))
       ? [{ reviewed, candidate, current: isCounted(current) ? current : null }]

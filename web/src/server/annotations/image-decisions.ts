@@ -197,6 +197,25 @@ function scanRows(ref: AnnotationRef, changesetId: string, db: Executor) {
     .orderBy(asc(changesetOps.position));
 }
 
+export async function scanProposal(
+  ref: AnnotationRef,
+  scan: Scan,
+  db: Executor,
+  existingRows?: ScanOp[],
+) {
+  const [base, rows] = await Promise.all([
+    observedBoxes(ref, scan.baseRevisionId, db),
+    existingRows ?? scanRows(ref, scan.changesetId, db),
+  ]);
+  return projectScan(
+    base,
+    rows
+      .filter(({ status }) => status === "pending" || status === "applied")
+      .map(({ delta }) => delta),
+    "human",
+  );
+}
+
 async function commitScan(
   ref: AnnotationRef,
   current: Current,
@@ -291,14 +310,7 @@ export async function confirmImageScan(
       throw new AnnotationConflictError(
         "The AI suggestions changed. Refresh the image and review again.",
       );
-    const base = await observedBoxes(ref, scan.baseRevisionId, db);
-    const proposal = projectScan(
-      base,
-      rows
-        .filter(({ status }) => status === "pending" || status === "applied")
-        .map(({ delta }) => delta),
-      "human",
-    );
+    const proposal = await scanProposal(ref, scan, db, rows);
     const revisionId = await commitScan(
       ref,
       current,

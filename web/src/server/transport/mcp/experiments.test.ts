@@ -58,6 +58,7 @@ describe("experiment MCP surface", () => {
     const created = (await rpc("tools/call", {
       name: "create-experiment",
       arguments: {
+        modelId: "seed-detector",
         name: `Transient ${crypto.randomUUID()}`,
         inoculatedOn: "2026-09-02",
         treatments: [{ name: "T1", replicates: 1 }],
@@ -88,6 +89,7 @@ describe("experiment MCP surface", () => {
     const params = {
       name: "create-experiment",
       arguments: {
+        modelId: "seed-detector",
         name,
         inoculatedOn: "2026-09-02",
         treatments: [{ name: "T1", replicates: 1 }],

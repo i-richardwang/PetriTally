@@ -24,6 +24,7 @@ import { m } from "../../paraglide/messages";
 import { FormDialog } from "../../ui/FormDialog";
 import { useAsyncAction } from "../../ui/hooks/useAsyncAction";
 import { IdentifierName } from "../../ui/IdentifierName";
+import { Block } from "../../ui/kit/Block";
 import { CopyButton } from "../../ui/kit/CopyButton";
 import { Flexbox } from "../../ui/kit/Flex";
 import { Form } from "../../ui/kit/Form";
@@ -163,7 +164,37 @@ function VersionSession({
               })}
             </Text>
           ) : null}
-          {comparison ? (
+          {comparison &&
+          (comparison.impact.followingExperiments.length > 0 ||
+            comparison.impact.pinnedExperimentsCount > 0) ? (
+            <Block variant="filled" padding={12} gap={8}>
+              <Text weight="medium">
+                {m.version_impact_follow({
+                  count: comparison.impact.followingExperiments.length,
+                })}
+              </Text>
+              {comparison.impact.followingExperiments.length > 0 ? (
+                <Flexbox gap={4}>
+                  {comparison.impact.followingExperiments.map((experiment) => (
+                    <Text key={experiment.id} size="sm" type="secondary">
+                      {m.version_impact_photos({
+                        name: experiment.name,
+                        count: experiment.unconfirmedPhotos,
+                      })}
+                    </Text>
+                  ))}
+                </Flexbox>
+              ) : null}
+              {comparison.impact.pinnedExperimentsCount > 0 ? (
+                <Text size="sm" type="tertiary">
+                  {m.version_impact_pinned({
+                    count: comparison.impact.pinnedExperimentsCount,
+                  })}
+                </Text>
+              ) : null}
+            </Block>
+          ) : null}
+          {comparison && comparison.heldOut > 0 ? (
             <Comparison model={model} comparison={comparison} />
           ) : (
             <Text type="secondary">{m.version_dialog_no_comparison()}</Text>

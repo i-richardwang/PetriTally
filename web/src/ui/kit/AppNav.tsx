@@ -6,9 +6,11 @@ import { m } from "../../paraglide/messages";
 import { useAppShell } from "./AppShell";
 import { Icon, type IconProps } from "./Icon";
 import { ScrollShadow } from "./ScrollShadow";
+import { Tag } from "./Tag";
 import { OverflowTooltip } from "./Tooltip";
 
 export interface AppNavItem {
+  count?: number;
   href: string;
   icon: IconProps["icon"];
   label: string;
@@ -43,17 +45,20 @@ function resolveActiveHref(pathname: string, items: readonly AppNavItem[]) {
 
 export function AppNav({
   groups,
+  secondary = [],
   items,
   pathname,
   renderLink,
 }: {
   groups: AppNavGroup[];
+  secondary?: AppNavItem[];
   items: AppNavItem[];
   pathname: string;
   renderLink: (props: AppNavLinkProps) => ReactNode;
 }) {
   const activeHref = resolveActiveHref(pathname, [
     ...items,
+    ...secondary,
     ...groups.flatMap((group) => group.items),
   ]);
   const link = (item: AppNavItem, iconSize: number) => (
@@ -99,6 +104,7 @@ export function AppNav({
           </Collapsible.Panel>
         </Collapsible.Root>
       ))}
+      {secondary.map((item) => link(item, 16))}
     </ScrollShadow>
   );
 }
@@ -125,6 +131,7 @@ function AppNavLink({
         <OverflowTooltip placement="right" title={item.label}>
           <span className="ui-app-nav-item-label">{item.label}</span>
         </OverflowTooltip>
+        {!!item.count && <Tag size="small">{item.count}</Tag>}
       </>
     ),
     className: "ui-app-nav-item",

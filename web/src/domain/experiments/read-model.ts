@@ -56,7 +56,13 @@ const observationImageCellSchema = z.strictObject({
 
 export type ObservationImageCell = z.infer<typeof observationImageCellSchema>;
 
+const experimentBinding = {
+  model: modelSchema,
+  effectiveVersionId: z.string().nullable(),
+};
+
 const experimentDesignSchema = z.strictObject({
+  ...experimentBinding,
   experiment: experimentSchema,
   treatments: z.array(treatmentSchema),
   observations: z.array(experimentObservationSchema),
@@ -137,6 +143,8 @@ export type UnitDetailRead =
   UnitDetail | { instead: Pick<UnitNavigation, "treatment"> };
 
 export const experimentOverviewSchema = z.strictObject({
+  ...experimentBinding,
+  pendingAiImages: z.number().int().nonnegative(),
   experiment: experimentSchema,
   treatments: z.number().int().min(0),
   units: z.number().int().min(0),
@@ -177,7 +185,7 @@ const treatmentDaySummarySchema = z.strictObject({
 
 export type TreatmentDaySummary = z.infer<typeof treatmentDaySummarySchema>;
 
-const baselineGapSchema = z.enum(["unread", "unclear", "event", "model"]);
+const baselineGapSchema = z.enum(["unread", "unclear", "event"]);
 
 export type BaselineGap = z.infer<typeof baselineGapSchema>;
 
@@ -313,6 +321,10 @@ const experimentProgressSchema = z.strictObject({
 export type ExperimentProgress = z.infer<typeof experimentProgressSchema>;
 
 const experimentFrameSchema = z.strictObject({
+  ...experimentBinding,
+  pendingAiImages: z.number().int().nonnegative(),
+  firstPendingUnit: unitIdSchema.nullable(),
+  firstPendingObservation: observationIdSchema.nullable(),
   experiment: experimentSchema,
   treatments: z.array(treatmentFrameSchema),
   observations: z.array(observationFrameSchema),

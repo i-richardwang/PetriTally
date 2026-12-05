@@ -110,6 +110,9 @@ describe("agent operations", () => {
       "start-training-run",
     ]);
     const destructive = new Set([
+      "archive-experiment",
+      "unarchive-experiment",
+      "set-experiment-version-pin",
       "update-experiment",
       "delete-experiment",
       "update-treatment",
@@ -156,6 +159,7 @@ describe("agent operations", () => {
       await executeAgentOperation(
         "create-experiment",
         {
+          modelId: version.modelId,
           name: "Agent entry",
           inoculatedOn: "2026-08-01",
           treatments: [{ name: "T1", replicates: 2 }],
@@ -181,7 +185,6 @@ describe("agent operations", () => {
         {
           experiment: experiment.id,
           observedOn: "2026-08-15",
-          modelId: version.modelId,
         },
         account,
       ),
@@ -216,6 +219,7 @@ describe("agent operations", () => {
       await executeAgentOperation(
         "create-experiment",
         {
+          modelId: version.modelId,
           name: "Culture events",
           inoculatedOn: "2026-08-01",
           treatments: [{ name: "T1", replicates: 3 }],
@@ -229,7 +233,6 @@ describe("agent operations", () => {
         {
           experiment: experiment.id,
           observedOn: "2026-08-10",
-          modelId: version.modelId,
         },
         account,
       ),
@@ -240,7 +243,6 @@ describe("agent operations", () => {
         {
           experiment: experiment.id,
           observedOn: "2026-08-20",
-          modelId: version.modelId,
         },
         account,
       ),
@@ -345,6 +347,7 @@ describe("agent operations", () => {
       await executeAgentOperation(
         "create-experiment",
         {
+          modelId: version.modelId,
           name: "Counted at the bench",
           inoculatedOn: "2026-08-01",
           treatments: [{ name: "T1", replicates: 2 }],
@@ -361,7 +364,6 @@ describe("agent operations", () => {
         {
           experiment: experiment.id,
           observedOn: "2026-08-15",
-          modelId: version.modelId,
           countedClasses: ["germinated"],
           images: [
             { unit: photographed!.id, digest: photo, filename: "dish-1.jpg" },
@@ -485,6 +487,7 @@ describe("agent operations", () => {
       await executeAgentOperation(
         "create-experiment",
         {
+          modelId: "seed-detector",
           name: "Moved units",
           inoculatedOn: "2026-08-01",
           treatments: [
@@ -520,6 +523,7 @@ describe("agent operations", () => {
       await executeAgentOperation(
         "create-experiment",
         {
+          modelId: "seed-detector",
           name: "Paged sheet",
           inoculatedOn: "2026-08-01",
           treatments: [
@@ -591,6 +595,7 @@ describe("agent operations", () => {
       await executeAgentOperation(
         "create-experiment",
         {
+          modelId: version.modelId,
           name: "Agent unclear",
           inoculatedOn: "2026-08-01",
           treatments: [{ name: "T1", replicates: 2 }],
@@ -604,7 +609,6 @@ describe("agent operations", () => {
         {
           experiment: experiment.id,
           observedOn: "2026-08-10",
-          modelId: version.modelId,
         },
         account,
       ),

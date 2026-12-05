@@ -10,7 +10,6 @@ import type {
 import type { ImageAnalysisState } from "../../domain/experiments/schema";
 import type { Tally } from "../../domain/models/classes";
 import {
-  atImageObservation,
   listManualReadings,
   listUnits,
   type RecordScope,
@@ -20,10 +19,11 @@ import {
   type UnitWindow,
 } from "../experiments/public";
 import { markedUnclear } from "../images/public";
+import { effectiveExperimentVersion } from "../inference/public";
 import type { Executor } from "../infra/db/client";
 import {
   experimentObservationImages,
-  experimentObservations,
+  experiments,
   inferenceTasks,
   models,
   modelVersions,
@@ -39,11 +39,11 @@ function dayReadings() {
   return {
     model: imageReadings({
       imageId: experimentObservationImages.imageId,
-      modelId: experimentObservations.modelId,
+      modelId: experiments.modelId,
     }),
     detection: imageDetection({
       imageId: experimentObservationImages.imageId,
-      version: models.currentVersionId,
+      version: effectiveExperimentVersion,
     }),
   };
 }
@@ -52,8 +52,11 @@ type DayReadings = ReturnType<typeof dayReadings>;
 
 function onTheirDays<Query extends PgSelect>(query: Query) {
   return query
-    .innerJoin(experimentObservations, atImageObservation())
-    .innerJoin(models, eq(models.id, experimentObservations.modelId));
+    .innerJoin(
+      experiments,
+      eq(experiments.id, experimentObservationImages.experimentId),
+    )
+    .innerJoin(models, eq(models.id, experiments.modelId));
 }
 
 function withReadings<Query extends PgSelect>(
@@ -68,7 +71,7 @@ function withReadings<Query extends PgSelect>(
 function atReadingTask() {
   return and(
     eq(inferenceTasks.imageId, experimentObservationImages.imageId),
-    eq(inferenceTasks.modelVersionId, models.currentVersionId),
+    eq(inferenceTasks.modelVersionId, effectiveExperimentVersion),
   );
 }
 
@@ -89,7 +92,7 @@ function factsOf({ model, detection }: DayReadings): ReadingFacts {
 function imageState({ reviewed, detected }: ReadingFacts) {
   return sql<ImageAnalysisState>`case
     when ${reviewed} then 'reviewed'
-    when ${models.currentVersionId} is null then 'unread'
+    when ${effectiveExperimentVersion} is null then 'unread'
     when ${taskFailed} then 'failed'
     when ${detected} then 'analyzed'
     else 'pending' end`;
@@ -99,7 +102,7 @@ function imageState({ reviewed, detected }: ReadingFacts) {
 function pending({ reviewed, detected }: ReadingFacts) {
   return and(
     not(reviewed),
-    isNotNull(models.currentVersionId),
+    isNotNull(effectiveExperimentVersion),
     sql`${inferenceTasks.status} is distinct from 'failed'`,
     not(detected),
   );
@@ -113,7 +116,7 @@ function detectionUnfound({ detection }: DayReadings) {
       from jsonb_array_elements_text(${models.classes}) with ordinality as declared(name, position)
       where not exists (
         select 1 from ${modelVersions}
-        where ${modelVersions.id} = ${models.currentVersionId}
+        where ${modelVersions.id} = ${effectiveExperimentVersion}
           and ${modelVersions.classes} @> to_jsonb(declared.name)
       )
     ) end`;
@@ -182,11 +185,11 @@ export async function countPhotographs(
           pending({
             reviewed: hasConfirmedAnnotation(
               experimentObservationImages.imageId,
-              experimentObservations.modelId,
+              experiments.modelId,
             ),
             detected: hasDetection(
               experimentObservationImages.imageId,
-              models.currentVersionId,
+              effectiveExperimentVersion,
             ),
           }),
         ),

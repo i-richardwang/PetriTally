@@ -7,7 +7,6 @@ import { experimentRecordsDetail } from "../queries/experiment-records-detail";
 import {
   createExperiment,
   INOCULATED,
-  reading,
   unitSeries,
   unitsOf,
 } from "../testing/experiments";
@@ -18,6 +17,7 @@ import { clearImageUnclear, markImageUnclear } from "./unclear";
 test("a photograph found unclear is marked on its image, wherever it is shown", async () => {
   const version = await trainedVersion("exp-unclear");
   const experiment = await createExperiment({
+    modelId: version.modelId,
     name: "Unclear",
     inoculatedOn: INOCULATED,
     treatments: [{ name: "A", replicates: 2 }],
@@ -28,7 +28,6 @@ test("a photograph found unclear is marked on its image, wherever it is shown", 
     experiment: experiment.id,
     observedOn: "2026-08-08",
     note: "",
-    ...reading(version),
   });
   const [fogged, clear] = await storeTexts(["u-a1", "u-a2"]);
   await assignObservationImages({
@@ -73,7 +72,6 @@ test("a photograph found unclear is marked on its image, wherever it is shown", 
     experiment: other.id,
     observedOn: "2026-08-09",
     note: "",
-    ...reading(version),
   });
   await assignObservationImages({
     experiment: other.id,

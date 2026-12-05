@@ -10,7 +10,6 @@
   "ai_adopt_confirm": "Accept and confirm image",
   "ai_close_focus": "Close focus",
   "ai_confirm_next": "Confirm image and continue",
-  "ai_confirm_scan": "Confirm scan",
   "ai_continuous": "Review in sequence",
   "ai_continuous_count": "Review in sequence ({count})",
   "ai_decision_failed": "AI suggestion decision couldn't be saved",
@@ -41,9 +40,11 @@
   "ai_pending_tooltip": "AI suggestions await confirmation",
   "ai_previous_change": "Previous suggestion",
   "ai_proposed_boxes": "Suggested box count: {count}",
+  "ai_redraw_compare": "Edit the proposed redraw. Hold V to see the current annotation.",
   "ai_reject_change": "Reject change",
   "ai_reject_description": "Reject the pending AI suggestions for this image?",
   "ai_reject_image": "Reject AI suggestions for this image",
+  "ai_reject_redraw": "Reject whole-image redraw",
   "ai_reject_scan": "Reject scan suggestions",
   "ai_reject_scan_description": "Reject the suggestions from this scan?",
   "ai_revert_done": "Reverted AI suggestions on {reverted} images",
@@ -195,5 +196,8 @@
         "count=*": "{formattedCount} in validation"
       }
     }
-  ]
+  ],
+  "history_preview": "Preview revision",
+  "history_preview_banner": "Viewing a past revision · read only",
+  "history_preview_exit": "Exit preview"
 }

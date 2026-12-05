@@ -6,7 +6,7 @@ import { compareVersions } from "../../domain/models/comparison";
 import type {
   ComparedImage,
   ComparedReading,
-  VersionComparisonDetail,
+  VersionComparisonImages,
 } from "../../domain/models/read-model";
 import type { Executor } from "../infra/db/client";
 import {
@@ -112,7 +112,7 @@ export async function findVersionComparisons(
   modelId: string,
   version: string | undefined,
   db: Executor,
-): Promise<Map<string, VersionComparisonDetail>> {
+): Promise<Map<string, VersionComparisonImages>> {
   const byVersion = new Map<
     string,
     { classes: string[]; current: string | null; images: ComparedImage[] }

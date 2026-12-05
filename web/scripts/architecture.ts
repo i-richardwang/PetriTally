@@ -22,7 +22,7 @@ const dependencies: Record<string, readonly string[]> = {
     "models",
     "infra",
   ],
-  readings: ["inference", "infra"],
+  readings: ["annotations", "inference", "infra"],
   experiments: [
     "readings",
     "annotations",

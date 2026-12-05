@@ -188,7 +188,7 @@ function DatasetPage() {
               title={m.run_empty_title()}
               description={m.dataset_runs_empty_description()}
               action={
-                reviewedCount >= MIN_SNAPSHOT_IMAGES ? (
+                training.active || reviewedCount >= MIN_SNAPSHOT_IMAGES ? (
                   <TrainButton
                     reviewed={reviewedCount}
                     training={training}

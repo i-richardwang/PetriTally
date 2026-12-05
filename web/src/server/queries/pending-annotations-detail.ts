@@ -4,13 +4,12 @@ import type {
   PendingAnnotationOverview,
   PendingAnnotationsDetail,
 } from "../../domain/annotation/read-model";
-import { atImageObservation } from "../experiments/public";
 import { snapshot } from "../infra/db/client";
 import {
   datasetImages,
   datasets,
   experimentObservationImages,
-  experimentObservations,
+  experiments,
   models,
 } from "../infra/db/schema";
 import { imageReadings, type JoinedReadings } from "../readings/public";
@@ -38,7 +37,7 @@ export async function pendingAnnotationsDetail(
     });
     const observationReadings = imageReadings({
       imageId: experimentObservationImages.imageId,
-      modelId: experimentObservations.modelId,
+      modelId: experiments.modelId,
     });
     const [inDatasets, inExperiments] = await Promise.all([
       datasetReadings
@@ -66,19 +65,22 @@ export async function pendingAnnotationsDetail(
           db
             .select({
               digest: experimentObservationImages.imageId,
-              modelId: experimentObservations.modelId,
+              modelId: experiments.modelId,
               filename: experimentObservationImages.filename,
               progress: observationReadings.progress,
             })
             .from(experimentObservationImages)
-            .innerJoin(experimentObservations, atImageObservation())
-            .innerJoin(models, eq(models.id, experimentObservations.modelId))
+            .innerJoin(
+              experiments,
+              eq(experiments.id, experimentObservationImages.experimentId),
+            )
+            .innerJoin(models, eq(models.id, experiments.modelId))
             .$dynamic(),
         )
         .where(
           and(
             awaiting(observationReadings),
-            modelId ? eq(experimentObservations.modelId, modelId) : undefined,
+            modelId ? eq(experiments.modelId, modelId) : undefined,
           ),
         ),
     ]);

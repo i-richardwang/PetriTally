@@ -147,9 +147,10 @@ export function unitDays(
 }
 
 export function countChange(from: UnitDay, to: UnitDay): number | null {
-  const alike =
-    from.observation.modelId === to.observation.modelId &&
-    sameClasses(from.observation.countedClasses, to.observation.countedClasses);
+  const alike = sameClasses(
+    from.observation.countedClasses,
+    to.observation.countedClasses,
+  );
   if (!alike) return null;
   const before = cellReading(from, from.observation);
   const after = cellReading(to, to.observation);

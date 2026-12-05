@@ -1,5 +1,9 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
+  "compute_offline": "无在线节点",
+  "compute_offline_training": "节点离线 · {training} 项训练",
+  "compute_online": "{online} 个节点在线",
+  "compute_status": "{online} 在线 · {training} 训练中",
   "worker_activity_idle": "空闲",
   "worker_activity_inference": "正在检测 {image}",
   "worker_activity_inference_unnamed": "正在检测图片",

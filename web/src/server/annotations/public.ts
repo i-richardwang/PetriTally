@@ -7,6 +7,7 @@ export {
   changesetTask,
   countFrozenChangesets,
   listChangesets,
+  pendingImageCount,
   pendingImageDigests,
   pendingImageQueue,
 } from "./changeset-queries";
@@ -21,5 +22,6 @@ export {
   confirmImageScan,
   decideImageSuggestions,
   rejectImageScan,
+  scanProposal,
 } from "./image-decisions";
-export { listAnnotationRevisions } from "./revisions";
+export { listAnnotationRevisions, revisionAt } from "./revisions";

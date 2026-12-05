@@ -17,13 +17,18 @@ import type {
   ObservationRecord,
 } from "../../domain/experiments/schema";
 import { insertUnclearImages, lockImage } from "../images/public";
-import { currentVersion, retryInferenceTask } from "../inference/public";
+import {
+  effectiveExperimentVersion,
+  retryInferenceTask,
+} from "../inference/public";
 import { type Executor, inTransaction } from "../infra/db/client";
 import {
   experimentObservationImages,
   experimentObservations,
+  experiments,
   experimentUnits,
   images,
+  models,
 } from "../infra/db/schema";
 import { releasePlacedPhotos } from "../photos/public";
 import { createObservation } from "./observations";
@@ -196,12 +201,14 @@ export async function retryObservationImageAnalysis(
     const [image] = await db
       .select({
         digest: experimentObservationImages.imageId,
-        versionId: currentVersion(experimentObservations.modelId).mapWith(
-          String,
-        ),
+        versionId: effectiveExperimentVersion,
       })
       .from(experimentObservationImages)
-      .innerJoin(experimentObservations, atImageObservation())
+      .innerJoin(
+        experiments,
+        eq(experiments.id, experimentObservationImages.experimentId),
+      )
+      .innerJoin(models, eq(models.id, experiments.modelId))
       .where(atObservationImage(ref.experiment, ref.observationImage));
     if (!image) {
       throw new ExperimentObservationImageNotFoundError(

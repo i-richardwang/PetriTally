@@ -45,18 +45,16 @@ const placing = {
   slots: { units: [{ id: "unit", code: "A1", leftOn: null }], taken: [] },
   batches: [{ ...batch, photoCount: 1 }],
 };
-const models: Model[] = [
-  {
-    schemaVersion: 1,
-    task: "object_detection",
-    annotation: DEFAULT_MODEL_ANNOTATION,
-    id: "seeds",
-    name: "Seeds",
-    classes: ["seed"],
-    countedClasses: ["seed"],
-    area: "image",
-  },
-];
+const model: Model = {
+  schemaVersion: 1,
+  task: "object_detection",
+  annotation: DEFAULT_MODEL_ANNOTATION,
+  id: "seeds",
+  name: "Seeds",
+  classes: ["seed"],
+  countedClasses: ["seed"],
+  area: "image",
+};
 
 for (const kind of ["record", "add"] as const) {
   loading = Promise.withResolvers<PhotoBatchDetail>();
@@ -76,7 +74,7 @@ for (const kind of ["record", "add"] as const) {
       <RecordObservationDialog
         experiment="experiment"
         inoculatedOn="2026-09-01"
-        models={models}
+        model={model}
         observations={[]}
         placing={placing}
         open

@@ -3,7 +3,6 @@ import { and, eq } from "drizzle-orm";
 import type { ExperimentObservationImageDetail } from "../../domain/experiments/read-model";
 import type { ObservationImageRef } from "../../domain/experiments/schema";
 import {
-  atImageObservation,
   atImageUnit,
   atObservationImage,
   listObservations,
@@ -11,11 +10,10 @@ import {
   toExperiment,
 } from "../experiments/public";
 import { markedUnclear } from "../images/public";
-import { currentVersion } from "../inference/public";
+import { effectiveExperimentVersion } from "../inference/public";
 import { type Executor, inSnapshot } from "../infra/db/client";
 import {
   experimentObservationImages,
-  experimentObservations,
   experiments,
   experimentUnits,
   inferenceTasks,
@@ -52,12 +50,9 @@ async function readObservationImage(
       experiments,
       eq(experiments.id, experimentObservationImages.experimentId),
     )
-    .innerJoin(experimentObservations, atImageObservation())
-    .innerJoin(models, eq(models.id, experimentObservations.modelId))
-    .leftJoin(
-      modelVersions,
-      eq(modelVersions.id, currentVersion(experimentObservations.modelId)),
-    )
+
+    .innerJoin(models, eq(models.id, experiments.modelId))
+    .leftJoin(modelVersions, eq(modelVersions.id, effectiveExperimentVersion))
     .innerJoin(experimentUnits, atImageUnit())
     .leftJoin(
       inferenceTasks,
@@ -77,6 +72,7 @@ async function readObservationImage(
       { digest: row.observationImage.imageId, modelId: row.model.id },
       row.observationImage.filename,
       db,
+      row.versionId,
     ),
   ]);
   if (!review) return null;

@@ -8,6 +8,9 @@ import { counted, event, observation, photograph, records } from "./testing";
 const experiment: Experiment = {
   id: "experiment",
   name: "Summary",
+  modelId: "seed-detector",
+  pinnedVersionId: null,
+  archivedAt: null,
   plantMaterial: "",
   explantType: "",
   baseMedium: "",
@@ -19,7 +22,7 @@ const experiment: Experiment = {
 
 const sown = observation(1, ["ungerminated", "germinated"]);
 const grown = observation(2, ["germinated"]);
-const rooted = observation(3, ["rooted"], "rooting");
+const dead = observation(3, ["dead"]);
 
 const DISHES = [
   photograph("a", sown, { detectionTally: { ungerminated: 10 } }),
@@ -236,20 +239,20 @@ describe("the summary by treatment", () => {
     expect(summaryCell(summary, "t", grown.id)!.rate?.mean).toBe(0.75);
   });
 
-  test("a day read for another model has counts but no rate", () => {
+  test("later days with a different counted class share the baseline", () => {
     const summary = recordsSummary(
       scenario({
-        observations: [sown, grown, rooted],
+        observations: [sown, grown, dead],
         images: [
           ...DISHES,
-          photograph("a", rooted, { detectionTally: { rooted: 3 } }),
+          photograph("a", dead, { detectionTally: { dead: 3 } }),
         ],
       }),
     );
-    const roots = summaryCell(summary, "t", rooted.id)!;
-    expect(roots.count?.n).toBe(1);
-    expect(roots.count?.mean).toBe(3);
-    expect(roots.rate).toBeNull();
+    const cell = summaryCell(summary, "t", dead.id)!;
+    expect(cell.count?.n).toBe(1);
+    expect(cell.count?.mean).toBe(3);
+    expect(cell.rate?.mean).toBe(3 / 10);
   });
 
   test("a unit that counted nothing on the first day has no rate", () => {

@@ -5,7 +5,6 @@ import {
   experimentWorkbook,
   experimentWorkbookFilename,
 } from "../features/experiments/workbook";
-import { listModels } from "../server/models/public";
 import { experimentRecordsDetail } from "../server/queries/public";
 import { workbookResponse } from "../server/transport/http/workbook";
 
@@ -17,10 +16,7 @@ export const Route = createFileRoute("/experiments/$experiment/workbook")({
           return new Response("Not found", { status: 404 });
         const records = await experimentRecordsDetail(params.experiment);
         if (!records) return new Response("Not found", { status: 404 });
-        const workbook = experimentWorkbook(
-          { ...records, models: await listModels() },
-          today(),
-        );
+        const workbook = experimentWorkbook(records, today());
         return workbookResponse(
           workbook,
           experimentWorkbookFilename(records.experiment),

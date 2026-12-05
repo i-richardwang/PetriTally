@@ -113,6 +113,7 @@
   "training_not_retried": "Training not retried",
   "training_not_started": "Training not started",
   "training_offline": "External training",
+  "training_open_active": "View training run {run}",
   "training_parameters_group": "Training parameters",
   "training_parameters_heading": "Parameters",
   "training_pause": "Pause",
@@ -125,7 +126,7 @@
   "training_preset_tiled_description": "Reads images at 3072 through 1536 tiles: finer detail within the memory of a 1536 run.",
   "training_queued": "Training run queued",
   "training_recorded_epochs": "Recorded epochs",
-  "training_refused_active": "A run is already in progress",
+  "training_refused_active": "Training is already active for this model.",
   "training_refused_reviewed": [
     {
       "declarations": ["input count", "local formattedCount = count: number"],

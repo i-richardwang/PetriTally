@@ -8,11 +8,12 @@ export async function materializeInferenceDemand(
 ): Promise<void> {
   await db.execute(sql`
     with demand as (
-      select distinct i.image_id, m.current_version_id as model_version_id
+      select distinct i.image_id, coalesce(e.pinned_version_id,m.current_version_id) as model_version_id
       from experiment_observation_images i
-      join experiment_observations o on o.experiment_id=i.experiment_id and o.id=i.observation_id
-      join models m on m.id=o.model_id
-      where m.current_version_id is not null
+      join experiments e on e.id=i.experiment_id
+      join models m on m.id=e.model_id
+      where coalesce(e.pinned_version_id,m.current_version_id) is not null
+      and not exists (select 1 from annotations a where a.image_id=i.image_id and a.model_id=e.model_id and a.complete)
       union
       select distinct i.image_id, v.id
       from model_versions c join models m on m.id=c.model_id

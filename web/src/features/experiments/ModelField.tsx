@@ -4,6 +4,10 @@ import { Form } from "../../ui/kit/Form";
 import { Select } from "../../ui/kit/Select";
 import { modelName } from "../../ui/model-names";
 
+export type ModelOption = Pick<Model, "id" | "name"> & {
+  currentVersionId: string | null;
+};
+
 export function ModelField({
   disabled,
   models,
@@ -11,7 +15,7 @@ export function ModelField({
   onChange,
 }: {
   disabled: boolean;
-  models: readonly Model[];
+  models: readonly ModelOption[];
   value: string;
   onChange: (modelId: string) => void;
 }) {
@@ -20,7 +24,12 @@ export function ModelField({
       <Select
         disabled={disabled}
         options={models.map((model) => ({
-          label: modelName(model),
+          label: [
+            modelName(model),
+            !model.currentVersionId && m.exp_no_version(),
+          ]
+            .filter(Boolean)
+            .join(" · "),
           value: model.id,
         }))}
         value={value}

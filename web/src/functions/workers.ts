@@ -5,7 +5,10 @@ import {
   workerEnrollmentRequestSchema,
   workerRefSchema,
 } from "../domain/workers/schema";
-import { workerPresenceDetail } from "../server/queries/public";
+import {
+  workbenchStatus,
+  workerPresenceDetail,
+} from "../server/queries/public";
 import {
   enrollWorker,
   removePersonalWorker,
@@ -42,3 +45,6 @@ export const removeWorker = createServerFn({ method: "POST" })
       ? removeWorkerService(data.workerId)
       : removePersonalWorker(user.id, data.workerId));
   });
+export const getWorkbenchStatus = createServerFn({ method: "GET" }).handler(
+  async () => workbenchStatus((await requireAccount()).id),
+);

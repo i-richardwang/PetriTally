@@ -7,8 +7,19 @@ import type { Model, ModelVersion } from "./schema";
 export interface ModelOverview {
   model: Model;
   records: ModelRecords;
+  currentVersionId: string | null;
+  activeExperimentsCount: number;
+  pendingAiImages: number;
 }
 export interface ModelDetail extends ModelOverview {
+  experiments: {
+    id: string;
+    name: string;
+    pinnedVersionId: string | null;
+    archivedAt: string | null;
+    observations: number;
+    units: number;
+  }[];
   versions: VersionOverview[];
   datasets: DatasetOverview[];
   runs: TrainingRunOverview[];
@@ -67,6 +78,17 @@ export interface VersionComparison {
   } | null;
 }
 
-export interface VersionComparisonDetail extends VersionComparison {
+export interface VersionComparisonImages extends VersionComparison {
   images: ComparedImage[];
+}
+
+export interface VersionComparisonDetail extends VersionComparisonImages {
+  impact: {
+    followingExperiments: {
+      id: string;
+      name: string;
+      unconfirmedPhotos: number;
+    }[];
+    pinnedExperimentsCount: number;
+  };
 }

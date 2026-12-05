@@ -50,6 +50,7 @@
   "photo_batches_empty": "No batches yet",
   "photo_batches_empty_description": "Upload a day's photos as a batch now, and match them to an experiment's units when you are ready.",
   "photo_batches_table": "Photo batches",
+  "photo_inbox": "Unplaced photos",
   "photos_description": "Photos you have uploaded and not yet matched to units, in batches only you see.",
   "photos_label": "Photos"
 }

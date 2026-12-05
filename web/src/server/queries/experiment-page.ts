@@ -6,23 +6,26 @@ import type {
   UnitPageRequest,
 } from "../../domain/experiments/read-model";
 import { type Executor, snapshot } from "../infra/db/client";
-import { listModels } from "../models/public";
 import { experimentDesign } from "./experiment-design";
 import { experimentFrame } from "./experiment-frame";
 import { experimentSummary } from "./experiment-summary";
 import { experimentUnitPage } from "./experiment-unit-page";
+import { modelOptions, versionOptions } from "./model-options";
 
 export function experimentPage(experimentId: string, view: ExperimentView) {
   return snapshot(async (db) => {
     const design = await experimentDesign(experimentId, db);
     if (!design) return null;
     // Fetch frame in parallel with the view to avoid serializing the common valid-page path.
-    const [frame, models, shown] = await Promise.all([
+    const [frame, models, versions, shown] = await Promise.all([
       experimentFrame(design, db),
-      listModels(db),
+      design.observations.length ? [] : modelOptions(db),
+      versionOptions(design.experiment.modelId, db),
       readView(design, view, db),
     ]);
-    return "instead" in shown ? shown : { frame, models, view: shown };
+    return "instead" in shown
+      ? shown
+      : { frame, models, versions, view: shown };
   });
 }
 

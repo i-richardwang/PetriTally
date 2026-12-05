@@ -123,20 +123,18 @@ interface ImageSession {
 function openingOf(review: Review): Opening {
   const base = review.annotation?.instances ?? null;
   const { pendingScan } = review;
-  const scanRows = pendingScan?.initial
+  const scanRows = pendingScan
     ? review.pendingAi.filter(
         (row) => row.changesetId === pendingScan.changesetId,
       )
     : [];
-  const scan = pendingScan?.initial
+  const scan = pendingScan
     ? {
         changesetId: pendingScan.changesetId,
         scanOpIds: scanRows.map(({ id }) => id),
       }
     : null;
-  const instances = scan
-    ? scanRows.flatMap(({ delta }) => delta.after)
-    : (base ?? []);
+  const instances = pendingScan?.instances ?? base ?? [];
   const opening = {
     origin: scan ? ("pending" as const) : base ? ("review" as const) : null,
     base,

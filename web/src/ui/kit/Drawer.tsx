@@ -45,18 +45,24 @@ function DrawerPopup({
   children,
   placement,
   width,
+  previewing,
 }: {
   "aria-label"?: string;
   children: ReactNode;
   placement: DrawerPlacement;
   width: number;
+  previewing: boolean;
 }) {
   const { onExitComplete, open } = useDialogPresence();
 
   return (
     <Dialog.Popup
       aria-label={ariaLabel}
-      className={cn("ui-drawer-popup", POPUP_PLACEMENT[placement])}
+      className={cn(
+        "ui-drawer-popup",
+        POPUP_PLACEMENT[placement],
+        previewing && "ui-drawer-preview",
+      )}
       style={{ width }}
     >
       <AnimatePresence onExitComplete={onExitComplete}>
@@ -79,6 +85,7 @@ type DrawerProps = {
   onClose: () => void;
   open: boolean;
   placement?: DrawerPlacement;
+  previewing?: boolean;
   width: number;
 } & (
   | {
@@ -97,6 +104,7 @@ export function Drawer({
   "aria-label": ariaLabel,
   open,
   placement = "right",
+  previewing = false,
   width,
   title,
   noHeader,
@@ -124,8 +132,18 @@ export function Drawer({
       open={open}
     >
       <Dialog.Portal container={defaultPortalContainer()}>
-        <DialogPresenceBackdrop className="ui-drawer-backdrop" />
-        <DrawerPopup aria-label={ariaLabel} placement={placement} width={width}>
+        <DialogPresenceBackdrop
+          className={cn(
+            "ui-drawer-backdrop",
+            previewing && "ui-drawer-backdrop-preview",
+          )}
+        />
+        <DrawerPopup
+          previewing={previewing}
+          aria-label={ariaLabel}
+          placement={placement}
+          width={width}
+        >
           {noHeader ? (
             closeNode
           ) : (
